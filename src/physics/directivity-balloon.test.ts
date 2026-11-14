@@ -1,12 +1,10 @@
-/**
- * WebSpeakerSim
- * SPDX-License-Identifier: GPL-3.0-or-later
- */
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import { getBuiltinSpeakerById, getBuiltinSpeakers } from '../../src/library/builtin-speakers.js';
-import { buildSpeakerFromSpec } from '../../src/library/spec-builder.js';
-import { sampleDirectivityBalloon } from '../../src/physics/directivity-balloon.js';
+import { getBuiltinSpeakerById, getBuiltinSpeakers } from '../library/builtin-speakers.js';
+import { buildSpeakerFromSpec } from '../library/spec-builder.js';
+import { sampleDirectivityBalloon } from './directivity-balloon.js';
 
 describe('directivity-balloon & speaker library', () => {
   it('loads all 7 built-in parametric tops and subwoofers with valid 3D balloons', () => {

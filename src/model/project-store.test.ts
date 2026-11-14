@@ -1,12 +1,10 @@
-/**
- * WebSpeakerSim
- * SPDX-License-Identifier: GPL-3.0-or-later
- */
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import { buildSpeakerFromSpec } from '../../src/library/spec-builder.js';
-import { ProjectStore } from '../../src/model/project-store.js';
-import { SimulationController } from '../../src/physics/sim-controller.js';
+import { buildSpeakerFromSpec } from '../library/spec-builder.js';
+import { ProjectStore } from './project-store.js';
+import { SimulationController } from '../physics/sim-controller.js';
 
 describe('ProjectStore & SimulationController', () => {
   it('supports CRUD on sources, sub arrays, surfaces, DSP groups, and virtual mics', () => {

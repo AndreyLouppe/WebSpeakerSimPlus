@@ -1,24 +1,22 @@
-/**
- * WebSpeakerSim
- * SPDX-License-Identifier: GPL-3.0-or-later
- */
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_COLORMAP_CONFIG,
   ProjectStore,
   resolveEffectiveSplRange,
-} from '../../src/model/project-store.js';
-import { getAimHandleWorldPoint } from '../../src/viewport/canvas-cad-painter.js';
-import { evaluateSplLutRgb } from '../../src/viewport/gl-heatmap-renderer.js';
+} from '../model/project-store.js';
+import { getAimHandleWorldPoint } from './canvas-cad-painter.js';
+import { evaluateSplLutRgb } from './gl-heatmap-renderer.js';
 import {
   fitCameraToWorldBox,
   sampleScalarGridBilinear,
   screenToWorld,
   worldToScreen,
   zoomCameraAtScreenPoint,
-} from '../../src/viewport/viewport-coords.js';
-import { hitTestViewport } from '../../src/viewport/viewport-interaction.js';
+} from './viewport-coords.js';
+import { hitTestViewport } from './viewport-interaction.js';
 
 describe('viewport coordinates, LUT, and hit-testing', () => {
   it('round-trips worldToScreen and screenToWorld and preserves cursor anchor on zoom', () => {

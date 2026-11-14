@@ -1,13 +1,9 @@
-/**
- * WebSpeakerSim
- * Copyright (C) 2026 WebSpeakerSim Contributors
- *
- * SPDX-License-Identifier: GPL-3.0-or-later
- */
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import { sampleDirectivityBalloon } from '../../src/physics/directivity-balloon.js';
-import { buildSpeakerFromSpec } from '../../src/library/spec-builder.js';
+import { sampleDirectivityBalloon } from '../../physics/directivity-balloon.js';
+import { buildSpeakerFromSpec } from '../spec-builder.js';
 import {
   buildSpeakerFromFrdText,
   deserializeSpeakerFromJson,
@@ -17,7 +13,7 @@ import {
   parseFrdCurveText,
   parseGllBuffer,
   serializeSpeakerToJson,
-} from '../../src/library/importers/index.js';
+} from './index.js';
 
 async function deflateZlibBlock(raw: Uint8Array): Promise<Uint8Array> {
   const cs = new CompressionStream('deflate');

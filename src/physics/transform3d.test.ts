@@ -1,7 +1,5 @@
-/**
- * WebSpeakerSim
- * SPDX-License-Identifier: GPL-3.0-or-later
- */
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
 import {
@@ -12,7 +10,7 @@ import {
   getForwardAxis,
   localToWorldVec3,
   reflectPoseAcrossPlane,
-} from '../../src/physics/transform3d.js';
+} from './transform3d.js';
 
 describe('transform3d', () => {
   it('preserves identity orientation for zero Euler angles', () => {

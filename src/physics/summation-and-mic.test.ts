@@ -1,16 +1,14 @@
-/**
- * WebSpeakerSim
- * SPDX-License-Identifier: GPL-3.0-or-later
- */
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 import { DEFAULT_ATMOSPHERE } from '@foh/acoustics';
 import { DEFAULT_SOURCE_DSP_CONFIG } from '@foh/dsp';
 import { describe, expect, it } from 'vitest';
-import { getBuiltinSpeakerMap } from '../../src/library/builtin-speakers.js';
-import type { ProjectScene } from '../../src/model/project-types.js';
-import { evaluatePlanGrid } from '../../src/physics/summation-solver.js';
-import { DEFAULT_GROUND_REFLECTOR } from '../../src/physics/transform3d.js';
-import { evaluateVirtualMic, exportVirtualMicToFrd } from '../../src/physics/virtual-mic-solver.js';
+import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
+import type { ProjectScene } from '../model/project-types.js';
+import { evaluatePlanGrid } from './summation-solver.js';
+import { DEFAULT_GROUND_REFLECTOR } from './transform3d.js';
+import { evaluateVirtualMic, exportVirtualMicToFrd } from './virtual-mic-solver.js';
 
 function createBasePointScene(): ProjectScene {
   return {

@@ -1,14 +1,10 @@
-/**
- * WebSpeakerSim
- * Copyright (C) 2026 WebSpeakerSim Contributors
- *
- * SPDX-License-Identifier: GPL-3.0-or-later
- */
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest';
-import { getDemoPresetById } from '../../src/library/demo-presets.js';
-import { buildSpeakerFromSpec } from '../../src/library/spec-builder.js';
-import { DEFAULT_COLORMAP_CONFIG } from '../../src/model/project-store.js';
+import { getDemoPresetById } from '../library/demo-presets.js';
+import { buildSpeakerFromSpec } from '../library/spec-builder.js';
+import { DEFAULT_COLORMAP_CONFIG } from './project-store.js';
 import {
   IDB_DATABASE_NAME,
   IDB_DATABASE_VERSION,
@@ -17,15 +13,15 @@ import {
   SessionStorageRepository,
   deserializeProjectBundle,
   serializeProjectBundle,
-} from '../../src/model/session-storage.js';
-import { parseUrlState, serializeUrlState } from '../../src/model/url-state.js';
+} from './session-storage.js';
+import { parseUrlState, serializeUrlState } from './url-state.js';
 import {
   WORKSPACE_STORAGE_KEY,
   clearWorkspaceSession,
   loadWorkspaceSession,
   saveWorkspaceSession,
   type StorageLike,
-} from '../../src/model/workspace-session.js';
+} from './workspace-session.js';
 import {
   buildCacheName,
   selectObsoleteCaches,
