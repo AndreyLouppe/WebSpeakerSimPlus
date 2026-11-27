@@ -1,5 +1,5 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 /**
  * Captures the 9 WebSpeakerSim reference screenshots (`apps/WebSpeakerSim/docs/images/01..09*.png`)

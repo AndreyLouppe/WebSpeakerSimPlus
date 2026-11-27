@@ -1,6 +1,5 @@
 // Copyright (C) 2026 WebSoundTools Contributors
-// Inspired by Open Sound Meter (OSM), Copyright (C) Pavel Smokotnin
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 /**
  * Captures the 27 annotated step-by-step FOH tutorial screenshots across Tutorials 01–07

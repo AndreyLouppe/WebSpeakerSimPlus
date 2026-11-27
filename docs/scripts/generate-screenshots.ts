@@ -1,5 +1,5 @@
 // Copyright (C) 2026 WebSoundTools Contributors
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 /**
  * Regenerates all Retina (2x DPR) documentation and tutorial screenshots directly from

@@ -1,5 +1,5 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 /**
  * `<wss-topbar>` custom element encapsulating the single-row 3-zone toolbar,

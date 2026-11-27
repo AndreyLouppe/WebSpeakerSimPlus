@@ -92,4 +92,4 @@ npm run test:e2e     # Playwright end-to-end browser suite
 
 ## License
 
-Licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`) — see [`LICENSE`](../../LICENSE). GLL binary container parsing in `src/library/importers/gll/` is ported from [`gll-tools`](https://github.com/cwBudde/gll-tools) (`MIT`, see [`src/library/importers/gll/LICENSE.gll-tools.md`](./src/library/importers/gll/LICENSE.gll-tools.md)).
+Licensed under the **MIT License** (`MIT`) — see [`LICENSE`](../../LICENSE). GLL binary container parsing in `src/library/importers/gll/` is ported from [`gll-tools`](https://github.com/cwBudde/gll-tools) (`MIT`, see [`src/library/importers/gll/LICENSE.gll-tools.md`](./src/library/importers/gll/LICENSE.gll-tools.md)).

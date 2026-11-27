@@ -1,5 +1,5 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 /**
  * Pure simulation worker message protocol & stateful handler (`src/physics/sim-worker-core.ts`).

@@ -1,5 +1,5 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 /**
  * Tier-3 `IndexedDB` persistence (`web-speaker-sim-db` v2) backed by `@foh/state`

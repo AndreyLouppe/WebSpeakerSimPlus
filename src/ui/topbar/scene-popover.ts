@@ -1,5 +1,5 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 /**
  * Venue preset selector & `.wss-project.json` direct file Save / Open / Snapshot popover

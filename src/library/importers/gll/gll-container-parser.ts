@@ -1,6 +1,6 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
 // Ported from gll-tools (https://github.com/cwBudde/gll-tools), Copyright (c) Christian-W. Budde (MIT)
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 /**
  * Structured `EGLL` (`EASE_GLL` v3–v6) binary container parser (`Header`, `GenSystem`,

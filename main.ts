@@ -1,5 +1,5 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 import { registerOfflineServiceWorker } from '@foh/pwa/client';
 import './src/ui/app-shell.js';

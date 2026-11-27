@@ -1,5 +1,5 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 /**
  * HiDPI 2D Canvas CAD Overlay coordinator for Plan View (X-Y) and Side Section View (X-Z).

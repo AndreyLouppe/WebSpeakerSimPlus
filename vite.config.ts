@@ -1,5 +1,5 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 import { CROSS_ORIGIN_ISOLATION_HEADERS, fohPwaPlugin } from '@foh/pwa/vite';
 import { defineConfig } from 'vitest/config';

@@ -1,5 +1,5 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 /**
  * 1:1 aspect-locked 2D CAD camera transforms & bilinear SPL grid sampling (`src/viewport/viewport-coords.ts`).

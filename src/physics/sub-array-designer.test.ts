@@ -1,5 +1,5 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 import { DEFAULT_ATMOSPHERE, computeSpeedOfSoundMpS } from '@foh/acoustics';
 import { DEFAULT_SOURCE_DSP_CONFIG } from '@foh/dsp';
