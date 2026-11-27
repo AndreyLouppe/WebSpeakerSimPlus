@@ -51,6 +51,7 @@ Simulation Worker Thread (src/physics/sim.worker.ts — Pure TypeScript Float32A
 ## Documentation
 
 - **[User & Inspector Reference (`docs/user-guide.md`)](./docs/user-guide.md)** — Complete reference for 3D venue coordinates, topbar/colormap controls, CAD viewport gestures, entity inspectors, and importers.
+- **[Roadmap & Deferred Work (`docs/roadmap.md`)](./docs/roadmap.md)** — Planned flown line-array modeling, additional room boundaries & acoustic occlusion, and CAD floorplan underlay/drawing tools.
 - **[Step-by-Step FOH Tutorials (`../../docs/tutorials/`)](../../docs/tutorials/README.md)** — Illustrated walkthroughs for club/balcony/festival prediction, cardioid & end-fire sub arrays, delay rings, and Predict-to-Measure field verification.
 - **Developer Design Docs (`docs/dev/`):**
   - [`01-overview-and-system-capabilities.md`](./docs/dev/01-overview-and-system-capabilities.md)
