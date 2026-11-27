@@ -165,8 +165,8 @@ export function renderVirtualMicInspector(
                   const frdText = exportVirtualMicToFrd(micRes);
                   const slug = slugifyFilename(mic.name, 'virtual-mic');
                   downloadTextFile(
-                    `${slug}-predicted.frd`,
                     frdText,
+                    `${slug}-predicted.frd`,
                     'text/plain;charset=utf-8'
                   );
                   alignUi.onNotify(`Exported "${mic.name}" predicted response (.frd)`);

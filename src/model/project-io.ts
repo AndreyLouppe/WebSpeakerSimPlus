@@ -85,7 +85,7 @@ export function buildProjectBundleDownload(store: ProjectStore): SerializedProje
  */
 export function exportProjectBundleToFile(store: ProjectStore): SerializedProjectDownload {
   const payload = buildProjectBundleDownload(store);
-  downloadTextFile(payload.filename, payload.json, 'application/json');
+  downloadTextFile(payload.json, payload.filename, 'application/json');
   return payload;
 }
 
@@ -234,7 +234,7 @@ export async function saveProjectAsViaPicker(
     }
   }
 
-  downloadTextFile(payload.filename, payload.json, 'application/json');
+  downloadTextFile(payload.json, payload.filename, 'application/json');
   return { kind: 'downloaded', fileName: payload.filename };
 }
 

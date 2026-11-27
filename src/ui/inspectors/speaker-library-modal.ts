@@ -264,8 +264,8 @@ export class WssSpeakerLibraryModal extends LitElement {
 
   private exportSpeakerJson(spk: SpeakerDefinition): void {
     downloadTextFile(
-      `${spk.id}.wss-speaker.json`,
       serializeSpeakerToJson(spk),
+      `${spk.id}.wss-speaker.json`,
       'application/json'
     );
   }
