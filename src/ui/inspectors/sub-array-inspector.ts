@@ -71,7 +71,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
           >
             ${SUB_ARRAY_MODES.map(
               (m) =>
-                html`<option value=${m.value} ?selected=${m.value === sa.mode}>${m.label}</option>`
+                html`<option value=${m.value} ?selected=${m.value === sa.mode}>${m.label}</option>`,
             )}
           </select>
         </div>
@@ -91,7 +91,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
             ${allSpeakers.map(
               (spk) => html`
                 <option value=${spk.id} ?selected=${spk.id === sa.speakerId}>${spk.name}</option>
-              `
+              `,
             )}
           </select>
         </div>
@@ -110,7 +110,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
             ${scene.dspGroups.map(
               (g) => html`
                 <option value=${g.id} ?selected=${g.id === sa.dspGroupId}>${g.name}</option>
-              `
+              `,
             )}
           </select>
         </div>
@@ -130,7 +130,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                 store.updateSubArray(
                   sa.id,
                   { boxCount: Math.max(1, Math.min(24, Math.round(numVal(ev, sa.boxCount)))) },
-                  `sa-cnt-${sa.id}`
+                  `sa-cnt-${sa.id}`,
                 )}
             />
           </label>
@@ -147,8 +147,13 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
               @input=${(ev: Event) =>
                 store.updateSubArray(
                   sa.id,
-                  { tuningFrequencyHz: Math.max(25, Math.min(160, numVal(ev, sa.tuningFrequencyHz))) },
-                  `sa-tune-${sa.id}`
+                  {
+                    tuningFrequencyHz: Math.max(
+                      25,
+                      Math.min(160, numVal(ev, sa.tuningFrequencyHz)),
+                    ),
+                  },
+                  `sa-tune-${sa.id}`,
                 )}
             />
           </label>
@@ -187,7 +192,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                 store.updateSubArray(
                   sa.id,
                   { origin: { ...sa.origin, x: numVal(ev, sa.origin.x) } },
-                  `sa-pos-${sa.id}`
+                  `sa-pos-${sa.id}`,
                 )}
             />
           </label>
@@ -202,7 +207,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                 store.updateSubArray(
                   sa.id,
                   { origin: { ...sa.origin, y: numVal(ev, sa.origin.y) } },
-                  `sa-pos-${sa.id}`
+                  `sa-pos-${sa.id}`,
                 )}
             />
           </label>
@@ -217,7 +222,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                 store.updateSubArray(
                   sa.id,
                   { origin: { ...sa.origin, z: Math.max(0.05, numVal(ev, sa.origin.z)) } },
-                  `sa-pos-${sa.id}`
+                  `sa-pos-${sa.id}`,
                 )}
             />
           </label>
@@ -236,7 +241,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                 store.updateSubArray(
                   sa.id,
                   { spacingM: Math.max(0.2, numVal(ev, sa.spacingM)) },
-                  `sa-spc-${sa.id}`
+                  `sa-spc-${sa.id}`,
                 )}
             />
           </label>
@@ -251,55 +256,57 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                 store.updateSubArray(
                   sa.id,
                   { azimuthDeg: numVal(ev, sa.azimuthDeg) },
-                  `sa-az-${sa.id}`
+                  `sa-az-${sa.id}`,
                 )}
             />
           </label>
-          ${sa.mode === 'cardioid-csa'
-            ? html`
-                <label class="foh-mini-field">
-                  <span>CSA Depth (m)</span>
-                  <input
-                    type="number"
-                    name="sa-csa-depth-m"
-                    step="0.05"
-                    min="0.3"
-                    .value=${String(sa.cardioidDepthOffsetM)}
-                    @input=${(ev: Event) =>
-                      store.updateSubArray(
-                        sa.id,
-                        {
-                          cardioidDepthOffsetM: Math.max(
-                            0.2,
-                            numVal(ev, sa.cardioidDepthOffsetM)
-                          ),
-                        },
-                        `sa-csa-${sa.id}`
-                      )}
-                  />
-                </label>
-              `
-            : sa.mode === 'delay-arc'
+          ${
+            sa.mode === 'cardioid-csa'
               ? html`
                   <label class="foh-mini-field">
-                    <span>Arc Angle (°)</span>
+                    <span>CSA Depth (m)</span>
                     <input
                       type="number"
-                      name="sa-arc-angle-deg"
-                      step="5"
-                      min="0"
-                      max="160"
-                      .value=${String(sa.arcAngleDeg)}
+                      name="sa-csa-depth-m"
+                      step="0.05"
+                      min="0.3"
+                      .value=${String(sa.cardioidDepthOffsetM)}
                       @input=${(ev: Event) =>
                         store.updateSubArray(
                           sa.id,
-                          { arcAngleDeg: Math.max(0, Math.min(160, numVal(ev, sa.arcAngleDeg))) },
-                          `sa-arc-${sa.id}`
+                          {
+                            cardioidDepthOffsetM: Math.max(
+                              0.2,
+                              numVal(ev, sa.cardioidDepthOffsetM),
+                            ),
+                          },
+                          `sa-csa-${sa.id}`,
                         )}
                     />
                   </label>
                 `
-              : html`<div></div>`}
+              : sa.mode === 'delay-arc'
+                ? html`
+                    <label class="foh-mini-field">
+                      <span>Arc Angle (°)</span>
+                      <input
+                        type="number"
+                        name="sa-arc-angle-deg"
+                        step="5"
+                        min="0"
+                        max="160"
+                        .value=${String(sa.arcAngleDeg)}
+                        @input=${(ev: Event) =>
+                          store.updateSubArray(
+                            sa.id,
+                            { arcAngleDeg: Math.max(0, Math.min(160, numVal(ev, sa.arcAngleDeg))) },
+                            `sa-arc-${sa.id}`,
+                          )}
+                      />
+                    </label>
+                  `
+                : html`<div></div>`
+          }
         </div>
       </div>
 
@@ -323,7 +330,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                   <td>${cab.trimDelayMs.toFixed(2)} ms</td>
                   <td>${cab.invertPolarity ? 'Ø Inv' : '+ Norm'}</td>
                 </tr>
-              `
+              `,
             )}
           </tbody>
         </table>

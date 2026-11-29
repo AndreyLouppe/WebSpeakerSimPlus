@@ -32,7 +32,7 @@ export function renderDspGroupInspector(store: ProjectStore, grp: DspGroup): Tem
     _bandIndex: number,
     bandId: string,
     patch: Partial<ParametricEqBand>,
-    txKey?: string
+    txKey?: string,
   ) => {
     store.updateDspGroup(
       grp.id,
@@ -41,7 +41,7 @@ export function renderDspGroupInspector(store: ProjectStore, grp: DspGroup): Tem
           eqBands: dsp.eqBands.map((b) => (b.id === bandId ? { ...b, ...patch } : b)),
         },
       },
-      txKey
+      txKey,
     );
   };
 

@@ -71,13 +71,13 @@ describe('summation-solver & virtual-mic-solver', () => {
       { id: 'm5', name: '5m', color: '#fff', position: { x: 5, y: 0, z: 1.5 }, enabled: true },
       scene,
       speakerMap,
-      fGrid
+      fGrid,
     );
     const mic10m = evaluateVirtualMic(
       { id: 'm10', name: '10m', color: '#fff', position: { x: 10, y: 0, z: 1.5 }, enabled: true },
       scene,
       speakerMap,
-      fGrid
+      fGrid,
     );
 
     // Including ~0.005 dB air loss difference over 5 m at 250 Hz:
@@ -87,7 +87,13 @@ describe('summation-solver & virtual-mic-solver', () => {
   it('sums two co-located sources to +6.02 dB in-phase and cancels when polarity-inverted', () => {
     const base = createBasePointScene();
     const fGrid = new Float32Array([500]);
-    const mic = { id: 'm', name: 'M', color: '#fff', position: { x: 8, y: 0, z: 1.5 }, enabled: true };
+    const mic = {
+      id: 'm',
+      name: 'M',
+      color: '#fff',
+      position: { x: 8, y: 0, z: 1.5 },
+      enabled: true,
+    };
 
     const singleDb = evaluateVirtualMic(mic, base, speakerMap, fGrid).magnitudeDbSpl[0];
 
@@ -135,7 +141,13 @@ describe('summation-solver & virtual-mic-solver', () => {
     };
 
     const f50 = new Float32Array([50]);
-    const farMic = { id: 'm', name: 'M', color: '#fff', position: { x: 20, y: 0, z: 1.2 }, enabled: true };
+    const farMic = {
+      id: 'm',
+      name: 'M',
+      color: '#fff',
+      position: { x: 20, y: 0, z: 1.2 },
+      enabled: true,
+    };
 
     const freeSpl = evaluateVirtualMic(farMic, freeSubScene, speakerMap, f50).magnitudeDbSpl[0];
     const groundSpl = evaluateVirtualMic(farMic, groundSubScene, speakerMap, f50).magnitudeDbSpl[0];
@@ -154,7 +166,13 @@ describe('summation-solver & virtual-mic-solver', () => {
     };
 
     const freqs = new Float32Array([500, 1000, 1500, 2000]);
-    const mic = { id: 'm', name: 'M', color: '#fff', position: { x: 8, y: 0, z: 1.5 }, enabled: true };
+    const mic = {
+      id: 'm',
+      name: 'M',
+      color: '#fff',
+      position: { x: 8, y: 0, z: 1.5 },
+      enabled: true,
+    };
     const single = evaluateVirtualMic(mic, base, speakerMap, freqs);
     const comb = evaluateVirtualMic(mic, combScene, speakerMap, freqs);
 
@@ -174,14 +192,19 @@ describe('summation-solver & virtual-mic-solver', () => {
     expect(res.stats.maxAudienceSplDb).toBeGreaterThan(res.stats.minAudienceSplDb);
 
     const micRes = evaluateVirtualMic(
-      { id: 'foh', name: 'FOH Center', color: '#fff', position: { x: 10, y: 0, z: 1.5 }, enabled: true },
+      {
+        id: 'foh',
+        name: 'FOH Center',
+        color: '#fff',
+        position: { x: 10, y: 0, z: 1.5 },
+        enabled: true,
+      },
       scene,
       speakerMap,
-      new Float32Array([100, 1000, 10000])
+      new Float32Array([100, 1000, 10000]),
     );
     const frd = exportVirtualMicToFrd(micRes);
     expect(frd).toContain('WebSpeakerSim Predicted Response — FOH Center');
     expect(frd).toContain('1000.00\t');
   });
 });
-

@@ -97,16 +97,13 @@ export function besselJ1(x: number): number {
     z *
       (0.00000156 +
         z *
-          (0.01659667 +
-            z * (0.00017105 + z * (-0.00249511 + z * (0.00113653 - z * 0.00020033)))));
+          (0.01659667 + z * (0.00017105 + z * (-0.00249511 + z * (0.00113653 - z * 0.00020033)))));
   const theta1 =
     ax -
     2.35619449 +
     z *
       (0.12499612 +
-        z *
-          (0.0000565 +
-            z * (-0.00637879 + z * (0.00074348 + z * (0.00079824 - z * 0.00029166)))));
+        z * (0.0000565 + z * (-0.00637879 + z * (0.00074348 + z * (0.00079824 - z * 0.00029166)))));
   const val = (f1 / Math.sqrt(ax)) * Math.cos(theta1);
   return x < 0 ? -val : val;
 }
@@ -140,7 +137,7 @@ function foldMeridianDeg(meridianDeg: number, symmetry: BalloonSymmetry): number
 
 function findBoundingIndices(
   grid: Float32Array,
-  value: number
+  value: number,
 ): { i0: number; i1: number; t: number } {
   const n = grid.length;
   if (n <= 1 || value <= grid[0]) {
@@ -168,7 +165,7 @@ function findBoundingIndices(
 
 function findLogFrequencyIndices(
   freqs: Float32Array,
-  frequencyHz: number
+  frequencyHz: number,
 ): { f0: number; f1: number; tf: number } {
   const n = freqs.length;
   if (n <= 1 || frequencyHz <= freqs[0]) {
@@ -200,7 +197,7 @@ function sampleSingleBandAttenuation(
   tm: number,
   p0: number,
   p1: number,
-  tp: number
+  tp: number,
 ): { attDb: number; offPhaseRad: number } {
   const M = balloon.meridianAnglesDeg.length;
   const P = balloon.polarAnglesDeg.length;
@@ -245,7 +242,7 @@ export function sampleDirectivityBalloon(
   balloon: DirectivityBalloon,
   polarDeg: number,
   meridianDeg: number,
-  frequencyHz: number
+  frequencyHz: number,
 ): BalloonSampleResult {
   const clampedPolar = Math.max(0, Math.min(180, polarDeg));
   const foldedMeridian = foldMeridianDeg(meridianDeg, balloon.symmetry);
@@ -367,7 +364,7 @@ export function synthesizeParametricBalloon(config: ParametricBalloonConfig): Di
   const hpSections = designCrossoverSections(
     'highpass',
     { topology: 'butterworth-24', frequencyHz: Math.max(15, config.lowCutHz) },
-    DSP_REFERENCE_SAMPLE_RATE_HZ
+    DSP_REFERENCE_SAMPLE_RATE_HZ,
   );
   const lpTopology = isSub ? 'butterworth-24' : 'butterworth-12';
   const lpSections =
@@ -375,7 +372,7 @@ export function synthesizeParametricBalloon(config: ParametricBalloonConfig): Di
       ? designCrossoverSections(
           'lowpass',
           { topology: lpTopology, frequencyHz: config.highCutHz },
-          DSP_REFERENCE_SAMPLE_RATE_HZ
+          DSP_REFERENCE_SAMPLE_RATE_HZ,
         )
       : [];
   const passbandSections = [...hpSections, ...lpSections];
@@ -383,7 +380,11 @@ export function synthesizeParametricBalloon(config: ParametricBalloonConfig): Di
   const onAxisMagDb = new Float32Array(F);
   const onAxisPhaseRad = new Float32Array(F);
   for (let f = 0; f < F; f++) {
-    const h = evaluateBiquadCascade(passbandSections, frequenciesHz[f], DSP_REFERENCE_SAMPLE_RATE_HZ);
+    const h = evaluateBiquadCascade(
+      passbandSections,
+      frequenciesHz[f],
+      DSP_REFERENCE_SAMPLE_RATE_HZ,
+    );
     const mag = Math.max(1e-6, Math.hypot(h.re, h.im));
     onAxisMagDb[f] = 20 * Math.log10(mag);
     onAxisPhaseRad[f] = Math.atan2(h.im, h.re);
@@ -411,9 +412,7 @@ export function synthesizeParametricBalloon(config: ParametricBalloonConfig): Di
     const k = (2 * Math.PI * freq) / c;
 
     // Blend weights across LF baffle -> Mid piston -> HF constant-directivity horn
-    const hornBlend = isSub
-      ? 0
-      : clamp01(Math.log(freq / (fHorn * 0.65)) / Math.log(2.4));
+    const hornBlend = isSub ? 0 : clamp01(Math.log(freq / (fHorn * 0.65)) / Math.log(2.4));
     const baffleShadowBlend = clamp01(Math.log(freq / (fBaffle * 0.5)) / Math.log(4.0));
 
     for (let m = 0; m < M; m++) {
@@ -435,7 +434,7 @@ export function synthesizeParametricBalloon(config: ParametricBalloonConfig): Di
           // Omnidirectional bass-reflex or intrinsic cardioid enclosure
           const pistonLoss = circularPistonDirectivityDb(
             k * effRadiusH * Math.sin(betaRad) * 0.65,
-            -10
+            -10,
           );
           if (config.lfPattern === 'cardioid') {
             // Subcardioid/cardioid gradient: 0.55 + 0.45 * cos(beta) -> ~20 dB rear null
@@ -455,8 +454,7 @@ export function synthesizeParametricBalloon(config: ParametricBalloonConfig): Di
         const kaSin = k * effA * Math.sin(Math.min(Math.PI * 0.5, betaRad));
         const pistonDb = circularPistonDirectivityDb(kaSin, -18);
         const rearFactor = betaDeg > 90 ? (betaDeg - 90) / 90 : 0;
-        const midBaffleDb =
-          baffleShadowBlend * (pistonDb - 8.0 * rearFactor * rearFactor);
+        const midBaffleDb = baffleShadowBlend * (pistonDb - 8.0 * rearFactor * rearFactor);
 
         // 2. Constant-directivity horn beamwidth law calibrated to exact -6.0 dB at half-beamwidth
         const halfV = sinGamma >= 0 ? halfVUp : halfVDown;
@@ -489,4 +487,3 @@ export function synthesizeParametricBalloon(config: ParametricBalloonConfig): Di
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
-

@@ -80,7 +80,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               @input=${(ev: Event) =>
                 store.setAtmosphere(
                   { temperatureCelsius: numVal(ev, scene.atmosphere.temperatureCelsius) },
-                  'env-atm'
+                  'env-atm',
                 )}
             />
           </label>
@@ -99,10 +99,10 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
                   {
                     relativeHumidityPercent: Math.max(
                       5,
-                      Math.min(100, numVal(ev, scene.atmosphere.relativeHumidityPercent))
+                      Math.min(100, numVal(ev, scene.atmosphere.relativeHumidityPercent)),
                     ),
                   },
-                  'env-atm'
+                  'env-atm',
                 )}
             />
           </label>
@@ -116,7 +116,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               @input=${(ev: Event) =>
                 store.setAtmosphere(
                   { pressureKpa: Math.max(70, numVal(ev, scene.atmosphere.pressureKpa)) },
-                  'env-atm'
+                  'env-atm',
                 )}
             />
           </label>
@@ -139,7 +139,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               store.setGroundReflection(
                 ground?.enabled ?? true,
                 Math.max(0, Math.min(1, numVal(ev, 0.9))),
-                'env-gnd'
+                'env-gnd',
               )}
           />
         </div>
@@ -279,10 +279,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               data-testid="env-bounds-xmin"
               .value=${String(scene.planBounds.xMin)}
               @change=${(ev: Event) =>
-                store.setVenueBounds(
-                  { xMin: numVal(ev, scene.planBounds.xMin) },
-                  'env-bounds'
-                )}
+                store.setVenueBounds({ xMin: numVal(ev, scene.planBounds.xMin) }, 'env-bounds')}
             />
           </label>
           <label class="foh-mini-field">
@@ -294,10 +291,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               data-testid="env-bounds-xmax"
               .value=${String(scene.planBounds.xMax)}
               @change=${(ev: Event) =>
-                store.setVenueBounds(
-                  { xMax: numVal(ev, scene.planBounds.xMax) },
-                  'env-bounds'
-                )}
+                store.setVenueBounds({ xMax: numVal(ev, scene.planBounds.xMax) }, 'env-bounds')}
             />
           </label>
           <label class="foh-mini-field">
@@ -309,10 +303,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               data-testid="env-bounds-ymin"
               .value=${String(scene.planBounds.yMin)}
               @change=${(ev: Event) =>
-                store.setVenueBounds(
-                  { yMin: numVal(ev, scene.planBounds.yMin) },
-                  'env-bounds'
-                )}
+                store.setVenueBounds({ yMin: numVal(ev, scene.planBounds.yMin) }, 'env-bounds')}
             />
           </label>
           <label class="foh-mini-field">
@@ -324,10 +315,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               data-testid="env-bounds-ymax"
               .value=${String(scene.planBounds.yMax)}
               @change=${(ev: Event) =>
-                store.setVenueBounds(
-                  { yMax: numVal(ev, scene.planBounds.yMax) },
-                  'env-bounds'
-                )}
+                store.setVenueBounds({ yMax: numVal(ev, scene.planBounds.yMax) }, 'env-bounds')}
             />
           </label>
         </div>
@@ -342,10 +330,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               data-testid="env-bounds-zmax"
               .value=${String(scene.sectionBounds.zMax)}
               @change=${(ev: Event) =>
-                store.setVenueBounds(
-                  { zMax: numVal(ev, scene.sectionBounds.zMax) },
-                  'env-bounds'
-                )}
+                store.setVenueBounds({ zMax: numVal(ev, scene.sectionBounds.zMax) }, 'env-bounds')}
             />
           </label>
           <label class="foh-mini-field">

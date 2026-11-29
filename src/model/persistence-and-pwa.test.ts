@@ -89,8 +89,8 @@ describe('3-Tier Persistence & Offline PWA Core', () => {
           layoutMode: 'section',
           chartDrawerExpanded: true,
         },
-        mem
-      )
+        mem,
+      ),
     ).toBe(true);
 
     const loaded = loadWorkspaceSession(mem);
@@ -159,22 +159,25 @@ describe('3-Tier Persistence & Offline PWA Core', () => {
     const obsolete = selectObsoleteCaches(
       ['web-speaker-sim-old1', 'web-speaker-sim-abc12345', 'other-app-cache'],
       active,
-      'web-speaker-sim-'
+      'web-speaker-sim-',
     );
     expect(obsolete).toEqual(['web-speaker-sim-old1']);
 
     expect(
-      shouldInterceptSameOriginGet('GET', 'https://example.com/assets/index.js', 'https://example.com')
+      shouldInterceptSameOriginGet(
+        'GET',
+        'https://example.com/assets/index.js',
+        'https://example.com',
+      ),
     ).toBe(true);
     expect(
-      shouldInterceptSameOriginGet('POST', 'https://example.com/api', 'https://example.com')
+      shouldInterceptSameOriginGet('POST', 'https://example.com/api', 'https://example.com'),
     ).toBe(false);
 
     const wrapped = withCrossOriginIsolationHeaders(
-      new Response('hello', { status: 200, headers: { 'Content-Type': 'text/plain' } })
+      new Response('hello', { status: 200, headers: { 'Content-Type': 'text/plain' } }),
     );
     expect(wrapped.headers.get('Cross-Origin-Opener-Policy')).toBe('same-origin');
     expect(wrapped.headers.get('Cross-Origin-Embedder-Policy')).toBe('require-corp');
   });
 });
-

@@ -72,7 +72,10 @@ class BinaryBuilder {
 
 function wrapBlock(inner: BinaryBuilder | Uint8Array): Uint8Array {
   const payload = inner instanceof Uint8Array ? inner : inner.toUint8Array();
-  return new BinaryBuilder().i32(payload.byteLength + 4).raw(payload).toUint8Array();
+  return new BinaryBuilder()
+    .i32(payload.byteLength + 4)
+    .raw(payload)
+    .toUint8Array();
 }
 
 function wrapObjectBuffer(items: readonly Uint8Array[], vcheck = 0, sver = 0): Uint8Array {
@@ -140,7 +143,10 @@ function buildRecordBlock(values: Int16Array, compressed: boolean): Uint8Array {
     for (let i = 0; i < values.length; i++) b.i16(values[i]);
   } else {
     const compBytes = compressBitArray(values, 8);
-    b.i32(1).i32(values.length).i32(compBytes.byteLength / 2).raw(compBytes);
+    b.i32(1)
+      .i32(values.length)
+      .i32(compBytes.byteLength / 2)
+      .raw(compBytes);
   }
   return wrapBlock(b);
 }
@@ -150,7 +156,7 @@ function buildTransferFunctionLsPs(
   startFreqHz: number,
   levelDb: readonly number[],
   phaseRad: readonly number[],
-  compressed = true
+  compressed = true,
 ): Uint8Array {
   const n = levelDb.length;
   const lvl16 = new Int16Array(n);
@@ -165,18 +171,11 @@ function buildTransferFunctionLsPs(
       .i16(0)
       .i16(0)
       .raw(buildRecordBlock(lvl16, compressed))
-      .raw(buildRecordBlock(ph16, compressed))
+      .raw(buildRecordBlock(ph16, compressed)),
   );
 
   return wrapBlock(
-    new BinaryBuilder()
-      .i16(0)
-      .i16(0)
-      .i32(bandsPerOctave)
-      .f64(startFreqHz)
-      .i32(n)
-      .raw(seq)
-      .f64(0.0) // delay
+    new BinaryBuilder().i16(0).i16(0).i32(bandsPerOctave).f64(startFreqHz).i32(n).raw(seq).f64(0.0), // delay
   );
 }
 
@@ -273,7 +272,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
           .i32(1) // on-disk 1 => Quarter symmetry
           .i32(0) // frontHalfOnly = false
           .f64(45) // meridianStep
-          .f64(45) // parallelStep
+          .f64(45), // parallelStep
       );
 
       const b = new BinaryBuilder()
@@ -291,7 +290,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
       label: string,
       lowHz: number,
       highHz: number,
-      isHf: boolean
+      isHf: boolean,
     ): Uint8Array => {
       const onAxisLevels = new Array<number>(BANDS).fill(97.5);
       const onAxisPhases = new Array<number>(BANDS).fill(0);
@@ -310,7 +309,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
           .raw(buildHornBalloon(isHf))
           .i32(0) // onAxisFlags = 0
           .f64(97.5) // onAxisLevel
-          .raw(onAxisTf)
+          .raw(onAxisTf),
       );
 
       return wrapBlock(new BinaryBuilder().i16(0).i16(0).str(key).raw(defBlock));
@@ -320,7 +319,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
       key: string,
       label: string,
       filterType: number,
-      freqHz: number
+      freqHz: number,
     ): Uint8Array => {
       const baseHeader = wrapBlock(
         new BinaryBuilder()
@@ -332,7 +331,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
           .f64(0) // gain
           .f64(0) // delay
           .str(label)
-          .str(`${key}-f1`)
+          .str(`${key}-f1`),
       );
       const iirParams = wrapBlock(
         new BinaryBuilder()
@@ -345,7 +344,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
           .i32(2) // -6 dB alignment
           .f64(0) // reserved
           .f64(0.707)
-          .f64(0)
+          .f64(0),
       );
       const iirFilter = new BinaryBuilder()
         .i32(1) // FilterKindIIR = 1
@@ -362,11 +361,11 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
           .f64(0) // gain
           .f64(0) // delay
           .raw(wrapObjectBuffer([iirFilter]))
-          .i32(0) // muteInput = false
+          .i32(0), // muteInput = false
       );
 
       const filterDef = wrapBlock(
-        new BinaryBuilder().i16(0).i16(0).str(label).str(`${key}-def`).raw(bank)
+        new BinaryBuilder().i16(0).i16(0).str(label).str(`${key}-def`).raw(bank),
       );
       return wrapBlock(
         new BinaryBuilder()
@@ -375,7 +374,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
           .str(label)
           .str(key)
           .raw(wrapObjectBuffer([filterDef]))
-          .i16(1)
+          .i16(1),
       );
     };
 
@@ -394,9 +393,9 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
             mkVertex(170, 180, 300),
             mkVertex(-170, 180, -300),
             mkVertex(170, -180, 300),
-          ])
+          ]),
         )
-        .raw(wrapObjectBuffer([])) // edges
+        .raw(wrapObjectBuffer([])), // edges
     );
 
     const mkPlacement = (key: string, label: string, defKey: string, zMm: number) =>
@@ -408,7 +407,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
           .vec3(0, 0, zMm)
           .vec3(0, 0, 0)
           .str(label)
-          .str(key)
+          .str(key),
       );
 
     const boxInput = wrapBlock(
@@ -421,7 +420,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
         .str('fg-lp')
         .str('src-hf')
         .str('fg-hp')
-        .f64(8.0)
+        .f64(8.0),
     );
     const inputCfg = wrapBlock(
       wrapBlock(
@@ -430,8 +429,8 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
           .i16(0)
           .str('Passive')
           .str('ic-passive')
-          .raw(wrapObjectBuffer([boxInput]))
-      )
+          .raw(wrapObjectBuffer([boxInput])),
+      ),
     );
 
     const boxType = wrapBlock(
@@ -444,7 +443,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
           wrapObjectBuffer([
             mkPlacement('src-lf', 'LF 12"', 'sd-lf', -80),
             mkPlacement('src-hf', 'HF 1.4"', 'sd-hf', 140),
-          ])
+          ]),
         )
         .raw(inputCfg)
         .raw(caseGeom)
@@ -453,7 +452,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
         .vec3(0, 0, 0) // centerOfMass
         .f64(19.5) // weightKg
         .f64(60.0) // verticalOpeningAngle
-        .f64(90.0) // horizontalOpeningAngle
+        .f64(90.0), // horizontalOpeningAngle
     );
 
     const dbBlock = wrapBlock(
@@ -471,15 +470,15 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
           wrapObjectBuffer([
             buildSourceDefItem('sd-lf', 'LF 12"', 48, 1800, false),
             buildSourceDefItem('sd-hf', 'HF 1.4"', 1100, 20000, true),
-          ])
+          ]),
         ) // 6. SourceDefinitions
         .i32(0) // 7. Warnings empty
         .raw(
           wrapObjectBuffer([
             buildIirFilterGroup('fg-lp', 'LF LP 1.3k', 0, 1300),
             buildIirFilterGroup('fg-hp', 'HF HP 1.3k', 1, 1300),
-          ])
-        ) // 8. FilterGroups
+          ]),
+        ), // 8. FilterGroups
     );
 
     const genSystem = wrapBlock(
@@ -498,7 +497,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
         .str('')
         .i32(0)
         .raw(dbBlock)
-        .i32(0) // flags
+        .i32(0), // flags
     );
 
     const gllBytes = new BinaryBuilder()

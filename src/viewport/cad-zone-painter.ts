@@ -20,7 +20,7 @@ export function drawSurfaces(
     readonly cssWidth: number;
     readonly cssHeight: number;
     readonly occupiedPills?: OccupiedPillRect[];
-  }
+  },
 ): void {
   const { mode, scene, selected, camera, cssWidth, cssHeight, occupiedPills } = params;
 
@@ -81,15 +81,9 @@ export function drawSurfaces(
         cssWidth,
         cssHeight,
         surf.xStart,
-        surf.zStart + surf.earHeightM
+        surf.zStart + surf.earHeightM,
       );
-      const e1 = worldToScreen(
-        camera,
-        cssWidth,
-        cssHeight,
-        surf.xEnd,
-        surf.zEnd + surf.earHeightM
-      );
+      const e1 = worldToScreen(camera, cssWidth, cssHeight, surf.xEnd, surf.zEnd + surf.earHeightM);
 
       ctx.save();
       ctx.globalAlpha = inSlice ? 1.0 : 0.4;

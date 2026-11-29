@@ -32,11 +32,11 @@ describe('transform3d', () => {
     expect(fwd.z).toBeCloseTo(-Math.sin((15 * Math.PI) / 180), 6);
 
     // Receptor directly along tilted aim line should read 0 deg polar off-axis
-    const sample = computeLocalDirection(
-      { x: 0, y: 0, z: 4 },
-      basis,
-      { x: 10 * fwd.x, y: 0, z: 4 + 10 * fwd.z }
-    );
+    const sample = computeLocalDirection({ x: 0, y: 0, z: 4 }, basis, {
+      x: 10 * fwd.x,
+      y: 0,
+      z: 4 + 10 * fwd.z,
+    });
     expect(sample.polarDeg).toBeCloseTo(0, 5);
     expect(sample.horizontalDeg).toBeCloseTo(0, 5);
     expect(sample.verticalDeg).toBeCloseTo(0, 5);
@@ -94,14 +94,13 @@ describe('transform3d', () => {
     const seg1 = Math.hypot(
       bouncePoint.x - sourcePos.x,
       bouncePoint.y - sourcePos.y,
-      bouncePoint.z - sourcePos.z
+      bouncePoint.z - sourcePos.z,
     );
     const seg2 = Math.hypot(
       receptor.x - bouncePoint.x,
       receptor.y - bouncePoint.y,
-      receptor.z - bouncePoint.z
+      receptor.z - bouncePoint.z,
     );
     expect(imageDirection.rawDistanceM).toBeCloseTo(seg1 + seg2, 6);
   });
 });
-

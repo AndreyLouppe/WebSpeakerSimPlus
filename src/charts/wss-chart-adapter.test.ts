@@ -100,7 +100,7 @@ describe('wss-chart-adapter & SPL histogram', () => {
       hotScene.virtualMics,
       [micResp],
       subGrid,
-      chartScene.axis.bounds
+      chartScene.axis.bounds,
     );
     expect(cursor.headerText).toContain('1.00 kHz');
     expect(cursor.rows.length).toBe(1);

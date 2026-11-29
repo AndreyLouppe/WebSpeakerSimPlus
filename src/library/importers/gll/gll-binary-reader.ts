@@ -148,7 +148,7 @@ export function parseBufferItems<T>(
   br: GllByteReader,
   maxOffset: number,
   expectedVCheck: number,
-  parseItem: (br: GllByteReader, bufferEnd: number) => T | null
+  parseItem: (br: GllByteReader, bufferEnd: number) => T | null,
 ): T[] {
   if (br.offset >= maxOffset) {
     return [];
@@ -187,8 +187,7 @@ export function parseBufferItems<T>(
 }
 
 const SIGN_EXTEND_MASKS = new Int16Array([
-  0, -32768, -16384, -8192, -4096, -2048, -1024, -512, -256,
-  -128, -64, -32, -16, -8, -4, -2, -1,
+  0, -32768, -16384, -8192, -4096, -2048, -1024, -512, -256, -128, -64, -32, -16, -8, -4, -2, -1,
 ]);
 
 function readBitsFromBytes(data: Uint8Array, bitPos: number, nBits: number): number {
@@ -207,7 +206,7 @@ function signExtend16(value: number, bitDepth: number): number {
   if (bitDepth >= 16) {
     return (value << 16) >> 16;
   }
-  const signBit = (1 << (bitDepth - 1)) << 16 >> 16;
+  const signBit = ((1 << (bitDepth - 1)) << 16) >> 16;
   const mask = SIGN_EXTEND_MASKS[16 - bitDepth];
   if ((value & signBit) !== 0) {
     return ((value | mask) << 16) >> 16;
@@ -223,7 +222,7 @@ export function decompressBitArray(
   compressedData: Uint8Array,
   sampleCount: number,
   differentiated: boolean = true,
-  fixedStepSize: number = 8
+  fixedStepSize: number = 8,
 ): Int16Array {
   const out = new Int16Array(sampleCount);
   let bitPos = 0;
@@ -290,4 +289,3 @@ export async function inflateZlibBlock(compressed: Uint8Array): Promise<Uint8Arr
     return null;
   }
 }
-

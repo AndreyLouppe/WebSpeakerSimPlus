@@ -11,9 +11,7 @@ import type { ProjectScene } from '../model/project-types.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
 
 export type VenuePresetId =
-  | 'club-cardioid-pa'
-  | 'festival-endfire-delays'
-  | 'theater-raked-balcony';
+  'club-cardioid-pa' | 'festival-endfire-delays' | 'theater-raked-balcony';
 
 export const PRESET_ENTITY_IDS = {
   pointSources: ['ps-main-l', 'ps-fill-l', 'ps-delay-l', 'ps-pros-l', 'ps-balc-l'],
@@ -28,14 +26,7 @@ export const PRESET_ENTITY_IDS = {
     'grp-arc-subs',
   ],
   surfaces: ['surf-floor', 'surf-stage', 'surf-field', 'surf-orchestra', 'surf-balcony'],
-  virtualMics: [
-    'mic-foh',
-    'mic-front',
-    'mic-stage-vox',
-    'mic-rear',
-    'mic-orch-mid',
-    'mic-balcony',
-  ],
+  virtualMics: ['mic-foh', 'mic-front', 'mic-stage-vox', 'mic-rear', 'mic-orch-mid', 'mic-balcony'],
 } as const;
 
 export type PresetPointSourceId = (typeof PRESET_ENTITY_IDS.pointSources)[number];

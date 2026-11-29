@@ -9,10 +9,7 @@
 import { downloadTextFile, fohControlsCss, fohTokensCss } from '@foh/ui';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import {
-  importSpeakerArrayBuffer,
-  serializeSpeakerToJson,
-} from '../../library/importers/index.js';
+import { importSpeakerArrayBuffer, serializeSpeakerToJson } from '../../library/importers/index.js';
 import type { SpeakerDefinition } from '../../library/speaker-schema.js';
 import { buildSpeakerFromSpec } from '../../library/spec-builder.js';
 import type { ProjectStore } from '../../model/project-store.js';
@@ -28,142 +25,142 @@ export class WssSpeakerLibraryModal extends LitElement {
     fohTokensCss,
     fohControlsCss,
     css`
-    :where(button, select, input, a, [tabindex]):focus-visible {
-      outline: 2px solid #38bdf8;
-      outline-offset: 2px;
-    }
+      :where(button, select, input, a, [tabindex]):focus-visible {
+        outline: 2px solid #38bdf8;
+        outline-offset: 2px;
+      }
 
-    .tabs {
-      display: flex;
-      gap: 6px;
-      padding: 8px 14px;
-      background: #090d16;
-      border-bottom: 1px solid #1e293b;
-    }
+      .tabs {
+        display: flex;
+        gap: 6px;
+        padding: 8px 14px;
+        background: #090d16;
+        border-bottom: 1px solid #1e293b;
+      }
 
-    .tab-btn {
-      position: relative;
-      font: inherit;
-      background: #162033;
-      color: #cbd5e1;
-      border: 1px solid #263554;
-      border-radius: 4px;
-      padding: 4px 10px;
-      font-size: 11.5px;
-      font-weight: 500;
-      cursor: pointer;
-    }
+      .tab-btn {
+        position: relative;
+        font: inherit;
+        background: #162033;
+        color: #cbd5e1;
+        border: 1px solid #263554;
+        border-radius: 4px;
+        padding: 4px 10px;
+        font-size: 11.5px;
+        font-weight: 500;
+        cursor: pointer;
+      }
 
-    .tab-btn:is([aria-selected='true'], [data-active='true']) {
-      background: #0284c7;
-      border-color: #38bdf8;
-      color: #ffffff;
-    }
+      .tab-btn:is([aria-selected='true'], [data-active='true']) {
+        background: #0284c7;
+        border-color: #38bdf8;
+        color: #ffffff;
+      }
 
-    .tab-btn:is([aria-selected='true'], [data-active='true'])::after {
-      content: '';
-      position: absolute;
-      inset: auto 2px 0;
-      border-block-end: 2px solid #e0f2fe;
-    }
+      .tab-btn:is([aria-selected='true'], [data-active='true'])::after {
+        content: '';
+        position: absolute;
+        inset: auto 2px 0;
+        border-block-end: 2px solid #e0f2fe;
+      }
 
-    .body {
-      padding: 12px 14px;
-      overflow-y: auto;
-      flex: 1;
-    }
+      .body {
+        padding: 12px 14px;
+        overflow-y: auto;
+        flex: 1;
+      }
 
-    .spk-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
+      .spk-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
 
-    .spk-card {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 8px 10px;
-      background: #080d19;
-      border: 1px solid #1e293b;
-      border-radius: 6px;
-    }
+      .spk-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 10px;
+        background: #080d19;
+        border: 1px solid #1e293b;
+        border-radius: 6px;
+      }
 
-    .spk-meta {
-      font-size: 11px;
-      color: #94a3b8;
-      margin-top: 2px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
+      .spk-meta {
+        font-size: 11px;
+        color: #94a3b8;
+        margin-top: 2px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
 
-    .badge {
-      display: inline-block;
-      font-size: 9.5px;
-      text-transform: uppercase;
-      padding: 1px 5px;
-      border-radius: 3px;
-      background: #162033;
-      border: 1px solid #334155;
-      color: #38bdf8;
-      margin-left: 6px;
-    }
+      .badge {
+        display: inline-block;
+        font-size: 9.5px;
+        text-transform: uppercase;
+        padding: 1px 5px;
+        border-radius: 3px;
+        background: #162033;
+        border: 1px solid #334155;
+        color: #38bdf8;
+        margin-left: 6px;
+      }
 
-    .form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
+      .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
 
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
 
-    .field label {
-      font-size: 11px;
-      color: #cbd5e1;
-    }
+      .field label {
+        font-size: 11px;
+        color: #cbd5e1;
+      }
 
-    input,
-    select {
-      background-color: #090d16;
-      color: #f8fafc;
-      border: 1px solid #334155;
-      border-radius: 4px;
-      padding: 5px 8px;
-      font-size: 12px;
-    }
+      input,
+      select {
+        background-color: #090d16;
+        color: #f8fafc;
+        border: 1px solid #334155;
+        border-radius: 4px;
+        padding: 5px 8px;
+        font-size: 12px;
+      }
 
-    select {
-      padding-inline-end: 26px;
-    }
+      select {
+        padding-inline-end: 26px;
+      }
 
-    .dropzone {
-      border: 2px dashed #334155;
-      border-radius: 8px;
-      padding: 26px 16px;
-      text-align: center;
-      background: #080d19;
-      cursor: pointer;
-      margin-bottom: 12px;
-    }
+      .dropzone {
+        border: 2px dashed #334155;
+        border-radius: 8px;
+        padding: 26px 16px;
+        text-align: center;
+        background: #080d19;
+        cursor: pointer;
+        margin-bottom: 12px;
+      }
 
-    .dropzone:hover,
-    .dropzone[data-drag='true'] {
-      border-color: #38bdf8;
-      background: rgba(2, 132, 199, 0.08);
-    }
+      .dropzone:hover,
+      .dropzone[data-drag='true'] {
+        border-color: #38bdf8;
+        background: rgba(2, 132, 199, 0.08);
+      }
 
-    .status {
-      margin-top: 10px;
-      padding: 7px 10px;
-      border-radius: 5px;
-      background: #0f172a;
-      border: 1px solid #38bdf8;
-      font-size: 11.5px;
-    }
+      .status {
+        margin-top: 10px;
+        padding: 7px 10px;
+        border-radius: 5px;
+        background: #0f172a;
+        border: 1px solid #38bdf8;
+        font-size: 11.5px;
+      }
     `,
   ];
 
@@ -263,11 +260,7 @@ export class WssSpeakerLibraryModal extends LitElement {
   }
 
   private exportSpeakerJson(spk: SpeakerDefinition): void {
-    downloadTextFile(
-      serializeSpeakerToJson(spk),
-      `${spk.id}.wss-speaker.json`,
-      'application/json'
-    );
+    downloadTextFile(serializeSpeakerToJson(spk), `${spk.id}.wss-speaker.json`, 'application/json');
   }
 
   protected render() {
@@ -353,50 +346,47 @@ export class WssSpeakerLibraryModal extends LitElement {
           </button>
         </div>
 
-        <div
-          class="body"
-          role="tabpanel"
-          aria-labelledby="spk-lib-tab-${this.activeTab}"
-        >
-          ${this.activeTab === 'catalog'
-            ? renderCatalogTab({
-                allSpeakers,
-                onExportJson: (spk) => this.exportSpeakerJson(spk),
-                onDeleteCustom: (speakerId) => {
-                  this.store.removeCustomSpeaker(speakerId);
-                  this.onDeleteCustomSpeaker?.(speakerId);
-                },
-              })
-            : this.activeTab === 'spec-builder'
-              ? renderSpecBuilderTab({
-                  draft: this.specDraft,
-                  onPatchDraft: (patch) => {
-                    this.specDraft = { ...this.specDraft, ...patch };
+        <div class="body" role="tabpanel" aria-labelledby="spk-lib-tab-${this.activeTab}">
+          ${
+            this.activeTab === 'catalog'
+              ? renderCatalogTab({
+                  allSpeakers,
+                  onExportJson: (spk) => this.exportSpeakerJson(spk),
+                  onDeleteCustom: (speakerId) => {
+                    this.store.removeCustomSpeaker(speakerId);
+                    this.onDeleteCustomSpeaker?.(speakerId);
                   },
-                  onCreate: () => this.createFromSpecBuilder(),
                 })
-              : renderImportTab({
-                  dragActive: this.dragActive,
-                  frdHDeg: this.frdHDeg,
-                  frdVDeg: this.frdVDeg,
-                  onSetDragActive: (active) => {
-                    this.dragActive = active;
-                  },
-                  onBrowseClick: () => {
-                    const input = this.renderRoot.querySelector(
-                      '#speaker-file-input'
-                    ) as HTMLInputElement | null;
-                    input?.click();
-                  },
-                  onFilesSelected: (files) => {
-                    void this.handleFiles(files);
-                  },
-                  onPatchFallbackDispersion: (patch) => {
-                    if (patch.frdHDeg !== undefined) this.frdHDeg = patch.frdHDeg;
-                    if (patch.frdVDeg !== undefined) this.frdVDeg = patch.frdVDeg;
-                  },
-                })}
-
+              : this.activeTab === 'spec-builder'
+                ? renderSpecBuilderTab({
+                    draft: this.specDraft,
+                    onPatchDraft: (patch) => {
+                      this.specDraft = { ...this.specDraft, ...patch };
+                    },
+                    onCreate: () => this.createFromSpecBuilder(),
+                  })
+                : renderImportTab({
+                    dragActive: this.dragActive,
+                    frdHDeg: this.frdHDeg,
+                    frdVDeg: this.frdVDeg,
+                    onSetDragActive: (active) => {
+                      this.dragActive = active;
+                    },
+                    onBrowseClick: () => {
+                      const input = this.renderRoot.querySelector(
+                        '#speaker-file-input',
+                      ) as HTMLInputElement | null;
+                      input?.click();
+                    },
+                    onFilesSelected: (files) => {
+                      void this.handleFiles(files);
+                    },
+                    onPatchFallbackDispersion: (patch) => {
+                      if (patch.frdHDeg !== undefined) this.frdHDeg = patch.frdHDeg;
+                      if (patch.frdVDeg !== undefined) this.frdVDeg = patch.frdVDeg;
+                    },
+                  })
+          }
           ${this.statusMessage ? html`<div class="status">${this.statusMessage}</div>` : ''}
         </div>
       </foh-modal>

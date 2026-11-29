@@ -40,20 +40,19 @@ describe('WSS_TEST_IDS and PRESET_ENTITY_IDS sync with UI & presets', () => {
     const uniq = (vals: string[]) => Array.from(new Set(vals)).sort();
 
     expect(uniq([...PRESET_ENTITY_IDS.pointSources])).toEqual(
-      uniq(scenes.flatMap((s) => s.pointSources.map((x) => x.id)))
+      uniq(scenes.flatMap((s) => s.pointSources.map((x) => x.id))),
     );
     expect(uniq([...PRESET_ENTITY_IDS.subArrays])).toEqual(
-      uniq(scenes.flatMap((s) => s.subArrays.map((x) => x.id)))
+      uniq(scenes.flatMap((s) => s.subArrays.map((x) => x.id))),
     );
     expect(uniq([...PRESET_ENTITY_IDS.dspGroups])).toEqual(
-      uniq(scenes.flatMap((s) => s.dspGroups.map((x) => x.id)))
+      uniq(scenes.flatMap((s) => s.dspGroups.map((x) => x.id))),
     );
     expect(uniq([...PRESET_ENTITY_IDS.surfaces])).toEqual(
-      uniq(scenes.flatMap((s) => s.surfaces.map((x) => x.id)))
+      uniq(scenes.flatMap((s) => s.surfaces.map((x) => x.id))),
     );
     expect(uniq([...PRESET_ENTITY_IDS.virtualMics])).toEqual(
-      uniq(scenes.flatMap((s) => s.virtualMics.map((x) => x.id)))
+      uniq(scenes.flatMap((s) => s.virtualMics.map((x) => x.id))),
     );
   });
 });
-

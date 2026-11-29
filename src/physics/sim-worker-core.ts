@@ -17,10 +17,7 @@ import {
   type PlanGridResult,
   type SectionGridResult,
 } from './summation-solver.js';
-import {
-  evaluateVirtualMicFromRadiators,
-  type VirtualMicResponse,
-} from './virtual-mic-solver.js';
+import { evaluateVirtualMicFromRadiators, type VirtualMicResponse } from './virtual-mic-solver.js';
 
 export type SimulationWorkerRequest =
   | {
@@ -131,4 +128,3 @@ export function collectResponseTransferables(res: SimulationWorkerResponse): Arr
   }
   return Array.from(buffers);
 }
-

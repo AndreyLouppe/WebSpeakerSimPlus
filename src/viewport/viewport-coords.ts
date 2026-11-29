@@ -34,7 +34,7 @@ export function fitCameraToWorldBox(
   vMax: number,
   viewportWidthPx: number,
   viewportHeightPx: number,
-  paddingFraction: number = 0.08
+  paddingFraction: number = 0.08,
 ): ViewportCamera2D {
   const spanU = Math.max(1, uMax - uMin);
   const spanV = Math.max(1, vMax - vMin);
@@ -54,7 +54,7 @@ export function worldToScreen(
   widthPx: number,
   heightPx: number,
   u: number,
-  v: number
+  v: number,
 ): ScreenPoint2D {
   return {
     px: widthPx * 0.5 + (u - cam.centerX) * cam.pixelsPerMeter,
@@ -67,7 +67,7 @@ export function screenToWorld(
   widthPx: number,
   heightPx: number,
   px: number,
-  py: number
+  py: number,
 ): WorldPoint2D {
   const inv = 1 / Math.max(1e-4, cam.pixelsPerMeter);
   return {
@@ -79,7 +79,7 @@ export function screenToWorld(
 export function panCameraByPixels(
   cam: ViewportCamera2D,
   deltaPx: number,
-  deltaPy: number
+  deltaPy: number,
 ): ViewportCamera2D {
   const inv = 1 / Math.max(1e-4, cam.pixelsPerMeter);
   return {
@@ -95,7 +95,7 @@ export function zoomCameraAtScreenPoint(
   heightPx: number,
   cursorPx: number,
   cursorPy: number,
-  zoomFactor: number
+  zoomFactor: number,
 ): ViewportCamera2D {
   const anchor = screenToWorld(cam, widthPx, heightPx, cursorPx, cursorPy);
   const nextPpm = Math.max(1.5, Math.min(250, cam.pixelsPerMeter * zoomFactor));
@@ -127,7 +127,7 @@ export function sampleScalarGridBilinear(
   vMin: number,
   vMax: number,
   u: number,
-  v: number
+  v: number,
 ): number | null {
   if (u < uMin || u > uMax || v < vMin || v > vMax || cols < 2 || rows < 2) {
     return null;
@@ -149,4 +149,3 @@ export function sampleScalarGridBilinear(
   const bot = v01 + (v11 - v01) * tx;
   return top + (bot - top) * ty;
 }
-

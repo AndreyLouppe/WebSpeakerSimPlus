@@ -30,11 +30,10 @@ export function computeGroupAlignmentPreview(
   requestedRefGroupId: string,
   requestedTargetGroupId: string,
   micPosition: Vec3,
-  alignFreqHz: number
+  alignFreqHz: number,
 ): GroupAlignmentPreview {
   const groups = scene.dspGroups;
-  const refGroupId =
-    groups.find((g) => g.id === requestedRefGroupId)?.id ?? groups[0]?.id ?? '';
+  const refGroupId = groups.find((g) => g.id === requestedRefGroupId)?.id ?? groups[0]?.id ?? '';
   const targetGroupId =
     groups.find((g) => g.id === requestedTargetGroupId && g.id !== refGroupId)?.id ??
     groups.find((g) => g.id !== refGroupId)?.id ??

@@ -74,7 +74,7 @@ interface EvaluationBands {
 
 function buildEvaluationBands(
   selection: AnalysisBandSelection,
-  scene: ProjectScene
+  scene: ProjectScene,
 ): EvaluationBands {
   const c = computeSpeedOfSoundMpS(scene.atmosphere);
   let freqs: number[];
@@ -85,7 +85,7 @@ function buildEvaluationBands(
     weights = [1.0];
   } else {
     freqs = ISO_THIRD_OCTAVE_BANDS_HZ.filter(
-      (f) => f >= selection.minHz * 0.98 && f <= selection.maxHz * 1.02
+      (f) => f >= selection.minHz * 0.98 && f <= selection.maxHz * 1.02,
     );
     if (freqs.length === 0) {
       freqs = [1000];
@@ -127,7 +127,7 @@ interface PrecomputedRadiatorFreqTable {
 
 function precomputeRadiatorTables(
   radiators: readonly ActiveRadiator[],
-  frequenciesHz: Float32Array
+  frequenciesHz: Float32Array,
 ): PrecomputedRadiatorFreqTable[] {
   const fCount = frequenciesHz.length;
 
@@ -196,10 +196,7 @@ function precomputeRadiatorTables(
   });
 }
 
-function findGridInterp(
-  grid: Float32Array,
-  val: number
-): { i0: number; i1: number; t: number } {
+function findGridInterp(grid: Float32Array, val: number): { i0: number; i1: number; t: number } {
   const n = grid.length;
   if (n <= 1 || val <= grid[0]) return { i0: 0, i1: 0, t: 0 };
   if (val >= grid[n - 1]) return { i0: n - 1, i1: n - 1, t: 0 };
@@ -233,7 +230,7 @@ function accumulateRayContribution(
   reflectionScale: number,
   bands: EvaluationBands,
   sumScratchRe: Float64Array,
-  sumScratchIm: Float64Array
+  sumScratchIm: Float64Array,
 ): void {
   const rad = entry.radiator;
   const balloon = rad.balloon;
@@ -334,7 +331,7 @@ export function evaluatePointSplDb(
   tables: readonly PrecomputedRadiatorFreqTable[],
   bands: EvaluationBands,
   sumScratchRe: Float64Array,
-  sumScratchIm: Float64Array
+  sumScratchIm: Float64Array,
 ): number {
   if (tables.length === 0) {
     return -120;
@@ -357,7 +354,7 @@ export function evaluatePointSplDb(
       1.0,
       bands,
       sumScratchRe,
-      sumScratchIm
+      sumScratchIm,
     );
 
     for (let m = 0; m < rad.imagePoses.length; m++) {
@@ -371,7 +368,7 @@ export function evaluatePointSplDb(
         img.reflectionFactor,
         bands,
         sumScratchRe,
-        sumScratchIm
+        sumScratchIm,
       );
     }
   }
@@ -391,7 +388,7 @@ export function evaluatePointSplDb(
 export function evaluatePlanGrid(
   scene: ProjectScene,
   speakerMap: ReadonlyMap<string, SpeakerDefinition>,
-  stepM: number = 0.5
+  stepM: number = 0.5,
 ): PlanGridResult {
   const safeStep = Math.max(0.1, stepM);
   const { xMin, xMax, yMin, yMax } = scene.planBounds;
@@ -415,7 +412,7 @@ export function evaluatePlanGrid(
         scene.surfaces,
         x,
         y,
-        scene.defaultListenerHeightM
+        scene.defaultListenerHeightM,
       );
       const idx = r * cols + c;
       surfaceMask[idx] = mask;
@@ -437,7 +434,7 @@ export function evaluatePlanGrid(
 export function evaluateSectionGrid(
   scene: ProjectScene,
   speakerMap: ReadonlyMap<string, SpeakerDefinition>,
-  stepM: number = 0.5
+  stepM: number = 0.5,
 ): SectionGridResult {
   const safeStep = Math.max(0.1, stepM);
   const { xMin, xMax, zMin, zMax, sliceYM } = scene.sectionBounds;
@@ -461,7 +458,7 @@ export function evaluateSectionGrid(
         tables,
         bands,
         scratchRe,
-        scratchIm
+        scratchIm,
       );
     }
   }

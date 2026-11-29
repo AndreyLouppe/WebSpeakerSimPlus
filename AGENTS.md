@@ -43,7 +43,7 @@ Renaming any of these constants will break saved venue projects, imported `.gll`
   // Copyright (C) 2026 WebSpeakerSim Contributors
   // SPDX-License-Identifier: MIT
   ```
-  *(Files in `src/library/importers/gll/` also carry `// Ported from gll-tools (https://github.com/cwBudde/gll-tools), Copyright (c) Christian-W. Budde (MIT)` and `LICENSE.gll-tools.md`.)*
+  _(Files in `src/library/importers/gll/` also carry `// Ported from gll-tools (https://github.com/cwBudde/gll-tools), Copyright (c) Christian-W. Budde (MIT)` and `LICENSE.gll-tools.md`.)_
 
 ## Acoustic Solver, Subwoofer Array & Alignment Invariants
 
@@ -59,7 +59,7 @@ Renaming any of these constants will break saved venue projects, imported `.gll`
   - When multiple enabled audience zones overlap at `(x, y)` (e.g. balcony overhanging orchestra), `resolvePlanPointSurface()` picks the highest-elevation (`z >= highestAudienceZ`) audience surface and prioritizes `'audience'` (`CELL_MASK_AUDIENCE = 1`) over `'stage'` (`CELL_MASK_STAGE = 2`) over background (`0`).
   - Any coverage statistic, SPL histogram (`computeAudienceSplHistogram`), or auto-scale range resolver (`resolveEffectiveSplRange`) must filter strictly by `surfaceMask[i] === CELL_MASK_AUDIENCE && splDb[i] > -110` (ignoring background cells and the `-120 dB` silence sentinel).
 - **Virtual Mic Earliest-Arrival Phase Sync & Conjugate-Phasor Group Delay (`src/physics/virtual-mic-solver.ts`):**
-  - `evaluateCompiledDspAtFrequency()` already includes electronic delay phase $e^{-j 2\pi f \cdot \text{delaySeconds}}$. When phase-syncing Virtual Mic responses to earliest arrival `refSec`, apply `relFlightPhase = -2 * Math.PI * freq * (path.flightSec - refSec)`—never subtract `refSec` from `totalArrivalSec`, which double-counts electronic delay phase! Compute group delay via unit-phasor conjugate product $\operatorname{atan2}(\operatorname{Im}(H_k H_{k-1}^*), \operatorname{Re}(H_k H_{k-1}^*))$ to avoid $\pm 180^\circ$ branch-cut spikes.
+  - `evaluateCompiledDspAtFrequency()` already includes electronic delay phase $e^{-j 2\pi f \cdot \text{delaySeconds}}$. When phase-syncing Virtual Mic responses to earliest arrival `refSec`, apply `relFlightPhase = -2 * Math.PI * freq * (path.flightSec - refSec)`—never subtract `refSec` from `totalArrivalSec`, which double-counts electronic delay phase! Compute group delay via unit-phasor conjugate product $\operatorname{atan2}(\operatorname{Im}(H_k H_{k-1}^_), \operatorname{Re}(H_k H\_{k-1}^_))$ to avoid $\pm 180^\circ$ branch-cut spikes.
 - **Subwoofer Array Synthesis & Inter-Group Alignment (`src/physics/sub-array-designer.ts`, `src/physics/group-alignment.ts`):**
   - In `'cardioid-csa'` mode, rear cabinets at $-d/2$ are physically rotated $180^\circ$ (`azimuthDeg + 180`), polarity-inverted, and delayed by $d / c$ (`Set λ/4` updates both `spacingM` and `cardioidDepthOffsetM`). When `boxCount % 3 === 0`, synthesize 3-box CSA triplets (1 rear inverted box at `0 dB` + 2 front boxes at `-4.5 dB` trim each); otherwise synthesize 2-box front/rear pairs (`-1.0 dB` rear trim).
   - In `computeGroupAlignmentPreview()`, always subtract `targetGroup.dsp.delayMs` from each target radiator's total electronic delay (`Math.max(0, r.dspChain.delaySeconds * 1000 - tgtBaseDelayMs)`) so re-running **Apply Delay & Polarity** computes an idempotent absolute group delay rather than accumulating delays.
@@ -77,4 +77,3 @@ Renaming any of these constants will break saved venue projects, imported `.gll`
   - In `canvas-cad-painter.ts`, pass the shared `occupiedPills` array through `drawSlicePlaneOrGroundLine()` and `drawVirtualMics()` so Virtual Mic badges and the `Section Y = ...` pill never overlap or clip off viewport borders.
 - **URL `?preset=` vs. `localStorage` Reload Precedence (`src/ui/app-shell.ts`):**
   - Track `isSceneModified = true` whenever the user mutates the scene (or when hydrating from `localStorage`), and omit `presetId` in `syncUrlBar()` (`presetId: this.isSceneModified ? undefined : this.activePresetId`). Keeping `?preset=` in the URL after scene edits causes browser reloads to re-initialize a fresh preset and overwrite the user's `localStorage` autosave.
-

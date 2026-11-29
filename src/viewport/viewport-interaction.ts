@@ -37,7 +37,7 @@ export function hitTestViewport(
   cssWidth: number,
   cssHeight: number,
   px: number,
-  py: number
+  py: number,
 ): HitTarget | null {
   const hitRadiusPx = 12;
 
@@ -58,7 +58,7 @@ export function hitTestViewport(
       cssWidth,
       cssHeight,
       mic.position.x,
-      mode === 'plan' ? mic.position.y : mic.position.z
+      mode === 'plan' ? mic.position.y : mic.position.z,
     );
     if (Math.hypot(px - ms.px, py - ms.py) <= hitRadiusPx) {
       return { kind: 'virtual-mic', id: mic.id };
@@ -72,7 +72,7 @@ export function hitTestViewport(
       cssWidth,
       cssHeight,
       ps.position.x,
-      mode === 'plan' ? ps.position.y : ps.position.z
+      mode === 'plan' ? ps.position.y : ps.position.z,
     );
     if (Math.hypot(px - ss.px, py - ss.py) <= hitRadiusPx + 2) {
       return { kind: 'point-source', id: ps.id };
@@ -86,7 +86,7 @@ export function hitTestViewport(
       cssWidth,
       cssHeight,
       sa.origin.x,
-      mode === 'plan' ? sa.origin.y : sa.origin.z
+      mode === 'plan' ? sa.origin.y : sa.origin.z,
     );
     if (Math.hypot(px - sas.px, py - sas.py) <= hitRadiusPx + 2) {
       return { kind: 'sub-array', id: sa.id };
@@ -122,10 +122,25 @@ export function hitTestViewport(
 type ActiveGesture =
   | { readonly kind: 'pan'; lastPx: number; lastPy: number }
   | { readonly kind: 'ruler'; start: WorldPoint2D }
-  | { readonly kind: 'drag-point-source'; readonly id: string; readonly offsetU: number; readonly offsetV: number }
+  | {
+      readonly kind: 'drag-point-source';
+      readonly id: string;
+      readonly offsetU: number;
+      readonly offsetV: number;
+    }
   | { readonly kind: 'aim-point-source'; readonly id: string }
-  | { readonly kind: 'drag-sub-array'; readonly id: string; readonly offsetU: number; readonly offsetV: number }
-  | { readonly kind: 'drag-mic'; readonly id: string; readonly offsetU: number; readonly offsetV: number }
+  | {
+      readonly kind: 'drag-sub-array';
+      readonly id: string;
+      readonly offsetU: number;
+      readonly offsetV: number;
+    }
+  | {
+      readonly kind: 'drag-mic';
+      readonly id: string;
+      readonly offsetU: number;
+      readonly offsetV: number;
+    }
   | { readonly kind: 'drag-slice' };
 
 export class ViewportGestureController {
@@ -137,7 +152,7 @@ export class ViewportGestureController {
     private readonly mode: ViewportMode,
     private readonly store: ProjectStore,
     private readonly onCameraChange: (nextCam: ViewportCamera2D) => void,
-    private readonly onOverlayDirty: () => void
+    private readonly onOverlayDirty: () => void,
   ) {}
 
   public get isDragging(): boolean {
@@ -150,7 +165,7 @@ export class ViewportGestureController {
     cssWidth: number,
     cssHeight: number,
     px: number,
-    py: number
+    py: number,
   ): void {
     const worldPt = screenToWorld(camera, cssWidth, cssHeight, px, py);
 
@@ -235,7 +250,7 @@ export class ViewportGestureController {
     cssWidth: number,
     cssHeight: number,
     px: number,
-    py: number
+    py: number,
   ): void {
     const g = this.gesture;
     if (!g) return;
@@ -331,4 +346,3 @@ export class ViewportGestureController {
 function roundStep(value: number, step: number): number {
   return Math.round(value / step) * step;
 }
-

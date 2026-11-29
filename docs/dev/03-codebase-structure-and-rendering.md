@@ -2,15 +2,15 @@
 
 ## 1. Technology Stack
 
-| Layer | Technology | Role |
-| :--- | :--- | :--- |
-| **Build & Dev Server** | **Vite** + `@foh/pwa/vite` + TypeScript (`strict: true`) | Native ES module Web Worker bundling, fast HMR, cross-origin isolation headers (`COOP`/`COEP`), and hashed `sw.js` precaching. |
-| **UI Components** | **Lit 3** + `@foh/ui` | `<wss-app-shell>`, shared FOH console CSS tokens, `<foh-modal>`, `<foh-toast>`, grouped `renderEntityTree` scene tree, and shared `renderDspChainEditor`. |
-| **Physics Engine** | **Dedicated Web Worker + `@foh/dsp` & `@foh/acoustics`** | Runs off the main UI thread (`src/physics/sim.worker.ts`) over contiguous `Float32Array` buffers with zero DOM dependencies. |
-| **Spatial CAD & SPL Rendering** | **`@foh/canvas` (`DualCanvasController`) + WebGL2 + 2D Canvas** | `<wss-viewport-panel>` pairs `GlHeatmapRenderer` (SPL LUTs & isoline contours) with `canvas-cad-painter.ts` (`cad-grid-ruler.ts`, `cad-zone-painter.ts`, `cad-entity-painter.ts` with `occupiedPills` label collision avoidance). |
-| **Frequency / Arrival Charts** | **`@foh/charts` (`<foh-chart-panel>`)** | WebGL2 + HiDPI 2D Canvas plotter driven by `wss-chart-adapter.ts` for Magnitude, Phase, Group Delay, Impulse Arrivals, SPL Histograms, and `referenceZeroDbY`-anchored draggable DSP Group EQ handles. |
-| **Persistence & Undo** | **`@foh/state`** | `ProjectStore` extending `ReactiveUndoStore` (`txKey` drag coalescing) + 3-tier persistence (`url-state.ts`, `workspace-session.ts`, `session-storage.ts`). See [`../../../../docs/architecture/02-persistence-and-pwa.md`](../../../../docs/architecture/02-persistence-and-pwa.md). |
-| **Automated Testing** | **Vitest** + **Playwright** | Co-located unit tests (`src/**/*.test.ts`), `tests/integration/simulation-worker-presets.test.ts`, and Playwright E2E specs (`tests/e2e/speaker-sim.spec.ts` on port `5174`). |
+| Layer                           | Technology                                                      | Role                                                                                                                                                                                                                                                                                  |
+| :------------------------------ | :-------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Build & Dev Server**          | **Vite** + `@foh/pwa/vite` + TypeScript (`strict: true`)        | Native ES module Web Worker bundling, fast HMR, cross-origin isolation headers (`COOP`/`COEP`), and hashed `sw.js` precaching.                                                                                                                                                        |
+| **UI Components**               | **Lit 3** + `@foh/ui`                                           | `<wss-app-shell>`, shared FOH console CSS tokens, `<foh-modal>`, `<foh-toast>`, grouped `renderEntityTree` scene tree, and shared `renderDspChainEditor`.                                                                                                                             |
+| **Physics Engine**              | **Dedicated Web Worker + `@foh/dsp` & `@foh/acoustics`**        | Runs off the main UI thread (`src/physics/sim.worker.ts`) over contiguous `Float32Array` buffers with zero DOM dependencies.                                                                                                                                                          |
+| **Spatial CAD & SPL Rendering** | **`@foh/canvas` (`DualCanvasController`) + WebGL2 + 2D Canvas** | `<wss-viewport-panel>` pairs `GlHeatmapRenderer` (SPL LUTs & isoline contours) with `canvas-cad-painter.ts` (`cad-grid-ruler.ts`, `cad-zone-painter.ts`, `cad-entity-painter.ts` with `occupiedPills` label collision avoidance).                                                     |
+| **Frequency / Arrival Charts**  | **`@foh/charts` (`<foh-chart-panel>`)**                         | WebGL2 + HiDPI 2D Canvas plotter driven by `wss-chart-adapter.ts` for Magnitude, Phase, Group Delay, Impulse Arrivals, SPL Histograms, and `referenceZeroDbY`-anchored draggable DSP Group EQ handles.                                                                                |
+| **Persistence & Undo**          | **`@foh/state`**                                                | `ProjectStore` extending `ReactiveUndoStore` (`txKey` drag coalescing) + 3-tier persistence (`url-state.ts`, `workspace-session.ts`, `session-storage.ts`). See [`../../../../docs/architecture/02-persistence-and-pwa.md`](../../../../docs/architecture/02-persistence-and-pwa.md). |
+| **Automated Testing**           | **Vitest** + **Playwright**                                     | Co-located unit tests (`src/**/*.test.ts`), `tests/integration/simulation-worker-presets.test.ts`, and Playwright E2E specs (`tests/e2e/speaker-sim.spec.ts` on port `5174`).                                                                                                         |
 
 ---
 
@@ -104,6 +104,7 @@ apps/WebSpeakerSim/
 ## 3. Simulation Worker Protocol (`sim.worker.ts`)
 
 Main-thread edits never block frame rendering:
+
 1. **`SET_SPEAKER_BALLOONS`:** Transfers serialized `BalloonData` `Float32Array` tables to the worker once whenever a speaker definition is loaded or modified, avoiding redundant balloon copies on position drags.
 2. **`EVALUATE_SCENE`:** Sends a lightweight `SimulationRequest` containing flattened radiator poses (`x, y, z, azimuth, tilt, roll`), DSP parameters, atmospheric conditions, reflection planes, receptor grid bounds/resolution (`coarse` vs. `fine`), and virtual microphone coordinates, stamped with a monotonically increasing `requestId`.
 3. **Request Coalescing & Progressive Refinement:** During continuous pointer drags, `sim.worker.ts` immediately computes and posts `GRID_RESULT` (`coarse` `0.8 m` step) + `MIC_RESULT` (`requestId`), and schedules a `fine` (`0.25 m` step) pass that cancels automatically if a newer `requestId` arrives first.
@@ -113,6 +114,7 @@ Main-thread edits never block frame rendering:
 ## 4. Two-Layer Viewport & Chart Rendering
 
 Both `<wss-viewport-panel>` and `<foh-chart-panel>` stack two synchronized `<canvas>` elements managed by `@foh/canvas`'s `DualCanvasController`:
+
 1. **Bottom Layer (`WebGL2RenderingContext`, with automatic `Canvas2D` fallback):**
    - `<wss-viewport-panel>` uploads the worker's `Float32Array` SPL grid as an `R32F` floating-point texture, applies the active acoustic LUT (`Turbo` / `Rainbow`, `Inferno` / `Thermal`, or `Viridis`), masks out-of-bounds pixels, and draws anti-aliased `1`/`2`/`3`/`6 dB` isobar contours via screen-space derivatives (`fwidth`).
    - `<foh-chart-panel>` renders log-frequency Magnitude, Phase, and Group Delay curves directly from `Float32Array` buffers with $\pm 180^\circ$ phase-wrap break suppression.

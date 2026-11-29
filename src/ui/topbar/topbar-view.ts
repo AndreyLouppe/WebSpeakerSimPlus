@@ -30,11 +30,7 @@ import {
   type BandOptionKey,
   type SingleBandHz,
 } from './analysis-band-options.js';
-import {
-  PALETTE_SWATCH_CSS,
-  SHORT_RANGE_LABELS,
-  renderHeatmapPopover,
-} from './heatmap-popover.js';
+import { PALETTE_SWATCH_CSS, SHORT_RANGE_LABELS, renderHeatmapPopover } from './heatmap-popover.js';
 import { renderScenePopover } from './scene-popover.js';
 
 export {
@@ -72,7 +68,7 @@ export function renderTopbar(
   activePresetId: string,
   layoutMode: ViewportLayoutMode,
   chartDrawerExpanded: boolean,
-  cb: TopbarRenderCallbacks
+  cb: TopbarRenderCallbacks,
 ): TemplateResult {
   const scene = store.scene;
   const cmap = store.colormap;
@@ -119,12 +115,14 @@ export function renderTopbar(
           >
             <span class="foh-pill-k foh-hide-below-medium">Scene</span>
             <span class="foh-pill-val">${scene.name}</span>
-            ${cb.isSceneModified
-              ? html`<span
-                  class="foh-dirty-dot"
-                  title="Modified scene (autosaved to local browser session)"
-                ></span>`
-              : nothing}
+            ${
+              cb.isSceneModified
+                ? html`<span
+                    class="foh-dirty-dot"
+                    title="Modified scene (autosaved to local browser session)"
+                  ></span>`
+                : nothing
+            }
             ${renderChevronDownSvg()}
           </button>
 
@@ -141,11 +139,7 @@ export function renderTopbar(
             onExportProjectJson: cb.onExportProjectJson,
           })}
 
-          <div
-            class="foh-segmented foh-hide-below-wide"
-            role="group"
-            aria-label="Edit History"
-          >
+          <div class="foh-segmented foh-hide-below-wide" role="group" aria-label="Edit History">
             <button
               type="button"
               class="foh-seg-btn"
@@ -197,11 +191,15 @@ export function renderTopbar(
               (opt) =>
                 html`<option value=${opt.key} ?selected=${opt.key === activeBandKey}>
                   ${opt.label}
-                </option>`
+                </option>`,
             )}
           </select>
 
-          <div class="foh-split-pill" role="group" aria-label="Ground Reflection and Heatmap Display">
+          <div
+            class="foh-split-pill"
+            role="group"
+            aria-label="Ground Reflection and Heatmap Display"
+          >
             <button
               type="button"
               class="wss-bounce-btn"
@@ -259,9 +257,9 @@ export function renderTopbar(
             <span class="foh-lcd-kv foh-hide-below-narrow">
               <span class="foh-lcd-k">±3dB</span>
               <span
-                class="foh-lcd-v ${hasStats && stats && stats.homogeneityPlusMinus3DbPercent >= 75
-                  ? 'good'
-                  : ''}"
+                class="foh-lcd-v ${
+                  hasStats && stats && stats.homogeneityPlusMinus3DbPercent >= 75 ? 'good' : ''
+                }"
                 style="inline-size:3.8ch"
               >
                 ${hasStats && stats ? `${stats.homogeneityPlusMinus3DbPercent.toFixed(0)}%` : '—'}
@@ -271,9 +269,11 @@ export function renderTopbar(
             <span class="foh-lcd-kv foh-hide-below-full">
               <span class="foh-lcd-k">Stage Rej</span>
               <span class="foh-lcd-v" style="inline-size:6.6ch">
-                ${hasStats && stats && stats.audienceToStageRejectionDb !== null
-                  ? `${stats.audienceToStageRejectionDb.toFixed(1)} dB`
-                  : '—'}
+                ${
+                  hasStats && stats && stats.audienceToStageRejectionDb !== null
+                    ? `${stats.audienceToStageRejectionDb.toFixed(1)} dB`
+                    : '—'
+                }
               </span>
             </span>
           </div>
@@ -341,18 +341,24 @@ export function renderTopbar(
             class="foh-tb-pill foh-tb-icon-btn"
             data-testid="btn-help"
             data-update-ready=${String(Boolean(cb.updateReady))}
-            aria-label=${cb.updateReady
-              ? 'Help, Keyboard Shortcuts and App Update Ready'
-              : 'Help, Keyboard Shortcuts and User Guide'}
-            title=${cb.updateReady
-              ? 'Update Ready — Open Help, Shortcuts & Apply Update (?)'
-              : 'Help, Keyboard Shortcuts, User Guide & Report Issue (?)'}
+            aria-label=${
+              cb.updateReady
+                ? 'Help, Keyboard Shortcuts and App Update Ready'
+                : 'Help, Keyboard Shortcuts and User Guide'
+            }
+            title=${
+              cb.updateReady
+                ? 'Update Ready — Open Help, Shortcuts & Apply Update (?)'
+                : 'Help, Keyboard Shortcuts, User Guide & Report Issue (?)'
+            }
             @click=${cb.onOpenHelp}
           >
             ${renderHelpQuestionSvg()}
-            ${cb.updateReady
-              ? html`<span class="foh-update-dot" aria-hidden="true"></span>`
-              : nothing}
+            ${
+              cb.updateReady
+                ? html`<span class="foh-update-dot" aria-hidden="true"></span>`
+                : nothing
+            }
           </button>
         </div>
       </div>

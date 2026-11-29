@@ -86,40 +86,42 @@ export function renderSpecBuilderTab(params: {
         </select>
       </div>
 
-      ${draft.category === 'point-source'
-        ? html`
-            <div class="field">
-              <label for="spec-h-deg">Horizontal Dispersion -6 dB (°)</label>
-              <input
-                type="number"
-                id="spec-h-deg"
-                name="spec-h-deg"
-                min="30"
-                max="160"
-                step="5"
-                data-testid="spec-h-deg"
-                .value=${String(draft.hDeg)}
-                @input=${(ev: Event) =>
-                  onPatchDraft({ hDeg: Number((ev.target as HTMLInputElement).value) })}
-              />
-            </div>
-            <div class="field">
-              <label for="spec-v-deg">Vertical Dispersion -6 dB (°)</label>
-              <input
-                type="number"
-                id="spec-v-deg"
-                name="spec-v-deg"
-                min="20"
-                max="140"
-                step="5"
-                data-testid="spec-v-deg"
-                .value=${String(draft.vDeg)}
-                @input=${(ev: Event) =>
-                  onPatchDraft({ vDeg: Number((ev.target as HTMLInputElement).value) })}
-              />
-            </div>
-          `
-        : ''}
+      ${
+        draft.category === 'point-source'
+          ? html`
+              <div class="field">
+                <label for="spec-h-deg">Horizontal Dispersion -6 dB (°)</label>
+                <input
+                  type="number"
+                  id="spec-h-deg"
+                  name="spec-h-deg"
+                  min="30"
+                  max="160"
+                  step="5"
+                  data-testid="spec-h-deg"
+                  .value=${String(draft.hDeg)}
+                  @input=${(ev: Event) =>
+                    onPatchDraft({ hDeg: Number((ev.target as HTMLInputElement).value) })}
+                />
+              </div>
+              <div class="field">
+                <label for="spec-v-deg">Vertical Dispersion -6 dB (°)</label>
+                <input
+                  type="number"
+                  id="spec-v-deg"
+                  name="spec-v-deg"
+                  min="20"
+                  max="140"
+                  step="5"
+                  data-testid="spec-v-deg"
+                  .value=${String(draft.vDeg)}
+                  @input=${(ev: Event) =>
+                    onPatchDraft({ vDeg: Number((ev.target as HTMLInputElement).value) })}
+                />
+              </div>
+            `
+          : ''
+      }
 
       <div class="field">
         <label for="spec-low-hz">Low -3 dB Cutoff (Hz)</label>

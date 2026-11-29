@@ -7,7 +7,7 @@ import { defineConfig, devices } from '@playwright/test';
 function resolveE2eServer(
   defaultPort: number,
   fallbackPort: number,
-  appTag: string
+  appTag: string,
 ): { readonly port: number; readonly reuseExistingServer: boolean } {
   if (process.env.CI) {
     return { port: defaultPort, reuseExistingServer: false };
@@ -18,7 +18,7 @@ function resolveE2eServer(
       '-e',
       `fetch('http://localhost:${defaultPort}/').then(r=>r.text()).then(t=>process.stdout.write(t.includes('${appTag}')?'match':'other')).catch(()=>process.stdout.write('free'))`,
     ],
-    { encoding: 'utf8', timeout: 1000 }
+    { encoding: 'utf8', timeout: 1000 },
   );
   if ((probe.stdout || '').trim() === 'other') {
     return { port: fallbackPort, reuseExistingServer: false };
@@ -26,11 +26,7 @@ function resolveE2eServer(
   return { port: defaultPort, reuseExistingServer: true };
 }
 
-const { port, reuseExistingServer } = resolveE2eServer(
-  5174,
-  5274,
-  'web-speaker-sim-app'
-);
+const { port, reuseExistingServer } = resolveE2eServer(5174, 5274, 'web-speaker-sim-app');
 
 export default defineConfig({
   testDir: './tests/e2e',

@@ -38,7 +38,7 @@ export function traceRoundRect(
   y: number,
   w: number,
   h: number,
-  r: number
+  r: number,
 ): void {
   if (typeof ctx.roundRect === 'function') {
     ctx.roundRect(x, y, w, h, r);
@@ -52,7 +52,7 @@ export function drawMetricGrid(
   camera: ViewportCamera2D,
   cssWidth: number,
   cssHeight: number,
-  mode: ViewportMode
+  mode: ViewportMode,
 ): void {
   const step = chooseMetricGridStepM(camera.pixelsPerMeter);
   const topLeft = screenToWorld(camera, cssWidth, cssHeight, 0, 0);
@@ -109,7 +109,7 @@ export function drawDatumOrSliceLine(
   cssWidth: number,
   cssHeight: number,
   mode: ViewportMode,
-  occupiedPills: OccupiedPillRect[]
+  occupiedPills: OccupiedPillRect[],
 ): void {
   if (mode === 'section') {
     const groundRef = scene.reflectors.find((r) => r.id === DEFAULT_GROUND_REFLECTOR.id);
@@ -162,7 +162,7 @@ export function drawColormapLegendBar(
   colormap: ColormapConfig,
   effectiveRange: { readonly minSplDb: number; readonly maxSplDb: number },
   cssWidth: number,
-  cssHeight: number
+  cssHeight: number,
 ): void {
   if (cssWidth < 240 || cssHeight < 95) return;
 
@@ -235,7 +235,7 @@ export function drawColormapLegendBar(
   ctx.fillText(
     iso > 0 ? `${fmtDb(midDb)} (${iso}dB)` : `${fmtDb(midDb)}`,
     barX + barW * 0.5,
-    y + pillH - 4
+    y + pillH - 4,
   );
 
   ctx.textAlign = 'right';
@@ -251,7 +251,7 @@ export function drawRulerOverlay(
   camera: ViewportCamera2D,
   cssWidth: number,
   cssHeight: number,
-  speedOfSoundMpS: number
+  speedOfSoundMpS: number,
 ): void {
   const s0 = worldToScreen(camera, cssWidth, cssHeight, ruler.start.u, ruler.start.v);
   const s1 = worldToScreen(camera, cssWidth, cssHeight, ruler.end.u, ruler.end.v);

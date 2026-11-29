@@ -6,12 +6,11 @@
  * (`src/library/importers/frd-importer.ts`).
  */
 
+import { FrdCurve, interpolateFrdCurveLogFreq, parseFrdCurveText } from '@foh/acoustics';
 import {
-  FrdCurve,
-  interpolateFrdCurveLogFreq,
-  parseFrdCurveText,
-} from '@foh/acoustics';
-import { synthesizeParametricBalloon, type DirectivityBalloon } from '../../physics/directivity-balloon.js';
+  synthesizeParametricBalloon,
+  type DirectivityBalloon,
+} from '../../physics/directivity-balloon.js';
 import type { SpeakerCategory, SpeakerDefinition } from '../speaker-schema.js';
 
 export { type FrdCurve, parseFrdCurveText };
@@ -31,7 +30,7 @@ export interface FrdImportOptions {
  */
 export function buildSpeakerFromFrdText(
   frdText: string,
-  options: FrdImportOptions
+  options: FrdImportOptions,
 ): SpeakerDefinition {
   const curve = parseFrdCurveText(frdText);
   const category = options.category ?? 'point-source';
@@ -118,13 +117,13 @@ export function serializeSpeakerToJson(speaker: SpeakerDefinition): string {
       },
     },
     null,
-    2
+    2,
   );
 }
 
 export function deserializeSpeakerFromJson(
   jsonText: string,
-  preserveOrigin: boolean = false
+  preserveOrigin: boolean = false,
 ): SpeakerDefinition {
   const raw = JSON.parse(jsonText) as Record<string, unknown>;
   if (!raw || typeof raw !== 'object' || typeof raw.name !== 'string' || !raw.balloon) {
@@ -162,11 +161,12 @@ export function deserializeSpeakerFromJson(
       height: 0.6,
       depth: 0.35,
     },
-    acousticCenterOffset: (raw.acousticCenterOffset as SpeakerDefinition['acousticCenterOffset']) ?? {
-      x: 0,
-      y: 0,
-      z: 0,
-    },
+    acousticCenterOffset:
+      (raw.acousticCenterOffset as SpeakerDefinition['acousticCenterOffset']) ?? {
+        x: 0,
+        y: 0,
+        z: 0,
+      },
     nominalDispersionDeg:
       (raw.nominalDispersionDeg as SpeakerDefinition['nominalDispersionDeg']) ?? {
         horizontal: 90,

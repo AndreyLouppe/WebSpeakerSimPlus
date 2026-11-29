@@ -41,7 +41,7 @@ export function resolveEffectiveSplRange(
     readonly audienceSampleCount: number;
     readonly meanAudienceSplDb: number;
     readonly maxAudienceSplDb: number;
-  } | null
+  } | null,
 ): { readonly minSplDb: number; readonly maxSplDb: number } {
   if (
     colormap.rangeMode === 'manual' ||

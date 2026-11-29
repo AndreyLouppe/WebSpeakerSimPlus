@@ -21,7 +21,7 @@ export type { AlignmentUiState };
 export function renderEntityInspector(
   store: ProjectStore,
   snapshot: SimulationSnapshot | null,
-  alignUi: AlignmentUiState
+  alignUi: AlignmentUiState,
 ): TemplateResult {
   const sel = store.selectedEntity;
   const scene = store.scene;

@@ -22,7 +22,7 @@ function rectOverlapArea(
   y: number,
   w: number,
   h: number,
-  occupied: readonly OccupiedPillRect[]
+  occupied: readonly OccupiedPillRect[],
 ): number {
   let area = 0;
   for (const r of occupied) {
@@ -39,7 +39,7 @@ function chooseBestRectPlacement(
   candidates: ReadonlyArray<{ readonly x: number; readonly y: number; readonly penalty?: number }>,
   w: number,
   h: number,
-  occupied: readonly OccupiedPillRect[]
+  occupied: readonly OccupiedPillRect[],
 ): { readonly x: number; readonly y: number } {
   let best = candidates[0];
   let bestScore = Infinity;
@@ -60,7 +60,7 @@ function chooseBestRectPlacement(
 export function getAimHandleWorldPoint(
   mode: ViewportMode,
   pos: { x: number; y: number; z: number },
-  orientation: { azimuthDeg: number; tiltDeg: number }
+  orientation: { azimuthDeg: number; tiltDeg: number },
 ): WorldPoint2D {
   if (mode === 'plan') {
     const az = orientation.azimuthDeg * DEG_TO_RAD;
@@ -89,7 +89,7 @@ export function drawSubArrays(
     readonly cssWidth: number;
     readonly cssHeight: number;
     readonly occupiedPills?: OccupiedPillRect[];
-  }
+  },
 ): void {
   const {
     mode,
@@ -119,7 +119,7 @@ export function drawSubArrays(
         cssWidth,
         cssHeight,
         cab.position.x,
-        mode === 'plan' ? cab.position.y : cab.position.z
+        mode === 'plan' ? cab.position.y : cab.position.z,
       );
       ctx.save();
       ctx.translate(p.px, p.py);
@@ -149,7 +149,7 @@ export function drawSubArrays(
       cssWidth,
       cssHeight,
       sa.origin.x,
-      mode === 'plan' ? sa.origin.y : sa.origin.z
+      mode === 'plan' ? sa.origin.y : sa.origin.z,
     );
     ctx.save();
     if (isSel) {
@@ -216,7 +216,7 @@ export function drawPointSources(
     readonly cssWidth: number;
     readonly cssHeight: number;
     readonly occupiedPills?: OccupiedPillRect[];
-  }
+  },
 ): void {
   const {
     mode,
@@ -286,7 +286,7 @@ export function drawVirtualMics(
     readonly cssWidth: number;
     readonly cssHeight: number;
     readonly occupiedPills: OccupiedPillRect[];
-  }
+  },
 ): void {
   const { mode, scene, selected, micSplMap, camera, cssWidth, cssHeight, occupiedPills } = params;
   const activeMics = scene.virtualMics
@@ -299,7 +299,7 @@ export function drawVirtualMics(
         cssWidth,
         cssHeight,
         mic.position.x,
-        mode === 'plan' ? mic.position.y : mic.position.z
+        mode === 'plan' ? mic.position.y : mic.position.z,
       ),
     }));
 
@@ -336,9 +336,7 @@ export function drawVirtualMics(
     ctx.save();
     const splVal = micSplMap.get(mic.id);
     const badge =
-      splVal !== undefined && splVal > -100
-        ? `${mic.name} · ${splVal.toFixed(1)} dBA`
-        : mic.name;
+      splVal !== undefined && splVal > -100 ? `${mic.name} · ${splVal.toFixed(1)} dBA` : mic.name;
     ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
     const bw = ctx.measureText(badge).width + 10;
     const bh = 19;
@@ -409,7 +407,7 @@ function drawSinglePointSourceGlyph(
     isMirroredTwin: boolean;
     muted: boolean;
     occupiedPills?: OccupiedPillRect[];
-  }
+  },
 ): void {
   const {
     mode,
@@ -427,7 +425,7 @@ function drawSinglePointSourceGlyph(
     cssWidth,
     cssHeight,
     position.x,
-    mode === 'plan' ? position.y : position.z
+    mode === 'plan' ? position.y : position.z,
   );
   const aimAngleDeg = mode === 'plan' ? orientation.azimuthDeg : orientation.tiltDeg;
   const isRolled90 = Math.abs(Math.abs(orientation.rollDeg) - 90) < 45;
@@ -447,19 +445,15 @@ function drawSinglePointSourceGlyph(
   if (!params.muted && nominalBeamDeg < 200) {
     const coneLenPx = 6.5 * camera.pixelsPerMeter;
     const centerScreenRad = -aimAngleDeg * DEG_TO_RAD;
-    const halfSpread = (nominalBeamDeg * 0.5) * DEG_TO_RAD;
+    const halfSpread = nominalBeamDeg * 0.5 * DEG_TO_RAD;
 
     ctx.beginPath();
     ctx.moveTo(p.px, p.py);
     ctx.arc(p.px, p.py, coneLenPx, centerScreenRad - halfSpread, centerScreenRad + halfSpread);
     ctx.closePath();
-    ctx.fillStyle = params.isSelected
-      ? 'rgba(56, 189, 248, 0.14)'
-      : 'rgba(248, 250, 252, 0.05)';
+    ctx.fillStyle = params.isSelected ? 'rgba(56, 189, 248, 0.14)' : 'rgba(248, 250, 252, 0.05)';
     ctx.fill();
-    ctx.strokeStyle = params.isSelected
-      ? 'rgba(56, 189, 248, 0.55)'
-      : 'rgba(248, 250, 252, 0.22)';
+    ctx.strokeStyle = params.isSelected ? 'rgba(56, 189, 248, 0.55)' : 'rgba(248, 250, 252, 0.22)';
     ctx.lineWidth = 1;
     if (params.isMirroredTwin) ctx.setLineDash([4, 4]);
     ctx.stroke();

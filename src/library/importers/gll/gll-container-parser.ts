@@ -7,12 +7,7 @@
  * `Database`, `BoxTypes`, `CaseGeometry`, `BoxInputConfig`, `SourceDefinitions`, `FilterGroups`).
  */
 
-import {
-  GLL_FORMAT_ID,
-  GLL_MAGIC,
-  GllByteReader,
-  parseBufferItems,
-} from './gll-binary-reader.js';
+import { GLL_FORMAT_ID, GLL_MAGIC, GllByteReader, parseBufferItems } from './gll-binary-reader.js';
 import {
   type GllBalloonData,
   type GllTransferFunction,
@@ -265,15 +260,14 @@ function parseBoxTypes(br: GllByteReader, maxOffset: number): GllBoxType[] {
           } finally {
             sr.seek(sEnd);
           }
-        }
+        },
       );
 
       const inputConfig = parseBoxInputConfig(r, endOffset);
       const caseGeometry = parseCaseGeometry(r, endOffset);
       const _nextPivot = r.offset + 24 <= endOffset ? r.readVector3D() : { x: 0, y: 0, z: 0 };
       void _nextPivot;
-      const referencePoint =
-        r.offset + 24 <= endOffset ? r.readVector3D() : { x: 0, y: 0, z: 0 };
+      const referencePoint = r.offset + 24 <= endOffset ? r.readVector3D() : { x: 0, y: 0, z: 0 };
       const _com = r.offset + 24 <= endOffset ? r.readVector3D() : { x: 0, y: 0, z: 0 };
       void _com;
       const weightKg = r.offset + 8 <= endOffset ? r.readFloat64() : 0;

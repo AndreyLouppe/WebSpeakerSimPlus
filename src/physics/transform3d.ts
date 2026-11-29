@@ -141,7 +141,7 @@ export function getForwardAxis(basis: Mat3): Vec3 {
 export function computeLocalDirection(
   sourcePos: Vec3,
   sourceBasis: Mat3,
-  receptorPos: Vec3
+  receptorPos: Vec3,
 ): LocalDirectionSample {
   const dx = receptorPos.x - sourcePos.x;
   const dy = receptorPos.y - sourcePos.y;
@@ -199,7 +199,7 @@ export function reflectPoseAcrossPlane(
   sourcePos: Vec3,
   sourceBasis: Mat3,
   plane: Pick<PlanarReflector, 'normal' | 'offset'>,
-  outBasis?: Mat3
+  outBasis?: Mat3,
 ): ReflectedPose {
   const n = normalizeVec3(plane.normal);
   const signedDist = n.x * sourcePos.x + n.y * sourcePos.y + n.z * sourcePos.z - plane.offset;
@@ -233,4 +233,3 @@ export const DEFAULT_GROUND_REFLECTOR: PlanarReflector = {
   reflectionFactor: 0.9,
   enabled: true,
 };
-

@@ -1,12 +1,7 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
 // SPDX-License-Identifier: MIT
 
-import {
-  type StorageLike,
-  readStorageJson,
-  removeStorageKey,
-  writeStorageJson,
-} from '@foh/state';
+import { type StorageLike, readStorageJson, removeStorageKey, writeStorageJson } from '@foh/state';
 import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from './project-store.js';
 import type { ProjectScene } from './project-types.js';
 import type { ViewportLayoutMode } from './url-state.js';
@@ -26,7 +21,7 @@ export interface WorkspaceSessionSnapshot {
 
 export function saveWorkspaceSession(
   snapshot: Omit<WorkspaceSessionSnapshot, 'version' | 'savedAtIso'>,
-  storage?: StorageLike
+  storage?: StorageLike,
 ): boolean {
   const payload: WorkspaceSessionSnapshot = {
     version: 1,
@@ -37,10 +32,7 @@ export function saveWorkspaceSession(
 }
 
 export function loadWorkspaceSession(storage?: StorageLike): WorkspaceSessionSnapshot | null {
-  const parsed = readStorageJson<Partial<WorkspaceSessionSnapshot>>(
-    WORKSPACE_STORAGE_KEY,
-    storage
-  );
+  const parsed = readStorageJson<Partial<WorkspaceSessionSnapshot>>(WORKSPACE_STORAGE_KEY, storage);
   if (
     !parsed ||
     parsed.version !== 1 ||
@@ -60,9 +52,7 @@ export function loadWorkspaceSession(storage?: StorageLike): WorkspaceSessionSna
       ? { ...DEFAULT_COLORMAP_CONFIG, ...parsed.colormap }
       : DEFAULT_COLORMAP_CONFIG,
     layoutMode:
-      parsed.layoutMode === 'plan' || parsed.layoutMode === 'section'
-        ? parsed.layoutMode
-        : 'split',
+      parsed.layoutMode === 'plan' || parsed.layoutMode === 'section' ? parsed.layoutMode : 'split',
     chartDrawerExpanded: parsed.chartDrawerExpanded !== false,
   };
 }

@@ -24,11 +24,7 @@ import type {
 } from '../../src/model/project-store.js';
 import type { SubArrayMode } from '../../src/model/project-types.js';
 import type { ViewportLayoutMode } from '../../src/model/url-state.js';
-import {
-  WSS_DYNAMIC_TEST_IDS,
-  WSS_TEST_IDS,
-  type WssTestId,
-} from '../../src/ui/test-ids.ts';
+import { WSS_DYNAMIC_TEST_IDS, WSS_TEST_IDS, type WssTestId } from '../../src/ui/test-ids.ts';
 import type { BandOptionKey } from '../../src/ui/topbar/topbar-view.js';
 
 export {
@@ -99,7 +95,7 @@ export class WssPageDriver {
       await flushLit(document);
       await flushLit(document);
       await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       );
     });
   }
@@ -273,7 +269,7 @@ export class WssPageDriver {
 
   async dragAcousticRulerOnPlan(
     fromNorm: { readonly x: number; readonly y: number },
-    toNorm: { readonly x: number; readonly y: number }
+    toNorm: { readonly x: number; readonly y: number },
   ): Promise<void> {
     const vp = this.byTestId(WSS_TEST_IDS.viewportPlan).locator('.canvas-stage');
     const box = await vp.boundingBox();

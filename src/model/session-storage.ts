@@ -55,7 +55,7 @@ export interface ProjectFileBundle {
 export function serializeProjectBundle(
   scene: ProjectScene,
   colormap: ColormapConfig,
-  customSpeakers: readonly SpeakerDefinition[]
+  customSpeakers: readonly SpeakerDefinition[],
 ): string {
   const speakerJsonObjects = customSpeakers.map((s) => JSON.parse(serializeSpeakerToJson(s)));
   return JSON.stringify(
@@ -67,7 +67,7 @@ export function serializeProjectBundle(
       customSpeakers: speakerJsonObjects,
     },
     null,
-    2
+    2,
   );
 }
 
@@ -86,7 +86,7 @@ export function deserializeProjectBundle(jsonText: string): ProjectFileBundle {
 
   const rawSpeakers = Array.isArray(raw.customSpeakers) ? raw.customSpeakers : [];
   const customSpeakers: SpeakerDefinition[] = rawSpeakers.map((item) =>
-    deserializeSpeakerFromJson(JSON.stringify(item), true)
+    deserializeSpeakerFromJson(JSON.stringify(item), true),
   );
 
   return {
@@ -150,12 +150,10 @@ export class SessionStorageRepository {
 
   public async loadActiveFileHandle(): Promise<ProjectFileHandleLike | null> {
     const rows = await this.repo.getAll<{ id: string; handle?: ProjectFileHandleLike }>(
-      IDB_STORE_FILE_HANDLES
+      IDB_STORE_FILE_HANDLES,
     );
     const found = rows.find((r) => r.id === ACTIVE_FILE_HANDLE_RECORD_ID);
-    return found?.handle && typeof found.handle.createWritable === 'function'
-      ? found.handle
-      : null;
+    return found?.handle && typeof found.handle.createWritable === 'function' ? found.handle : null;
   }
 
   public async clearActiveFileHandle(): Promise<void> {

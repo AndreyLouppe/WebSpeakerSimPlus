@@ -23,11 +23,7 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
     scene.dspGroups.find((g) => g.id === groupId)?.color ?? '#38bdf8';
 
   return html`
-    <div
-      class="scene-sidebar"
-      data-testid="scene-sidebar"
-      data-doc-region="scene-sidebar"
-    >
+    <div class="scene-sidebar" data-testid="scene-sidebar" data-doc-region="scene-sidebar">
       ${renderEntityTreeSection({
         title: `Point Sources (${scene.pointSources.length})`,
         headerActions: html`
@@ -58,7 +54,6 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
           onSelect: () => store.setSelection({ kind: 'point-source', id: ps.id }),
         })),
       })}
-
       ${renderEntityTreeSection({
         title: `Subwoofer Arrays (${scene.subArrays.length})`,
         headerActions: html`
@@ -89,7 +84,6 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
           onSelect: () => store.setSelection({ kind: 'sub-array', id: sa.id }),
         })),
       })}
-
       ${renderEntityTreeSection({
         title: `DSP Groups (${scene.dspGroups.length})`,
         headerActions: html`
@@ -114,13 +108,11 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
             activeLabel: 'On',
             inactiveLabel: 'Muted',
             dangerWhenInactive: true,
-            onToggle: (nextActive) =>
-              store.updateDspGroup(grp.id, { dsp: { muted: !nextActive } }),
+            onToggle: (nextActive) => store.updateDspGroup(grp.id, { dsp: { muted: !nextActive } }),
           },
           onSelect: () => store.setSelection({ kind: 'dsp-group', id: grp.id }),
         })),
       })}
-
       ${renderEntityTreeSection({
         title: `Audience & Stage Zones (${scene.surfaces.length})`,
         headerActions: html`
@@ -149,7 +141,6 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
           onSelect: () => store.setSelection({ kind: 'surface', id: sf.id }),
         })),
       })}
-
       ${renderEntityTreeSection({
         title: `Virtual Mics (${scene.virtualMics.length})`,
         headerActions: html`
@@ -178,7 +169,6 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
           onSelect: () => store.setSelection({ kind: 'virtual-mic', id: mic.id }),
         })),
       })}
-
       ${renderEntityTreeSection({
         items: [
           {

@@ -25,9 +25,11 @@ SpeakerDefinition
 ```
 
 ### 1.1 Memory Footprint & Fast Spherical Interpolation
+
 For a standard 24-band (`1/3`-octave `25 Hz – 20 kHz`), `10°` meridian $\times$ `5°` polar full-sphere grid (`24 × 36 × 37 = 31,968` floats), `attenuationDb` occupies just **125 KB** per speaker model (`~34 KB` with quadrant symmetry), fitting comfortably in CPU L2 cache during worker grid evaluation!
 
 At any query direction $(\beta, \gamma)$ and frequency $f$:
+
 1. Symmetrize $(\beta, \gamma)$ according to `balloon.symmetry`.
 2. Bilinearly interpolate `attenuationDb` across the bounding $(\gamma_0, \gamma_1) \times (\beta_0, \beta_1)$ cell (and log-linearly across frequency bins when evaluating arbitrary virtual-mic frequencies).
 3. Combine with `onAxisMagDb` and `onAxisPhaseRad` to return complex directional factor $D(\beta, \gamma, f) = 10^{(L_{\text{on}}(f) + \Delta L(\beta,\gamma,f))/20} \, e^{j \phi(\beta,\gamma,f)}$.
@@ -53,6 +55,7 @@ To make the application immediately productive out of the box—and allow modeli
 ## 3. Built-in Loudspeaker Library (`builtin-speakers.ts`)
 
 Ships with calibrated generic active PA enclosures ready for simulation:
+
 - **Point-Source Tops:**
   - `Compact 8" 2-Way Active Top` (`90° × 70°`, `65 Hz – 20 kHz`, `125 dB Max SPL`)
   - `Standard 10" 2-Way Active Top` (`90° × 60°`, `58 Hz – 20 kHz`, `128 dB Max SPL`)
@@ -70,12 +73,13 @@ Ships with calibrated generic active PA enclosures ready for simulation:
 All file imports run 100% locally in the browser and persist imported `SpeakerDefinition` entries into `IndexedDB`—noproprietary manufacturer files are bundled in the repository.
 
 ### 4.1 Binary `.gll` Importer (`gll-importer.ts` & `gll/*`)
+
 - Ported from the clean-room `EASE_GLL` parser in [`cwBudde/gll-tools`](https://github.com/cwBudde/gll-tools) (Copyright (c) Christian-W. Budde, MIT License — see [`src/library/importers/gll/LICENSE.gll-tools.md`](../../src/library/importers/gll/LICENSE.gll-tools.md)).
 - **`gll-binary-reader.ts`:** Little-endian `GllByteReader`, block-bounded `ObjectLSCBuffer` iterator, GLL 8-sample group `BitCompression` delta decompressor (`decompressBitArray`), and Web Streams `DecompressionStream('deflate')` zlib inflator.
 - **`gll-spectrum-parser.ts`:** Decodes both `CLogSpectrumLP` (`v0`) and `TransferFunctionLsPs` (`v1`) `ComplexSequence` records, maps GLL balloon symmetry codes (`Axial`, `Quarter`, `Vertical`, `Horizontal`, `None`) and North/South pole-deduplicated meridian indices, and performs complex-pressure bilinear interpolation mapped from GLL's meridian frame (`0° = +Z` top, `90° = +Y` right) into `WebSpeakerSim`'s local cabinet frame (`0° = +y_L` left, `90° = +z_L` top).
 - **`gll-container-parser.ts` & `gll-speaker-builder.ts`:** Parses `EASE_GLL` v3–v6 `Header` → `GenSystem` → `Database` (`BoxTypes`, `CaseGeometry` bounding-box dimensions, `BoxInputConfig` source-to-filter links, `SourceDefinitions` with `BalloonData` + `OnAxisSpectrum`, and `FilterGroups` with `LogSpectrum` & `IIR` crossovers evaluated via `@foh/dsp`), coherently summing multi-way driver placements (`LF` + `HF` with geometric offset phase) into ready-to-simulate `SpeakerDefinition` models.
 
 ### 4.2 Polar Text `.clf` & `.frd` / CSV Importers (`clf-importer.ts`, `frd-importer.ts`)
+
 - **`.clf` Tab-Delimited Text:** Parses metadata headers (`<CABINET>`, `<SENSITIVITY>`, `<MAXSPL>`, `<SYMMETRY>`) and horizontal/vertical/spherical band attenuation tables.
 - **`.frd` / CSV:** Imports single on-axis magnitude/phase `.frd` files (paired with parametric dispersion) or multi-angle polar `.frd` sets (`0 deg` .. `180 deg`) interpolated onto the 3D `DirectivityBalloon` grid.
-

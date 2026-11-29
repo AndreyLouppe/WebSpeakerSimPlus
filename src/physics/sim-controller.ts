@@ -199,18 +199,11 @@ export class SimulationController {
 
     // Target ~48 cells on coarse pass (< 8 ms) and ~96 cells on fine pass (< 25 ms)
     const planStepM =
-      quality === 'coarse'
-        ? Math.max(0.45, maxPlanSpan / 46)
-        : Math.max(0.22, maxPlanSpan / 96);
+      quality === 'coarse' ? Math.max(0.45, maxPlanSpan / 46) : Math.max(0.22, maxPlanSpan / 96);
 
-    const secSpan = Math.max(
-      5,
-      scene.sectionBounds.xMax - scene.sectionBounds.xMin
-    );
+    const secSpan = Math.max(5, scene.sectionBounds.xMax - scene.sectionBounds.xMin);
     const sectionStepM =
-      quality === 'coarse'
-        ? Math.max(0.4, secSpan / 46)
-        : Math.max(0.2, secSpan / 92);
+      quality === 'coarse' ? Math.max(0.4, secSpan / 46) : Math.max(0.2, secSpan / 92);
 
     this.inFlight = true;
     const requestId = this.nextRequestId++;
@@ -249,4 +242,3 @@ export class SimulationController {
     }
   }
 }
-

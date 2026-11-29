@@ -171,7 +171,7 @@ export class WssTopbar extends LitElement {
    */
   public openHeatmapPopover(): void {
     const trigger = this.renderRoot.querySelector(
-      '[data-popover-trigger="wss-heatmap-popover"]'
+      '[data-popover-trigger="wss-heatmap-popover"]',
     ) as HTMLElement | null;
     const pop = this.renderRoot.querySelector('#wss-heatmap-popover') as HTMLElement | null;
     toggleAnchoredPopover(trigger, pop, true);
@@ -203,7 +203,7 @@ export class WssTopbar extends LitElement {
         onSetLayoutMode: this.onSetLayoutMode,
         onToggleChartDrawer: this.onToggleChartDrawer,
         onOpenHelp: this.onOpenHelp,
-      }
+      },
     );
   }
 }

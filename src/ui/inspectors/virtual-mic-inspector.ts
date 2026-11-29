@@ -26,7 +26,7 @@ export function renderVirtualMicInspector(
   store: ProjectStore,
   snapshot: SimulationSnapshot | null,
   mic: VirtualMicInstance,
-  alignUi: AlignmentUiState
+  alignUi: AlignmentUiState,
 ): TemplateResult {
   const scene = store.scene;
   const micRes = snapshot?.virtualMics.find((m) => m.micId === mic.id);
@@ -38,10 +38,15 @@ export function renderVirtualMicInspector(
     alignUi.refGroupId,
     alignUi.targetGroupId,
     mic.position,
-    alignUi.alignFreqHz
+    alignUi.alignFreqHz,
   );
-  const { refGroup, targetGroup: tgtGroup, refGroupId, targetGroupId, recommendation: rec } =
-    preview;
+  const {
+    refGroup,
+    targetGroup: tgtGroup,
+    refGroupId,
+    targetGroupId,
+    recommendation: rec,
+  } = preview;
 
   const applyAutoAlignment = () => {
     if (!rec || !tgtGroup || !refGroup) return;
@@ -53,7 +58,7 @@ export function renderVirtualMicInspector(
       alignUi.onNotify(
         `Aligned "${tgtGroup.name}" to "${refGroup.name}" at ${mic.name}: ${nextDelay.toFixed(2)} ms${
           rec.recommendedInvertPolarity ? ' (Ø Inv)' : ''
-        }`
+        }`,
       );
     } else {
       const extraRefDelay =
@@ -63,7 +68,7 @@ export function renderVirtualMicInspector(
         dsp: { delayMs: 0, invertPolarity: rec.recommendedInvertPolarity },
       });
       alignUi.onNotify(
-        `Delayed closer group "${refGroup.name}" to ${extraRefDelay.toFixed(2)} ms to match "${tgtGroup.name}" at ${mic.name}`
+        `Delayed closer group "${refGroup.name}" to ${extraRefDelay.toFixed(2)} ms to match "${tgtGroup.name}" at ${mic.name}`,
       );
     }
   };
@@ -108,7 +113,7 @@ export function renderVirtualMicInspector(
                 store.updateVirtualMic(
                   mic.id,
                   { position: { ...mic.position, x: numVal(ev, mic.position.x) } },
-                  `mic-pos-${mic.id}`
+                  `mic-pos-${mic.id}`,
                 )}
             />
           </label>
@@ -124,7 +129,7 @@ export function renderVirtualMicInspector(
                 store.updateVirtualMic(
                   mic.id,
                   { position: { ...mic.position, y: numVal(ev, mic.position.y) } },
-                  `mic-pos-${mic.id}`
+                  `mic-pos-${mic.id}`,
                 )}
             />
           </label>
@@ -140,43 +145,41 @@ export function renderVirtualMicInspector(
                 store.updateVirtualMic(
                   mic.id,
                   { position: { ...mic.position, z: Math.max(0.05, numVal(ev, mic.position.z)) } },
-                  `mic-pos-${mic.id}`
+                  `mic-pos-${mic.id}`,
                 )}
             />
           </label>
         </div>
       </div>
 
-      ${micRes
-        ? html`
-            <div class="foh-form-section" data-testid="mic-predicted-readout">
-              <div class="foh-form-section-title">Predicted Level & Arrival</div>
-              <div class="foh-xyz-grid" style="font-family:var(--_foh-font-mono);font-size:11px">
-                <div><strong>${micRes.broadbandSplADb.toFixed(1)}</strong> dBA</div>
-                <div><strong>${micRes.broadbandSplCDb.toFixed(1)}</strong> dBC</div>
-                <div><strong>${micRes.referenceDelayMs.toFixed(2)}</strong> ms</div>
+      ${
+        micRes
+          ? html`
+              <div class="foh-form-section" data-testid="mic-predicted-readout">
+                <div class="foh-form-section-title">Predicted Level & Arrival</div>
+                <div class="foh-xyz-grid" style="font-family:var(--_foh-font-mono);font-size:11px">
+                  <div><strong>${micRes.broadbandSplADb.toFixed(1)}</strong> dBA</div>
+                  <div><strong>${micRes.broadbandSplCDb.toFixed(1)}</strong> dBC</div>
+                  <div><strong>${micRes.referenceDelayMs.toFixed(2)}</strong> ms</div>
+                </div>
+                <button
+                  class="foh-btn foh-btn-xs"
+                  style="width:100%;margin-top:8px"
+                  data-testid="btn-export-mic-frd"
+                  title="Export predicted Magnitude + Phase curve as .frd for WebSoundMeter comparison"
+                  @click=${() => {
+                    const frdText = exportVirtualMicToFrd(micRes);
+                    const slug = slugifyFilename(mic.name, 'virtual-mic');
+                    downloadTextFile(frdText, `${slug}-predicted.frd`, 'text/plain;charset=utf-8');
+                    alignUi.onNotify(`Exported "${mic.name}" predicted response (.frd)`);
+                  }}
+                >
+                  Export Predicted .FRD
+                </button>
               </div>
-              <button
-                class="foh-btn foh-btn-xs"
-                style="width:100%;margin-top:8px"
-                data-testid="btn-export-mic-frd"
-                title="Export predicted Magnitude + Phase curve as .frd for WebSoundMeter comparison"
-                @click=${() => {
-                  const frdText = exportVirtualMicToFrd(micRes);
-                  const slug = slugifyFilename(mic.name, 'virtual-mic');
-                  downloadTextFile(
-                    frdText,
-                    `${slug}-predicted.frd`,
-                    'text/plain;charset=utf-8'
-                  );
-                  alignUi.onNotify(`Exported "${mic.name}" predicted response (.frd)`);
-                }}
-              >
-                Export Predicted .FRD
-              </button>
-            </div>
-          `
-        : ''}
+            `
+          : ''
+      }
 
       <div class="foh-form-section" data-testid="auto-time-align-panel">
         <div class="foh-form-section-title">Auto Time-Alignment @ ${mic.name}</div>
@@ -191,7 +194,8 @@ export function renderVirtualMicInspector(
               alignUi.onChange({ refGroupId: (ev.target as HTMLSelectElement).value })}
           >
             ${groups.map(
-              (g) => html`<option value=${g.id} ?selected=${g.id === refGroupId}>${g.name}</option>`
+              (g) =>
+                html`<option value=${g.id} ?selected=${g.id === refGroupId}>${g.name}</option>`,
             )}
           </select>
         </div>
@@ -208,7 +212,7 @@ export function renderVirtualMicInspector(
           >
             ${groups.map(
               (g) =>
-                html`<option value=${g.id} ?selected=${g.id === targetGroupId}>${g.name}</option>`
+                html`<option value=${g.id} ?selected=${g.id === targetGroupId}>${g.name}</option>`,
             )}
           </select>
         </div>
@@ -228,37 +232,39 @@ export function renderVirtualMicInspector(
           />
         </div>
 
-        ${rec
-          ? html`
-              <div
-                style="margin:6px 0;font-family:var(--_foh-font-mono);font-size:10.5px;color:var(--_foh-text-secondary)"
-              >
-                Ref arrival: ${rec.referenceMeanArrivalMs.toFixed(2)} ms · Target raw:
-                ${rec.targetMeanArrivalMs.toFixed(2)} ms<br />
-                Recommended Δ:
-                <strong style="color:var(--_foh-accent-bright)">
-                  ${rec.recommendedDeltaDelayMs >= 0 ? '+' : ''}${rec.recommendedDeltaDelayMs.toFixed(
-                    2
-                  )}
-                  ms
-                </strong>
-                · Polarity:
-                <strong>${rec.recommendedInvertPolarity ? 'Invert (Ø)' : 'Normal (+)'}</strong>
-              </div>
-              <button
-                class="foh-btn foh-btn-primary"
-                style="width:100%"
-                data-testid="btn-apply-alignment"
-                @click=${applyAutoAlignment}
-              >
-                Apply Delay & Polarity
-              </button>
-            `
-          : html`
-              <div class="foh-insp-subtitle">
-                Select two distinct active DSP groups to compute time & phase alignment.
-              </div>
-            `}
+        ${
+          rec
+            ? html`
+                <div
+                  style="margin:6px 0;font-family:var(--_foh-font-mono);font-size:10.5px;color:var(--_foh-text-secondary)"
+                >
+                  Ref arrival: ${rec.referenceMeanArrivalMs.toFixed(2)} ms · Target raw:
+                  ${rec.targetMeanArrivalMs.toFixed(2)} ms<br />
+                  Recommended Δ:
+                  <strong style="color:var(--_foh-accent-bright)">
+                    ${rec.recommendedDeltaDelayMs >= 0 ? '+' : ''}${rec.recommendedDeltaDelayMs.toFixed(
+                      2,
+                    )}
+                    ms
+                  </strong>
+                  · Polarity:
+                  <strong>${rec.recommendedInvertPolarity ? 'Invert (Ø)' : 'Normal (+)'}</strong>
+                </div>
+                <button
+                  class="foh-btn foh-btn-primary"
+                  style="width:100%"
+                  data-testid="btn-apply-alignment"
+                  @click=${applyAutoAlignment}
+                >
+                  Apply Delay & Polarity
+                </button>
+              `
+            : html`
+                <div class="foh-insp-subtitle">
+                  Select two distinct active DSP groups to compute time & phase alignment.
+                </div>
+              `
+        }
       </div>
     </div>
   `;

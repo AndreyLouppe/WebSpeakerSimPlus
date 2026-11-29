@@ -12,7 +12,7 @@ import type { PointSourceInstance } from '../../model/project-types.js';
 
 export function renderPointSourceInspector(
   store: ProjectStore,
-  ps: PointSourceInstance
+  ps: PointSourceInstance,
 ): TemplateResult {
   const scene = store.scene;
   const speakers = store.getAllSpeakers();
@@ -61,22 +61,24 @@ export function renderPointSourceInspector(
             ${speakers.map(
               (spk) => html`
                 <option value=${spk.id} ?selected=${spk.id === ps.speakerId}>
-                  ${spk.name} (${spk.nominalDispersionDeg.horizontal}°×${spk.nominalDispersionDeg
-                    .vertical}°)
+                  ${spk.name}
+                  (${spk.nominalDispersionDeg.horizontal}°×${spk.nominalDispersionDeg.vertical}°)
                 </option>
-              `
+              `,
             )}
           </select>
         </div>
 
-        ${activeSpk
-          ? html`
-              <div class="foh-insp-subtitle">
-                Max SPL @ 1m: ${activeSpk.maxContinuousSpl1mDb} dB · Passband:
-                ${activeSpk.passbandHz.low3dB}–${activeSpk.passbandHz.high3dB} Hz
-              </div>
-            `
-          : ''}
+        ${
+          activeSpk
+            ? html`
+                <div class="foh-insp-subtitle">
+                  Max SPL @ 1m: ${activeSpk.maxContinuousSpl1mDb} dB · Passband:
+                  ${activeSpk.passbandHz.low3dB}–${activeSpk.passbandHz.high3dB} Hz
+                </div>
+              `
+            : ''
+        }
 
         <div class="field-row">
           <label class="field-label" for="ps-group-select">DSP Group</label>
@@ -93,7 +95,7 @@ export function renderPointSourceInspector(
             ${scene.dspGroups.map(
               (g) => html`
                 <option value=${g.id} ?selected=${g.id === ps.dspGroupId}>${g.name}</option>
-              `
+              `,
             )}
           </select>
         </div>
@@ -142,7 +144,7 @@ export function renderPointSourceInspector(
                 store.updatePointSource(
                   ps.id,
                   { position: { ...ps.position, x: numVal(ev, ps.position.x) } },
-                  `ps-pos-${ps.id}`
+                  `ps-pos-${ps.id}`,
                 )}
             />
           </label>
@@ -158,7 +160,7 @@ export function renderPointSourceInspector(
                 store.updatePointSource(
                   ps.id,
                   { position: { ...ps.position, y: numVal(ev, ps.position.y) } },
-                  `ps-pos-${ps.id}`
+                  `ps-pos-${ps.id}`,
                 )}
             />
           </label>
@@ -174,7 +176,7 @@ export function renderPointSourceInspector(
                 store.updatePointSource(
                   ps.id,
                   { position: { ...ps.position, z: Math.max(0.05, numVal(ev, ps.position.z)) } },
-                  `ps-pos-${ps.id}`
+                  `ps-pos-${ps.id}`,
                 )}
             />
           </label>
@@ -198,7 +200,7 @@ export function renderPointSourceInspector(
                       azimuthDeg: numVal(ev, ps.orientation.azimuthDeg),
                     },
                   },
-                  `ps-aim-${ps.id}`
+                  `ps-aim-${ps.id}`,
                 )}
             />
           </label>
@@ -219,7 +221,7 @@ export function renderPointSourceInspector(
                       tiltDeg: Math.max(-85, Math.min(85, numVal(ev, ps.orientation.tiltDeg))),
                     },
                   },
-                  `ps-aim-${ps.id}`
+                  `ps-aim-${ps.id}`,
                 )}
             />
           </label>
@@ -239,7 +241,7 @@ export function renderPointSourceInspector(
                       rollDeg: numVal(ev, ps.orientation.rollDeg),
                     },
                   },
-                  `ps-aim-${ps.id}`
+                  `ps-aim-${ps.id}`,
                 )}
             />
           </label>
@@ -260,7 +262,7 @@ export function renderPointSourceInspector(
                 store.updatePointSource(
                   ps.id,
                   { trimGainDb: numVal(ev, ps.trimGainDb) },
-                  `ps-trim-${ps.id}`
+                  `ps-trim-${ps.id}`,
                 )}
             />
           </label>
@@ -276,7 +278,7 @@ export function renderPointSourceInspector(
                 store.updatePointSource(
                   ps.id,
                   { trimDelayMs: Math.max(0, numVal(ev, ps.trimDelayMs)) },
-                  `ps-trim-${ps.id}`
+                  `ps-trim-${ps.id}`,
                 )}
             />
           </label>

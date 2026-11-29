@@ -35,7 +35,7 @@ export {
 export async function importSpeakerArrayBuffer(
   fileName: string,
   buffer: ArrayBuffer,
-  frdOptions?: Partial<FrdImportOptions>
+  frdOptions?: Partial<FrdImportOptions>,
 ): Promise<SpeakerDefinition[]> {
   const lower = fileName.toLowerCase();
   const bytes = new Uint8Array(buffer);
@@ -61,7 +61,11 @@ export async function importSpeakerArrayBuffer(
     return [deserializeSpeakerFromJson(text, false)];
   }
 
-  if (lower.endsWith('.clf') || lower.endsWith('.tab') || /<(FREQ|HORIZONTAL|CABINET)>/i.test(text)) {
+  if (
+    lower.endsWith('.clf') ||
+    lower.endsWith('.tab') ||
+    /<(FREQ|HORIZONTAL|CABINET)>/i.test(text)
+  ) {
     return [parseClfText(text, fileName)];
   }
 
@@ -77,4 +81,3 @@ export async function importSpeakerArrayBuffer(
     }),
   ];
 }
-

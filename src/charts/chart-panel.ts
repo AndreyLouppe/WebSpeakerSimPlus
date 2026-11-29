@@ -153,12 +153,12 @@ export class WssChartPanel extends FohChartPanelBase {
             gainDb: detail.gainDb,
             ...(detail.q !== undefined ? { q: detail.q } : {}),
           }
-        : b
+        : b,
     );
     this.store.updateDspGroup(
       grp.id,
       { dsp: { eqBands: nextBands } },
-      `chart-eq:${grp.id}:${detail.bandIndex}`
+      `chart-eq:${grp.id}:${detail.bandIndex}`,
     );
   }
 
@@ -178,17 +178,14 @@ export class WssChartPanel extends FohChartPanelBase {
     });
   }
 
-  protected buildCursorReadout(
-    domainX: number,
-    scene: ChartScene
-  ): CursorReadoutModel | null {
+  protected buildCursorReadout(domainX: number, scene: ChartScene): CursorReadoutModel | null {
     return buildWssCursorReadoutModel(
       this.plotType,
       domainX,
       this.store?.scene.virtualMics ?? [],
       this.snapshot?.virtualMics ?? [],
       this.snapshot?.planGrid ?? null,
-      scene.axis.bounds
+      scene.axis.bounds,
     );
   }
 
@@ -254,42 +251,49 @@ export class WssChartPanel extends FohChartPanelBase {
               `;
             })}
           </div>
-          ${this.plotType === 'magnitude'
-            ? html`
-                <label class="span-label" for="wss-mag-span-select">Span:</label>
-                <select
-                  id="wss-mag-span-select"
-                  name="chart-mag-span"
-                  class="span-select"
-                  data-testid="chart-mag-span-select"
-                  title="Vertical dB span for Magnitude plot"
-                  .value=${this.magSpanMode}
-                  @change=${(ev: Event) => {
-                    this.magSpanMode = (ev.target as HTMLSelectElement)
-                      .value as MagnitudeSpanMode;
-                  }}
-                >
-                  <option value="auto-30" ?selected=${this.magSpanMode === 'auto-30'}>
-                    30 dB (Zoom)
-                  </option>
-                  <option value="auto-60" ?selected=${this.magSpanMode === 'auto-60'}>
-                    60 dB (Std)
-                  </option>
-                  <option value="auto-80" ?selected=${this.magSpanMode === 'auto-80'}>
-                    80 dB (Wide)
-                  </option>
-                </select>
-              `
-            : nothing}
+          ${
+            this.plotType === 'magnitude'
+              ? html`
+                  <label class="span-label" for="wss-mag-span-select">Span:</label>
+                  <select
+                    id="wss-mag-span-select"
+                    name="chart-mag-span"
+                    class="span-select"
+                    data-testid="chart-mag-span-select"
+                    title="Vertical dB span for Magnitude plot"
+                    .value=${this.magSpanMode}
+                    @change=${(ev: Event) => {
+                      this.magSpanMode = (ev.target as HTMLSelectElement)
+                        .value as MagnitudeSpanMode;
+                    }}
+                  >
+                    <option value="auto-30" ?selected=${this.magSpanMode === 'auto-30'}>
+                      30 dB (Zoom)
+                    </option>
+                    <option value="auto-60" ?selected=${this.magSpanMode === 'auto-60'}>
+                      60 dB (Std)
+                    </option>
+                    <option value="auto-80" ?selected=${this.magSpanMode === 'auto-80'}>
+                      80 dB (Wide)
+                    </option>
+                  </select>
+                `
+              : nothing
+          }
         </div>
         <div class="legend-bar">
           ${responses.map(
             (r) => html`
               <span class="legend-item">
-                <span class="dot" aria-hidden="true" style="background:${colorMap.get(r.micId) ?? '#38bdf8'}"></span>
-                ${r.micName} (${r.broadbandSplADb.toFixed(1)} dBA · t₀ ${r.referenceDelayMs.toFixed(1)} ms)
+                <span
+                  class="dot"
+                  aria-hidden="true"
+                  style="background:${colorMap.get(r.micId) ?? '#38bdf8'}"
+                ></span>
+                ${r.micName} (${r.broadbandSplADb.toFixed(1)} dBA · t₀
+                ${r.referenceDelayMs.toFixed(1)} ms)
               </span>
-            `
+            `,
           )}
         </div>
       </div>

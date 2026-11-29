@@ -30,7 +30,7 @@ export function resolvePlanPointSurface(
   surfaces: readonly AudienceSurface[],
   x: number,
   y: number,
-  defaultZ: number
+  defaultZ: number,
 ): { readonly z: number; readonly mask: number } {
   let chosenZ = defaultZ;
   let chosenMask = CELL_MASK_BACKGROUND;
@@ -58,7 +58,7 @@ export function resolvePlanPointSurface(
 
 export function computeCoverageStatistics(
   splDb: Float32Array,
-  surfaceMask: Uint8Array
+  surfaceMask: Uint8Array,
 ): CoverageStatistics {
   let audCount = 0;
   let audSum = 0;

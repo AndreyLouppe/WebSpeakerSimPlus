@@ -39,8 +39,7 @@ export const WSS_HELP_RESOURCES: readonly HelpResourceLink[] = [
   },
   {
     title: 'GitHub Source Repository',
-    description:
-      'Browse, fork, or self-host the WebSoundTools TypeScript monorepo (MIT).',
+    description: 'Browse, fork, or self-host the WebSoundTools TypeScript monorepo (MIT).',
     href: FOH_GITHUB_REPO_URL,
     testId: 'help-link-source',
   },
@@ -59,4 +58,3 @@ export const WSS_HELP_SHORTCUTS: readonly HelpShortcutItem[] = [
   { keys: '?', action: 'Open or close this Help & Shortcuts dialog' },
   { keys: 'Escape', action: 'Close open modal or clear active selection' },
 ];
-

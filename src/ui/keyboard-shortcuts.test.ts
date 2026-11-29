@@ -22,7 +22,10 @@ function createHandlers(): AppShortcutHandlers {
 describe('Keyboard Shortcuts Dispatcher', () => {
   it('handles Undo, Redo, entity creation, ground toggle, and layout switching outside inputs', () => {
     const h = createHandlers();
-    const fire = (key: string, opts: { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean } = {}) =>
+    const fire = (
+      key: string,
+      opts: { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean } = {},
+    ) =>
       dispatchAppShortcut(
         {
           key,
@@ -32,7 +35,7 @@ describe('Keyboard Shortcuts Dispatcher', () => {
           altKey: false,
           preventDefault: vi.fn(),
         },
-        h
+        h,
       );
 
     expect(fire('z', { metaKey: true })).toBe(true);
@@ -73,10 +76,9 @@ describe('Keyboard Shortcuts Dispatcher', () => {
         composedPath: () => [{ tagName: 'INPUT' } as unknown as EventTarget],
         preventDefault: vi.fn(),
       },
-      h
+      h,
     );
     expect(handled).toBe(false);
     expect(h.addPointSource).not.toHaveBeenCalled();
   });
 });
-

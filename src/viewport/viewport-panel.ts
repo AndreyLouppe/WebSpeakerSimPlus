@@ -199,7 +199,7 @@ export class WssViewportPanel extends LitElement {
           this.camera = nextCam;
           this.stageController.requestRepaint();
         },
-        () => this.stageController.requestRepaint()
+        () => this.stageController.requestRepaint(),
       );
     }
 
@@ -249,24 +249,10 @@ export class WssViewportPanel extends LitElement {
     if (!this.store || cssWidth <= 0 || cssHeight <= 0) return;
     if (this.mode === 'plan') {
       const b = this.store.scene.planBounds;
-      this.camera = fitCameraToWorldBox(
-        b.xMin,
-        b.xMax,
-        b.yMin,
-        b.yMax,
-        cssWidth,
-        cssHeight
-      );
+      this.camera = fitCameraToWorldBox(b.xMin, b.xMax, b.yMin, b.yMax, cssWidth, cssHeight);
     } else {
       const b = this.store.scene.sectionBounds;
-      this.camera = fitCameraToWorldBox(
-        b.xMin,
-        b.xMax,
-        b.zMin,
-        b.zMax,
-        cssWidth,
-        cssHeight
-      );
+      this.camera = fitCameraToWorldBox(b.xMin, b.xMax, b.zMin, b.zMax, cssWidth, cssHeight);
     }
     this.stageController.requestRepaint();
   }
@@ -318,7 +304,7 @@ export class WssViewportPanel extends LitElement {
     const gridInput = this.getActiveHeatmapInput();
     const effectiveRange = resolveEffectiveSplRange(
       this.store.colormap,
-      this.snapshot?.planGrid?.stats
+      this.snapshot?.planGrid?.stats,
     );
     if (!this.stageController.isContextLost) {
       this.glRenderer?.render(
@@ -327,7 +313,7 @@ export class WssViewportPanel extends LitElement {
         this.store.colormap,
         effectiveRange,
         cssWidth,
-        cssHeight
+        cssHeight,
       );
     }
 
@@ -396,7 +382,7 @@ export class WssViewportPanel extends LitElement {
         g.vMin,
         g.vMax,
         wp.u,
-        wp.v
+        wp.v,
       );
       this.hoverSplText = spl !== null && spl > -105 ? `${spl.toFixed(1)} dB` : '';
     }
@@ -412,7 +398,7 @@ export class WssViewportPanel extends LitElement {
       if (dist < 5 && this.isInsideLegendBar(px, py)) {
         this.pointerDownPos = null;
         this.dispatchEvent(
-          new CustomEvent('open-heatmap-popover', { bubbles: true, composed: true })
+          new CustomEvent('open-heatmap-popover', { bubbles: true, composed: true }),
         );
         return;
       }
@@ -433,14 +419,7 @@ export class WssViewportPanel extends LitElement {
     const px = ev.clientX - rect.left;
     const py = ev.clientY - rect.top;
     const factor = Math.exp(-ev.deltaY * 0.0015);
-    this.camera = zoomCameraAtScreenPoint(
-      this.camera,
-      cssWidth,
-      cssHeight,
-      px,
-      py,
-      factor
-    );
+    this.camera = zoomCameraAtScreenPoint(this.camera, cssWidth, cssHeight, px, py, factor);
     this.stageController.requestRepaint();
   }
 
@@ -454,14 +433,18 @@ export class WssViewportPanel extends LitElement {
       <div class="vp-header">
         <div class="vp-title">
           <span>${title}</span>
-          ${this.hoverText
-            ? html`<span class="cursor-readout"
-                >${this.hoverText}
-                ${this.hoverSplText
-                  ? html`· <span class="cursor-spl">${this.hoverSplText}</span>`
-                  : ''}</span
-              >`
-            : ''}
+          ${
+            this.hoverText
+              ? html`<span class="cursor-readout"
+                  >${this.hoverText}
+                  ${
+                    this.hoverSplText
+                      ? html`· <span class="cursor-spl">${this.hoverSplText}</span>`
+                      : ''
+                  }</span
+                >`
+              : ''
+          }
         </div>
         <div class="vp-controls">
           <button

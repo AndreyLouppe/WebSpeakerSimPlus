@@ -33,7 +33,7 @@ export interface TimeAlignmentRecommendation {
 /** Quarter-wavelength spacing lambda / 4 = c / (4 * f_tune) for 2-element gradient/end-fire nulling. */
 export function computeQuarterWaveSpacingM(
   tuningFrequencyHz: number,
-  speedOfSoundMpS: number = 343.2
+  speedOfSoundMpS: number = 343.2,
 ): number {
   const safeFreq = Math.max(20, Math.min(250, tuningFrequencyHz));
   return speedOfSoundMpS / (4 * safeFreq);
@@ -45,7 +45,7 @@ export function computeQuarterWaveSpacingM(
  */
 export function expandSubwooferArray(
   subArray: SubArrayInstance,
-  speedOfSoundMpS: number = 343.2
+  speedOfSoundMpS: number = 343.2,
 ): GeneratedSubCabinet[] {
   const count = Math.max(1, Math.min(32, Math.round(subArray.boxCount)));
   const c = Math.max(250, speedOfSoundMpS);
@@ -87,13 +87,12 @@ export function expandSubwooferArray(
     case 'delay-arc': {
       const halfSpan = ((count - 1) * spacing) / 2;
       const clampedArcDeg = Math.max(5, Math.min(150, subArray.arcAngleDeg));
-      const sinHalfArc = Math.sin((clampedArcDeg * 0.5) * DEG_TO_RAD);
+      const sinHalfArc = Math.sin(clampedArcDeg * 0.5 * DEG_TO_RAD);
       const radiusM = count > 1 && sinHalfArc > 1e-4 ? halfSpan / sinHalfArc : 0;
 
       for (let i = 0; i < count; i++) {
         const yLocal = -halfSpan + i * spacing;
-        const extraPathM =
-          radiusM > 0 ? Math.hypot(radiusM, yLocal) - radiusM : 0;
+        const extraPathM = radiusM > 0 ? Math.hypot(radiusM, yLocal) - radiusM : 0;
         const delayMs = (extraPathM / c) * 1000;
 
         out.push({
@@ -121,7 +120,7 @@ export function expandSubwooferArray(
       // Progressive delay tau_i = i * spacing / c aligns all elements coherently forward (+X)
       for (let i = 0; i < count; i++) {
         const xLocal = i * spacing;
-        const delayMs = ((xLocal) / c) * 1000;
+        const delayMs = (xLocal / c) * 1000;
         out.push({
           id: `${subArray.id}:sub-${i + 1}`,
           label: `${subArray.name} EF#${i + 1}`,
@@ -186,7 +185,11 @@ export function expandSubwooferArray(
               y: baseY - fwdY * (depth * 0.5),
               z: subArray.origin.z,
             },
-            orientation: { azimuthDeg: normalizeDeg(subArray.azimuthDeg + 180), tiltDeg: 0, rollDeg: 0 },
+            orientation: {
+              azimuthDeg: normalizeDeg(subArray.azimuthDeg + 180),
+              tiltDeg: 0,
+              rollDeg: 0,
+            },
             trimGainDb: 0,
             trimDelayMs: rearDelayMs,
             invertPolarity: true,
@@ -256,7 +259,11 @@ export function expandSubwooferArray(
             y: baseY - fwdY * (depth * 0.5),
             z: subArray.origin.z,
           },
-          orientation: { azimuthDeg: normalizeDeg(subArray.azimuthDeg + 180), tiltDeg: 0, rollDeg: 0 },
+          orientation: {
+            azimuthDeg: normalizeDeg(subArray.azimuthDeg + 180),
+            tiltDeg: 0,
+            rollDeg: 0,
+          },
           trimGainDb: -1.0, // Slight near-field spreading compensation
           trimDelayMs: rearDelayMs,
           invertPolarity: true,
@@ -298,12 +305,12 @@ export function computeTimeAlignmentAtPoint(
   targetSources: ReadonlyArray<{ readonly position: Vec3; readonly electronicDelayMs?: number }>,
   micPosition: Vec3,
   speedOfSoundMpS: number = 343.2,
-  phaseDiffAtCrossoverRad: number = 0
+  phaseDiffAtCrossoverRad: number = 0,
 ): TimeAlignmentRecommendation {
   const c = Math.max(250, speedOfSoundMpS);
 
   const firstArrivalMs = (
-    items: ReadonlyArray<{ readonly position: Vec3; readonly electronicDelayMs?: number }>
+    items: ReadonlyArray<{ readonly position: Vec3; readonly electronicDelayMs?: number }>,
   ): number => {
     if (items.length === 0) return 0;
     let best = Number.POSITIVE_INFINITY;
@@ -334,4 +341,3 @@ function normalizeDeg(deg: number): number {
   if (d <= -180) d += 360;
   return d;
 }
-

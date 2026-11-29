@@ -25,10 +25,7 @@ import {
   decompressBitArray,
   inflateZlibBlock,
 } from './gll/gll-binary-reader.js';
-import {
-  type GllContainer,
-  parseGllContainer,
-} from './gll/gll-container-parser.js';
+import { type GllContainer, parseGllContainer } from './gll/gll-container-parser.js';
 import { buildSpeakersFromGllContainer } from './gll/gll-speaker-builder.js';
 
 export {
@@ -125,7 +122,7 @@ function extractReadableStrings(bytes: Uint8Array): string[] {
  */
 export async function parseGllBuffer(
   buffer: ArrayBuffer | Uint8Array,
-  fallbackFileName: string = 'Imported Speaker.gll'
+  fallbackFileName: string = 'Imported Speaker.gll',
 ): Promise<SpeakerDefinition[]> {
   if (buffer.byteLength < 16) {
     throw new Error('Invalid .gll file: file is too small.');
@@ -149,7 +146,7 @@ export async function parseGllBuffer(
   // 2. Fallback path: header-only EASE_GLL containers (0 sources) or minimal synthetic EGLL fixtures
   const rawBytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   const rawStrings = extractReadableStrings(
-    rawBytes.subarray(4, Math.min(rawBytes.byteLength, 8192))
+    rawBytes.subarray(4, Math.min(rawBytes.byteLength, 8192)),
   );
   const cleanFallback = fallbackFileName.replace(/\.gll$/i, '').trim();
   const filteredMeta = rawStrings.filter(
@@ -158,7 +155,7 @@ export async function parseGllBuffer(
       s !== GLL_FORMAT_ID &&
       !s.startsWith('AFMG') &&
       !s.startsWith('http') &&
-      !/^[0-9._-]+$/.test(s)
+      !/^[0-9._-]+$/.test(s),
   );
 
   const modelName = container?.label || filteredMeta[0] || cleanFallback || 'Imported GLL Speaker';
@@ -198,7 +195,9 @@ export async function parseGllBuffer(
   }
 
   const joined = `${modelName} ${container?.infoText ?? ''} ${rawStrings.slice(0, 40).join(' ')}`;
-  const hasHighDriver = /\b(hf|mhf|2-way|two-way|3-way|three-way|compression|tweeter)\b/i.test(joined);
+  const hasHighDriver = /\b(hf|mhf|2-way|two-way|3-way|three-way|compression|tweeter)\b/i.test(
+    joined,
+  );
   const isSub = !hasHighDriver && /\b(sub|subwoofer|18"|21")\b/i.test(joined);
   const dispMatch = joined.match(/\b(1[0-6]\d|[4-9]\d)\s*[°d]?\s*[xX×]\s*(1[0-2]\d|[2-9]\d)\b/);
   const hDeg = isSub ? 360 : dispMatch ? Number(dispMatch[1]) : 90;

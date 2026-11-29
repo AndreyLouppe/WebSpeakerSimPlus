@@ -101,7 +101,7 @@ describe('Loudspeaker Importers (.gll, .clf, .frd, .json)', () => {
     // Construct synthetic EGLL container:
     // "EGLL" + version + metadata strings ("TT 12-A 90x60 133 dB\0RCF S.p.A.\0") + u32 len + zlib chunk
     const metaBytes = new TextEncoder().encode(
-      '\x00\x04\x00\x00TT 12-A 90x60 133 dB\x00RCF S.p.A.\x00'
+      '\x00\x04\x00\x00TT 12-A 90x60 133 dB\x00RCF S.p.A.\x00',
     );
     const totalLen = 4 + metaBytes.byteLength + 4 + compressedBalloon.byteLength + 16;
     const gllBuf = new ArrayBuffer(totalLen);
@@ -136,7 +136,7 @@ describe('Loudspeaker Importers (.gll, .clf, .frd, .json)', () => {
     await expect(parseGllBuffer(bad)).rejects.toThrow(/Invalid \.gll header/);
 
     const metaSub = new TextEncoder().encode(
-      'EGLL\x01\x00\x00\x00SUB 8004-AS 18" Subwoofer 136 dB\x00RCF Audio\x00\x00\x00\x00'
+      'EGLL\x01\x00\x00\x00SUB 8004-AS 18" Subwoofer 136 dB\x00RCF Audio\x00\x00\x00\x00',
     ).buffer;
     const parsed = await importSpeakerArrayBuffer('SUB8004.gll', metaSub);
     expect(parsed).toHaveLength(1);
@@ -216,7 +216,7 @@ describe('Loudspeaker Importers (.gll, .clf, .frd, .json)', () => {
     expect(restoredInternal.origin).toBe('spec-builder');
     expect(restoredInternal.name).toBe('Custom Spec 10"');
     expect(restoredInternal.balloon.attenuationDb.length).toBe(
-      specSpeaker.balloon.attenuationDb.length
+      specSpeaker.balloon.attenuationDb.length,
     );
   });
 });

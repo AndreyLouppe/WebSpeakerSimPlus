@@ -8,10 +8,7 @@
  * and `<wss-speaker-library-modal>`.
  */
 
-import {
-  observeServiceWorkerUpdate,
-  observeWindowControlsOverlay,
-} from '@foh/pwa/client';
+import { observeServiceWorkerUpdate, observeWindowControlsOverlay } from '@foh/pwa/client';
 import '@foh/ui';
 import { ShellWindowController, hasOpenPopover } from '@foh/ui';
 import { LitElement, html } from 'lit';
@@ -28,10 +25,7 @@ import {
   type ProjectFileHandleLike,
 } from '../model/project-io.js';
 import { ProjectStore } from '../model/project-store.js';
-import {
-  SessionStorageRepository,
-  type SavedProjectRecord,
-} from '../model/session-storage.js';
+import { SessionStorageRepository, type SavedProjectRecord } from '../model/session-storage.js';
 import {
   parseUrlState,
   replaceBrowserUrlState,
@@ -42,10 +36,7 @@ import {
   loadWorkspaceSession,
   saveWorkspaceSession,
 } from '../model/workspace-session.js';
-import {
-  SimulationController,
-  type SimulationSnapshot,
-} from '../physics/sim-controller.js';
+import { SimulationController, type SimulationSnapshot } from '../physics/sim-controller.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
 import '../viewport/viewport-panel.js';
 import { appShellStyles } from './app-shell-styles.js';
@@ -108,8 +99,7 @@ export class WebSpeakerSimApp extends LitElement {
   constructor() {
     super();
 
-    const urlState =
-      typeof window !== 'undefined' ? parseUrlState(window.location.search) : {};
+    const urlState = typeof window !== 'undefined' ? parseUrlState(window.location.search) : {};
     const savedSession = loadWorkspaceSession();
 
     let initialScene = getDemoPresetById('club-cardioid-pa').createScene();
@@ -191,9 +181,7 @@ export class WebSpeakerSimApp extends LitElement {
       addSubArray: () => this.store.addSubArray(),
       addVirtualMic: () => this.store.addVirtualMic(),
       toggleGroundReflection: () => {
-        const g = this.store.scene.reflectors.find(
-          (r) => r.id === DEFAULT_GROUND_REFLECTOR.id
-        );
+        const g = this.store.scene.reflectors.find((r) => r.id === DEFAULT_GROUND_REFLECTOR.id);
         this.store.setGroundReflection(!(g?.enabled ?? false));
       },
       setLayoutMode: (m) => this.setLayoutMode(m),
@@ -328,9 +316,7 @@ export class WebSpeakerSimApp extends LitElement {
       this.hasUnsavedFileChanges = false;
       this.showToast(`Exported "${res.fileName}".`);
     } catch (err) {
-      this.showToast(
-        `Project save failed: ${err instanceof Error ? err.message : String(err)}`
-      );
+      this.showToast(`Project save failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
@@ -347,14 +333,10 @@ export class WebSpeakerSimApp extends LitElement {
         return;
       }
     } catch (err) {
-      this.showToast(
-        `Project open failed: ${err instanceof Error ? err.message : String(err)}`
-      );
+      this.showToast(`Project open failed: ${err instanceof Error ? err.message : String(err)}`);
       return;
     }
-    const inp = this.renderRoot.querySelector(
-      '#project-file-input'
-    ) as HTMLInputElement | null;
+    const inp = this.renderRoot.querySelector('#project-file-input') as HTMLInputElement | null;
     inp?.click();
   }
 
@@ -368,9 +350,7 @@ export class WebSpeakerSimApp extends LitElement {
       this.scheduleAutosave();
       this.showToast(`Imported project "${importedScene.name}".`);
     } catch (err) {
-      this.showToast(
-        `Project import failed: ${err instanceof Error ? err.message : String(err)}`
-      );
+      this.showToast(`Project import failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
@@ -447,59 +427,63 @@ export class WebSpeakerSimApp extends LitElement {
             class="viewports-grid"
             data-layout=${this.layoutMode}
             @open-heatmap-popover=${() => {
-              (this.renderRoot.querySelector('wss-topbar') as WssTopbar | null)?.openHeatmapPopover();
+              (
+                this.renderRoot.querySelector('wss-topbar') as WssTopbar | null
+              )?.openHeatmapPopover();
             }}
           >
-            ${this.layoutMode !== 'section'
-              ? html`
-                  <wss-viewport-panel
-                    data-testid="viewport-plan"
-                    data-doc-region="viewport-plan"
-                    mode="plan"
-                    .store=${this.store}
-                    .snapshot=${this.snapshot}
-                    .revision=${this.storeRevision}
-                  ></wss-viewport-panel>
-                `
-              : ''}
-            ${this.layoutMode !== 'plan'
-              ? html`
-                  <wss-viewport-panel
-                    data-testid="viewport-section"
-                    data-doc-region="viewport-section"
-                    mode="section"
-                    .store=${this.store}
-                    .snapshot=${this.snapshot}
-                    .revision=${this.storeRevision}
-                  ></wss-viewport-panel>
-                `
-              : ''}
+            ${
+              this.layoutMode !== 'section'
+                ? html`
+                    <wss-viewport-panel
+                      data-testid="viewport-plan"
+                      data-doc-region="viewport-plan"
+                      mode="plan"
+                      .store=${this.store}
+                      .snapshot=${this.snapshot}
+                      .revision=${this.storeRevision}
+                    ></wss-viewport-panel>
+                  `
+                : ''
+            }
+            ${
+              this.layoutMode !== 'plan'
+                ? html`
+                    <wss-viewport-panel
+                      data-testid="viewport-section"
+                      data-doc-region="viewport-section"
+                      mode="section"
+                      .store=${this.store}
+                      .snapshot=${this.snapshot}
+                      .revision=${this.storeRevision}
+                    ></wss-viewport-panel>
+                  `
+                : ''
+            }
           </div>
 
-          ${this.chartDrawerExpanded
-            ? html`
-                <div
-                  class="chart-drawer"
-                  data-testid="chart-drawer"
-                  data-doc-region="chart-drawer"
-                >
-                  <wss-chart-panel
-                    .store=${this.store}
-                    .snapshot=${this.snapshot}
-                    .revision=${this.storeRevision}
-                  ></wss-chart-panel>
-                </div>
-              `
-            : ''}
+          ${
+            this.chartDrawerExpanded
+              ? html`
+                  <div
+                    class="chart-drawer"
+                    data-testid="chart-drawer"
+                    data-doc-region="chart-drawer"
+                  >
+                    <wss-chart-panel
+                      .store=${this.store}
+                      .snapshot=${this.snapshot}
+                      .revision=${this.storeRevision}
+                    ></wss-chart-panel>
+                  </div>
+                `
+              : ''
+          }
         </div>
 
         <aside class="right-dock" data-doc-region="right-dock">
           ${renderSceneSidebar(this.store)}
-          <div
-            class="inspector-pane"
-            data-testid="inspector-pane"
-            data-doc-region="inspector-pane"
-          >
+          <div class="inspector-pane" data-testid="inspector-pane" data-doc-region="inspector-pane">
             ${renderEntityInspector(this.store, this.snapshot, {
               refGroupId: this.alignRefGroupId,
               targetGroupId: this.alignTargetGroupId,
@@ -575,22 +559,24 @@ export class WebSpeakerSimApp extends LitElement {
         }}
       ></foh-help-modal>
 
-      ${this.toastMessage &&
-      !this.speakerLibraryOpen &&
-      !this.projectsModalOpen &&
-      !this.helpModalOpen
-        ? html`<foh-toast
-            data-testid="toast-banner"
-            .message=${this.toastMessage}
-            @dismiss-toast=${() => {
-              this.toastMessage = '';
-              if (this.toastTimer !== null) {
-                clearTimeout(this.toastTimer);
-                this.toastTimer = null;
-              }
-            }}
-          ></foh-toast>`
-        : ''}
+      ${
+        this.toastMessage &&
+        !this.speakerLibraryOpen &&
+        !this.projectsModalOpen &&
+        !this.helpModalOpen
+          ? html`<foh-toast
+              data-testid="toast-banner"
+              .message=${this.toastMessage}
+              @dismiss-toast=${() => {
+                this.toastMessage = '';
+                if (this.toastTimer !== null) {
+                  clearTimeout(this.toastTimer);
+                  this.toastTimer = null;
+                }
+              }}
+            ></foh-toast>`
+          : ''
+      }
     `;
   }
 }

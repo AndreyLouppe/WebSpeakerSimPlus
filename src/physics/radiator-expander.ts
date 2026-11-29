@@ -7,11 +7,7 @@
  */
 
 import { computeSpeedOfSoundMpS } from '@foh/acoustics';
-import {
-  DEFAULT_SOURCE_DSP_CONFIG,
-  compileDspChain,
-  type CompiledDspChain,
-} from '@foh/dsp';
+import { DEFAULT_SOURCE_DSP_CONFIG, compileDspChain, type CompiledDspChain } from '@foh/dsp';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { DspGroup, ProjectScene } from '../model/project-types.js';
 import type { DirectivityBalloon } from './directivity-balloon.js';
@@ -65,7 +61,7 @@ export function formatMirroredSourceLabel(name: string): string {
 
 export function expandSceneRadiators(
   scene: ProjectScene,
-  speakerMap: ReadonlyMap<string, SpeakerDefinition>
+  speakerMap: ReadonlyMap<string, SpeakerDefinition>,
 ): ActiveRadiator[] {
   const c = computeSpeedOfSoundMpS(scene.atmosphere);
   const groupMap = new Map<string, DspGroup>();
@@ -74,7 +70,7 @@ export function expandSceneRadiators(
   }
 
   const activeReflectors: PlanarReflector[] = scene.reflectors.filter(
-    (r) => r.enabled && r.reflectionFactor > 1e-4
+    (r) => r.enabled && r.reflectionFactor > 1e-4,
   );
 
   const radiators: ActiveRadiator[] = [];

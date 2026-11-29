@@ -32,10 +32,7 @@ export function isEditableEventTarget(ev: KeyboardEventLike): boolean {
   return isEditableShortcutTarget(ev);
 }
 
-export function dispatchAppShortcut(
-  ev: KeyboardEventLike,
-  handlers: AppShortcutHandlers
-): boolean {
+export function dispatchAppShortcut(ev: KeyboardEventLike, handlers: AppShortcutHandlers): boolean {
   return dispatchKeyboardShortcut(ev, {
     onEscape: handlers.onEscape,
     onUndo: handlers.undo,

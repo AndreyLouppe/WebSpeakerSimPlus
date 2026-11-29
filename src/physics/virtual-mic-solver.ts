@@ -58,7 +58,7 @@ export function evaluateVirtualMic(
   mic: VirtualMicInstance,
   scene: ProjectScene,
   speakerMap: ReadonlyMap<string, SpeakerDefinition>,
-  frequenciesHz: Float32Array = createLogFrequencyGrid(DEFAULT_VIRTUAL_MIC_BIN_COUNT, 20, 20000)
+  frequenciesHz: Float32Array = createLogFrequencyGrid(DEFAULT_VIRTUAL_MIC_BIN_COUNT, 20, 20000),
 ): VirtualMicResponse {
   const radiators = expandSceneRadiators(scene, speakerMap);
   return evaluateVirtualMicFromRadiators(mic, scene, radiators, frequenciesHz);
@@ -68,7 +68,7 @@ export function evaluateVirtualMicFromRadiators(
   mic: VirtualMicInstance,
   scene: ProjectScene,
   radiators: readonly ActiveRadiator[],
-  frequenciesHz: Float32Array = createLogFrequencyGrid(DEFAULT_VIRTUAL_MIC_BIN_COUNT, 20, 20000)
+  frequenciesHz: Float32Array = createLogFrequencyGrid(DEFAULT_VIRTUAL_MIC_BIN_COUNT, 20, 20000),
 ): VirtualMicResponse {
   const F = frequenciesHz.length;
   const magnitudeDbSpl = new Float32Array(F);
@@ -133,7 +133,12 @@ export function evaluateVirtualMicFromRadiators(
 
     // Representative passband frequency (80 Hz for sub, 1000 Hz for top) for impulse stem readout
     const repFreq = rad.speaker.category === 'subwoofer' ? 63 : 1000;
-    const repBalloon = sampleDirectivityBalloon(rad.balloon, dir.polarDeg, dir.meridianDeg, repFreq);
+    const repBalloon = sampleDirectivityBalloon(
+      rad.balloon,
+      dir.polarDeg,
+      dir.meridianDeg,
+      repFreq,
+    );
     const repDsp = evaluateCompiledDspAtFrequency(rad.dspChain, repFreq);
     const repDspMagDb = 20 * Math.log10(Math.max(1e-9, Math.hypot(repDsp.re, repDsp.im)));
     const repAirLossDb = airAlpha[Math.floor(F / 2)] * dir.distanceM;
@@ -178,7 +183,7 @@ export function evaluateVirtualMicFromRadiators(
         rad.balloon,
         imgDir.polarDeg,
         imgDir.meridianDeg,
-        repFreq
+        repFreq,
       );
       const imgSpl =
         rad.drive1mDbSpl +
@@ -215,7 +220,7 @@ export function evaluateVirtualMicFromRadiators(
         path.rad.balloon,
         path.polarDeg,
         path.meridianDeg,
-        freq
+        freq,
       );
       const hDsp = evaluateCompiledDspAtFrequency(path.rad.dspChain, freq);
       const airGain = Math.pow(10, (-airAlpha[k] * path.distanceM) / 20);
@@ -279,7 +284,6 @@ export function exportVirtualMicToFrd(micResponse: VirtualMicResponse): string {
     micResponse.frequenciesHz,
     micResponse.magnitudeDbSpl,
     micResponse.phaseDeg,
-    `WebSpeakerSim Predicted Response — ${micResponse.micName} (ref arrival ${micResponse.referenceDelayMs.toFixed(2)} ms, ${micResponse.broadbandSplADb.toFixed(1)} dBA)`
+    `WebSpeakerSim Predicted Response — ${micResponse.micName} (ref arrival ${micResponse.referenceDelayMs.toFixed(2)} ms, ${micResponse.broadbandSplADb.toFixed(1)} dBA)`,
   );
 }
-

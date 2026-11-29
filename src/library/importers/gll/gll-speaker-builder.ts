@@ -160,7 +160,7 @@ function evaluateFilterGroupAtHz(group: GllFilterGroup | undefined, freqHz: numb
 
 function inferDimensionsMeters(
   geom: GllCaseGeometry | null,
-  category: SpeakerCategory
+  category: SpeakerCategory,
 ): CabinetDimensionsMeters {
   const fallback =
     category === 'subwoofer'
@@ -208,7 +208,7 @@ function inferDimensionsMeters(
 
 function measureBeamwidthDeg(
   balloon: DirectivityBalloon,
-  plane: 'horizontal' | 'vertical'
+  plane: 'horizontal' | 'vertical',
 ): number {
   // Measure -6 dB full beamwidth around 2 kHz (or midpoint band for subwoofers)
   let bandIdx = Math.floor(balloon.frequenciesHz.length / 2);
@@ -250,7 +250,10 @@ function measureBeamwidthDeg(
   return Math.min(360, Math.max(20, Math.round(halfAngle * 2)));
 }
 
-function mapWssSymmetry(sources: readonly GllSourceDefinitionItem[], multiDriver: boolean): BalloonSymmetry {
+function mapWssSymmetry(
+  sources: readonly GllSourceDefinitionItem[],
+  multiDriver: boolean,
+): BalloonSymmetry {
   if (multiDriver) {
     // Vertically offset LF + HF drivers break vertical symmetry -> full 360 meridian grid preserves exact lobing
     return 'none';
@@ -269,7 +272,7 @@ interface PlacedSourceEntry {
 
 function synthesizeCombinedBalloon(
   entries: readonly PlacedSourceEntry[],
-  category: SpeakerCategory
+  category: SpeakerCategory,
 ): {
   readonly balloon: DirectivityBalloon;
   readonly sensitivityDbSpl: number;
@@ -311,7 +314,7 @@ function synthesizeCombinedBalloon(
 
   const symmetry = mapWssSymmetry(
     active.map((a) => a.def),
-    active.length > 1
+    active.length > 1,
   );
   const merStep = 10;
   const polStep = 5;
@@ -499,7 +502,7 @@ function synthesizeCombinedBalloon(
 function detectSpeakerCategory(
   name: string,
   container: GllContainer,
-  sources: readonly GllSourceDefinitionItem[]
+  sources: readonly GllSourceDefinitionItem[],
 ): SpeakerCategory {
   if (container.enableForSubArrays && /\b(sub|subwoofer|lf|b18|b21|sb|ks|800|900)\b/i.test(name)) {
     return 'subwoofer';
@@ -522,7 +525,7 @@ function buildBoxSpeaker(
   sourceMap: ReadonlyMap<string, GllSourceDefinitionItem>,
   filterMap: ReadonlyMap<string, GllFilterGroup>,
   fallbackFileName: string,
-  index: number
+  index: number,
 ): SpeakerDefinition | null {
   const linkBySourceKey = new Map<string, GllFilterGroup>();
   if (box.inputConfig) {
@@ -537,7 +540,7 @@ function buildBoxSpeaker(
   const maxCoord = box.sourcePlacements.reduce(
     (acc, sp) =>
       Math.max(acc, Math.abs(sp.position.x), Math.abs(sp.position.y), Math.abs(sp.position.z)),
-    0
+    0,
   );
   const posScale = maxCoord > 5.0 ? 0.001 : 1.0;
 
@@ -567,11 +570,11 @@ function buildBoxSpeaker(
   const category = detectSpeakerCategory(
     `${container.label} ${box.label}`,
     container,
-    placed.map((p) => p.def)
+    placed.map((p) => p.def),
   );
   const { balloon, sensitivityDbSpl, low3dBHz, high3dBHz } = synthesizeCombinedBalloon(
     placed,
-    category
+    category,
   );
 
   const hDeg =
@@ -619,7 +622,7 @@ function buildBoxSpeaker(
 
 export function buildSpeakersFromGllContainer(
   container: GllContainer,
-  fallbackFileName: string
+  fallbackFileName: string,
 ): SpeakerDefinition[] {
   const sourceMap = new Map<string, GllSourceDefinitionItem>();
   for (const s of container.sourceDefinitions) {
@@ -638,7 +641,7 @@ export function buildSpeakersFromGllContainer(
       sourceMap,
       filterMap,
       fallbackFileName,
-      i
+      i,
     );
     if (spk) speakers.push(spk);
   }
@@ -654,7 +657,7 @@ export function buildSpeakersFromGllContainer(
     const category = detectSpeakerCategory(name, container, [src]);
     const { balloon, sensitivityDbSpl, low3dBHz, high3dBHz } = synthesizeCombinedBalloon(
       [{ def: src, offsetM: { x: 0, y: 0, z: 0 } }],
-      category
+      category,
     );
     const slug = (src.key || name)
       .toLowerCase()

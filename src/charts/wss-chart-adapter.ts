@@ -113,7 +113,7 @@ export function computeAudienceSplHistogram(
   planGrid: PlanGridResult | null,
   minDb: number = 70,
   maxDb: number = 114,
-  binWidthDb: number = 2
+  binWidthDb: number = 2,
 ): SplHistogramBin[] {
   const binCount = Math.max(1, Math.round((maxDb - minDb) / binWidthDb));
   const counts = new Uint32Array(binCount);
@@ -124,10 +124,7 @@ export function computeAudienceSplHistogram(
     for (let i = 0; i < splDb.length; i++) {
       if (surfaceMask[i] !== CELL_MASK_AUDIENCE || splDb[i] <= -110) continue;
       total++;
-      const idx = Math.min(
-        binCount - 1,
-        Math.max(0, Math.floor((splDb[i] - minDb) / binWidthDb))
-      );
+      const idx = Math.min(binCount - 1, Math.max(0, Math.floor((splDb[i] - minDb) / binWidthDb)));
       counts[idx]++;
     }
   }
@@ -150,7 +147,7 @@ export function computeAdaptivePlotBounds(
   plotType: SimPlotType,
   responses: readonly VirtualMicResponse[],
   planGrid: PlanGridResult | null,
-  magSpanMode: MagnitudeSpanMode = 'auto-60'
+  magSpanMode: MagnitudeSpanMode = 'auto-60',
 ): ComputedPlotBounds {
   const meta = SIM_PLOT_METADATA[plotType];
 
@@ -170,7 +167,7 @@ export function computeAdaptivePlotBounds(
       magSpanMode,
       meta.defaultXMin,
       meta.defaultXMax,
-      105
+      105,
     );
   }
 
@@ -181,7 +178,7 @@ export function computeAdaptivePlotBounds(
         groupDelayMs: r.groupDelayMs,
       })),
       meta.defaultXMin,
-      meta.defaultXMax
+      meta.defaultXMax,
     );
   }
 
@@ -237,7 +234,7 @@ export function computeAdaptivePlotBounds(
 
 export function computeEqReferenceSplDb(
   responses: readonly VirtualMicResponse[],
-  bounds: ChartAxisBounds
+  bounds: ChartAxisBounds,
 ): number {
   let sum = 0;
   let count = 0;
@@ -346,7 +343,7 @@ export function buildWssCursorReadoutModel(
   mics: readonly VirtualMicInstance[],
   responses: readonly VirtualMicResponse[],
   planGrid: PlanGridResult | null,
-  bounds: ChartAxisBounds
+  bounds: ChartAxisBounds,
 ): CursorReadoutModel {
   const meta = SIM_PLOT_METADATA[plotType];
   const micColorMap = new Map(mics.map((m) => [m.id, m.color]));

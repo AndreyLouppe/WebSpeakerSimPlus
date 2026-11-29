@@ -35,7 +35,7 @@ const WSS_PORT = Number(process.env.WSS_SCREENSHOT_PORT || 5374);
 
 function startPreviewServer(
   appFolder: 'WebSoundMeter' | 'WebSpeakerSim',
-  port: number
+  port: number,
 ): Promise<ChildProcess> {
   const viteBin = path.join(REPO_ROOT, 'node_modules/.bin/vite');
   const proc = spawn(
@@ -44,18 +44,14 @@ function startPreviewServer(
     {
       cwd: path.join(REPO_ROOT, 'apps', appFolder),
       stdio: ['ignore', 'pipe', 'pipe'],
-    }
+    },
   );
 
   return new Promise((resolve, reject) => {
     let stderrBuf = '';
     const timer = setTimeout(() => {
       proc.kill('SIGTERM');
-      reject(
-        new Error(
-          `Timed out starting ${appFolder} preview on port ${port}: ${stderrBuf}`
-        )
-      );
+      reject(new Error(`Timed out starting ${appFolder} preview on port ${port}: ${stderrBuf}`));
     }, 15000);
 
     proc.stdout?.on('data', (chunk: Buffer) => {
@@ -152,7 +148,7 @@ export async function runScreenshotGeneration(): Promise<void> {
     await syncPwaManifestScreenshots(browser, REPO_ROOT);
 
     console.log(
-      `Successfully generated all ${specs.length} Retina documentation & tutorial screenshots.`
+      `Successfully generated all ${specs.length} Retina documentation & tutorial screenshots.`,
     );
   } finally {
     if (browser) {

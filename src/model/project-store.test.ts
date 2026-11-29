@@ -40,7 +40,7 @@ describe('ProjectStore & SimulationController', () => {
       store.updatePointSource(
         psId,
         { position: { x: startX + step * 0.5, y: 4.5, z: 3.8 } },
-        `drag-${psId}`
+        `drag-${psId}`,
       );
     }
     store.endTransaction();
@@ -82,4 +82,3 @@ describe('ProjectStore & SimulationController', () => {
     controller.dispose();
   });
 });
-

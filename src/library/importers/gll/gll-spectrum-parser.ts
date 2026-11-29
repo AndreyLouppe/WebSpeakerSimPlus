@@ -247,8 +247,7 @@ export function parseBalloonData(br: GllByteReader, maxOffset: number): GllBallo
     if (responseCount > 0 && responseCount <= 65536) {
       for (let i = 0; i < responseCount; i++) {
         if (br.offset >= balloonEnd) break;
-        const tf =
-          vcheck === 0 ? parseCLogSpectrumLP(br) : parseTransferFunctionLsPs(br);
+        const tf = vcheck === 0 ? parseCLogSpectrumLP(br) : parseTransferFunctionLsPs(br);
         responses.push(tf);
       }
     }
@@ -320,7 +319,7 @@ export function gllResponseIndex(
   merIdx: number,
   parIdx: number,
   parCount: number,
-  frontHalfOnly: boolean
+  frontHalfOnly: boolean,
 ): number {
   const isFrontPole = parIdx === 0;
   const isBackPole = parIdx === parCount - 1 && !frontHalfOnly;
@@ -343,7 +342,7 @@ export function sampleGllBalloonComplexAtWssAngles(
   wssMeridianDeg: number,
   wssPolarDeg: number,
   outRe: Float64Array,
-  outIm: Float64Array
+  outIm: Float64Array,
 ): boolean {
   if (balloon.responses.length === 0) return false;
   const res = balloon.angularResolution;
@@ -373,10 +372,14 @@ export function sampleGllBalloonComplexAtWssAngles(
   const p1 = Math.min(parCount - 1, Math.max(0, Math.ceil(parFloat)));
 
   const maxIdx = balloon.responses.length - 1;
-  const r00 = balloon.responses[Math.min(maxIdx, gllResponseIndex(m0, p0, parCount, res.frontHalfOnly))];
-  const r01 = balloon.responses[Math.min(maxIdx, gllResponseIndex(m1, p0, parCount, res.frontHalfOnly))];
-  const r10 = balloon.responses[Math.min(maxIdx, gllResponseIndex(m0, p1, parCount, res.frontHalfOnly))];
-  const r11 = balloon.responses[Math.min(maxIdx, gllResponseIndex(m1, p1, parCount, res.frontHalfOnly))];
+  const r00 =
+    balloon.responses[Math.min(maxIdx, gllResponseIndex(m0, p0, parCount, res.frontHalfOnly))];
+  const r01 =
+    balloon.responses[Math.min(maxIdx, gllResponseIndex(m1, p0, parCount, res.frontHalfOnly))];
+  const r10 =
+    balloon.responses[Math.min(maxIdx, gllResponseIndex(m0, p1, parCount, res.frontHalfOnly))];
+  const r11 =
+    balloon.responses[Math.min(maxIdx, gllResponseIndex(m1, p1, parCount, res.frontHalfOnly))];
 
   const mFrac = merFloat - Math.floor(merFloat);
   const pFrac = parFloat - Math.floor(parFloat);
@@ -394,7 +397,7 @@ export function sampleGllBalloonComplexAtWssAngles(
   for (let b = 0; b < n; b++) {
     let re = 0;
     let im = 0;
-    const corners: ReadonlyArray< readonly [number, GllTransferFunction] > = [
+    const corners: ReadonlyArray<readonly [number, GllTransferFunction]> = [
       [w00, r00],
       [w01, r01],
       [w10, r10],
@@ -403,7 +406,10 @@ export function sampleGllBalloonComplexAtWssAngles(
     for (const [w, tf] of corners) {
       if (w === 0 || b >= tf.levelDb.length) continue;
       const mag = w * Math.pow(10, tf.levelDb[b] / 20) * rearRollOffLinear;
-      const ph = b < tf.phaseRad.length ? tf.phaseRad[b] - 2 * Math.PI * getSpectrumFrequencyHz(tf.definition, b) * tf.delaySec : 0;
+      const ph =
+        b < tf.phaseRad.length
+          ? tf.phaseRad[b] - 2 * Math.PI * getSpectrumFrequencyHz(tf.definition, b) * tf.delaySec
+          : 0;
       re += mag * Math.cos(ph);
       im += mag * Math.sin(ph);
     }

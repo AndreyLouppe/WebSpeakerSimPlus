@@ -59,7 +59,7 @@ export function supportsSaveFilePicker(win?: FilePickerWindowLike | null): boole
 
 function isAbortError(err: unknown): boolean {
   return Boolean(
-    err && typeof err === 'object' && (err as { name?: string }).name === 'AbortError'
+    err && typeof err === 'object' && (err as { name?: string }).name === 'AbortError',
   );
 }
 
@@ -68,11 +68,7 @@ function isAbortError(err: unknown): boolean {
  * into a downloadable `.wss-project.json` payload.
  */
 export function buildProjectBundleDownload(store: ProjectStore): SerializedProjectDownload {
-  const json = serializeProjectBundle(
-    store.scene,
-    store.colormap,
-    store.getCustomSpeakers()
-  );
+  const json = serializeProjectBundle(store.scene, store.colormap, store.getCustomSpeakers());
   const slug = slugifyFilename(store.scene.name, 'project');
   return {
     filename: `${slug}.wss-project.json`,
@@ -96,7 +92,7 @@ export function exportProjectBundleToFile(store: ProjectStore): SerializedProjec
 export async function importProjectBundleText(
   jsonText: string,
   store: ProjectStore,
-  repository: Pick<ProjectPersistenceRepositoryLike, 'saveSpeaker'>
+  repository: Pick<ProjectPersistenceRepositoryLike, 'saveSpeaker'>,
 ): Promise<ProjectScene> {
   const bundle = deserializeProjectBundle(jsonText);
   for (const spk of bundle.customSpeakers) {
@@ -114,7 +110,7 @@ export async function importProjectBundleText(
 export async function importProjectBundleFile(
   file: File,
   store: ProjectStore,
-  repository: Pick<ProjectPersistenceRepositoryLike, 'saveSpeaker' | 'clearActiveFileHandle'>
+  repository: Pick<ProjectPersistenceRepositoryLike, 'saveSpeaker' | 'clearActiveFileHandle'>,
 ): Promise<ProjectScene> {
   const text = await file.text();
   const scene = await importProjectBundleText(text, store, repository);
@@ -123,7 +119,11 @@ export async function importProjectBundleFile(
 }
 
 export type OpenProjectPickerOutcome =
-  | { readonly kind: 'opened'; readonly scene: ProjectScene; readonly handle: ProjectFileHandleLike }
+  | {
+      readonly kind: 'opened';
+      readonly scene: ProjectScene;
+      readonly handle: ProjectFileHandleLike;
+    }
   | { readonly kind: 'cancelled' }
   | { readonly kind: 'unsupported' };
 
@@ -135,9 +135,10 @@ export type OpenProjectPickerOutcome =
 export async function openProjectViaFilePicker(
   store: ProjectStore,
   repository: Pick<ProjectPersistenceRepositoryLike, 'saveSpeaker' | 'saveActiveFileHandle'>,
-  win?: FilePickerWindowLike
+  win?: FilePickerWindowLike,
 ): Promise<OpenProjectPickerOutcome> {
-  const target = win ?? (typeof window !== 'undefined' ? (window as FilePickerWindowLike) : undefined);
+  const target =
+    win ?? (typeof window !== 'undefined' ? (window as FilePickerWindowLike) : undefined);
   if (!target || typeof target.showOpenFilePicker !== 'function') {
     return { kind: 'unsupported' };
   }
@@ -161,14 +162,18 @@ export async function openProjectViaFilePicker(
 
 export type DirectSaveOutcome =
   | { readonly ok: true; readonly fileName: string }
-  | { readonly ok: false; readonly reason: 'permission-denied' | 'error'; readonly message: string };
+  | {
+      readonly ok: false;
+      readonly reason: 'permission-denied' | 'error';
+      readonly message: string;
+    };
 
 /**
  * Writes the current project bundle directly into an existing `FileSystemFileHandle`.
  */
 export async function saveProjectToHandle(
   handle: ProjectFileHandleLike,
-  store: ProjectStore
+  store: ProjectStore,
 ): Promise<DirectSaveOutcome> {
   try {
     if (typeof handle.queryPermission === 'function') {
@@ -199,7 +204,11 @@ export async function saveProjectToHandle(
 }
 
 export type SaveProjectAsOutcome =
-  | { readonly kind: 'saved-handle'; readonly handle: ProjectFileHandleLike; readonly fileName: string }
+  | {
+      readonly kind: 'saved-handle';
+      readonly handle: ProjectFileHandleLike;
+      readonly fileName: string;
+    }
   | { readonly kind: 'downloaded'; readonly fileName: string }
   | { readonly kind: 'cancelled' };
 
@@ -210,9 +219,10 @@ export type SaveProjectAsOutcome =
 export async function saveProjectAsViaPicker(
   store: ProjectStore,
   repository: Pick<ProjectPersistenceRepositoryLike, 'saveActiveFileHandle'>,
-  win?: FilePickerWindowLike
+  win?: FilePickerWindowLike,
 ): Promise<SaveProjectAsOutcome> {
-  const target = win ?? (typeof window !== 'undefined' ? (window as FilePickerWindowLike) : undefined);
+  const target =
+    win ?? (typeof window !== 'undefined' ? (window as FilePickerWindowLike) : undefined);
   const payload = buildProjectBundleDownload(store);
 
   if (target && typeof target.showSaveFilePicker === 'function') {
@@ -245,12 +255,10 @@ export async function saveProjectAsViaPicker(
 export async function saveSceneSnapshotToDb(
   store: ProjectStore,
   repository: Pick<ProjectPersistenceRepositoryLike, 'saveProject' | 'listProjects'>,
-  now: Date = new Date()
+  now: Date = new Date(),
 ): Promise<{ readonly record: SavedProjectRecord; readonly projects: SavedProjectRecord[] }> {
   const scene = store.scene;
-  const projectId = scene.id.startsWith('proj-')
-    ? scene.id
-    : `proj-${now.getTime().toString(36)}`;
+  const projectId = scene.id.startsWith('proj-') ? scene.id : `proj-${now.getTime().toString(36)}`;
   const record: SavedProjectRecord = {
     id: projectId,
     name: scene.name,

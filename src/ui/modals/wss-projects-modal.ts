@@ -105,41 +105,43 @@ export class WssProjectsModal extends LitElement {
           </button>
         </div>
 
-        ${this.savedProjects.length === 0
-          ? html`<div class="empty-note">No projects saved in IndexedDB yet.</div>`
-          : html`
-              <div class="proj-list">
-                ${this.savedProjects.map(
-                  (proj) => html`
-                    <div class="proj-card">
-                      <div>
-                        <strong>${proj.name}</strong>
-                        <div class="proj-meta">
-                          Updated: ${proj.updatedAtIso.slice(0, 19).replace('T', ' ')}
+        ${
+          this.savedProjects.length === 0
+            ? html`<div class="empty-note">No projects saved in IndexedDB yet.</div>`
+            : html`
+                <div class="proj-list">
+                  ${this.savedProjects.map(
+                    (proj) => html`
+                      <div class="proj-card">
+                        <div>
+                          <strong>${proj.name}</strong>
+                          <div class="proj-meta">
+                            Updated: ${proj.updatedAtIso.slice(0, 19).replace('T', ' ')}
+                          </div>
+                        </div>
+                        <div class="proj-btns">
+                          <button
+                            type="button"
+                            class="foh-btn foh-btn-primary"
+                            data-testid="btn-load-proj-${proj.id}"
+                            @click=${() => this.onLoadProject(proj)}
+                          >
+                            Load
+                          </button>
+                          <button
+                            type="button"
+                            class="foh-btn foh-btn-danger"
+                            @click=${() => this.onDeleteProject(proj.id)}
+                          >
+                            Delete
+                          </button>
                         </div>
                       </div>
-                      <div class="proj-btns">
-                        <button
-                          type="button"
-                          class="foh-btn foh-btn-primary"
-                          data-testid="btn-load-proj-${proj.id}"
-                          @click=${() => this.onLoadProject(proj)}
-                        >
-                          Load
-                        </button>
-                        <button
-                          type="button"
-                          class="foh-btn foh-btn-danger"
-                          @click=${() => this.onDeleteProject(proj.id)}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                  `
-                )}
-              </div>
-            `}
+                    `,
+                  )}
+                </div>
+              `
+        }
       </foh-modal>
     `;
   }

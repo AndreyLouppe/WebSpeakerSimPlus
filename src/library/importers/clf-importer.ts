@@ -12,7 +12,7 @@ import type { SpeakerCategory, SpeakerDefinition } from '../speaker-schema.js';
 
 export function parseClfText(
   text: string,
-  fallbackName: string = 'Imported CLF Speaker'
+  fallbackName: string = 'Imported CLF Speaker',
 ): SpeakerDefinition {
   const lines = text
     .split(/\r?\n/)
@@ -196,7 +196,7 @@ export function parseClfText(
 
 function sortAngleTable(
   map: ReadonlyMap<number, number[]>,
-  bandCount: number
+  bandCount: number,
 ): Array<{ angle: number; values: number[] }> {
   const arr = Array.from(map.entries())
     .map(([angle, values]) => {
@@ -217,7 +217,7 @@ function sortAngleTable(
 function sampleAngleCurve(
   table: ReadonlyArray<{ angle: number; values: number[] }>,
   angleDeg: number,
-  bandIdx: number
+  bandIdx: number,
 ): number {
   if (table.length === 0) return 0;
   if (angleDeg <= table[0].angle) return table[0].values[bandIdx];
@@ -250,7 +250,7 @@ function findClosestFreqIdx(freqs: Float32Array, targetHz: number): number {
 
 function estimateMinus6DbBeamwidth(
   table: ReadonlyArray<{ angle: number; values: number[] }>,
-  bandIdx: number
+  bandIdx: number,
 ): number {
   const ref = table[0]?.values[bandIdx] ?? 0;
   for (let deg = 5; deg <= 90; deg += 2.5) {
@@ -261,4 +261,3 @@ function estimateMinus6DbBeamwidth(
   }
   return 90;
 }
-

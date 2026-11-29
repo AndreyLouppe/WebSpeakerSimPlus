@@ -130,7 +130,7 @@ describe('project-io helpers', () => {
         async showSaveFilePicker() {
           return mockHandle;
         },
-      }
+      },
     );
     expect(saveAsRes.kind).toBe('saved-handle');
     expect(savedHandleRef).toBe(mockHandle);

@@ -63,12 +63,27 @@ describe('sub-array-designer', () => {
     });
 
     const freqProbe = new Float32Array([fTune]);
-    const frontMic = { id: 'm-f', name: 'Front', color: '#fff', position: { x: 40, y: 0, z: 0 }, enabled: true };
-    const rearMic = { id: 'm-r', name: 'Rear', color: '#fff', position: { x: -40, y: 0, z: 0 }, enabled: true };
+    const frontMic = {
+      id: 'm-f',
+      name: 'Front',
+      color: '#fff',
+      position: { x: 40, y: 0, z: 0 },
+      enabled: true,
+    };
+    const rearMic = {
+      id: 'm-r',
+      name: 'Rear',
+      color: '#fff',
+      position: { x: -40, y: 0, z: 0 },
+      enabled: true,
+    };
 
-    const singleFront = evaluateVirtualMic(frontMic, singleScene, speakerMap, freqProbe).magnitudeDbSpl[0];
-    const efFront = evaluateVirtualMic(frontMic, endFireScene, speakerMap, freqProbe).magnitudeDbSpl[0];
-    const efRear = evaluateVirtualMic(rearMic, endFireScene, speakerMap, freqProbe).magnitudeDbSpl[0];
+    const singleFront = evaluateVirtualMic(frontMic, singleScene, speakerMap, freqProbe)
+      .magnitudeDbSpl[0];
+    const efFront = evaluateVirtualMic(frontMic, endFireScene, speakerMap, freqProbe)
+      .magnitudeDbSpl[0];
+    const efRear = evaluateVirtualMic(rearMic, endFireScene, speakerMap, freqProbe)
+      .magnitudeDbSpl[0];
 
     // 4 coherent elements add ~ +12 dB forward (slightly more because boxes 2..4 are closer to x=+40m)
     expect(efFront - singleFront).toBeGreaterThan(11.8);
@@ -98,13 +113,13 @@ describe('sub-array-designer', () => {
         { id: 'f', name: 'F', color: '#fff', position: { x: 8, y: 0, z: 0 }, enabled: true },
         csaScene,
         speakerMap,
-        freqProbe
+        freqProbe,
       ).magnitudeDbSpl[0];
       const stageSpl = evaluateVirtualMic(
         { id: 'r', name: 'R', color: '#fff', position: { x: -4.5, y: 0, z: 0 }, enabled: true },
         csaScene,
         speakerMap,
-        freqProbe
+        freqProbe,
       ).magnitudeDbSpl[0];
 
       expect(frontSpl - stageSpl).toBeGreaterThan(14);
@@ -128,7 +143,7 @@ describe('sub-array-designer', () => {
         arcAngleDeg: 90,
         muted: false,
       },
-      c
+      c,
     );
 
     expect(cabs.length).toBe(6);
@@ -145,7 +160,7 @@ describe('sub-array-designer', () => {
       [{ position: { x: 20, y: 0, z: 3 }, electronicDelayMs: 0 }],
       { x: 30, y: 0, z: 1.6 },
       343.2,
-      Math.PI * 0.9 // > 90 deg out of phase -> recommend polarity inversion
+      Math.PI * 0.9, // > 90 deg out of phase -> recommend polarity inversion
     );
 
     const dRef = Math.hypot(30, 0, 1.6 - 5);
@@ -154,4 +169,3 @@ describe('sub-array-designer', () => {
     expect(rec.recommendedInvertPolarity).toBe(true);
   });
 });
-

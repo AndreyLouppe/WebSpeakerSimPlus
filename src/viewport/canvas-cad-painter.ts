@@ -46,7 +46,7 @@ export interface CadPaintOptions {
 
 export function paintViewportCadOverlay(
   ctx: CanvasRenderingContext2D,
-  opts: CadPaintOptions
+  opts: CadPaintOptions,
 ): void {
   const { mode, scene, speakerMap, selected, virtualMicResponses, camera, cssWidth, cssHeight } =
     opts;

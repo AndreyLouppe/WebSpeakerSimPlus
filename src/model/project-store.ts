@@ -175,10 +175,7 @@ export class ProjectStore {
    * Applies an immutable scene update. Consecutive updates sharing a non-empty `transactionKey`
    * within 800 ms coalesce into a single Undo snapshot while firing live interactive updates.
    */
-  public updateScene(
-    updater: (prev: ProjectScene) => ProjectScene,
-    transactionKey?: string
-  ): void {
+  public updateScene(updater: (prev: ProjectScene) => ProjectScene, transactionKey?: string): void {
     this.sceneStore.update(updater, transactionKey);
   }
 
@@ -214,10 +211,7 @@ export class ProjectStore {
   }
 
   public setAtmosphere(patch: Partial<AtmosphericConditions>, txKey?: string): void {
-    this.updateScene(
-      (s) => ({ ...s, atmosphere: { ...s.atmosphere, ...patch } }),
-      txKey
-    );
+    this.updateScene((s) => ({ ...s, atmosphere: { ...s.atmosphere, ...patch } }), txKey);
   }
 
   public setDriveOffsetDb(driveOffsetDb: number, txKey?: string): void {
@@ -235,7 +229,7 @@ export class ProjectStore {
                   enabled,
                   reflectionFactor: reflectionFactor ?? r.reflectionFactor,
                 }
-              : r
+              : r,
           )
         : [
             ...s.reflectors,
@@ -255,7 +249,7 @@ export class ProjectStore {
         ...s,
         sectionBounds: { ...s.sectionBounds, sliceYM },
       }),
-      txKey
+      txKey,
     );
   }
 
@@ -267,7 +261,7 @@ export class ProjectStore {
       readonly yMax?: number;
       readonly zMax?: number;
     },
-    txKey?: string
+    txKey?: string,
   ): void {
     this.updateScene((s) => {
       const rawXMin = patch.xMin ?? s.planBounds.xMin;
@@ -314,7 +308,7 @@ export class ProjectStore {
   public updateDspGroup(
     groupId: string,
     patch: Partial<Omit<DspGroup, 'id' | 'dsp'>> & { dsp?: SourceDspConfigPatch },
-    txKey?: string
+    txKey?: string,
   ): void {
     this.updateScene(
       (s) => ({
@@ -337,25 +331,24 @@ export class ProjectStore {
                     }
                   : g.dsp,
               }
-            : g
+            : g,
         ),
       }),
-      txKey
+      txKey,
     );
   }
 
   public removeDspGroup(groupId: string): void {
     if (this.scene.dspGroups.length <= 1) return;
-    const fallbackGroupId =
-      this.scene.dspGroups.find((g) => g.id !== groupId)?.id ?? groupId;
+    const fallbackGroupId = this.scene.dspGroups.find((g) => g.id !== groupId)?.id ?? groupId;
     this.updateScene((s) => ({
       ...s,
       dspGroups: s.dspGroups.filter((g) => g.id !== groupId),
       pointSources: s.pointSources.map((ps) =>
-        ps.dspGroupId === groupId ? { ...ps, dspGroupId: fallbackGroupId } : ps
+        ps.dspGroupId === groupId ? { ...ps, dspGroupId: fallbackGroupId } : ps,
       ),
       subArrays: s.subArrays.map((sa) =>
-        sa.dspGroupId === groupId ? { ...sa, dspGroupId: fallbackGroupId } : sa
+        sa.dspGroupId === groupId ? { ...sa, dspGroupId: fallbackGroupId } : sa,
       ),
     }));
     if (this.selected?.kind === 'dsp-group' && this.selected.id === groupId) {
@@ -389,14 +382,14 @@ export class ProjectStore {
   public updatePointSource(
     id: string,
     patch: Partial<Omit<PointSourceInstance, 'id'>>,
-    txKey?: string
+    txKey?: string,
   ): void {
     this.updateScene(
       (s) => ({
         ...s,
         pointSources: s.pointSources.map((ps) => (ps.id === id ? { ...ps, ...patch } : ps)),
       }),
-      txKey
+      txKey,
     );
   }
 
@@ -441,14 +434,14 @@ export class ProjectStore {
   public updateSubArray(
     id: string,
     patch: Partial<Omit<SubArrayInstance, 'id'>>,
-    txKey?: string
+    txKey?: string,
   ): void {
     this.updateScene(
       (s) => ({
         ...s,
         subArrays: s.subArrays.map((sa) => (sa.id === id ? { ...sa, ...patch } : sa)),
       }),
-      txKey
+      txKey,
     );
   }
 
@@ -488,14 +481,14 @@ export class ProjectStore {
   public updateSurface(
     id: string,
     patch: Partial<Omit<AudienceSurface, 'id'>>,
-    txKey?: string
+    txKey?: string,
   ): void {
     this.updateScene(
       (s) => ({
         ...s,
         surfaces: s.surfaces.map((sf) => (sf.id === id ? { ...sf, ...patch } : sf)),
       }),
-      txKey
+      txKey,
     );
   }
 
@@ -528,14 +521,14 @@ export class ProjectStore {
   public updateVirtualMic(
     id: string,
     patch: Partial<Omit<VirtualMicInstance, 'id'>>,
-    txKey?: string
+    txKey?: string,
   ): void {
     this.updateScene(
       (s) => ({
         ...s,
         virtualMics: s.virtualMics.map((m) => (m.id === id ? { ...m, ...patch } : m)),
       }),
-      txKey
+      txKey,
     );
   }
 
@@ -550,4 +543,3 @@ export class ProjectStore {
     }
   }
 }
-

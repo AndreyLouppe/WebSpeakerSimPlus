@@ -28,11 +28,13 @@ annotations:
     label: "Browser Snapshots"
     placement: bottom
 -->
+
 ![Venue Scene & Direct .wss-project.json File Save Popover](./images/t02-04-scene-file-save-popover.png)
 
 **WebSpeakerSim** uses a right-handed metric coordinate system (`meters`):
+
 - **`+X` (Throw):** Stage lip (`X = 0 m`) out toward FOH (`X = 13.5 m`) and back wall (`X = 18.5 m`).
-- **`+Y` (Lateral):** **Stage Left** (`+Y`, top of Plan View, which is *House Right* when looking from FOH); `-Y` is **Stage Right** (*House Left*); `Y = 0 m` is room centerline.
+- **`+Y` (Lateral):** **Stage Left** (`+Y`, top of Plan View, which is _House Right_ when looking from FOH); `-Y` is **Stage Right** (_House Left_); `Y = 0 m` is room centerline.
 - **`+Z` (Elevation):** Floor (`Z = 0 m`) upward toward the ceiling (`Z = 6.0 m`).
 
 ---
@@ -48,6 +50,7 @@ Broadband heatmaps include omnidirectional sub-bass that masks high-frequency vo
 ![Mains Only at 4 kHz Showing Near-Field Center Gap](../../apps/WebSpeakerSim/docs/images/02-mains-4khz-gap.png)
 
 Notice two key details:
+
 - Right in front of the downstage edge around **`Front Row Center`** (`X = 2.5 m, Y = 0 m`), listeners sit inside the triangular shadow between the widely spaced `Main L` and `Main R` horns (`47%` within `±3 dB` at `4 kHz`).
 - Dragging the white circular **aim handle** in **Plan View** adjusts inward toe-in (**`Azimuth = -12°`**), while dragging it in **Side Section** aims vertical throw (**`Tilt = -11°`**, pointing roughly two-thirds down the floor so inverse-square distance loss balances horn off-axis roll-off).
 
@@ -79,6 +82,7 @@ annotations:
     label: "Mirrored Main L/R Pair"
     placement: left
 -->
+
 ![SPL Heatmap & Contours Popover Alongside Symmetric Main L/R Aiming Inspector](./images/t02-05-main-aiming-and-heatmap-popover.png)
 
 ---
@@ -92,7 +96,7 @@ Subwoofers stacked along the downstage edge sit closer to vocal and drum microph
 
 ![Omnidirectional Broadside Sub Array Flooding the Stage at 63 Hz](../../apps/WebSpeakerSim/docs/images/04-subs-broadside-63hz.png)
 
-Notice **`Stage Rej: -4.6 dB`** in the top bar—at `63 Hz`, the stage deck is `4.6 dB` *louder* than the audience average.
+Notice **`Stage Rej: -4.6 dB`** in the top bar—at `63 Hz`, the stage deck is `4.6 dB` _louder_ than the audience average.
 
 3. Switch **`Array Mode`** to **`Cardioid Stack (CSA)`**, verify **`Tune Freq (Hz)`** is **`63`**, and click **`Set λ/4 (1.36m)`**:
    - Rear-facing cabinets (`#2` and `#4` at `X = -0.18 m`) rotate `180°`, invert polarity (`Ø Inv`), and apply quarter-wave electronic delay ($\tau = d / c = 3.96\text{ ms}$ for `d = 1.36 m` at `c = 343.2 m/s`):
@@ -121,6 +125,7 @@ annotations:
     label: "3.96 ms & Ø Inv Schedule"
     placement: top
 -->
+
 ![CSA Subwoofer Array Designer & Generated Enclosure Schedule](./images/t02-03-csa-enclosure-schedule.png)
 
 **`Stage Rej`** improves by **`10.2 dB`** (from `-4.6 dB` to **`+5.6 dB`**), turning the stage deck cool blue while preserving full low-end impact out front. Copy the per-cabinet coordinates, `3.96 ms` delay, and `Ø Inv` polarity directly from **`GENERATED ENCLOSURE SCHEDULE (4)`** at the bottom right.
@@ -156,6 +161,7 @@ annotations:
     label: "1-Click Delay & Polarity"
     placement: top
 -->
+
 ![Live Club FOH Virtual Mic Phase & One-Click Group Alignment](./images/t02-02-club-mic-alignment.png)
 
 ### Sculpting Crossovers & Draggable DSP Group EQ Handles
@@ -187,6 +193,7 @@ annotations:
     label: "Up to 8 PEQ Bands"
     placement: left
 -->
+
 ![Interactive DSP Group Crossovers & Multi-Band On-Chart EQ Handles](./images/t02-01-wss-dsp-group-eq-handles.png)
 
 ---
@@ -198,4 +205,4 @@ annotations:
 
 ---
 
-*Return to the [FOH Tutorial Index](./README.md).*
+_Return to the [FOH Tutorial Index](./README.md)._

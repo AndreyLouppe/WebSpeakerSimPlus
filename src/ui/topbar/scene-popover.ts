@@ -6,11 +6,7 @@
  * (`#wss-scene-popover`) rendered inside `<wss-topbar>` so `popovertarget` stays in the same Shadow Root.
  */
 
-import {
-  closePopoverById,
-  syncAnchoredPopoverToggle,
-  type PopoverParentRootLike,
-} from '@foh/ui';
+import { closePopoverById, syncAnchoredPopoverToggle, type PopoverParentRootLike } from '@foh/ui';
 import { html, nothing, type TemplateResult } from 'lit';
 import { DEMO_VENUE_PRESETS } from '../../library/demo-presets.js';
 
@@ -67,22 +63,22 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
           >
             ${DEMO_VENUE_PRESETS.map(
               (p) =>
-                html`<option value=${p.id} ?selected=${p.id === activePresetId}>
-                  ${p.name}
-                </option>`
+                html`<option value=${p.id} ?selected=${p.id === activePresetId}>${p.name}</option>`,
             )}
           </select>
         </div>
 
-        ${activeFileName
-          ? html`
-              <div class="wss-sim-time">
-                File: <strong>${activeFileName}</strong>${hasUnsavedFileChanges
-                  ? ' (unsaved edits)'
-                  : ' (saved)'}
-              </div>
-            `
-          : nothing}
+        ${
+          activeFileName
+            ? html`
+                <div class="wss-sim-time">
+                  File: <strong>${activeFileName}</strong>${
+                    hasUnsavedFileChanges ? ' (unsaved edits)' : ' (saved)'
+                  }
+                </div>
+              `
+            : nothing
+        }
 
         <div class="foh-popover-actions">
           <button

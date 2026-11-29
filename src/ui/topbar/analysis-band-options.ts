@@ -15,13 +15,7 @@ export const SINGLE_BAND_FREQUENCIES_HZ = [
 export type SingleBandHz = (typeof SINGLE_BAND_FREQUENCIES_HZ)[number];
 
 export type BandOptionKey =
-  | 'pink-A'
-  | 'pink-C'
-  | 'pink-Z'
-  | 'music-A'
-  | 'music-C'
-  | 'sub-band'
-  | `hz-${SingleBandHz}`;
+  'pink-A' | 'pink-C' | 'pink-Z' | 'music-A' | 'music-C' | 'sub-band' | `hz-${SingleBandHz}`;
 
 export interface BandOptionEntry {
   readonly key: BandOptionKey;
@@ -102,19 +96,17 @@ export const ANALYSIS_BAND_OPTIONS: readonly BandOptionEntry[] = [
       spectrumShape: 'pink',
     },
   },
-  ...SINGLE_BAND_FREQUENCIES_HZ.map(
-    (hz): BandOptionEntry => ({
-      key: `hz-${hz}`,
-      label: `${hz >= 1000 ? `${hz / 1000} kHz` : `${hz} Hz`} (Single Band)`,
-      selection: { kind: 'single', frequencyHz: hz },
-    })
-  ),
+  ...SINGLE_BAND_FREQUENCIES_HZ.map((hz): BandOptionEntry => ({
+    key: `hz-${hz}`,
+    label: `${hz >= 1000 ? `${hz / 1000} kHz` : `${hz} Hz`} (Single Band)`,
+    selection: { kind: 'single', frequencyHz: hz },
+  })),
 ];
 
 export function matchBandOptionKey(sel: AnalysisBandSelection): string {
   if (sel.kind === 'single') {
     const exact = ANALYSIS_BAND_OPTIONS.find(
-      (o) => o.selection.kind === 'single' && o.selection.frequencyHz === sel.frequencyHz
+      (o) => o.selection.kind === 'single' && o.selection.frequencyHz === sel.frequencyHz,
     );
     return exact ? exact.key : 'hz-1000';
   }

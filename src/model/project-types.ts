@@ -150,7 +150,7 @@ export interface ProjectScene {
 export function evaluateSurfaceListenerZ(
   surface: AudienceSurface,
   x: number,
-  y: number
+  y: number,
 ): number | null {
   if (!surface.enabled) return null;
   const xMin = Math.min(surface.xStart, surface.xEnd);
@@ -171,4 +171,3 @@ export function evaluateSurfaceListenerZ(
   const deckZ = surface.zStart + (surface.zEnd - surface.zStart) * u;
   return deckZ + surface.earHeightM;
 }
-

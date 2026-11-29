@@ -67,12 +67,8 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
             <option value="auto-6" ?selected=${cmap.rangeMode === 'auto-6'}>
               Auto ±3 dB (Tight Homogeneity)
             </option>
-            <option value="auto-12" ?selected=${cmap.rangeMode === 'auto-12'}>
-              Auto ±6 dB
-            </option>
-            <option value="auto-21" ?selected=${cmap.rangeMode === 'auto-21'}>
-              Auto 21 dB
-            </option>
+            <option value="auto-12" ?selected=${cmap.rangeMode === 'auto-12'}>Auto ±6 dB</option>
+            <option value="auto-21" ?selected=${cmap.rangeMode === 'auto-21'}>Auto 21 dB</option>
             <option value="auto-36" ?selected=${cmap.rangeMode === 'auto-36'}>
               Auto 36 dB (Wide Throw / Subs)
             </option>
@@ -82,48 +78,50 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
           </select>
         </div>
 
-        ${cmap.rangeMode === 'manual'
-          ? html`
-              <div class="foh-xy-grid">
-                <div class="foh-popover-row">
-                  <label for="topbar-min-spl">Min SPL (dB)</label>
-                  <input
-                    type="number"
-                    id="topbar-min-spl"
-                    name="topbar-min-spl"
-                    aria-label="Manual Min SPL (dB)"
-                    step="3"
-                    data-testid="topbar-min-spl"
-                    .value=${String(cmap.minSplDb)}
-                    @input=${(ev: Event) => {
-                      const v = Number((ev.target as HTMLInputElement).value);
-                      if (Number.isFinite(v)) {
-                        store.setColormap({ minSplDb: v, rangeMode: 'manual' });
-                      }
-                    }}
-                  />
+        ${
+          cmap.rangeMode === 'manual'
+            ? html`
+                <div class="foh-xy-grid">
+                  <div class="foh-popover-row">
+                    <label for="topbar-min-spl">Min SPL (dB)</label>
+                    <input
+                      type="number"
+                      id="topbar-min-spl"
+                      name="topbar-min-spl"
+                      aria-label="Manual Min SPL (dB)"
+                      step="3"
+                      data-testid="topbar-min-spl"
+                      .value=${String(cmap.minSplDb)}
+                      @input=${(ev: Event) => {
+                        const v = Number((ev.target as HTMLInputElement).value);
+                        if (Number.isFinite(v)) {
+                          store.setColormap({ minSplDb: v, rangeMode: 'manual' });
+                        }
+                      }}
+                    />
+                  </div>
+                  <div class="foh-popover-row">
+                    <label for="topbar-max-spl">Max SPL (dB)</label>
+                    <input
+                      type="number"
+                      id="topbar-max-spl"
+                      name="topbar-max-spl"
+                      aria-label="Manual Max SPL (dB)"
+                      step="3"
+                      data-testid="topbar-max-spl"
+                      .value=${String(cmap.maxSplDb)}
+                      @input=${(ev: Event) => {
+                        const v = Number((ev.target as HTMLInputElement).value);
+                        if (Number.isFinite(v)) {
+                          store.setColormap({ maxSplDb: v, rangeMode: 'manual' });
+                        }
+                      }}
+                    />
+                  </div>
                 </div>
-                <div class="foh-popover-row">
-                  <label for="topbar-max-spl">Max SPL (dB)</label>
-                  <input
-                    type="number"
-                    id="topbar-max-spl"
-                    name="topbar-max-spl"
-                    aria-label="Manual Max SPL (dB)"
-                    step="3"
-                    data-testid="topbar-max-spl"
-                    .value=${String(cmap.maxSplDb)}
-                    @input=${(ev: Event) => {
-                      const v = Number((ev.target as HTMLInputElement).value);
-                      if (Number.isFinite(v)) {
-                        store.setColormap({ maxSplDb: v, rangeMode: 'manual' });
-                      }
-                    }}
-                  />
-                </div>
-              </div>
-            `
-          : nothing}
+              `
+            : nothing
+        }
 
         <div class="foh-xy-grid">
           <div class="foh-popover-row">

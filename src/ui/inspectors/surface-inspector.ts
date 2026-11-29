@@ -51,9 +51,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
             <option value="audience" ?selected=${surf.role === 'audience'}>
               Audience Listening Plane
             </option>
-            <option value="stage" ?selected=${surf.role === 'stage'}>
-              Stage / Rejection Zone
-            </option>
+            <option value="stage" ?selected=${surf.role === 'stage'}>Stage / Rejection Zone</option>
           </select>
         </div>
       </div>
@@ -72,7 +70,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
                 store.updateSurface(
                   surf.id,
                   { xStart: numVal(ev, surf.xStart) },
-                  `sf-x-${surf.id}`
+                  `sf-x-${surf.id}`,
                 )}
             />
           </label>
@@ -84,11 +82,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               step="0.5"
               .value=${String(surf.xEnd)}
               @input=${(ev: Event) =>
-                store.updateSurface(
-                  surf.id,
-                  { xEnd: numVal(ev, surf.xEnd) },
-                  `sf-x-${surf.id}`
-                )}
+                store.updateSurface(surf.id, { xEnd: numVal(ev, surf.xEnd) }, `sf-x-${surf.id}`)}
             />
           </label>
         </div>
@@ -105,7 +99,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
                 store.updateSurface(
                   surf.id,
                   { yCenter: numVal(ev, surf.yCenter) },
-                  `sf-w-${surf.id}`
+                  `sf-w-${surf.id}`,
                 )}
             />
           </label>
@@ -121,7 +115,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
                 store.updateSurface(
                   surf.id,
                   { widthStart: Math.max(1, numVal(ev, surf.widthStart)) },
-                  `sf-w-${surf.id}`
+                  `sf-w-${surf.id}`,
                 )}
             />
           </label>
@@ -137,7 +131,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
                 store.updateSurface(
                   surf.id,
                   { widthEnd: Math.max(1, numVal(ev, surf.widthEnd)) },
-                  `sf-w-${surf.id}`
+                  `sf-w-${surf.id}`,
                 )}
             />
           </label>
@@ -155,7 +149,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
                 store.updateSurface(
                   surf.id,
                   { zStart: numVal(ev, surf.zStart) },
-                  `sf-z-${surf.id}`
+                  `sf-z-${surf.id}`,
                 )}
             />
           </label>
@@ -167,11 +161,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
               step="0.2"
               .value=${String(surf.zEnd)}
               @input=${(ev: Event) =>
-                store.updateSurface(
-                  surf.id,
-                  { zEnd: numVal(ev, surf.zEnd) },
-                  `sf-z-${surf.id}`
-                )}
+                store.updateSurface(surf.id, { zEnd: numVal(ev, surf.zEnd) }, `sf-z-${surf.id}`)}
             />
           </label>
           <label class="foh-mini-field">
@@ -186,7 +176,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
                 store.updateSurface(
                   surf.id,
                   { earHeightM: Math.max(0, numVal(ev, surf.earHeightM)) },
-                  `sf-z-${surf.id}`
+                  `sf-z-${surf.id}`,
                 )}
             />
           </label>

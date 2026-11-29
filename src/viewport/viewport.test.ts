@@ -47,9 +47,7 @@ describe('viewport coordinates, LUT, and hit-testing', () => {
 
     const infLow = evaluateSplLutRgb(0, 'inferno');
     const infHigh = evaluateSplLutRgb(1, 'inferno');
-    expect(infHigh[0] + infHigh[1] + infHigh[2]).toBeGreaterThan(
-      infLow[0] + infLow[1] + infLow[2]
-    );
+    expect(infHigh[0] + infHigh[1] + infHigh[2]).toBeGreaterThan(infLow[0] + infLow[1] + infLow[2]);
 
     const virLow = evaluateSplLutRgb(0, 'viridis');
     const virHigh = evaluateSplLutRgb(1, 'viridis');
@@ -65,7 +63,7 @@ describe('viewport coordinates, LUT, and hit-testing', () => {
 
     const tight6 = resolveEffectiveSplRange(
       { ...DEFAULT_COLORMAP_CONFIG, rangeMode: 'auto-6' },
-      stats
+      stats,
     );
     expect(tight6.maxSplDb - tight6.minSplDb).toBe(6);
     expect(tight6.minSplDb).toBeCloseTo(101, 1);
@@ -73,13 +71,13 @@ describe('viewport coordinates, LUT, and hit-testing', () => {
 
     const fine12 = resolveEffectiveSplRange(
       { ...DEFAULT_COLORMAP_CONFIG, rangeMode: 'auto-12' },
-      stats
+      stats,
     );
     expect(fine12.maxSplDb - fine12.minSplDb).toBe(12);
 
     const std21 = resolveEffectiveSplRange(
       { ...DEFAULT_COLORMAP_CONFIG, rangeMode: 'auto-21' },
-      stats
+      stats,
     );
     expect(std21.maxSplDb - std21.minSplDb).toBe(21);
     expect(std21.maxSplDb).toBeGreaterThanOrEqual(109.5);
@@ -135,4 +133,3 @@ describe('viewport coordinates, LUT, and hit-testing', () => {
     expect(store.scene.sectionBounds.sliceYM).toBe(4);
   });
 });
-

@@ -10,11 +10,7 @@
 import { expect, type Browser } from '@playwright/test';
 import { WsmPageDriver } from '../../apps/WebSoundMeter/tests/e2e/wsm-page-driver.ts';
 import { WssPageDriver } from '../../apps/WebSpeakerSim/tests/e2e/wss-page-driver.ts';
-import {
-  createRetinaPage,
-  createTouchRetinaPage,
-  type SceneCapturer,
-} from './session-helpers.ts';
+import { createRetinaPage, createTouchRetinaPage, type SceneCapturer } from './session-helpers.ts';
 
 export const TUTORIAL_SCENE_IDS = [
   't01-01-hardware-routing',
@@ -248,9 +244,7 @@ export async function captureTutorialScenes({
     await wsm.captureStoredTrace('FOH Room Avg');
     await wsm.setSourceVisibilityByName('Live Measurement', false);
     await wsm.addVirtualEq({ hpfTopology: 'linkwitz-riley-24' });
-    await wsm.app
-      .locator('#wsm-eq-target-source')
-      .selectOption({ label: 'FOH Room Avg' });
+    await wsm.app.locator('#wsm-eq-target-source').selectOption({ label: 'FOH Room Avg' });
     await wsm.byTestId('btn-auto-flatten-eq').click();
     await wsm.waitForFrames(6);
     await capturer.capture('t03-06-virtual-eq-room-match', page);
@@ -349,7 +343,7 @@ export async function captureTutorialScenes({
     await wsm.installMockUsbHardwareInterface(
       'usb-4ch-interface',
       'Focusrite Scarlett 4i4 USB (4ch)',
-      { withFeedbackRings: true }
+      { withFeedbackRings: true },
     );
     await wsm.installSeededShowSplHistory({
       slotIds: ['live-measurement'],
