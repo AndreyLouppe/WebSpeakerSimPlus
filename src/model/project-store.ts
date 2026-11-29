@@ -7,11 +7,7 @@
  */
 
 import type { AtmosphericConditions } from '@foh/acoustics';
-import {
-  DEFAULT_SOURCE_DSP_CONFIG,
-  type SourceDspConfig,
-  type SourceDspConfigPatch,
-} from '@foh/dsp';
+import { DEFAULT_SOURCE_DSP_CONFIG, type SourceDspConfigPatch } from '@foh/dsp';
 import { ReactiveUndoStore } from '@foh/state';
 import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
 import { getDemoPresetById } from '../library/demo-presets.js';

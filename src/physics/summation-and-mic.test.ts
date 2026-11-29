@@ -1,7 +1,6 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
 // SPDX-License-Identifier: MIT
 
-import { DEFAULT_ATMOSPHERE } from '@foh/acoustics';
 import { DEFAULT_SOURCE_DSP_CONFIG } from '@foh/dsp';
 import { describe, expect, it } from 'vitest';
 import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';

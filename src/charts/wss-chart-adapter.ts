@@ -351,7 +351,7 @@ export function buildWssCursorReadoutModel(
   const meta = SIM_PLOT_METADATA[plotType];
   const micColorMap = new Map(mics.map((m) => [m.id, m.color]));
   const rows: CursorReadoutRow[] = [];
-  let headerText = '';
+  let headerText: string;
 
   if (meta.xLog) {
     headerText =

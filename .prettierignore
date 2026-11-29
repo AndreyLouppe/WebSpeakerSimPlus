@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+package-lock.json
+*.svg
+apps/*/public/
+apps/*/docs/images/
+docs/tutorials/images/
