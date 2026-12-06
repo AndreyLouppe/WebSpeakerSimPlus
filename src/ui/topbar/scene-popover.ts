@@ -10,6 +10,7 @@ import { closePopoverById, syncAnchoredPopoverToggle, type PopoverParentRootLike
 import { html, nothing, type TemplateResult } from 'lit';
 import { DEMO_VENUE_PRESETS } from '../../library/demo-presets.js';
 
+/** Props passed to `renderScenePopover` for venue preset and project file actions. */
 export interface ScenePopoverProps {
   readonly activePresetId: string;
   readonly activeFileName?: string;
@@ -23,6 +24,7 @@ export interface ScenePopoverProps {
   readonly onExportProjectJson: () => void;
 }
 
+/** Renders the anchored venue preset and `.wss-project.json` file menu popover. */
 export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
   const {
     activePresetId,

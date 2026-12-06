@@ -11,6 +11,7 @@ import { html, type TemplateResult } from 'lit';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { DspGroup } from '../../model/project-types.js';
 
+/** Renders the property inspector for a DSP processor group. */
 export function renderDspGroupInspector(store: ProjectStore, grp: DspGroup): TemplateResult {
   const dsp = grp.dsp;
   const canDelete = store.scene.dspGroups.length > 1;

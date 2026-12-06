@@ -40,6 +40,7 @@ export {
   type IsolineStepDb,
 };
 
+/** Discriminated union identifying the currently selected scene entity or environment panel. */
 export type SelectedEntity =
   | { readonly kind: 'surface'; readonly id: string }
   | { readonly kind: 'point-source'; readonly id: string }
@@ -48,12 +49,15 @@ export type SelectedEntity =
   | { readonly kind: 'virtual-mic'; readonly id: string }
   | { readonly kind: 'environment' };
 
+/** Category of state mutation emitted by `ProjectStore`. */
 export type StoreChangeKind = 'scene' | 'selection' | 'colormap' | 'speakers';
 
+/** Subscriber callback invoked whenever scene, selection, colormap, or speaker library state changes. */
 export type ProjectStoreListener = (changeKind: StoreChangeKind, isInteractive: boolean) => void;
 
 const GROUP_PALETTE = ['#38bdf8', '#10b981', '#f59e0b', '#a855f7', '#ec4899', '#eab308'];
 
+/** Reactive store managing the active `ProjectScene`, undo/redo history, selection, colormap, and custom speakers. */
 export class ProjectStore {
   private readonly sceneStore: ReactiveUndoStore<ProjectScene>;
 

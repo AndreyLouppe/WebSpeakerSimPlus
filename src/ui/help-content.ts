@@ -1,6 +1,10 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
 // SPDX-License-Identifier: MIT
 
+/**
+ * Help dialog summary, attribution, external resource links, and keyboard shortcut catalog.
+ */
+
 import {
   FOH_GITHUB_ISSUES_URL,
   FOH_GITHUB_REPO_URL,
@@ -9,14 +13,18 @@ import {
   type HelpShortcutItem,
 } from '@foh/ui';
 
+/** URL of the WebSpeakerSim user and inspector guide on GitHub. */
 export const WSS_USER_GUIDE_URL = `${FOH_GITHUB_REPO_URL}/blob/main/apps/WebSpeakerSim/docs/user-guide.md`;
 
+/** Short overview displayed at the top of the Help dialog. */
 export const WSS_HELP_SUMMARY =
   'Synchronized 2D Plan & Side Section venue simulator over a 3D direct-field + ground-reflection acoustic solver, point-source & cardioid/end-fire/arc subwoofer modeling, .gll/.clf/.frd importers, and Virtual Mic .frd target export.';
 
+/** Third-party attribution text shown in the Help dialog. */
 export const WSS_HELP_ATTRIBUTION =
   'GLL binary container importer adapted from gll-tools (MIT) by Christian-W. Budde.';
 
+/** External documentation and repository links shown in the Help dialog. */
 export const WSS_HELP_RESOURCES: readonly HelpResourceLink[] = [
   {
     title: 'User & Inspector Guide',
@@ -45,6 +53,7 @@ export const WSS_HELP_RESOURCES: readonly HelpResourceLink[] = [
   },
 ];
 
+/** Keyboard shortcut reference items rendered in the Help dialog. */
 export const WSS_HELP_SHORTCUTS: readonly HelpShortcutItem[] = [
   { keys: 'P', action: 'Add Point-Source Loudspeaker (+ Top)' },
   { keys: 'S', action: 'Add Subwoofer Array (+ Sub)' },

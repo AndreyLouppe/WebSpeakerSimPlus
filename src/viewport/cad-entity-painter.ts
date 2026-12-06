@@ -57,6 +57,7 @@ function chooseBestRectPlacement(
   return { x: best.x, y: best.y };
 }
 
+/** Computes the world coordinates of a point-source aim handle in Plan or Section view. */
 export function getAimHandleWorldPoint(
   mode: ViewportMode,
   pos: { x: number; y: number; z: number },
@@ -76,6 +77,7 @@ export function getAimHandleWorldPoint(
   };
 }
 
+/** Draws subwoofer array enclosures, acoustic origins, and mode labels on the CAD canvas. */
 export function drawSubArrays(
   ctx: CanvasRenderingContext2D,
   params: {
@@ -204,6 +206,7 @@ export function drawSubArrays(
   }
 }
 
+/** Draws point-source loudspeaker enclosures, dispersion cones, and mirrored twins. */
 export function drawPointSources(
   ctx: CanvasRenderingContext2D,
   params: {
@@ -275,6 +278,7 @@ export function drawPointSources(
   }
 }
 
+/** Draws active virtual measurement microphones and collision-avoided SPL badge pills. */
 export function drawVirtualMics(
   ctx: CanvasRenderingContext2D,
   params: {

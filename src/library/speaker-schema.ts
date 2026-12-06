@@ -9,16 +9,20 @@ import type { SourceDspConfig } from '@foh/dsp';
 import type { DirectivityBalloon } from '../physics/directivity-balloon.js';
 import type { Vec3 } from '../physics/transform3d.js';
 
+/** Acoustic loudspeaker category for placement and defaults. */
 export type SpeakerCategory = 'point-source' | 'subwoofer';
 
+/** Provenance of a loudspeaker definition in the catalog. */
 export type SpeakerOriginKind = 'builtin' | 'spec-builder' | 'gll' | 'clf' | 'frd' | 'json';
 
+/** Physical loudspeaker enclosure dimensions in meters. */
 export interface CabinetDimensionsMeters {
   readonly width: number;
   readonly height: number;
   readonly depth: number;
 }
 
+/** Nominal -6 dB horizontal and vertical dispersion angles in degrees. */
 export interface NominalDispersionDeg {
   readonly horizontal: number;
   readonly vertical: number;
@@ -28,17 +32,20 @@ export interface NominalDispersionDeg {
   };
 }
 
+/** Usable -3 dB low and high passband frequency limits in hertz. */
 export interface SpeakerPassbandHz {
   readonly low3dB: number;
   readonly high3dB: number;
 }
 
+/** Factory or user DSP preset associated with a loudspeaker model. */
 export interface SpeakerPresetEntry {
   readonly id: string;
   readonly label: string;
   readonly dsp: Partial<SourceDspConfig>;
 }
 
+/** Complete loudspeaker acoustic, physical, and directivity balloon model. */
 export interface SpeakerDefinition {
   readonly id: string;
   readonly name: string;

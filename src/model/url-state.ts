@@ -1,12 +1,18 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
 // SPDX-License-Identifier: MIT
 
+/**
+ * URL query-string serialization and parsing for WebSpeakerSim preset, analysis band, and viewport layout state.
+ */
+
 import type { FrequencyWeighting } from '@foh/acoustics';
 import { formatQueryString, parseSearchParams, syncBrowserQueryString } from '@foh/state';
 import type { AnalysisBandSelection } from './project-types.js';
 
+/** Workspace viewport layout arrangement (`split`, `plan`, or `section`). */
 export type ViewportLayoutMode = 'split' | 'plan' | 'section';
 
+/** Subset of workspace view state synchronized with URL query parameters. */
 export interface UrlViewState {
   readonly presetId?: string;
   readonly bandSelection?: AnalysisBandSelection;
@@ -16,6 +22,7 @@ export interface UrlViewState {
 const VALID_LAYOUTS = new Set<ViewportLayoutMode>(['split', 'plan', 'section']);
 const VALID_WEIGHTINGS = new Set<FrequencyWeighting>(['A', 'C', 'Z']);
 
+/** Parses preset, analysis band, and layout mode parameters from a URL query string. */
 export function parseUrlState(search: string): UrlViewState {
   const params = parseSearchParams(search);
   const presetRaw = params.get('preset')?.trim();
@@ -63,6 +70,7 @@ export function parseUrlState(search: string): UrlViewState {
   };
 }
 
+/** Serializes `UrlViewState` into a URL query string without leading `?` when empty. */
 export function serializeUrlState(state: UrlViewState): string {
   const params = new URLSearchParams();
   if (state.presetId) {
@@ -87,6 +95,7 @@ export function serializeUrlState(state: UrlViewState): string {
   return formatQueryString(params);
 }
 
+/** Replaces the current browser URL query string using `serializeUrlState(state)`. */
 export function replaceBrowserUrlState(state: UrlViewState): void {
   syncBrowserQueryString(serializeUrlState(state), 'replace');
 }

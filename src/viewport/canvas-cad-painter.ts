@@ -30,6 +30,7 @@ import type { ViewportCamera2D } from './viewport-coords.js';
 
 export { getAimHandleWorldPoint, type RulerOverlayState, type ViewportMode };
 
+/** Input snapshot and configuration options for `paintViewportCadOverlay`. */
 export interface CadPaintOptions {
   readonly mode: ViewportMode;
   readonly scene: ProjectScene;
@@ -44,6 +45,7 @@ export interface CadPaintOptions {
   readonly effectiveSplRange?: { readonly minSplDb: number; readonly maxSplDb: number };
 }
 
+/** Paints the full 2D CAD overlay layer (grid, surfaces, sources, mics, ruler, and legend). */
 export function paintViewportCadOverlay(
   ctx: CanvasRenderingContext2D,
   opts: CadPaintOptions,

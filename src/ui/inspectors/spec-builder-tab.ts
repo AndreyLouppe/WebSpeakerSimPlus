@@ -8,6 +8,7 @@
 import { html, type TemplateResult } from 'lit';
 import type { SpeakerCategory } from '../../library/speaker-schema.js';
 
+/** Draft form state for synthesizing a loudspeaker from datasheet specifications. */
 export interface SpecBuilderDraft {
   readonly name: string;
   readonly manufacturer: string;
@@ -20,6 +21,7 @@ export interface SpecBuilderDraft {
   readonly lfPattern: 'omni' | 'cardioid';
 }
 
+/** Renders the Datasheet Spec Builder tab inside the loudspeaker library modal. */
 export function renderSpecBuilderTab(params: {
   readonly draft: SpecBuilderDraft;
   readonly onPatchDraft: (patch: Partial<SpecBuilderDraft>) => void;

@@ -128,8 +128,10 @@ export const WSS_TEST_IDS = {
   speakerFileInput: 'speaker-file-input',
 } as const;
 
+/** Union of static `data-testid` identifiers used in WebSpeakerSim. */
 export type WssTestId = (typeof WSS_TEST_IDS)[keyof typeof WSS_TEST_IDS];
 
+/** Factories for parameterized `data-testid` attributes on tree rows and EQ bands. */
 export const WSS_DYNAMIC_TEST_IDS = {
   treeRow: (prefix: 'ps' | 'sa' | 'grp' | 'surf' | 'mic', id: string) =>
     `tree-${prefix}-${id}` as const,

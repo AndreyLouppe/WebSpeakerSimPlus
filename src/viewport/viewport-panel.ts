@@ -24,6 +24,7 @@ import {
 import { ViewportGestureController } from './viewport-interaction.js';
 
 @customElement('wss-viewport-panel')
+/** Interactive 2D Plan/Section viewport combining a WebGL2 SPL heatmap and CAD overlay canvas. */
 export class WssViewportPanel extends LitElement {
   static styles = [
     fohTokensCss,

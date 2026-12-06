@@ -16,16 +16,21 @@
  *   +z_L: Enclosure top
  */
 
+/** Conversion multiplier from degrees to radians. */
 export const DEG_TO_RAD = Math.PI / 180;
+/** Conversion multiplier from radians to degrees. */
 export const RAD_TO_DEG = 180 / Math.PI;
+/** Minimum propagation distance clamp in meters to avoid near-field 1/r singularities. */
 export const MIN_PROPAGATION_DISTANCE_M = 0.25;
 
+/** 3D Cartesian coordinate or vector in world meters. */
 export interface Vec3 {
   readonly x: number;
   readonly y: number;
   readonly z: number;
 }
 
+/** Intrinsic Euler orientation angles in degrees for aiming a loudspeaker enclosure. */
 export interface EulerOrientationDeg {
   /** Yaw around +Z in degrees (0 = +X, +90 = +Y Stage Left, -90 = -Y Stage Right). */
   readonly azimuthDeg: number;
@@ -38,6 +43,7 @@ export interface EulerOrientationDeg {
 /** Row-major 3x3 matrix [r00, r01, r02, r10, r11, r12, r20, r21, r22]. */
 export type Mat3 = Float64Array;
 
+/** Infinite planar acoustic boundary defined by unit normal, offset, and reflection factor. */
 export interface PlanarReflector {
   readonly id: string;
   /** Outward unit normal pointing into the acoustic half-space (e.g., (0, 0, 1) for floor Z = 0). */
@@ -49,6 +55,7 @@ export interface PlanarReflector {
   readonly enabled: boolean;
 }
 
+/** Distance and spherical/planar off-axis angles of a receptor in a loudspeaker's local frame. */
 export interface LocalDirectionSample {
   /** Euclidean distance ||r - s|| in meters (clamped to MIN_PROPAGATION_DISTANCE_M). */
   readonly distanceM: number;
@@ -64,11 +71,13 @@ export interface LocalDirectionSample {
   readonly verticalDeg: number;
 }
 
+/** Mirrored source position and orientation matrix produced by reflecting across a plane. */
 export interface ReflectedPose {
   readonly position: Vec3;
   readonly basis: Mat3;
 }
 
+/** Returns a unit-length copy of `v`, falling back to `(0, 0, 1)` for near-zero vectors. */
 export function normalizeVec3(v: Vec3): Vec3 {
   const len = Math.hypot(v.x, v.y, v.z);
   if (len < 1e-12) {
@@ -77,6 +86,7 @@ export function normalizeVec3(v: Vec3): Vec3 {
   return { x: v.x / len, y: v.y / len, z: v.z / len };
 }
 
+/** Computes the Euclidean distance in meters between 3D points `a` and `b`. */
 export function distanceVec3(a: Vec3, b: Vec3): number {
   return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
 }

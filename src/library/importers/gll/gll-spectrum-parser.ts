@@ -9,9 +9,12 @@
 
 import { GllByteReader, decompressBitArray } from './gll-binary-reader.js';
 
+/** Scale factor converting GLL `int16` level values to decibels. */
 export const LEVEL_SCALE_FACTOR = 0.01; // int16 * 0.01 = dB
+/** Scale factor converting GLL `int16` phase values to radians. */
 export const PHASE_SCALE_FACTOR = 0.001; // int16 * 0.001 = radians
 
+/** Balloon angular symmetry mode stored in GLL resolution descriptors. */
 export const enum GllSymmetryType {
   None = 0,
   Vertical = 1,
@@ -20,12 +23,14 @@ export const enum GllSymmetryType {
   Axial = 4,
 }
 
+/** Logarithmic frequency axis metadata for a GLL transfer function. */
 export interface GllLogSpectrumDef {
   readonly bandsPerOctave: number;
   readonly startFreqHz: number;
   readonly pointCount: number;
 }
 
+/** Complex transfer function (level in dB, phase in radians, and delay) from a GLL record. */
 export interface GllTransferFunction {
   readonly definition: GllLogSpectrumDef;
   readonly levelDb: Float64Array;
@@ -33,6 +38,7 @@ export interface GllTransferFunction {
   readonly delaySec: number;
 }
 
+/** Spherical grid symmetry and angular step descriptor for GLL balloon data. */
 export interface GllResolutionDescriptor {
   readonly symmetry: GllSymmetryType;
   readonly frontHalfOnly: boolean;
@@ -40,6 +46,7 @@ export interface GllResolutionDescriptor {
   readonly parallelStepDeg: number;
 }
 
+/** Parsed GLL 3D directivity balloon block and its transfer function responses. */
 export interface GllBalloonData {
   readonly flags: number;
   readonly angularResolution: GllResolutionDescriptor;
@@ -48,10 +55,12 @@ export interface GllBalloonData {
   readonly responses: readonly GllTransferFunction[];
 }
 
+/** Computes the center frequency in hertz for `bandIndex` in a GLL log spectrum. */
 export function getSpectrumFrequencyHz(def: GllLogSpectrumDef, bandIndex: number): number {
   return def.startFreqHz * Math.pow(2, bandIndex / def.bandsPerOctave);
 }
 
+/** Builds the array of center frequencies in hertz for a `GllLogSpectrumDef`. */
 export function buildSpectrumFrequenciesHz(def: GllLogSpectrumDef): Float64Array {
   const n = Math.max(0, def.pointCount);
   const out = new Float64Array(n);
@@ -62,6 +71,7 @@ export function buildSpectrumFrequenciesHz(def: GllLogSpectrumDef): Float64Array
   return out;
 }
 
+/** Reads a `GllLogSpectrumDef` record from the binary reader. */
 export function parseLogSpectrumDefinition(br: GllByteReader): GllLogSpectrumDef {
   const bandsPerOctave = br.readInt32();
   const startFreqHz = br.readFloat64();
@@ -69,6 +79,7 @@ export function parseLogSpectrumDefinition(br: GllByteReader): GllLogSpectrumDef
   return { bandsPerOctave, startFreqHz, pointCount };
 }
 
+/** Reads and optionally decompresses a GLL `int16` data record block. */
 export function parseRecord(br: GllByteReader): Int16Array {
   const blockSize = br.readInt32();
   if (blockSize <= 0) {
@@ -105,6 +116,7 @@ export function parseRecord(br: GllByteReader): Int16Array {
   }
 }
 
+/** Parses a v0 `CLogSpectrumLP` transfer function block from the binary reader. */
 export function parseCLogSpectrumLP(br: GllByteReader): GllTransferFunction {
   const blockSize = br.readInt32();
   if (blockSize <= 0) {
@@ -157,6 +169,7 @@ export function parseCLogSpectrumLP(br: GllByteReader): GllTransferFunction {
   }
 }
 
+/** Parses a v1 `TransferFunctionLsPs` block from the binary reader. */
 export function parseTransferFunctionLsPs(br: GllByteReader): GllTransferFunction {
   const blockSize = br.readInt32();
   if (blockSize <= 0) {
@@ -220,6 +233,7 @@ export function mapOnDiskSymmetryCode(code: number): GllSymmetryType {
   }
 }
 
+/** Parses a GLL `BalloonData` block with angular resolution and spherical responses. */
 export function parseBalloonData(br: GllByteReader, maxOffset: number): GllBalloonData | null {
   if (br.offset >= maxOffset) return null;
   const blockSize = br.readInt32();
@@ -271,6 +285,7 @@ export function parseBalloonData(br: GllByteReader, maxOffset: number): GllBallo
   }
 }
 
+/** Computes the stored meridian sample count for `stepDeg` and `symmetry`. */
 export function gllMeridianCount(stepDeg: number, symmetry: GllSymmetryType): number {
   if (stepDeg <= 0) return 1;
   switch (symmetry) {
@@ -286,11 +301,13 @@ export function gllMeridianCount(stepDeg: number, symmetry: GllSymmetryType): nu
   }
 }
 
+/** Computes the stored parallel sample count for `stepDeg` and hemisphere mode. */
 export function gllParallelCount(stepDeg: number, frontHalfOnly: boolean): number {
   if (stepDeg <= 0) return 1;
   return frontHalfOnly ? Math.trunc(90 / stepDeg) + 1 : Math.trunc(180 / stepDeg) + 1;
 }
 
+/** Folds an arbitrary meridian angle in degrees into the stored symmetry domain. */
 export function foldGllMeridianDeg(merDeg: number, symmetry: GllSymmetryType): number {
   let m = ((merDeg % 360) + 360) % 360;
   switch (symmetry) {

@@ -16,6 +16,7 @@ function isSel(sel: SelectedEntity | null, kind: SelectedEntity['kind'], id?: st
   return sel.id === id;
 }
 
+/** Renders the right-hand scene hierarchy tree for all venue entities. */
 export function renderSceneSidebar(store: ProjectStore): TemplateResult {
   const scene = store.scene;
   const sel = store.selectedEntity;

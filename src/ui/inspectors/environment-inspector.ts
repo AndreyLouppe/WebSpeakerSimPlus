@@ -17,6 +17,7 @@ import type {
 } from '../../model/project-store.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../../physics/transform3d.js';
 
+/** Renders the atmosphere, ground reflection, colormap, and venue bounds inspector. */
 export function renderEnvironmentInspector(store: ProjectStore): TemplateResult {
   const scene = store.scene;
   const cmap = store.colormap;

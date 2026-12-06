@@ -15,8 +15,10 @@ import {
 } from '@foh/dsp';
 import { DEG_TO_RAD } from './transform3d.js';
 
+/** Symmetry class governing how meridian angles fold across a directivity balloon. */
 export type BalloonSymmetry = 'axial' | 'quadrant' | 'none';
 
+/** Tabulated 3D complex directivity balloon in polar, meridian, and log-frequency coordinates. */
 export interface DirectivityBalloon {
   /** Monotonically increasing frequency centers in Hz [F]. */
   readonly frequenciesHz: Float32Array;
@@ -44,6 +46,7 @@ export interface DirectivityBalloon {
   readonly offAxisPhaseRad?: Float32Array;
 }
 
+/** Physical parameters used to synthesize a parametric 3D loudspeaker directivity balloon. */
 export interface ParametricBalloonConfig {
   readonly category: 'point-source' | 'subwoofer';
   /** Nominal horizontal -6 dB beamwidth in degrees (e.g. 90). */
@@ -68,6 +71,7 @@ export interface ParametricBalloonConfig {
   readonly frequenciesHz?: ArrayLike<number>;
 }
 
+/** Interpolated directional magnitude (dB), phase (rad), and linear complex phasor from a balloon lookup. */
 export interface BalloonSampleResult {
   readonly magnitudeDb: number;
   readonly phaseRad: number;

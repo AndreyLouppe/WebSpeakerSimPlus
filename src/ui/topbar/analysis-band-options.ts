@@ -8,21 +8,26 @@
 
 import type { AnalysisBandSelection } from '../../model/project-types.js';
 
+/** ISO 1/1-octave center frequencies available for single-band SPL analysis. */
 export const SINGLE_BAND_FREQUENCIES_HZ = [
   31.5, 63, 80, 125, 250, 500, 1000, 2000, 4000, 8000, 16000,
 ] as const;
 
+/** Union of ISO 1/1-octave single-band frequencies in hertz. */
 export type SingleBandHz = (typeof SINGLE_BAND_FREQUENCIES_HZ)[number];
 
+/** Option key identifying a broadband contour or single-octave frequency band. */
 export type BandOptionKey =
   'pink-A' | 'pink-C' | 'pink-Z' | 'music-A' | 'music-C' | 'sub-band' | `hz-${SingleBandHz}`;
 
+/** Selectable frequency-band entry in the topbar analysis selector. */
 export interface BandOptionEntry {
   readonly key: BandOptionKey;
   readonly label: string;
   readonly selection: AnalysisBandSelection;
 }
 
+/** Ordered list of broadband weighted and single-octave analysis band options. */
 export const ANALYSIS_BAND_OPTIONS: readonly BandOptionEntry[] = [
   {
     key: 'pink-A',
@@ -103,6 +108,7 @@ export const ANALYSIS_BAND_OPTIONS: readonly BandOptionEntry[] = [
   })),
 ];
 
+/** Maps an `AnalysisBandSelection` back to its corresponding `<select>` option key. */
 export function matchBandOptionKey(sel: AnalysisBandSelection): string {
   if (sel.kind === 'single') {
     const exact = ANALYSIS_BAND_OPTIONS.find(

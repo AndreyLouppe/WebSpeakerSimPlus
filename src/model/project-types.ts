@@ -10,6 +10,7 @@ import type { AtmosphericConditions, FrequencyWeighting } from '@foh/acoustics';
 import type { SourceDspConfig } from '@foh/dsp';
 import type { EulerOrientationDeg, PlanarReflector, Vec3 } from '../physics/transform3d.js';
 
+/** Acoustic role of a planar surface used for coverage and stage rejection statistics. */
 export type SurfaceRole = 'audience' | 'stage';
 
 /**
@@ -39,6 +40,7 @@ export interface AudienceSurface {
   readonly earHeightM: number;
 }
 
+/** Named DSP processing channel shared by one or more point sources or subwoofer arrays. */
 export interface DspGroup {
   readonly id: string;
   readonly name: string;
@@ -46,6 +48,7 @@ export interface DspGroup {
   readonly dsp: SourceDspConfig;
 }
 
+/** Placed full-range point-source loudspeaker instance in the 3D venue scene. */
 export interface PointSourceInstance {
   readonly id: string;
   readonly name: string;
@@ -61,8 +64,10 @@ export interface PointSourceInstance {
   readonly muted: boolean;
 }
 
+/** Supported subwoofer array geometry and electronic steering topologies. */
 export type SubArrayMode = 'broadside' | 'cardioid-csa' | 'end-fire' | 'delay-arc';
 
+/** Parameterized subwoofer array instance expanded into individual cabinets during simulation. */
 export interface SubArrayInstance {
   readonly id: string;
   readonly name: string;
@@ -86,6 +91,7 @@ export interface SubArrayInstance {
   readonly muted: boolean;
 }
 
+/** Virtual measurement microphone position used for transfer function and arrival analysis. */
 export interface VirtualMicInstance {
   readonly id: string;
   readonly name: string;
@@ -94,6 +100,7 @@ export interface VirtualMicInstance {
   readonly enabled: boolean;
 }
 
+/** Frequency or weighted broadband stimulus selection used to evaluate SPL maps. */
 export type AnalysisBandSelection =
   | {
       readonly kind: 'single';
@@ -109,6 +116,7 @@ export type AnalysisBandSelection =
       readonly spectrumShape: 'pink' | 'music';
     };
 
+/** Horizontal X/Y extent of the Plan view grid in world meters. */
 export interface ViewportBounds2D {
   readonly xMin: number;
   readonly xMax: number;
@@ -116,6 +124,7 @@ export interface ViewportBounds2D {
   readonly yMax: number;
 }
 
+/** Vertical X/Z extent and lateral Y slice coordinate of the Side Section view in meters. */
 export interface SectionBounds2D {
   readonly xMin: number;
   readonly xMax: number;
@@ -125,6 +134,7 @@ export interface SectionBounds2D {
   readonly sliceYM: number;
 }
 
+/** Complete serializable acoustic venue, speaker placement, DSP, and viewport state. */
 export interface ProjectScene {
   readonly id: string;
   readonly name: string;

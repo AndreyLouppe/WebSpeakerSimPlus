@@ -1,14 +1,20 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
 // SPDX-License-Identifier: MIT
 
+/**
+ * LocalStorage persistence for restoring the active WebSpeakerSim workspace session across reloads.
+ */
+
 import { type StorageLike, readStorageJson, removeStorageKey, writeStorageJson } from '@foh/state';
 import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from './project-store.js';
 import type { ProjectScene } from './project-types.js';
 import type { ViewportLayoutMode } from './url-state.js';
 
 export type { StorageLike };
+/** LocalStorage key for the serialized WebSpeakerSim workspace session snapshot. */
 export const WORKSPACE_STORAGE_KEY = 'wss.workspace.v1';
 
+/** Versioned workspace session payload persisted in `localStorage`. */
 export interface WorkspaceSessionSnapshot {
   readonly version: 1;
   readonly savedAtIso: string;
@@ -19,6 +25,7 @@ export interface WorkspaceSessionSnapshot {
   readonly chartDrawerExpanded: boolean;
 }
 
+/** Writes the current workspace session snapshot to storage with a version tag and timestamp. */
 export function saveWorkspaceSession(
   snapshot: Omit<WorkspaceSessionSnapshot, 'version' | 'savedAtIso'>,
   storage?: StorageLike,
@@ -31,6 +38,7 @@ export function saveWorkspaceSession(
   return writeStorageJson(WORKSPACE_STORAGE_KEY, payload, storage);
 }
 
+/** Loads and validates a previously saved `WorkspaceSessionSnapshot`, or returns `null` if absent or invalid. */
 export function loadWorkspaceSession(storage?: StorageLike): WorkspaceSessionSnapshot | null {
   const parsed = readStorageJson<Partial<WorkspaceSessionSnapshot>>(WORKSPACE_STORAGE_KEY, storage);
   if (
@@ -57,6 +65,7 @@ export function loadWorkspaceSession(storage?: StorageLike): WorkspaceSessionSna
   };
 }
 
+/** Removes any saved WebSpeakerSim workspace session from storage. */
 export function clearWorkspaceSession(storage?: StorageLike): void {
   removeStorageKey(WORKSPACE_STORAGE_KEY, storage);
 }

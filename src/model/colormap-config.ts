@@ -7,10 +7,13 @@
 
 export type ColormapPaletteId = 'turbo' | 'inferno' | 'viridis';
 
+/** SPL color range scaling strategy, either audience-anchored auto span or manual min/max bounds. */
 export type ColormapRangeMode = 'auto-6' | 'auto-12' | 'auto-21' | 'auto-36' | 'manual';
 
+/** SPL isoline contour spacing in dB (`0` disables contour lines). */
 export type IsolineStepDb = 0 | 1 | 2 | 3 | 6;
 
+/** Configuration controlling SPL heatmap palette, range window, isolines, and surface masking. */
 export interface ColormapConfig {
   readonly palette: ColormapPaletteId;
   readonly rangeMode: ColormapRangeMode;
@@ -21,6 +24,7 @@ export interface ColormapConfig {
   readonly showOutsideSurfaces: boolean;
 }
 
+/** Default SPL colormap configuration (`turbo`, `auto-21` range, 3 dB isolines). */
 export const DEFAULT_COLORMAP_CONFIG: ColormapConfig = {
   palette: 'turbo',
   rangeMode: 'auto-21',

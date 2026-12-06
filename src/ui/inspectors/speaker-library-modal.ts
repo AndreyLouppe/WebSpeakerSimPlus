@@ -20,6 +20,7 @@ import { renderSpecBuilderTab, type SpecBuilderDraft } from './spec-builder-tab.
 type LibraryModalTab = 'catalog' | 'spec-builder' | 'import';
 
 @customElement('wss-speaker-library-modal')
+/** Modal dialog for browsing, synthesizing, and importing loudspeaker definitions. */
 export class WssSpeakerLibraryModal extends LitElement {
   static styles = [
     fohTokensCss,

@@ -18,6 +18,7 @@ import { renderVirtualMicInspector, type AlignmentUiState } from './virtual-mic-
 
 export type { AlignmentUiState };
 
+/** Dispatches to the property inspector matching the currently selected scene entity. */
 export function renderEntityInspector(
   store: ProjectStore,
   snapshot: SimulationSnapshot | null,

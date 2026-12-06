@@ -15,6 +15,7 @@ import type { SpeakerCategory, SpeakerDefinition } from '../speaker-schema.js';
 
 export { type FrdCurve, parseFrdCurveText };
 
+/** Options controlling metadata and nominal dispersion when importing an `.frd` curve. */
 export interface FrdImportOptions {
   readonly name: string;
   readonly manufacturer?: string;
@@ -121,6 +122,7 @@ export function serializeSpeakerToJson(speaker: SpeakerDefinition): string {
   );
 }
 
+/** Parses a serialized `.wss-speaker.json` string back into a `SpeakerDefinition`. */
 export function deserializeSpeakerFromJson(
   jsonText: string,
   preserveOrigin: boolean = false,

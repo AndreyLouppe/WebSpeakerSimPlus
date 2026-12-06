@@ -8,6 +8,7 @@
 import { html, type TemplateResult } from 'lit';
 import type { SpeakerDefinition } from '../../library/speaker-schema.js';
 
+/** Renders the built-in and custom loudspeaker catalog tab inside the library modal. */
 export function renderCatalogTab(params: {
   readonly allSpeakers: readonly SpeakerDefinition[];
   readonly onExportJson: (spk: SpeakerDefinition) => void;

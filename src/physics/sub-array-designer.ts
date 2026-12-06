@@ -9,6 +9,7 @@
 import type { SubArrayInstance } from '../model/project-types.js';
 import { DEG_TO_RAD, distanceVec3, type EulerOrientationDeg, type Vec3 } from './transform3d.js';
 
+/** Individual subwoofer cabinet pose and electronic steering trim generated from a `SubArrayInstance`. */
 export interface GeneratedSubCabinet {
   readonly id: string;
   readonly label: string;
@@ -22,6 +23,7 @@ export interface GeneratedSubCabinet {
   readonly muted: boolean;
 }
 
+/** Computed arrival times, delay delta, and polarity recommendation for aligning two source groups. */
 export interface TimeAlignmentRecommendation {
   readonly referenceMeanArrivalMs: number;
   readonly targetMeanArrivalMs: number;

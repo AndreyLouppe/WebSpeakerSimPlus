@@ -10,9 +10,11 @@ import { DEFAULT_SOURCE_DSP_CONFIG } from '@foh/dsp';
 import type { ProjectScene } from '../model/project-types.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
 
+/** Identifier of a built-in demo venue preset. */
 export type VenuePresetId =
   'club-cardioid-pa' | 'festival-endfire-delays' | 'theater-raked-balcony';
 
+/** Stable entity IDs used across the built-in demo venue presets. */
 export const PRESET_ENTITY_IDS = {
   pointSources: ['ps-main-l', 'ps-fill-l', 'ps-delay-l', 'ps-pros-l', 'ps-balc-l'],
   subArrays: ['sa-center-cardioid', 'sa-endfire-c', 'sa-arc'],
@@ -29,12 +31,18 @@ export const PRESET_ENTITY_IDS = {
   virtualMics: ['mic-foh', 'mic-front', 'mic-stage-vox', 'mic-rear', 'mic-orch-mid', 'mic-balcony'],
 } as const;
 
+/** Point-source ID literal union for built-in demo presets. */
 export type PresetPointSourceId = (typeof PRESET_ENTITY_IDS.pointSources)[number];
+/** Subwoofer-array ID literal union for built-in demo presets. */
 export type PresetSubArrayId = (typeof PRESET_ENTITY_IDS.subArrays)[number];
+/** DSP-group ID literal union for built-in demo presets. */
 export type PresetDspGroupId = (typeof PRESET_ENTITY_IDS.dspGroups)[number];
+/** Audience/stage surface ID literal union for built-in demo presets. */
 export type PresetSurfaceId = (typeof PRESET_ENTITY_IDS.surfaces)[number];
+/** Virtual microphone ID literal union for built-in demo presets. */
 export type PresetVirtualMicId = (typeof PRESET_ENTITY_IDS.virtualMics)[number];
 
+/** Metadata and factory function for a built-in demo venue preset. */
 export interface DemoVenuePreset {
   readonly id: VenuePresetId;
   readonly name: string;
@@ -42,6 +50,7 @@ export interface DemoVenuePreset {
   readonly createScene: () => ProjectScene;
 }
 
+/** Ordered catalog of built-in demo venue presets. */
 export const DEMO_VENUE_PRESETS: readonly DemoVenuePreset[] = [
   {
     id: 'club-cardioid-pa',
@@ -523,6 +532,7 @@ export const DEMO_VENUE_PRESETS: readonly DemoVenuePreset[] = [
   },
 ];
 
+/** Returns the demo preset matching `id`, falling back to the first preset. */
 export function getDemoPresetById(id: string): DemoVenuePreset {
   return DEMO_VENUE_PRESETS.find((p) => p.id === id) ?? DEMO_VENUE_PRESETS[0];
 }

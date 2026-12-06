@@ -15,6 +15,7 @@ import type {
   ProjectStore,
 } from '../../model/project-store.js';
 
+/** Compact toolbar pill labels for each `ColormapRangeMode`. */
 export const SHORT_RANGE_LABELS: Record<ColormapRangeMode, string> = {
   'auto-6': '±3dB',
   'auto-12': '±6dB',
@@ -23,18 +24,21 @@ export const SHORT_RANGE_LABELS: Record<ColormapRangeMode, string> = {
   manual: 'Man',
 };
 
+/** CSS linear-gradient previews for each SPL colormap palette. */
 export const PALETTE_SWATCH_CSS: Record<ColormapPaletteId, string> = {
   turbo: 'linear-gradient(90deg, #3b82f6 0%, #10b981 48%, #ef4444 100%)',
   inferno: 'linear-gradient(90deg, #311068 0%, #dc2626 52%, #fde047 100%)',
   viridis: 'linear-gradient(90deg, #440154 0%, #21918c 50%, #fde725 100%)',
 };
 
+/** Props passed to `renderHeatmapPopover`. */
 export interface HeatmapPopoverProps {
   readonly store: ProjectStore;
   readonly computeTimeMs: number;
   readonly popoverRoot?: PopoverParentRootLike;
 }
 
+/** Renders the anchored SPL heatmap and isoline configuration popover. */
 export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult {
   const { store, computeTimeMs, popoverRoot } = props;
   const cmap = store.colormap;

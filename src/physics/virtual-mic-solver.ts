@@ -22,6 +22,7 @@ import { sampleDirectivityBalloon } from './directivity-balloon.js';
 import { expandSceneRadiators, type ActiveRadiator } from './summation-solver.js';
 import { RAD_TO_DEG, computeLocalDirection } from './transform3d.js';
 
+/** Single direct or reflected ray arrival impulse recorded at a virtual microphone. */
 export interface DiscreteArrivalImpulse {
   readonly radiatorId: string;
   readonly label: string;
@@ -34,6 +35,7 @@ export interface DiscreteArrivalImpulse {
   readonly polaritySign: 1 | -1;
 }
 
+/** Full complex transfer response, arrival impulses, and weighted broadband SPLs for a virtual mic. */
 export interface VirtualMicResponse {
   readonly micId: string;
   readonly micName: string;
@@ -52,8 +54,10 @@ export interface VirtualMicResponse {
   readonly arrivals: readonly DiscreteArrivalImpulse[];
 }
 
+/** Default number of log-spaced frequency bins evaluated for virtual microphone plots. */
 export const DEFAULT_VIRTUAL_MIC_BIN_COUNT = 241;
 
+/** Expands `scene` radiators and evaluates the full frequency-domain response at `mic`. */
 export function evaluateVirtualMic(
   mic: VirtualMicInstance,
   scene: ProjectScene,
@@ -64,6 +68,7 @@ export function evaluateVirtualMic(
   return evaluateVirtualMicFromRadiators(mic, scene, radiators, frequenciesHz);
 }
 
+/** Evaluates frequency response, compensated phase, group delay, broadband SPL, and arrivals from pre-expanded `radiators`. */
 export function evaluateVirtualMicFromRadiators(
   mic: VirtualMicInstance,
   scene: ProjectScene,

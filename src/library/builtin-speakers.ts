@@ -8,6 +8,7 @@
 import type { SpeakerDefinition } from './speaker-schema.js';
 import { buildSpeakerFromSpec } from './spec-builder.js';
 
+/** Parametric specifications for the built-in PA tops and subwoofers. */
 export const BUILTIN_SPEAKER_SPECS = [
   {
     id: 'builtin-top-8-90x70',
@@ -116,6 +117,7 @@ export const BUILTIN_SPEAKER_SPECS = [
 
 let cachedBuiltinSpeakers: Map<string, SpeakerDefinition> | null = null;
 
+/** Returns the lazily built lookup map of built-in loudspeakers keyed by ID. */
 export function getBuiltinSpeakerMap(): ReadonlyMap<string, SpeakerDefinition> {
   if (!cachedBuiltinSpeakers) {
     cachedBuiltinSpeakers = new Map();
@@ -126,10 +128,12 @@ export function getBuiltinSpeakerMap(): ReadonlyMap<string, SpeakerDefinition> {
   return cachedBuiltinSpeakers;
 }
 
+/** Returns all built-in `SpeakerDefinition` entries as an array. */
 export function getBuiltinSpeakers(): SpeakerDefinition[] {
   return Array.from(getBuiltinSpeakerMap().values());
 }
 
+/** Looks up a built-in `SpeakerDefinition` by its speaker ID. */
 export function getBuiltinSpeakerById(id: string): SpeakerDefinition | undefined {
   return getBuiltinSpeakerMap().get(id);
 }

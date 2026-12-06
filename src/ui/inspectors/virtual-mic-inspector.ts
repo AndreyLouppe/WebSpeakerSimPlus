@@ -14,6 +14,7 @@ import { computeGroupAlignmentPreview } from '../../physics/group-alignment.js';
 import type { SimulationSnapshot } from '../../physics/sim-controller.js';
 import { exportVirtualMicToFrd } from '../../physics/virtual-mic-solver.js';
 
+/** State and callbacks driving inter-group auto-alignment inside the mic inspector. */
 export interface AlignmentUiState {
   readonly refGroupId: string;
   readonly targetGroupId: string;
@@ -22,6 +23,7 @@ export interface AlignmentUiState {
   readonly onNotify: (msg: string) => void;
 }
 
+/** Renders the property inspector for a virtual measurement microphone. */
 export function renderVirtualMicInspector(
   store: ProjectStore,
   snapshot: SimulationSnapshot | null,

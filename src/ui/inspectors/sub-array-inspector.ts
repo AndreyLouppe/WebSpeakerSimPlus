@@ -22,6 +22,7 @@ const SUB_ARRAY_MODES: readonly { readonly value: SubArrayMode; readonly label: 
   { value: 'delay-arc', label: 'Electronic Delay Arc' },
 ];
 
+/** Renders the property inspector and enclosure schedule for a subwoofer array. */
 export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstance): TemplateResult {
   const scene = store.scene;
   const speedOfSound = computeSpeedOfSoundMpS(scene.atmosphere);

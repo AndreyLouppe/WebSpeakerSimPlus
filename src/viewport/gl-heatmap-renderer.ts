@@ -16,6 +16,7 @@ import {
 import type { ColormapConfig, ColormapPaletteId } from '../model/project-store.js';
 import { screenToWorld, type ViewportCamera2D } from './viewport-coords.js';
 
+/** Regular 2D scalar SPL grid and optional surface mask uploaded to the heatmap renderer. */
 export interface HeatmapGridInput {
   readonly cols: number;
   readonly rows: number;
@@ -199,6 +200,7 @@ void main() {
 }
 `;
 
+/** WebGL2 SPL heatmap and isoline shader renderer with 2D Canvas fallback. */
 export class GlHeatmapRenderer {
   private gl: WebGL2RenderingContext | null = null;
   private fallbackCtx: CanvasRenderingContext2D | null = null;

@@ -1,6 +1,10 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
 // SPDX-License-Identifier: MIT
 
+/**
+ * WebSpeakerSim application entry point that mounts the root shell and registers the offline service worker.
+ */
+
 import { registerOfflineServiceWorker } from '@foh/pwa/client';
 import './src/ui/app-shell.js';
 

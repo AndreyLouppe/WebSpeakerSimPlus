@@ -44,6 +44,7 @@ export {
 
 const LN10_OVER_20 = Math.LN10 / 20;
 
+/** Evaluated horizontal Plan view SPL grid, surface mask, and coverage statistics. */
 export interface PlanGridResult {
   readonly cols: number;
   readonly rows: number;
@@ -56,6 +57,7 @@ export interface PlanGridResult {
   readonly stats: CoverageStatistics;
 }
 
+/** Evaluated vertical Side Section SPL grid at `bounds.sliceYM`. */
 export interface SectionGridResult {
   readonly cols: number;
   readonly rows: number;
@@ -326,6 +328,7 @@ function accumulateRayContribution(
   }
 }
 
+/** Evaluates complex acoustic summation SPL in dB at a single 3D receptor coordinate. */
 export function evaluatePointSplDb(
   receptor: Vec3,
   tables: readonly PrecomputedRadiatorFreqTable[],
@@ -385,6 +388,7 @@ export function evaluatePointSplDb(
   return 10 * Math.log10(totalWeightedEnergy);
 }
 
+/** Evaluates the 2D Plan view SPL grid across `scene.planBounds` and computes audience coverage statistics. */
 export function evaluatePlanGrid(
   scene: ProjectScene,
   speakerMap: ReadonlyMap<string, SpeakerDefinition>,
@@ -431,6 +435,7 @@ export function evaluatePlanGrid(
   };
 }
 
+/** Evaluates the 2D Side Section SPL grid across `scene.sectionBounds` at `sliceYM`. */
 export function evaluateSectionGrid(
   scene: ProjectScene,
   speakerMap: ReadonlyMap<string, SpeakerDefinition>,

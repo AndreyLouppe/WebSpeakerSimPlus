@@ -19,6 +19,7 @@ import {
 } from './summation-solver.js';
 import { evaluateVirtualMicFromRadiators, type VirtualMicResponse } from './virtual-mic-solver.js';
 
+/** Discriminated union of request messages accepted by `SimulationWorkerEngine`. */
 export type SimulationWorkerRequest =
   | {
       readonly type: 'UPSERT_SPEAKERS';
@@ -39,6 +40,7 @@ export type SimulationWorkerRequest =
       readonly includeVirtualMics?: boolean;
     };
 
+/** Scene evaluation response payload emitted by `SimulationWorkerEngine`. */
 export interface SimulationWorkerResponse {
   readonly type: 'SCENE_RESULT';
   readonly requestId: number;
@@ -48,6 +50,7 @@ export interface SimulationWorkerResponse {
   readonly virtualMics: readonly VirtualMicResponse[];
 }
 
+/** Stateful simulation worker engine storing speaker definitions and evaluating scene grids and virtual mics. */
 export class SimulationWorkerEngine {
   private readonly speakers = new Map<string, SpeakerDefinition>();
 

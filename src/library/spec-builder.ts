@@ -15,6 +15,7 @@ import type {
   SpeakerPresetEntry,
 } from './speaker-schema.js';
 
+/** Published datasheet parameters used to synthesize a parametric loudspeaker model. */
 export interface DatasheetSpecInput {
   readonly id?: string;
   readonly name: string;
@@ -43,6 +44,7 @@ function slugifyId(name: string): string {
   return `spk-${base || 'custom'}`;
 }
 
+/** Synthesizes a `SpeakerDefinition` and 3D directivity balloon from datasheet specs. */
 export function buildSpeakerFromSpec(spec: DatasheetSpecInput): SpeakerDefinition {
   const isSub = spec.category === 'subwoofer';
   const defaultDims: CabinetDimensionsMeters = isSub

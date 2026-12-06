@@ -15,6 +15,7 @@ import {
 import type { PlanGridResult, SectionGridResult } from './summation-solver.js';
 import type { VirtualMicResponse } from './virtual-mic-solver.js';
 
+/** Latest evaluated plan grid, side section grid, virtual mic responses, and timing metadata. */
 export interface SimulationSnapshot {
   readonly planGrid: PlanGridResult | null;
   readonly sectionGrid: SectionGridResult | null;
@@ -23,8 +24,10 @@ export interface SimulationSnapshot {
   readonly isRefining: boolean;
 }
 
+/** Callback invoked whenever `SimulationController` publishes a new `SimulationSnapshot`. */
 export type SimulationSnapshotListener = (snapshot: SimulationSnapshot) => void;
 
+/** Coordinates coarse-to-fine simulation worker evaluation with request coalescing for `ProjectStore`. */
 export class SimulationController {
   private readonly store: ProjectStore;
   private worker: Worker | null = null;

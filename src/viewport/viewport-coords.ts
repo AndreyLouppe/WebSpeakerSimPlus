@@ -17,16 +17,19 @@ export interface ViewportCamera2D {
   readonly pixelsPerMeter: number;
 }
 
+/** 2D viewport coordinates in CSS pixels. */
 export interface ScreenPoint2D {
   readonly px: number;
   readonly py: number;
 }
 
+/** 2D world coordinates in meters (`u` = X, `v` = Y or Z). */
 export interface WorldPoint2D {
   readonly u: number;
   readonly v: number;
 }
 
+/** Computes a 1:1 aspect-locked camera fitting the specified world bounding box. */
 export function fitCameraToWorldBox(
   uMin: number,
   uMax: number,
@@ -49,6 +52,7 @@ export function fitCameraToWorldBox(
   };
 }
 
+/** Projects a world `(u, v)` coordinate in meters to CSS pixel coordinates. */
 export function worldToScreen(
   cam: ViewportCamera2D,
   widthPx: number,
@@ -62,6 +66,7 @@ export function worldToScreen(
   };
 }
 
+/** Unprojects CSS pixel coordinates back into world `(u, v)` meters. */
 export function screenToWorld(
   cam: ViewportCamera2D,
   widthPx: number,
@@ -76,6 +81,7 @@ export function screenToWorld(
   };
 }
 
+/** Returns a new camera panned by `(deltaPx, deltaPy)` CSS pixels. */
 export function panCameraByPixels(
   cam: ViewportCamera2D,
   deltaPx: number,
@@ -89,6 +95,7 @@ export function panCameraByPixels(
   };
 }
 
+/** Zooms the camera by `zoomFactor` while keeping the world point under the cursor fixed. */
 export function zoomCameraAtScreenPoint(
   cam: ViewportCamera2D,
   widthPx: number,

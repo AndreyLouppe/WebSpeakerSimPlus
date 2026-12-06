@@ -10,6 +10,7 @@ import { html, type TemplateResult } from 'lit';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { PointSourceInstance } from '../../model/project-types.js';
 
+/** Renders the property inspector for a point-source loudspeaker enclosure. */
 export function renderPointSourceInspector(
   store: ProjectStore,
   ps: PointSourceInstance,

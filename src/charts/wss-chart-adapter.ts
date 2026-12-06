@@ -28,10 +28,13 @@ import type { VirtualMicResponse } from '../physics/virtual-mic-solver.js';
 
 export { formatFrequencyLabel, normXToValue, valueToNormX, valueToNormY, type MagnitudeSpanMode };
 
+/** Plot view identifiers supported by the WebSpeakerSim acoustic chart panel. */
 export type SimPlotType = 'magnitude' | 'phase' | 'group-delay' | 'arrivals' | 'histogram';
 
+/** Fully specified axis bounds (`xMin`, `xMax`, `yMin`, `yMax`, `yStep`) for a chart plot. */
 export type ComputedPlotBounds = Required<ChartAxisBounds>;
 
+/** Static axis scale, unit, and default bound metadata for a simulation plot type. */
 export interface SimPlotMeta {
   readonly label: string;
   readonly xLog: boolean;
@@ -44,6 +47,7 @@ export interface SimPlotMeta {
   readonly yUnit: string;
 }
 
+/** Default axis metadata and fallback bounds indexed by `SimPlotType`. */
 export const SIM_PLOT_METADATA: Record<SimPlotType, SimPlotMeta> = {
   magnitude: {
     label: 'Magnitude (dB SPL)',
@@ -102,6 +106,7 @@ export const SIM_PLOT_METADATA: Record<SimPlotType, SimPlotMeta> = {
   },
 };
 
+/** Single SPL histogram bin holding the dB range and audience cell percentage. */
 export interface SplHistogramBin {
   readonly binCenterDb: number;
   readonly binMinDb: number;
@@ -109,6 +114,10 @@ export interface SplHistogramBin {
   readonly percentage: number;
 }
 
+/**
+ * Computes an audience-cell SPL distribution histogram from `planGrid` across `[minDb, maxDb]`
+ * using `binWidthDb`-wide bins.
+ */
 export function computeAudienceSplHistogram(
   planGrid: PlanGridResult | null,
   minDb: number = 70,
@@ -143,6 +152,7 @@ export function computeAudienceSplHistogram(
   return out;
 }
 
+/** Computes adaptive X/Y axis bounds for `plotType` from current virtual mic responses and audience grid data. */
 export function computeAdaptivePlotBounds(
   plotType: SimPlotType,
   responses: readonly VirtualMicResponse[],
@@ -232,6 +242,7 @@ export function computeAdaptivePlotBounds(
   };
 }
 
+/** Computes the 0 dB EQ overlay baseline in dB SPL anchored to active broadband mic levels or plot midpoint. */
 export function computeEqReferenceSplDb(
   responses: readonly VirtualMicResponse[],
   bounds: ChartAxisBounds,
@@ -251,6 +262,7 @@ export function computeEqReferenceSplDb(
   return Math.round(clamped * 2) / 2;
 }
 
+/** Input data required to construct a `@foh/charts` `ChartScene` for WebSpeakerSim. */
 export interface WssChartSceneInput {
   readonly plotType: SimPlotType;
   readonly magSpanMode: MagnitudeSpanMode;
@@ -260,6 +272,7 @@ export interface WssChartSceneInput {
   readonly activeDspGroup: DspGroup | null;
 }
 
+/** Builds a complete `@foh/charts` `ChartScene` from virtual mic responses, plan grid statistics, and active DSP EQ bands. */
 export function buildWssChartScene(input: WssChartSceneInput): ChartScene {
   const { plotType, magSpanMode, mics, responses, planGrid, activeDspGroup } = input;
   const meta = SIM_PLOT_METADATA[plotType];
@@ -337,6 +350,7 @@ export function buildWssChartScene(input: WssChartSceneInput): ChartScene {
   };
 }
 
+/** Builds a canvas cursor readout model at `domainX` for the active WebSpeakerSim plot mode. */
 export function buildWssCursorReadoutModel(
   plotType: SimPlotType,
   domainX: number,

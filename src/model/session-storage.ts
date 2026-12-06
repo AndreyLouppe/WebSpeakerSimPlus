@@ -15,19 +15,26 @@ import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from './project-store.js';
 import type { ProjectScene } from './project-types.js';
 
+/** IndexedDB database name used by WebSpeakerSim. */
 export const IDB_DATABASE_NAME = 'web-speaker-sim-db';
+/** IndexedDB schema version for `web-speaker-sim-db`. */
 export const IDB_DATABASE_VERSION = 2;
+/** Object store name for saved project snapshots. */
 export const IDB_STORE_PROJECTS = 'projects';
+/** Object store name for imported custom speaker definitions. */
 export const IDB_STORE_SPEAKERS = 'speakers';
+/** Object store name for persisted `FileSystemFileHandle` references. */
 export const IDB_STORE_FILE_HANDLES = 'file-handles';
 
 const ACTIVE_FILE_HANDLE_RECORD_ID = 'active-project-handle';
 
+/** Minimal writable file stream interface returned by `ProjectFileHandleLike.createWritable`. */
 export interface ProjectFileWritableLike {
   write(data: string): Promise<void>;
   close(): Promise<void>;
 }
 
+/** Minimal `FileSystemFileHandle` interface used for opening and saving project files in place. */
 export interface ProjectFileHandleLike {
   readonly name: string;
   getFile(): Promise<File>;
@@ -36,6 +43,7 @@ export interface ProjectFileHandleLike {
   requestPermission?: (descriptor: { mode: 'read' | 'readwrite' }) => Promise<string>;
 }
 
+/** Persisted project snapshot record stored in the `projects` IndexedDB object store. */
 export interface SavedProjectRecord {
   readonly id: string;
   readonly name: string;
@@ -44,6 +52,7 @@ export interface SavedProjectRecord {
   readonly colormap: ColormapConfig;
 }
 
+/** Portable `.wss-project.json` v1 bundle payload including scene, colormap, and custom speakers. */
 export interface ProjectFileBundle {
   readonly format: 'wss-project-v1';
   readonly exportedAtIso: string;
@@ -52,6 +61,7 @@ export interface ProjectFileBundle {
   readonly customSpeakers: readonly SpeakerDefinition[];
 }
 
+/** Serializes a `ProjectScene`, `ColormapConfig`, and custom speaker list into formatted `.wss-project.json` text. */
 export function serializeProjectBundle(
   scene: ProjectScene,
   colormap: ColormapConfig,
@@ -71,6 +81,7 @@ export function serializeProjectBundle(
   );
 }
 
+/** Parses and validates a `.wss-project.json` string into a `ProjectFileBundle`. */
 export function deserializeProjectBundle(jsonText: string): ProjectFileBundle {
   const raw = JSON.parse(jsonText) as Record<string, unknown>;
   if (!raw || raw.format !== 'wss-project-v1' || !raw.scene) {
@@ -98,6 +109,7 @@ export function deserializeProjectBundle(jsonText: string): ProjectFileBundle {
   };
 }
 
+/** IndexedDB repository managing saved projects, custom speaker definitions, and the active file handle. */
 export class SessionStorageRepository {
   private readonly repo = new IdbRepository({
     dbName: IDB_DATABASE_NAME,

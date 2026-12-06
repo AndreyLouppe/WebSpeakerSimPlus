@@ -620,6 +620,7 @@ function buildBoxSpeaker(
   };
 }
 
+/** Builds `SpeakerDefinition` entries from a parsed `GllContainer`. */
 export function buildSpeakersFromGllContainer(
   container: GllContainer,
   fallbackFileName: string,

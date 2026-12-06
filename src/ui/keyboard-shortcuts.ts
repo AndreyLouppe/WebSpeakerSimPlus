@@ -12,6 +12,7 @@ import {
 } from '@foh/ui';
 import type { ViewportLayoutMode } from '../model/url-state.js';
 
+/** Action callbacks invoked by global keyboard shortcuts in WebSpeakerSim. */
 export interface AppShortcutHandlers {
   readonly undo: () => void;
   readonly redo: () => void;
@@ -26,12 +27,15 @@ export interface AppShortcutHandlers {
   readonly onEscape: () => void;
 }
 
+/** Minimal keyboard event shape accepted by shortcut dispatchers. */
 export type KeyboardEventLike = ShortcutEventLike;
 
+/** Returns whether the event originates inside an editable text or form control. */
 export function isEditableEventTarget(ev: KeyboardEventLike): boolean {
   return isEditableShortcutTarget(ev);
 }
 
+/** Dispatches global WebSpeakerSim keyboard shortcuts to `handlers`. */
 export function dispatchAppShortcut(ev: KeyboardEventLike, handlers: AppShortcutHandlers): boolean {
   return dispatchKeyboardShortcut(ev, {
     onEscape: handlers.onEscape,

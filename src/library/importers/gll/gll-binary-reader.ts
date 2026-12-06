@@ -7,11 +7,14 @@
  * delta decompressor, and Web Streams `zlib` inflator for binary `.gll` containers.
  */
 
+/** Four-byte magic header identifying a binary `.gll` container. */
 export const GLL_MAGIC = 'EGLL';
+/** Format identifier string stored in binary `.gll` headers. */
 export const GLL_FORMAT_ID = 'EASE_GLL';
 
 const utf8Decoder = new TextDecoder('utf-8', { fatal: false });
 
+/** Cursor-based little-endian binary reader for `.gll` container buffers. */
 export class GllByteReader {
   private readonly view: DataView;
   private readonly bytes: Uint8Array;

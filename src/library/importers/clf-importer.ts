@@ -10,6 +10,7 @@ import type { DirectivityBalloon } from '../../physics/directivity-balloon.js';
 import { DEG_TO_RAD } from '../../physics/transform3d.js';
 import type { SpeakerCategory, SpeakerDefinition } from '../speaker-schema.js';
 
+/** Parses a text `.clf` loudspeaker directivity file into a `SpeakerDefinition`. */
 export function parseClfText(
   text: string,
   fallbackName: string = 'Imported CLF Speaker',

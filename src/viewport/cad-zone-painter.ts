@@ -10,6 +10,7 @@ import type { ProjectScene } from '../model/project-types.js';
 import type { OccupiedPillRect, ViewportMode } from './cad-grid-ruler.js';
 import { worldToScreen, type ViewportCamera2D } from './viewport-coords.js';
 
+/** Draws enabled audience listening planes and stage rejection zones in Plan or Section view. */
 export function drawSurfaces(
   ctx: CanvasRenderingContext2D,
   params: {

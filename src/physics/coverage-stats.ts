@@ -7,6 +7,7 @@
 
 import { evaluateSurfaceListenerZ, type AudienceSurface } from '../model/project-types.js';
 
+/** Summary audience SPL distribution and audience-to-stage rejection metrics for a plan grid. */
 export interface CoverageStatistics {
   readonly audienceSampleCount: number;
   readonly meanAudienceSplDb: number;
@@ -22,10 +23,14 @@ export interface CoverageStatistics {
 }
 
 /** Surface classification per grid cell: 0 = background floor, 1 = audience zone, 2 = stage zone. */
+/** Surface classification code for background floor grid cells. */
 export const CELL_MASK_BACKGROUND = 0;
+/** Surface classification code for audience listening zone grid cells. */
 export const CELL_MASK_AUDIENCE = 1;
+/** Surface classification code for stage rejection zone grid cells. */
 export const CELL_MASK_STAGE = 2;
 
+/** Resolves listener ear height `z` and surface classification `mask` at world `(x, y)`. */
 export function resolvePlanPointSurface(
   surfaces: readonly AudienceSurface[],
   x: number,
@@ -56,6 +61,7 @@ export function resolvePlanPointSurface(
   return { z: chosenZ, mask: chosenMask };
 }
 
+/** Computes audience SPL min/max/mean, +/-3 dB coverage percentage, and stage rejection from `splDb` and `surfaceMask`. */
 export function computeCoverageStatistics(
   splDb: Float32Array,
   surfaceMask: Uint8Array,

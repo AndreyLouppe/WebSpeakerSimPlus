@@ -22,6 +22,7 @@ import {
   type Vec3,
 } from './transform3d.js';
 
+/** Expanded 3D acoustic radiator with world pose, planar image-source poses, and compiled DSP chain. */
 export interface ActiveRadiator {
   readonly id: string;
   readonly label: string;
@@ -42,6 +43,7 @@ export interface ActiveRadiator {
   readonly dspChain: CompiledDspChain;
 }
 
+/** Derives the display label for a left/right mirrored counterpart of a point source. */
 export function formatMirroredSourceLabel(name: string): string {
   const trimmed = name.trim();
   if (/\bLeft\b/i.test(trimmed)) {
@@ -59,6 +61,7 @@ export function formatMirroredSourceLabel(name: string): string {
   return `${trimmed} (Mirror)`;
 }
 
+/** Expands all unmuted point sources (plus L/R mirrors) and subwoofer arrays into active 3D radiators. */
 export function expandSceneRadiators(
   scene: ProjectScene,
   speakerMap: ReadonlyMap<string, SpeakerDefinition>,

@@ -34,6 +34,9 @@ const PLOT_TABS: readonly { readonly id: SimPlotType; readonly shortLabel: strin
   { id: 'histogram', shortLabel: 'SPL Histogram' },
 ];
 
+/**
+ * Acoustic response chart panel for WebSpeakerSim with plot mode tabs, magnitude span selector, and interactive EQ handles.
+ */
 @customElement('wss-chart-panel')
 export class WssChartPanel extends FohChartPanelBase {
   static styles = [

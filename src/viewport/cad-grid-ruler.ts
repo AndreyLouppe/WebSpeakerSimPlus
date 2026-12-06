@@ -18,13 +18,16 @@ import {
   type WorldPoint2D,
 } from './viewport-coords.js';
 
+/** 2D viewport projection mode (`plan` for X-Y or `section` for X-Z). */
 export type ViewportMode = 'plan' | 'section';
 
+/** World-space endpoints for the interactive acoustic ruler overlay. */
 export interface RulerOverlayState {
   readonly start: WorldPoint2D;
   readonly end: WorldPoint2D;
 }
 
+/** Screen-space bounding box reserved by a rendered pill or badge to avoid overlap. */
 export interface OccupiedPillRect {
   readonly x: number;
   readonly y: number;
@@ -32,6 +35,7 @@ export interface OccupiedPillRect {
   readonly h: number;
 }
 
+/** Traces a rounded rectangle path with fallback for contexts lacking `roundRect`. */
 export function traceRoundRect(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -47,6 +51,7 @@ export function traceRoundRect(
   }
 }
 
+/** Draws the metric coordinate grid and axis tick labels for the active viewport. */
 export function drawMetricGrid(
   ctx: CanvasRenderingContext2D,
   camera: ViewportCamera2D,
@@ -102,6 +107,7 @@ export function drawMetricGrid(
   ctx.restore();
 }
 
+/** Draws the Z=0 ground datum in Section view or the section slice line in Plan view. */
 export function drawDatumOrSliceLine(
   ctx: CanvasRenderingContext2D,
   scene: ProjectScene,
@@ -157,6 +163,7 @@ export function drawDatumOrSliceLine(
   ctx.restore();
 }
 
+/** Draws the floating SPL colormap legend bar and isoline tick markers. */
 export function drawColormapLegendBar(
   ctx: CanvasRenderingContext2D,
   colormap: ColormapConfig,
@@ -245,6 +252,7 @@ export function drawColormapLegendBar(
   ctx.restore();
 }
 
+/** Draws the interactive distance and propagation-time ruler measurement overlay. */
 export function drawRulerOverlay(
   ctx: CanvasRenderingContext2D,
   ruler: RulerOverlayState,

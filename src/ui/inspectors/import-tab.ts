@@ -7,6 +7,7 @@
 
 import { html, type TemplateResult } from 'lit';
 
+/** Renders the file import dropzone and fallback dispersion controls in the library modal. */
 export function renderImportTab(params: {
   readonly dragActive: boolean;
   readonly frdHDeg: number;

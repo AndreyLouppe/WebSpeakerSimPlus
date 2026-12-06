@@ -12,6 +12,7 @@ import { customElement, property } from 'lit/decorators.js';
 import type { SavedProjectRecord } from '../../model/session-storage.js';
 
 @customElement('wss-projects-modal')
+/** Modal dialog for managing saved IndexedDB projects and workspace session resets. */
 export class WssProjectsModal extends LitElement {
   static styles = [
     fohTokensCss,

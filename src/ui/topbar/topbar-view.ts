@@ -42,6 +42,7 @@ export {
   type SingleBandHz,
 };
 
+/** Callbacks and window-chrome state consumed by `renderTopbar`. */
 export interface TopbarRenderCallbacks {
   readonly wcoVisible?: boolean;
   readonly wcoInsets?: WcoSafeInsets;
@@ -62,6 +63,7 @@ export interface TopbarRenderCallbacks {
   readonly onOpenHelp: () => void;
 }
 
+/** Renders the 3-zone top toolbar and its anchored scene and heatmap popovers. */
 export function renderTopbar(
   store: ProjectStore,
   snapshot: SimulationSnapshot | null,

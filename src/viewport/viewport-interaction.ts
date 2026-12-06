@@ -22,6 +22,7 @@ import {
   type WorldPoint2D,
 } from './viewport-coords.js';
 
+/** Discriminated hit-test result for interactive CAD entities in the viewport. */
 export type HitTarget =
   | { readonly kind: 'aim-handle'; readonly sourceId: string }
   | { readonly kind: 'point-source'; readonly id: string }
@@ -30,6 +31,7 @@ export type HitTarget =
   | { readonly kind: 'slice-line' }
   | { readonly kind: 'surface'; readonly id: string };
 
+/** Hit-tests CAD handles, entities, section slice line, and surfaces at `(px, py)`. */
 export function hitTestViewport(
   mode: ViewportMode,
   scene: ProjectScene,
@@ -143,6 +145,7 @@ type ActiveGesture =
     }
   | { readonly kind: 'drag-slice' };
 
+/** Stateful pointer gesture controller for panning, entity dragging, aiming, and ruler measurement. */
 export class ViewportGestureController {
   private gesture: ActiveGesture | null = null;
   public rulerToolActive = false;

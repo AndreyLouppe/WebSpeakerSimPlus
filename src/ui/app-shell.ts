@@ -55,6 +55,7 @@ import './topbar/wss-topbar.js';
 import type { WssTopbar } from './topbar/wss-topbar.js';
 
 @customElement('web-speaker-sim-app')
+/** Root `<web-speaker-sim-app>` application shell custom element. */
 export class WebSpeakerSimApp extends LitElement {
   static styles = appShellStyles;
 

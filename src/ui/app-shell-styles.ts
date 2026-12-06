@@ -8,6 +8,7 @@
 import { fohControlsCss, fohPanelsCss, fohTokensCss } from '@foh/ui';
 import { css } from 'lit';
 
+/** Lit CSS stylesheet array for `<web-speaker-sim-app>` workspace and inspector layout. */
 export const appShellStyles = [
   fohTokensCss,
   fohControlsCss,

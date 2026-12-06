@@ -24,6 +24,7 @@ import type { SimulationSnapshot } from '../../physics/sim-controller.js';
 import { renderTopbar } from './topbar-view.js';
 
 @customElement('wss-topbar')
+/** Top application toolbar custom element with responsive controls and anchored popovers. */
 export class WssTopbar extends LitElement {
   static styles = [
     fohTokensCss,

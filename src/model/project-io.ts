@@ -19,6 +19,7 @@ import {
 
 export type { ProjectFileHandleLike };
 
+/** Repository interface required for persisting speakers, project snapshots, and active file handles. */
 export interface ProjectPersistenceRepositoryLike {
   saveSpeaker(speaker: SpeakerDefinition): Promise<void>;
   saveProject(record: SavedProjectRecord): Promise<void>;
@@ -28,11 +29,13 @@ export interface ProjectPersistenceRepositoryLike {
   clearActiveFileHandle?(): Promise<void>;
 }
 
+/** Minimal `window` subset exposing the File System Access API open/save file pickers. */
 export interface FilePickerWindowLike {
   showOpenFilePicker?: (options?: unknown) => Promise<ProjectFileHandleLike[]>;
   showSaveFilePicker?: (options?: unknown) => Promise<ProjectFileHandleLike>;
 }
 
+/** Filename and serialized JSON text prepared for a `.wss-project.json` download. */
 export interface SerializedProjectDownload {
   readonly filename: string;
   readonly json: string;
@@ -47,11 +50,13 @@ const WSS_PROJECT_PICKER_TYPES = [
   },
 ];
 
+/** Returns `true` when `win` (or global `window`) supports `showOpenFilePicker`. */
 export function supportsOpenFilePicker(win?: FilePickerWindowLike | null): boolean {
   const target = win ?? (typeof window !== 'undefined' ? (window as FilePickerWindowLike) : null);
   return Boolean(target && typeof target.showOpenFilePicker === 'function');
 }
 
+/** Returns `true` when `win` (or global `window`) supports `showSaveFilePicker`. */
 export function supportsSaveFilePicker(win?: FilePickerWindowLike | null): boolean {
   const target = win ?? (typeof window !== 'undefined' ? (window as FilePickerWindowLike) : null);
   return Boolean(target && typeof target.showSaveFilePicker === 'function');
@@ -118,6 +123,7 @@ export async function importProjectBundleFile(
   return scene;
 }
 
+/** Result of attempting to open a project bundle via `showOpenFilePicker`. */
 export type OpenProjectPickerOutcome =
   | {
       readonly kind: 'opened';
@@ -160,6 +166,7 @@ export async function openProjectViaFilePicker(
   }
 }
 
+/** Result of writing the current project bundle directly to a `FileSystemFileHandle`. */
 export type DirectSaveOutcome =
   | { readonly ok: true; readonly fileName: string }
   | {
@@ -203,6 +210,7 @@ export async function saveProjectToHandle(
   }
 }
 
+/** Result of saving the project via `showSaveFilePicker` or falling back to a browser download. */
 export type SaveProjectAsOutcome =
   | {
       readonly kind: 'saved-handle';

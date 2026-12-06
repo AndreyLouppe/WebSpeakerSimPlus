@@ -16,6 +16,7 @@ import {
 } from './sub-array-designer.js';
 import type { Vec3 } from './transform3d.js';
 
+/** Resolved reference/target DSP groups and computed arrival/phase alignment recommendation. */
 export interface GroupAlignmentPreview {
   readonly refGroup: DspGroup | undefined;
   readonly targetGroup: DspGroup | undefined;
@@ -24,6 +25,7 @@ export interface GroupAlignmentPreview {
   readonly recommendation: TimeAlignmentRecommendation | null;
 }
 
+/** Computes a time and polarity alignment preview between two DSP groups at `micPosition` and `alignFreqHz`. */
 export function computeGroupAlignmentPreview(
   scene: ProjectScene,
   speakerMap: ReadonlyMap<string, SpeakerDefinition>,
