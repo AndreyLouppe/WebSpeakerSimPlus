@@ -26,6 +26,7 @@ export const appShellStyles = [
       font-family: var(--_sbus-font-sans);
       font-size: 12px;
       box-sizing: border-box;
+      --sbus-toast-right: 356px;
     }
 
     *,

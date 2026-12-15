@@ -7,7 +7,7 @@
  */
 
 import { sbusControlsCss, sbusTokensCss } from 'stagebus/ui';
-import { LitElement, css, html, nothing } from 'lit';
+import { LitElement, css, html } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { SavedProjectRecord } from '../../model/session-storage.js';
 
@@ -81,8 +81,6 @@ export class WssProjectsModal extends LitElement {
   }
 
   protected render() {
-    if (!this.open) return nothing;
-
     return html`
       <sbus-modal
         .open=${this.open}

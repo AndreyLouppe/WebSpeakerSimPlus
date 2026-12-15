@@ -77,6 +77,12 @@ export class WssSpeakerLibraryModal extends LitElement {
         gap: 6px;
       }
 
+      .spk-card-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
       .spk-card {
         display: flex;
         align-items: center;
@@ -86,6 +92,10 @@ export class WssSpeakerLibraryModal extends LitElement {
         background: #080d19;
         border: 1px solid #1e293b;
         border-radius: 6px;
+      }
+
+      .spk-acoustics-preview {
+        padding: 0 2px 4px;
       }
 
       .spk-meta {
@@ -185,6 +195,9 @@ export class WssSpeakerLibraryModal extends LitElement {
 
   @state()
   private dragActive = false;
+
+  @state()
+  private expandedSpeakerId: string | null = null;
 
   @state()
   private specDraft: SpecBuilderDraft = {
@@ -352,6 +365,11 @@ export class WssSpeakerLibraryModal extends LitElement {
             this.activeTab === 'catalog'
               ? renderCatalogTab({
                   allSpeakers,
+                  expandedSpeakerId: this.expandedSpeakerId,
+                  onTogglePreview: (speakerId) => {
+                    this.expandedSpeakerId =
+                      this.expandedSpeakerId === speakerId ? null : speakerId;
+                  },
                   onExportJson: (spk) => this.exportSpeakerJson(spk),
                   onDeleteCustom: (speakerId) => {
                     this.store.removeCustomSpeaker(speakerId);
