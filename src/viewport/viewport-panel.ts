@@ -82,7 +82,7 @@ export class WssViewportPanel extends LitElement {
       }
 
       .vp-btn {
-        background: #1e293b;
+        background: var(--_sbus-bg-elevated);
         color: #e2e8f0;
         border: 1px solid var(--sbus-border-strong);
         border-radius: var(--sbus-radius-sm);
