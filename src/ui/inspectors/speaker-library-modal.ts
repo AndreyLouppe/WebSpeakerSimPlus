@@ -27,7 +27,7 @@ export class WssSpeakerLibraryModal extends LitElement {
     sbusControlsCss,
     css`
       :where(button, select, input, a, [tabindex]):focus-visible {
-        outline: 2px solid #38bdf8;
+        outline: 2px solid var(--_sbus-accent-bright);
         outline-offset: 2px;
       }
 
@@ -35,17 +35,17 @@ export class WssSpeakerLibraryModal extends LitElement {
         display: flex;
         gap: 6px;
         padding: 8px 14px;
-        background: #090d16;
-        border-bottom: 1px solid #1e293b;
+        background: var(--_sbus-bg-input);
+        border-bottom: 1px solid var(--_sbus-border-subtle);
       }
 
       .tab-btn {
         position: relative;
         font: inherit;
-        background: #162033;
-        color: #cbd5e1;
-        border: 1px solid #263554;
-        border-radius: 4px;
+        background: var(--_sbus-bg-elevated);
+        color: var(--_sbus-text-secondary);
+        border: 1px solid var(--_sbus-border-card);
+        border-radius: var(--_sbus-radius-sm, 3px);
         padding: 4px 10px;
         font-size: 11.5px;
         font-weight: 500;
@@ -53,16 +53,16 @@ export class WssSpeakerLibraryModal extends LitElement {
       }
 
       .tab-btn:is([aria-selected='true'], [data-active='true']) {
-        background: #0284c7;
-        border-color: #38bdf8;
-        color: #ffffff;
+        background: var(--_sbus-accent);
+        border-color: var(--_sbus-accent-bright);
+        color: var(--_sbus-text-on-accent);
       }
 
       .tab-btn:is([aria-selected='true'], [data-active='true'])::after {
         content: '';
         position: absolute;
         inset: auto 2px 0;
-        border-block-end: 2px solid #e0f2fe;
+        border-block-end: 2px solid var(--_sbus-accent-bright);
       }
 
       .body {
@@ -89,9 +89,9 @@ export class WssSpeakerLibraryModal extends LitElement {
         justify-content: space-between;
         gap: 10px;
         padding: 8px 10px;
-        background: #080d19;
-        border: 1px solid #1e293b;
-        border-radius: 6px;
+        background: var(--_sbus-bg-card);
+        border: 1px solid var(--_sbus-border-subtle);
+        border-radius: var(--_sbus-radius-md, 4px);
       }
 
       .spk-acoustics-preview {
@@ -100,9 +100,9 @@ export class WssSpeakerLibraryModal extends LitElement {
 
       .spk-meta {
         font-size: 11px;
-        color: #94a3b8;
+        color: var(--_sbus-text-muted);
         margin-top: 2px;
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-family: var(--_sbus-font-mono);
       }
 
       .badge {
@@ -110,10 +110,10 @@ export class WssSpeakerLibraryModal extends LitElement {
         font-size: 9.5px;
         text-transform: uppercase;
         padding: 1px 5px;
-        border-radius: 3px;
-        background: #162033;
-        border: 1px solid #334155;
-        color: #38bdf8;
+        border-radius: var(--_sbus-radius-sm, 3px);
+        background: var(--_sbus-bg-elevated);
+        border: 1px solid var(--_sbus-border-strong);
+        color: var(--_sbus-accent-bright);
         margin-left: 6px;
       }
 
@@ -131,15 +131,15 @@ export class WssSpeakerLibraryModal extends LitElement {
 
       .field label {
         font-size: 11px;
-        color: #cbd5e1;
+        color: var(--_sbus-text-secondary);
       }
 
       input,
       select {
-        background-color: #090d16;
-        color: #f8fafc;
-        border: 1px solid #334155;
-        border-radius: 4px;
+        background-color: var(--_sbus-bg-input);
+        color: var(--_sbus-text-primary);
+        border: 1px solid var(--_sbus-border-strong);
+        border-radius: var(--_sbus-radius-sm, 3px);
         padding: 5px 8px;
         font-size: 12px;
       }
@@ -149,27 +149,27 @@ export class WssSpeakerLibraryModal extends LitElement {
       }
 
       .dropzone {
-        border: 2px dashed #334155;
-        border-radius: 8px;
+        border: 2px dashed var(--_sbus-border-strong);
+        border-radius: var(--_sbus-radius-lg, 6px);
         padding: 26px 16px;
         text-align: center;
-        background: #080d19;
+        background: var(--_sbus-bg-card);
         cursor: pointer;
         margin-bottom: 12px;
       }
 
       .dropzone:hover,
       .dropzone[data-drag='true'] {
-        border-color: #38bdf8;
-        background: rgba(2, 132, 199, 0.08);
+        border-color: var(--_sbus-accent-bright);
+        background: var(--_sbus-accent-bg);
       }
 
       .status {
         margin-top: 10px;
         padding: 7px 10px;
-        border-radius: 5px;
-        background: #0f172a;
-        border: 1px solid #38bdf8;
+        border-radius: var(--_sbus-radius-md, 4px);
+        background: var(--_sbus-bg-header);
+        border: 1px solid var(--_sbus-accent-bright);
         font-size: 11.5px;
       }
     `,
