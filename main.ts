@@ -5,7 +5,8 @@
  * WebSpeakerSim application entry point that mounts the root shell and registers the offline service worker.
  */
 
-import { registerOfflineServiceWorker } from 'stagebus/pwa/client';
+import { registerOfflineServiceWorker, requestPersistentStorage } from 'stagebus/pwa/client';
 import './src/ui/app-shell.js';
 
 void registerOfflineServiceWorker();
+void requestPersistentStorage();

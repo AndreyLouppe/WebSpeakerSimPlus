@@ -5,8 +5,9 @@
  * Property inspector for DSP Processor Groups using `stagebus/audio-ui` `renderDspChainEditor`.
  */
 
-import type { ParametricEqBand } from 'stagebus/dsp';
 import { renderDspChainEditor } from 'stagebus/audio-ui';
+import type { ParametricEqBand } from 'stagebus/dsp';
+import { createId } from 'stagebus/utils';
 import { html, type TemplateResult } from 'lit';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { DspGroup } from '../../model/project-types.js';
@@ -19,7 +20,7 @@ export function renderDspGroupInspector(store: ProjectStore, grp: DspGroup): Tem
   const addEqBand = () => {
     if (dsp.eqBands.length >= 8) return;
     const nextBand: ParametricEqBand = {
-      id: `eq-${Date.now().toString(36)}-${dsp.eqBands.length + 1}`,
+      id: createId('eq'),
       enabled: true,
       type: 'peaking',
       frequencyHz: 250 * Math.pow(2, dsp.eqBands.length % 4),

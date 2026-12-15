@@ -8,6 +8,7 @@
 
 import { FrdCurve, interpolateFrdCurveLogFreq, parseFrdCurveText } from 'stagebus/acoustics';
 import type { WssSpeakerJson } from 'stagebus/contracts';
+import { createId, slugify } from 'stagebus/utils';
 import {
   synthesizeParametricBalloon,
   type DirectivityBalloon,
@@ -71,13 +72,10 @@ export function buildSpeakerFromFrdText(
     onAxisPhaseRad,
   };
 
-  const slug = options.name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+  const slug = slugify(options.name, 'speaker');
 
   return {
-    id: `frd-${slug || 'speaker'}-${Date.now().toString(36)}`,
+    id: createId(`frd-${slug}`),
     name: options.name,
     manufacturer: options.manufacturer ?? 'Imported FRD',
     category,
@@ -99,9 +97,9 @@ export function buildSpeakerFromFrdText(
   };
 }
 
-/** Lossless JSON serialization for custom/imported `SpeakerDefinition` objects. */
-export function serializeSpeakerToJson(speaker: SpeakerDefinition): string {
-  const payload: WssSpeakerJson = {
+/** Converts a `SpeakerDefinition` into its portable `WssSpeakerJson` (`wss-speaker-v1`) payload. */
+export function toWssSpeakerJson(speaker: SpeakerDefinition): WssSpeakerJson {
+  return {
     format: 'wss-speaker-v1',
     ...speaker,
     balloon: {
@@ -117,7 +115,11 @@ export function serializeSpeakerToJson(speaker: SpeakerDefinition): string {
         : undefined,
     },
   };
-  return JSON.stringify(payload, null, 2);
+}
+
+/** Lossless JSON serialization for custom/imported `SpeakerDefinition` objects. */
+export function serializeSpeakerToJson(speaker: SpeakerDefinition): string {
+  return JSON.stringify(toWssSpeakerJson(speaker), null, 2);
 }
 
 /** Parses a serialized `.wss-speaker.json` string back into a `SpeakerDefinition`. */
@@ -150,7 +152,7 @@ export function deserializeSpeakerFromJson(
       : 'json';
 
   return {
-    id: typeof raw.id === 'string' ? raw.id : `json-spk-${Date.now().toString(36)}`,
+    id: typeof raw.id === 'string' ? raw.id : createId('json-spk'),
     name: raw.name,
     manufacturer: typeof raw.manufacturer === 'string' ? raw.manufacturer : 'Custom JSON',
     category: raw.category === 'subwoofer' ? 'subwoofer' : 'point-source',

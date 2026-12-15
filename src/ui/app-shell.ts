@@ -9,6 +9,7 @@
  */
 
 import { observeServiceWorkerUpdate, observeWindowControlsOverlay } from 'stagebus/pwa/client';
+import { DebouncedAutosave } from 'stagebus/state';
 import 'stagebus/ui';
 import { ShellWindowController, hasOpenPopover } from 'stagebus/ui';
 import { LitElement, html } from 'lit';
@@ -74,6 +75,7 @@ export class WebSpeakerSimApp extends LitElement {
   @state() private activeFileHandle: ProjectFileHandleLike | null = null;
   @state() private hasUnsavedFileChanges = false;
   @state() private toastMessage = '';
+  @state() private toastSeq = 0;
 
   // Alignment UI state for Virtual Mic inspector
   @state() private alignRefGroupId = '';
@@ -87,13 +89,26 @@ export class WebSpeakerSimApp extends LitElement {
   private isLoadingPreset = false;
   private unsubStore: (() => void) | null = null;
   private unsubSim: (() => void) | null = null;
-  private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
-  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private readonly autosave = new DebouncedAutosave({
+    delayMs: 220,
+    save: () => {
+      saveWorkspaceSession({
+        activePresetId: this.activePresetId,
+        scene: this.store.scene,
+        colormap: this.store.colormap,
+        layoutMode: this.layoutMode,
+        chartDrawerExpanded: this.chartDrawerExpanded,
+      });
+    },
+  });
 
   private readonly shellWindow = new ShellWindowController(this, {
     observeWco: observeWindowControlsOverlay,
     observeSwUpdate: observeServiceWorkerUpdate,
-    onFlushPersistence: () => this.flushAutosave(),
+    onFlushPersistence: () => {
+      void this.autosave.flush();
+    },
     onKeyDown: (ev) => this.handleKeyDown(ev),
   });
 
@@ -166,8 +181,7 @@ export class WebSpeakerSimApp extends LitElement {
     super.disconnectedCallback();
     this.unsubStore?.();
     this.unsubSim?.();
-    if (this.autosaveTimer !== null) clearTimeout(this.autosaveTimer);
-    if (this.toastTimer !== null) clearTimeout(this.toastTimer);
+    this.autosave.cancel();
     this.simController.dispose();
   }
 
@@ -225,19 +239,11 @@ export class WebSpeakerSimApp extends LitElement {
   }
 
   private scheduleAutosave(): void {
-    if (this.autosaveTimer !== null) {
-      clearTimeout(this.autosaveTimer);
-    }
-    this.autosaveTimer = setTimeout(() => {
-      this.flushAutosave();
-    }, 220);
+    this.autosave.schedule();
   }
 
   private flushAutosave(): void {
-    if (this.autosaveTimer !== null) {
-      clearTimeout(this.autosaveTimer);
-      this.autosaveTimer = null;
-    }
+    this.autosave.cancel();
     saveWorkspaceSession({
       activePresetId: this.activePresetId,
       scene: this.store.scene,
@@ -257,10 +263,7 @@ export class WebSpeakerSimApp extends LitElement {
 
   private showToast(msg: string): void {
     this.toastMessage = msg;
-    if (this.toastTimer !== null) clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => {
-      this.toastMessage = '';
-    }, 3200);
+    this.toastSeq++;
   }
 
   private setLayoutMode(mode: ViewportLayoutMode): void {
@@ -560,24 +563,15 @@ export class WebSpeakerSimApp extends LitElement {
         }}
       ></sbus-help-modal>
 
-      ${
-        this.toastMessage &&
-        !this.speakerLibraryOpen &&
-        !this.projectsModalOpen &&
-        !this.helpModalOpen
-          ? html`<sbus-toast
-              data-testid="toast-banner"
-              .message=${this.toastMessage}
-              @dismiss-toast=${() => {
-                this.toastMessage = '';
-                if (this.toastTimer !== null) {
-                  clearTimeout(this.toastTimer);
-                  this.toastTimer = null;
-                }
-              }}
-            ></sbus-toast>`
-          : ''
-      }
+      <sbus-toast
+        data-testid="toast-banner"
+        .message=${this.toastMessage}
+        .seq=${this.toastSeq}
+        .durationMs=${3200}
+        @dismiss-toast=${() => {
+          this.toastMessage = '';
+        }}
+      ></sbus-toast>
     `;
   }
 }

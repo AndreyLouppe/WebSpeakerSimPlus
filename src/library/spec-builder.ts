@@ -6,6 +6,7 @@
  * `SpeakerDefinition` with 3D `DirectivityBalloon` from published loudspeaker specifications.
  */
 
+import { slugify } from 'stagebus/utils';
 import { synthesizeParametricBalloon } from '../physics/directivity-balloon.js';
 import type {
   CabinetDimensionsMeters,
@@ -37,11 +38,7 @@ export interface DatasheetSpecInput {
 }
 
 function slugifyId(name: string): string {
-  const base = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return `spk-${base || 'custom'}`;
+  return `spk-${slugify(name, 'custom')}`;
 }
 
 /** Synthesizes a `SpeakerDefinition` and 3D directivity balloon from datasheet specs. */

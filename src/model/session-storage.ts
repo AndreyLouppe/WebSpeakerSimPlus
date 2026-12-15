@@ -6,7 +6,11 @@
  * + portable `.wss-project.json` project bundle I/O (`src/model/session-storage.ts`).
  */
 
-import type { WssProjectBundle, WssSpeakerJson } from 'stagebus/contracts';
+import {
+  validateWssProjectV1,
+  type WssProjectBundle,
+  type WssSpeakerJson,
+} from 'stagebus/contracts';
 import { IdbRepository } from 'stagebus/state';
 import {
   deserializeSpeakerFromJson,
@@ -84,13 +88,16 @@ export function serializeProjectBundle(
 /** Parses and validates a `.wss-project.json` string into a `ProjectFileBundle`. */
 export function deserializeProjectBundle(jsonText: string): ProjectFileBundle {
   const raw = JSON.parse(jsonText) as Record<string, unknown>;
-  if (!raw || raw.format !== 'wss-project-v1' || !raw.scene) {
-    throw new Error('Invalid .wss-project.json project bundle.');
+  const validation = validateWssProjectV1(raw);
+  if (!validation.valid) {
+    const first = validation.issues[0];
+    throw new Error(
+      first
+        ? `Invalid .wss-project.json project bundle (${first.path}: ${first.message})`
+        : 'Invalid .wss-project.json project bundle.',
+    );
   }
   const scene = raw.scene as ProjectScene;
-  if (typeof scene.id !== 'string' || !Array.isArray(scene.surfaces)) {
-    throw new Error('Malformed scene inside .wss-project.json bundle.');
-  }
   const colormap: ColormapConfig = raw.colormap
     ? { ...DEFAULT_COLORMAP_CONFIG, ...(raw.colormap as Partial<ColormapConfig>) }
     : DEFAULT_COLORMAP_CONFIG;
@@ -161,10 +168,10 @@ export class SessionStorageRepository {
   }
 
   public async loadActiveFileHandle(): Promise<ProjectFileHandleLike | null> {
-    const rows = await this.repo.getAll<{ id: string; handle?: ProjectFileHandleLike }>(
+    const found = await this.repo.get<{ id: string; handle?: ProjectFileHandleLike }>(
       IDB_STORE_FILE_HANDLES,
+      ACTIVE_FILE_HANDLE_RECORD_ID,
     );
-    const found = rows.find((r) => r.id === ACTIVE_FILE_HANDLE_RECORD_ID);
     return found?.handle && typeof found.handle.createWritable === 'function' ? found.handle : null;
   }
 
