@@ -47,7 +47,7 @@ Broadband heatmaps include omnidirectional sub-bass that masks high-frequency vo
 2. Set **`Band`** in the top bar to **`4 kHz (Single Band)`**, set **`Contours`** to **`Off`**, and click **`Stepped`** so discrete isobar color bands reveal high-frequency coverage clearly.
 3. Click **`Main L`** (`X = 0.4 m, Y = +4.5 m, Z = 3.8 m`). Because **`Symmetric L/R Pair`** is checked, its mirrored twin **`Main R`** (`Y = -4.5 m`) tracks every position and angle edit automatically.
 
-![Mains Only at 4 kHz Showing Near-Field Center Gap](../../apps/WebSpeakerSim/docs/images/02-mains-4khz-gap.png)
+![Mains Only at 4 kHz Showing Near-Field Center Gap](../images/02-mains-4khz-gap.png)
 
 Notice two key details:
 
@@ -59,7 +59,7 @@ Notice two key details:
 1. Click **`Muted`** → **`On`** next to **`Front Fill L`** (`8"` stage-lip enclosures laid horizontally with `Roll = 90°` at `Z = 1.05 m`, `Y = ±1.6 m`, and **`Tilt = +4°`**—angling gently upward from the `1.05 m` stage lip toward `1.65 m` standing ear height).
 2. Switch **`Band`** to **`Broadband Pink (dBA)`**, click **`Stepped`** off, set **`Scale`** to **`Auto ±6 dB`** with **`2 dB`** contours, and open the **`SPL Histogram`** tab in the bottom chart drawer.
 
-![Balanced Broadband Club Coverage & Audience SPL Histogram](../../apps/WebSpeakerSim/docs/images/03-frontfills-coverage-histogram.png)
+![Balanced Broadband Club Coverage & Audience SPL Histogram](../images/03-frontfills-coverage-histogram.png)
 
 Across the entire standing floor, broadband coverage within `±3 dB` reaches **`82%`** (`Mean 105.9 dB`) with the front-row center vocal gap filled smoothly. You can open the **`SPL Heatmap & Contours`** popover at any time (from the topbar swatch pill or by clicking either viewport's bottom-right colorbar) while inspecting **`Main L`**'s symmetric position and aiming angles:
 
@@ -94,7 +94,7 @@ Subwoofers stacked along the downstage edge sit closer to vocal and drum microph
 1. Set **`Band`** to **`63 Hz (Single Band)`**, **`Contours`** to **`3 dB`**, and **`Scale`** to **`Auto 36 dB`**.
 2. Select **`Center Cardioid Subs`** under **Subwoofer Arrays** and set **`Array Mode`** to **`Broadside Line`**.
 
-![Omnidirectional Broadside Sub Array Flooding the Stage at 63 Hz](../../apps/WebSpeakerSim/docs/images/04-subs-broadside-63hz.png)
+![Omnidirectional Broadside Sub Array Flooding the Stage at 63 Hz](../images/04-subs-broadside-63hz.png)
 
 Notice **`Stage Rej: -4.6 dB`** in the top bar—at `63 Hz`, the stage deck is `4.6 dB` _louder_ than the audience average.
 
@@ -103,7 +103,7 @@ Notice **`Stage Rej: -4.6 dB`** in the top bar—at `63 Hz`, the stage deck is `
      - **Forward (`+X` toward audience):** Rear-box wave travels an extra distance `+d` (`+d/c` acoustic lag) plus `+d/c` electronic delay (`λ / 2`, or `180°` total lag). Combined with the `180°` polarity flip, `180° + 180° = 360°`—arriving **in phase** with the front boxes.
      - **Backward (`-X` onto stage):** Because the rear box sits `d` closer to the stage (`-d/c` acoustic lead), its `+d/c` electronic delay brings both waves to the stage at the **exact same instant** (`0°` time offset), where the `180°` polarity flip cancels them out of phase.
 
-![Cardioid Stack Carving a 63 Hz Null Across the Stage Deck](../../apps/WebSpeakerSim/docs/images/05-subs-cardioid-63hz.png)
+![Cardioid Stack Carving a 63 Hz Null Across the Stage Deck](../images/05-subs-cardioid-63hz.png)
 
 <!-- screenshot
 app: wss

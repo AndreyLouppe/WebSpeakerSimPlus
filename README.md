@@ -36,14 +36,14 @@ Main Thread (Lit 3 UI + 2D CAD + WebGL2)
   ├── ProjectStore, Undo/Redo & 3-Tier Persistence (src/model/)
   ├── Loudspeaker Library, Spec Builder & File Importers (src/library/)
   ├── Synchronized Plan & Section Viewports (src/viewport/ — WebGL2 SPL + Canvas2D CAD)
-  └── Virtual Mic Response Charts (src/charts/ — @foh/charts WebGL2 + Canvas2D Overlay)
+  └── Virtual Mic Response Charts (src/charts/ — stagebus/charts WebGL2 + Canvas2D Overlay)
           │
           ▼  Scene State / Custom Speaker Balloons
 Simulation Worker Thread (src/physics/sim.worker.ts — Pure TypeScript Float32Array)
   ├── 3D Transforms & Householder Planar Image-Source Mirroring (transform3d.ts)
-  ├── ISO 9613-1 Atmosphere & Speed of Sound (@foh/acoustics)
+  ├── ISO 9613-1 Atmosphere & Speed of Sound (stagebus/acoustics)
   ├── 3D Spherical Directivity Balloon Interpolation (directivity-balloon.ts)
-  ├── RBJ Biquads, Butterworth/LR Crossovers & DSP Chains (@foh/dsp)
+  ├── RBJ Biquads, Butterworth/LR Crossovers & DSP Chains (stagebus/dsp)
   ├── 2D/3D Receptor Grid Complex Summation Solver (summation-solver.ts)
   └── High-Resolution Virtual Mic Transfer Function Solver (virtual-mic-solver.ts)
 ```
@@ -52,13 +52,13 @@ Simulation Worker Thread (src/physics/sim.worker.ts — Pure TypeScript Float32A
 
 - **[User & Inspector Reference (`docs/user-guide.md`)](./docs/user-guide.md)** — Complete reference for 3D venue coordinates, topbar/colormap controls, CAD viewport gestures, entity inspectors, and importers.
 - **[Roadmap & Deferred Work (`docs/roadmap.md`)](./docs/roadmap.md)** — Planned flown line-array modeling, additional room boundaries & acoustic occlusion, and CAD floorplan underlay/drawing tools.
-- **[Step-by-Step FOH Tutorials (`../../docs/tutorials/`)](../../docs/tutorials/README.md)** — Illustrated walkthroughs for club/balcony/festival prediction, cardioid & end-fire sub arrays, delay rings, and Predict-to-Measure field verification.
+- **[Step-by-Step FOH Tutorials (`docs/tutorials/`)](./docs/tutorials/README.md)** — Illustrated walkthroughs for club/balcony/festival prediction, cardioid & end-fire sub arrays, delay rings, and Predict-to-Measure field verification.
 - **Developer Design Docs (`docs/dev/`):**
   - [`01-overview-and-system-capabilities.md`](./docs/dev/01-overview-and-system-capabilities.md)
   - [`02-acoustic-physics-and-summation-model.md`](./docs/dev/02-acoustic-physics-and-summation-model.md)
   - [`03-codebase-structure-and-rendering.md`](./docs/dev/03-codebase-structure-and-rendering.md)
   - [`04-loudspeaker-models-and-importers.md`](./docs/dev/04-loudspeaker-models-and-importers.md)
-  - [`../../docs/architecture/01-monorepo-and-packages.md`](../../docs/architecture/01-monorepo-and-packages.md) & [`../../docs/architecture/02-persistence-and-pwa.md`](../../docs/architecture/02-persistence-and-pwa.md)
+  - Shared DSP, UI, persistence, PWA, and interchange contracts: [`stagebus`](https://github.com/mkruisselbrink/stagebus)
 
 ---
 
@@ -93,4 +93,4 @@ npm run test:e2e     # Playwright end-to-end browser suite
 
 ## License
 
-Licensed under the **MIT License** (`MIT`) — see [`LICENSE`](../../LICENSE). GLL binary container parsing in `src/library/importers/gll/` is ported from [`gll-tools`](https://github.com/cwBudde/gll-tools) (`MIT`, see [`src/library/importers/gll/LICENSE.gll-tools.md`](./src/library/importers/gll/LICENSE.gll-tools.md)).
+Licensed under the **MIT License** (`MIT`) — see [`LICENSE`](./LICENSE). GLL binary container parsing in `src/library/importers/gll/` is ported from [`gll-tools`](https://github.com/cwBudde/gll-tools) (`MIT`, see [`src/library/importers/gll/LICENSE.gll-tools.md`](./src/library/importers/gll/LICENSE.gll-tools.md)).

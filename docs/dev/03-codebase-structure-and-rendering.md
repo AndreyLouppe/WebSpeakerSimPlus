@@ -2,15 +2,15 @@
 
 ## 1. Technology Stack
 
-| Layer                           | Technology                                                      | Role                                                                                                                                                                                                                                                                                  |
-| :------------------------------ | :-------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Build & Dev Server**          | **Vite** + `@foh/pwa/vite` + TypeScript (`strict: true`)        | Native ES module Web Worker bundling, fast HMR, cross-origin isolation headers (`COOP`/`COEP`), and hashed `sw.js` precaching.                                                                                                                                                        |
-| **UI Components**               | **Lit 3** + `@foh/ui`                                           | `<wss-app-shell>`, shared FOH console CSS tokens, `<foh-modal>`, `<foh-toast>`, grouped `renderEntityTree` scene tree, and shared `renderDspChainEditor`.                                                                                                                             |
-| **Physics Engine**              | **Dedicated Web Worker + `@foh/dsp` & `@foh/acoustics`**        | Runs off the main UI thread (`src/physics/sim.worker.ts`) over contiguous `Float32Array` buffers with zero DOM dependencies.                                                                                                                                                          |
-| **Spatial CAD & SPL Rendering** | **`@foh/canvas` (`DualCanvasController`) + WebGL2 + 2D Canvas** | `<wss-viewport-panel>` pairs `GlHeatmapRenderer` (SPL LUTs & isoline contours) with `canvas-cad-painter.ts` (`cad-grid-ruler.ts`, `cad-zone-painter.ts`, `cad-entity-painter.ts` with `occupiedPills` label collision avoidance).                                                     |
-| **Frequency / Arrival Charts**  | **`@foh/charts` (`<foh-chart-panel>`)**                         | WebGL2 + HiDPI 2D Canvas plotter driven by `wss-chart-adapter.ts` for Magnitude, Phase, Group Delay, Impulse Arrivals, SPL Histograms, and `referenceZeroDbY`-anchored draggable DSP Group EQ handles.                                                                                |
-| **Persistence & Undo**          | **`@foh/state`**                                                | `ProjectStore` extending `ReactiveUndoStore` (`txKey` drag coalescing) + 3-tier persistence (`url-state.ts`, `workspace-session.ts`, `session-storage.ts`). See [`../../../../docs/architecture/02-persistence-and-pwa.md`](../../../../docs/architecture/02-persistence-and-pwa.md). |
-| **Automated Testing**           | **Vitest** + **Playwright**                                     | Co-located unit tests (`src/**/*.test.ts`), `tests/integration/simulation-worker-presets.test.ts`, and Playwright E2E specs (`tests/e2e/speaker-sim.spec.ts` on port `5174`).                                                                                                         |
+| Layer                           | Technology                                                          | Role                                                                                                                                                                                                                              |
+| :------------------------------ | :------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Build & Dev Server**          | **Vite** + `stagebus/pwa/vite` + TypeScript (`strict: true`)        | Native ES module Web Worker bundling, fast HMR, cross-origin isolation headers (`COOP`/`COEP`), and hashed `sw.js` precaching.                                                                                                    |
+| **UI Components**               | **Lit 3** + `stagebus/ui` + `stagebus/audio-ui`                     | `<wss-app-shell>`, shared FOH console CSS tokens, `<sbus-modal>`, `<sbus-toast>`, grouped `renderEntityTree` scene tree, and shared `renderDspChainEditor`.                                                                       |
+| **Physics Engine**              | **Dedicated Web Worker + `stagebus/dsp` & `stagebus/acoustics`**    | Runs off the main UI thread (`src/physics/sim.worker.ts`) over contiguous `Float32Array` buffers with zero DOM dependencies.                                                                                                      |
+| **Spatial CAD & SPL Rendering** | **`stagebus/canvas` (`DualCanvasController`) + WebGL2 + 2D Canvas** | `<wss-viewport-panel>` pairs `GlHeatmapRenderer` (SPL LUTs & isoline contours) with `canvas-cad-painter.ts` (`cad-grid-ruler.ts`, `cad-zone-painter.ts`, `cad-entity-painter.ts` with `occupiedPills` label collision avoidance). |
+| **Frequency / Arrival Charts**  | **`stagebus/charts` (`<wss-chart-panel>`)**                         | WebGL2 + HiDPI 2D Canvas plotter driven by `wss-chart-adapter.ts` for Magnitude, Phase, Group Delay, Impulse Arrivals, SPL Histograms, and `referenceZeroDbY`-anchored draggable DSP Group EQ handles.                            |
+| **Persistence & Undo**          | **`stagebus/state`**                                                | `ProjectStore` extending `ReactiveUndoStore` (`txKey` drag coalescing) + 3-tier persistence (`url-state.ts`, `workspace-session.ts`, `session-storage.ts`). See [`stagebus`](https://github.com/mkruisselbrink/stagebus).         |
+| **Automated Testing**           | **Vitest** + **Playwright**                                         | Co-located unit tests (`src/**/*.test.ts`), `tests/integration/simulation-worker-presets.test.ts`, and Playwright E2E specs (`tests/e2e/speaker-sim.spec.ts` on port `5174`).                                                     |
 
 ---
 
@@ -20,7 +20,7 @@
 apps/WebSpeakerSim/
 ├── index.html
 ├── main.ts                                    # Application bootstrap & Service Worker registration
-├── vite.config.ts                             # fohPwaPlugin (wss-precache-v1) + Vitest project config
+├── vite.config.ts                             # sbusPwaPlugin (wss-precache-v3) + LOCAL_STAGEBUS alias
 ├── playwright.config.ts                       # Headless Chromium E2E test configuration (port 5174)
 ├── package.json
 ├── tsconfig.json
@@ -39,7 +39,7 @@ apps/WebSpeakerSim/
 │       └── 04-loudspeaker-models-and-importers.md
 ├── src/                                       # Domain modules + co-located *.test.ts unit suites
 │   ├── pwa/
-│   │   └── register-sw.ts                     # @foh/pwa/client wrapper
+│   │   └── register-sw.ts                     # stagebus/pwa/client wrapper
 │   ├── physics/                               # 100% Pure TypeScript (Zero DOM dependencies)
 │   │   ├── sim.worker.ts                      # Background Web Worker entrypoint
 │   │   ├── sim-worker-core.ts                 # Progressive coarse/fine grid & Virtual Mic worker scheduler
@@ -66,17 +66,17 @@ apps/WebSpeakerSim/
 │   │       │   ├── gll-container-parser.ts    # Header, GenSystem, BoxTypes, CaseGeometry, Sources & FilterGroups
 │   │       │   └── gll-speaker-builder.ts     # Coherent multi-driver BoxType summation & -6 dB beamwidth solver
 │   │       ├── clf-importer.ts                # Tab-delimited .clf / .tab polar importer
-│   │       └── frd-importer.ts                # .frd curve (@foh/acoustics) -> 3D speaker & JSON serializer
+│   │       └── frd-importer.ts                # .frd curve (stagebus/acoustics) -> 3D speaker & JSON serializer
 │   ├── model/                                 # Project Scene State, Undo/Redo & Persistence
 │   │   ├── project-types.ts                   # Venue surfaces, PointSources, SubArrays, DspGroups, VirtualMics
 │   │   ├── colormap-config.ts                 # Turbo/Inferno/Viridis palettes, Auto/Manual range & isoline config
-│   │   ├── project-store.ts                   # ProjectStore extending @foh/state ReactiveUndoStore
+│   │   ├── project-store.ts                   # ProjectStore extending stagebus/state ReactiveUndoStore
 │   │   ├── project-io.ts                      # .wss-project.json bundle import/export & IndexedDB scene snapshots
 │   │   ├── url-state.ts                       # Tier 1 URL query parser & serializer
 │   │   ├── workspace-session.ts               # Tier 2 localStorage ('wss.workspace.v1')
 │   │   └── session-storage.ts                 # Tier 3 IndexedDB v1 ('web-speaker-sim-db') & .wss-project.json
 │   ├── viewport/                              # Synchronized 2D Plan & Side Section Viewports
-│   │   ├── viewport-panel.ts                  # <wss-viewport-panel> using @foh/canvas DualCanvasController
+│   │   ├── viewport-panel.ts                  # <wss-viewport-panel> using stagebus/canvas DualCanvasController
 │   │   ├── viewport-coords.ts                 # World (m) <-> CSS pixel camera transforms
 │   │   ├── viewport-interaction.ts            # Pan/zoom, entity drag, aim-handle, slice-line & ruler gestures
 │   │   ├── gl-heatmap-renderer.ts             # WebGL2 SPL LUT & screen-space fwidth isoline shader pipeline
@@ -84,15 +84,15 @@ apps/WebSpeakerSim/
 │   │   ├── cad-zone-painter.ts                # Audience/stage polygons, section cut line & pill collision guard
 │   │   ├── cad-entity-painter.ts              # Speaker glyphs, -6 dB cones, aim handles, sub arrays & mic pins
 │   │   └── canvas-cad-painter.ts              # Top-level 2D CAD overlay coordinator
-│   ├── charts/                                # @foh/charts Scene Adapter
+│   ├── charts/                                # stagebus/charts Scene Adapter
 │   │   └── wss-chart-adapter.ts               # Virtual Mic, Histogram & referenceZeroDbY DSP Group EQ scene builder
 │   └── ui/                                    # Application Shell, Topbar, Modals, Sidebar & Inspectors
 │       ├── app-shell.ts                       # <web-speaker-sim-app> root coordinator
-│       ├── app-shell-styles.ts                # Workspace layout & horizontal field-row styles extending @foh/ui
-│       ├── keyboard-shortcuts.ts              # Shortcut bindings via @foh/ui shortcut-router
+│       ├── app-shell-styles.ts                # Workspace layout & horizontal field-row styles extending stagebus/ui
+│       ├── keyboard-shortcuts.ts              # Shortcut bindings via stagebus/ui shortcut-router
 │       ├── modals/                            # <wss-projects-modal> IndexedDB browser projects dialog
 │       ├── topbar/                            # <wss-topbar>, analysis-band-options, scene-popover & heatmap-popover
-│       ├── sidebar/                           # Scene tree built on @foh/ui renderEntityTreeSection
+│       ├── sidebar/                           # Scene tree built on stagebus/ui renderEntityTreeSection
 │       └── inspectors/                        # Modular PointSource, SubArray, DspGroup, Surface, Mic, Env & Library modal
 └── tests/
     ├── integration/                           # simulation-worker-presets.test.ts
@@ -113,11 +113,11 @@ Main-thread edits never block frame rendering:
 
 ## 4. Two-Layer Viewport & Chart Rendering
 
-Both `<wss-viewport-panel>` and `<foh-chart-panel>` stack two synchronized `<canvas>` elements managed by `@foh/canvas`'s `DualCanvasController`:
+Both `<wss-viewport-panel>` and `<wss-chart-panel>` stack two synchronized `<canvas>` elements managed by `stagebus/canvas`'s `DualCanvasController`:
 
 1. **Bottom Layer (`WebGL2RenderingContext`, with automatic `Canvas2D` fallback):**
    - `<wss-viewport-panel>` uploads the worker's `Float32Array` SPL grid as an `R32F` floating-point texture, applies the active acoustic LUT (`Turbo` / `Rainbow`, `Inferno` / `Thermal`, or `Viridis`), masks out-of-bounds pixels, and draws anti-aliased `1`/`2`/`3`/`6 dB` isobar contours via screen-space derivatives (`fwidth`).
-   - `<foh-chart-panel>` renders log-frequency Magnitude, Phase, and Group Delay curves directly from `Float32Array` buffers with $\pm 180^\circ$ phase-wrap break suppression.
+   - `<wss-chart-panel>` renders log-frequency Magnitude, Phase, and Group Delay curves directly from `Float32Array` buffers with $\pm 180^\circ$ phase-wrap break suppression.
 2. **Top Layer (`CanvasRenderingContext2D`):**
    - `<wss-viewport-panel>` renders crisp metric grids, audience zones, speaker enclosures with $-6\text{ dB}$ dispersion cones, aim handles, virtual mic pins, label collision pills (`occupiedPills`), and the live SPL colorbar legend.
-   - `<foh-chart-panel>` renders axes, arrival stems, SPL coverage histograms, `referenceZeroDbY`-anchored draggable DSP Group EQ handles, and the floating canvas cursor HUD.
+   - `<wss-chart-panel>` renders axes, arrival stems, SPL coverage histograms, `referenceZeroDbY`-anchored draggable DSP Group EQ handles, and the floating canvas cursor HUD.

@@ -1,13 +1,18 @@
-# AGENTS.md — `WebSpeakerSim` (`apps/WebSpeakerSim`)
+# AGENTS.md — `WebSpeakerSim`
 
-Operational rules and architectural invariants for coding agents modifying `WebSpeakerSim`. Also read the root [`AGENTS.md`](../../AGENTS.md) for monorepo-wide rules.
+Operational rules and architectural invariants for coding agents modifying the standalone `WebSpeakerSim` repository. Shared DSP, acoustics, charting, state, PWA, UI, ESLint, contracts, and doc-tools primitives live in the `stagebus` dependency (`github:mkruisselbrink/stagebus`).
 
 ## Commands
 
-- **Dev server (with `COOP`/`COEP` headers on port `5174`):** `npm run dev:wss` (from root) or `npm run dev` (in `apps/WebSpeakerSim`)
-- **Typecheck:** `npm --workspace web-speaker-sim run typecheck`
-- **Unit & integration tests:** `npx vitest run --project web-speaker-sim`
-- **Playwright E2E tests (port `5174`):** `npm --workspace web-speaker-sim run test:e2e`
+- **Dev server (with `COOP`/`COEP` headers on port `5174`):** `npm run dev`
+- **Dev server linked against a local `stagebus` checkout (instant HMR):** `LOCAL_STAGEBUS=../stagebus npm run dev`
+- **Typecheck:** `npm run typecheck`
+- **Lint:** `npm run lint`
+- **Format / Check:** `npm run format` / `npm run format:check`
+- **Unit & integration tests:** `npm test` (watch: `npm run test:watch`)
+- **Production build:** `npm run build`
+- **Playwright E2E tests (port `5174`):** `npm run test:e2e`
+- **Regenerate Retina documentation screenshots:** `npm run docs:screenshots`
 
 ## Coordinate System & Acoustic Physics Invariants
 
@@ -17,7 +22,7 @@ Operational rules and architectural invariants for coding agents modifying `WebS
   - **`+Z` (Elevation):** Floor (`Z = 0 m`) upward toward ceiling.
   - **Euler Aiming Sign Conventions:** Negative `tiltDeg` (`-10°`) tilts a flown enclosure downward toward the floor. On a Stage-Left (`+Y`) cabinet, negative `azimuthDeg` (`-12°`) toes inward toward centerline (`Y = 0 m`). Mirror L/R pairs invert `y` and `azimuthDeg`.
 - **Dedicated Simulation Worker (`src/physics/sim.worker.ts`):**
-  - Pure TypeScript + `@foh/dsp` + `@foh/acoustics` over contiguous `Float32Array` buffers (zero DOM / Lit imports).
+  - Pure TypeScript + `stagebus/dsp` + `stagebus/acoustics` over contiguous `Float32Array` buffers (zero DOM / Lit imports).
   - Analytical DSP frequency-response evaluation defaults to `DSP_REFERENCE_SAMPLE_RATE_HZ = 192000` so high-frequency EQ and crossovers suffer zero bilinear Nyquist cramping near `16–20 kHz`.
 
 ## Browser Persistence Invariants (Do Not Rename)
@@ -30,15 +35,15 @@ Renaming any of these constants will break saved venue projects, imported `.gll`
   - `'speakers'` — Custom spec-built & imported `.gll` / `.clf` / `.frd` loudspeaker definitions (`SpeakerDefinition`)
   - `'file-handles'` — Active `FileSystemFileHandle` for direct `Cmd/Ctrl + S` `.wss-project.json` save-in-place
 - **Portable Project Bundle Format:** `format: 'wss-project-v1'` (`.wss-project.json`, bundling scene + colormap + custom speakers via `src/model/session-storage.ts` and `src/model/project-io.ts`)
-- **Service Worker Cache Prefix:** `'wss-precache-'`, version `'v1'` (`vite.config.ts`)
+- **Service Worker Cache Prefix:** `'wss-precache-'`, version `'v3'` (`vite.config.ts`)
 
 ## Viewport, Chart & UI Guardrails
 
-- **Dual-Canvas Viewports (`src/viewport/`):** `<wss-viewport-panel>` uses `@foh/canvas`'s `DualCanvasController` (`gl-heatmap-renderer.ts` for WebGL2 SPL LUTs & isoline contours + `canvas-cad-painter.ts` coordinating `cad-grid-ruler.ts`, `cad-zone-painter.ts`, and `cad-entity-painter.ts` with shared `occupiedPills` label collision avoidance and `drawColormapLegendBar`).
-- **Virtual Mic Charts & On-Chart EQ (`src/charts/wss-chart-adapter.ts`):** Maps `VirtualMicResponse[]`, `PlanGridResult` audience histograms, and selected `DspGroup` EQ bands into `<foh-chart-panel>`. When a `DspGroup` is selected on the `Magnitude` tab, `InteractiveEqOverlay` anchors `referenceZeroDbY` to the passband mean SPL so 0 dB filter handles sit directly over the acoustic SPL traces (`txKey` coalesces pointer drags into a single Undo step).
-- **Predict-to-Measure `.FRD` Export:** `virtual-mic-inspector.ts` exports predicted complex transfer functions (`FreqHz\tMagDb\tPhaseDeg`) via `@foh/acoustics`'s `serializeFrdCurve`, directly importable into `WebSoundMeter`.
+- **Dual-Canvas Viewports (`src/viewport/`):** `<wss-viewport-panel>` uses `stagebus/canvas`'s `DualCanvasController` (`gl-heatmap-renderer.ts` for WebGL2 SPL LUTs & isoline contours + `canvas-cad-painter.ts` coordinating `cad-grid-ruler.ts`, `cad-zone-painter.ts`, and `cad-entity-painter.ts` with shared `occupiedPills` label collision avoidance and `drawColormapLegendBar`).
+- **Virtual Mic Charts & On-Chart EQ (`src/charts/wss-chart-adapter.ts`):** Maps `VirtualMicResponse[]`, `PlanGridResult` audience histograms, and selected `DspGroup` EQ bands into `<wss-chart-panel>` (subclassing `stagebus/charts`'s `SbusChartPanelBase`). When a `DspGroup` is selected on the `Magnitude` tab, `InteractiveEqOverlay` anchors `referenceZeroDbY` to the passband mean SPL so 0 dB filter handles sit directly over the acoustic SPL traces (`txKey` coalesces pointer drags into a single Undo step).
+- **Predict-to-Measure `.FRD` Export:** `virtual-mic-inspector.ts` exports predicted complex transfer functions (`FreqHz\tMagDb\tPhaseDeg`) via `stagebus/acoustics`'s `serializeFrdCurve`, directly importable into `WebSoundMeter`.
 - **Test Layout & Selectors:** Co-locate unit tests alongside source files (`src/**/*.test.ts`). Keep `tests/integration/` and `tests/e2e/speaker-sim.spec.ts` intact, and preserve all `data-testid` attributes.
-- **SPDX Header:** Start every `.ts` file in `apps/WebSpeakerSim/` with:
+- **SPDX Header:** Start every `.ts` / `.js` file with:
   ```ts
   // Copyright (C) 2026 WebSpeakerSim Contributors
   // SPDX-License-Identifier: MIT

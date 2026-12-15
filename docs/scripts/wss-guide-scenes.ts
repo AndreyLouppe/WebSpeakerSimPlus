@@ -2,15 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Captures the 9 WebSpeakerSim reference screenshots (`apps/WebSpeakerSim/docs/images/01..09*.png`)
- * plus the Predict-to-Measure `.FRD` export scene (`docs/images/01-wss-export-predicted-frd.png`)
+ * Captures the 9 WebSpeakerSim reference screenshots (`docs/images/01..09*.png`)
  * using Markdown-defined `[data-doc-region]` crops and zero `sleep()` timers.
  */
 
-import path from 'node:path';
 import type { Browser } from '@playwright/test';
-import { WssPageDriver } from '../../apps/WebSpeakerSim/tests/e2e/wss-page-driver.ts';
-import { createRetinaPage, type SceneCapturer } from './session-helpers.ts';
+import { createRetinaPage, type SceneCapturer } from 'stagebus/doc-tools';
+import { WssPageDriver } from '../../tests/e2e/wss-page-driver.ts';
 
 export const WSS_GUIDE_SCENE_IDS = [
   'wss-guide-01-workspace-overview',
@@ -22,13 +20,11 @@ export const WSS_GUIDE_SCENE_IDS = [
   'wss-guide-07-speaker-spec-builder',
   'wss-guide-08-zone-and-env-inspectors',
   'wss-guide-09-speaker-file-import',
-  't04-wss-export-predicted-frd',
 ] as const;
 
 export interface CaptureWssGuideParams {
   readonly browser: Browser;
   readonly wssUrl: string;
-  readonly tmpDir: string;
   readonly capturer: SceneCapturer;
 }
 
@@ -52,10 +48,9 @@ const SAMPLE_CLF_TEXT = [
 export async function captureWssGuideScenes({
   browser,
   wssUrl,
-  tmpDir,
   capturer,
-}: CaptureWssGuideParams): Promise<{ readonly exportedFrdPath: string }> {
-  console.log('Capturing WebSpeakerSim reference & cross-app export screenshots...');
+}: CaptureWssGuideParams): Promise<void> {
+  console.log('Capturing WebSpeakerSim reference screenshots...');
 
   // 01..05 — Live Club venue workflow
   {
@@ -138,24 +133,4 @@ export async function captureWssGuideScenes({
 
     await context.close();
   }
-
-  // Cross-App 01 — Virtual Mic Predicted Level & Export .FRD + Magnitude Plot
-  const exportedFrdPath = path.join(tmpDir, 'foh-mix-position-predicted.frd');
-  {
-    const { context, page } = await createRetinaPage(browser);
-    const wss = new WssPageDriver(page);
-    await wss.goto(wssUrl);
-
-    await wss.selectVirtualMic('mic-foh');
-    await wss.byTestId('btn-ground-bounce').click();
-    await wss.waitForUiSettled();
-    await wss.exportVirtualMicFrd(exportedFrdPath);
-    await wss.dismissToast();
-    await wss.waitForUiSettled();
-    await capturer.capture('t04-wss-export-predicted-frd', page);
-
-    await context.close();
-  }
-
-  return { exportedFrdPath };
 }
