@@ -1,14 +1,47 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
 // SPDX-License-Identifier: MIT
 
-import { CROSS_ORIGIN_ISOLATION_HEADERS, fohPwaPlugin } from '@foh/pwa/vite';
-import { defineConfig } from 'vitest/config';
+import path from 'node:path';
+import { CROSS_ORIGIN_ISOLATION_HEADERS, sbusPwaPlugin } from 'stagebus/pwa/vite';
+import { defineConfig, type Alias } from 'vite';
+
+const localStagebus = process.env.LOCAL_STAGEBUS ? path.resolve(process.env.LOCAL_STAGEBUS) : null;
+
+const stagebusAliases: Alias[] = localStagebus
+  ? [
+      {
+        find: 'stagebus/pwa/client',
+        replacement: path.join(localStagebus, 'src/pwa/register-sw.ts'),
+      },
+      {
+        find: 'stagebus/pwa/sw',
+        replacement: path.join(localStagebus, 'src/pwa/sw-core.ts'),
+      },
+      {
+        find: 'stagebus/pwa/vite',
+        replacement: path.join(localStagebus, 'src/pwa/vite-pwa-plugin.ts'),
+      },
+      {
+        find: 'stagebus/pwa/wco',
+        replacement: path.join(localStagebus, 'src/pwa/wco.ts'),
+      },
+      {
+        find: 'stagebus/doc-tools/e2e-coverage-fixture',
+        replacement: path.join(localStagebus, 'src/doc-tools/e2e-coverage-fixture.ts'),
+      },
+      {
+        find: /^stagebus\/([^/]+)$/,
+        replacement: path.join(localStagebus, 'src/$1/index.ts'),
+      },
+    ]
+  : [];
 
 export default defineConfig({
   plugins: [
-    fohPwaPlugin({
+    sbusPwaPlugin({
       cachePrefix: 'wss-precache-',
-      cacheVersion: 'v2',
+      cacheVersion: 'v3',
+      crossOriginIsolation: true,
       staticPaths: [
         '/index.html',
         '/manifest.webmanifest',
@@ -21,21 +54,21 @@ export default defineConfig({
       ],
     }),
   ],
+  resolve: {
+    alias: stagebusAliases,
+    dedupe: ['lit'],
+  },
   optimizeDeps: {
     entries: ['index.html'],
   },
   server: {
     headers: CROSS_ORIGIN_ISOLATION_HEADERS,
+    ...(localStagebus ? { fs: { allow: ['.', localStagebus] } } : {}),
   },
   preview: {
     headers: CROSS_ORIGIN_ISOLATION_HEADERS,
   },
   worker: {
     format: 'es',
-  },
-  test: {
-    name: 'web-speaker-sim',
-    include: ['src/**/*.test.ts', 'tests/integration/**/*.test.ts'],
-    environment: 'node',
   },
 });

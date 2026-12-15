@@ -47,7 +47,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `"${process.execPath}" ../../node_modules/.bin/vite --port ${port} --strictPort`,
+    command: `"${process.execPath}" ./node_modules/.bin/vite --port ${port} --strictPort`,
     url: `http://localhost:${port}`,
     reuseExistingServer,
     timeout: 30000,
