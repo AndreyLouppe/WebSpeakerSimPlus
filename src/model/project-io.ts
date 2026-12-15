@@ -6,7 +6,7 @@
  * `showSaveFilePicker` + direct `Cmd/Ctrl + S` save-in-place), and IndexedDB scene snapshots.
  */
 
-import { downloadTextFile, slugifyFilename } from '@foh/ui';
+import { downloadTextFile, slugifyFilename } from 'stagebus/ui';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { ProjectStore } from './project-store.js';
 import type { ProjectScene } from './project-types.js';

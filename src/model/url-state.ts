@@ -5,8 +5,8 @@
  * URL query-string serialization and parsing for WebSpeakerSim preset, analysis band, and viewport layout state.
  */
 
-import type { FrequencyWeighting } from '@foh/acoustics';
-import { formatQueryString, parseSearchParams, syncBrowserQueryString } from '@foh/state';
+import type { FrequencyWeighting } from 'stagebus/acoustics';
+import { formatQueryString, parseSearchParams, syncBrowserQueryString } from 'stagebus/state';
 import type { AnalysisBandSelection } from './project-types.js';
 
 /** Workspace viewport layout arrangement (`split`, `plan`, or `section`). */

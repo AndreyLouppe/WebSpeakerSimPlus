@@ -8,9 +8,9 @@
  * and `<wss-speaker-library-modal>`.
  */
 
-import { observeServiceWorkerUpdate, observeWindowControlsOverlay } from '@foh/pwa/client';
-import '@foh/ui';
-import { ShellWindowController, hasOpenPopover } from '@foh/ui';
+import { observeServiceWorkerUpdate, observeWindowControlsOverlay } from 'stagebus/pwa/client';
+import 'stagebus/ui';
+import { ShellWindowController, hasOpenPopover } from 'stagebus/ui';
 import { LitElement, html } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import '../charts/chart-panel.js';
@@ -413,7 +413,7 @@ export class WebSpeakerSimApp extends LitElement {
         data-testid="project-file-input"
         type="file"
         accept=".json"
-        class="foh-sr-only"
+        class="sbus-sr-only"
         tabindex="-1"
         @change=${(ev: Event) => {
           const input = ev.target as HTMLInputElement;
@@ -545,7 +545,7 @@ export class WebSpeakerSimApp extends LitElement {
         }}
       ></wss-projects-modal>
 
-      <foh-help-modal
+      <sbus-help-modal
         .open=${this.helpModalOpen}
         .updateReady=${this.shellWindow.swUpdateReady}
         appName="WebSpeakerSim"
@@ -558,14 +558,14 @@ export class WebSpeakerSimApp extends LitElement {
         @close-modal=${() => {
           this.helpModalOpen = false;
         }}
-      ></foh-help-modal>
+      ></sbus-help-modal>
 
       ${
         this.toastMessage &&
         !this.speakerLibraryOpen &&
         !this.projectsModalOpen &&
         !this.helpModalOpen
-          ? html`<foh-toast
+          ? html`<sbus-toast
               data-testid="toast-banner"
               .message=${this.toastMessage}
               @dismiss-toast=${() => {
@@ -575,7 +575,7 @@ export class WebSpeakerSimApp extends LitElement {
                   this.toastTimer = null;
                 }
               }}
-            ></foh-toast>`
+            ></sbus-toast>`
           : ''
       }
     `;

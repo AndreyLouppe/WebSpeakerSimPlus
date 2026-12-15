@@ -6,7 +6,8 @@
  * (`src/library/importers/frd-importer.ts`).
  */
 
-import { FrdCurve, interpolateFrdCurveLogFreq, parseFrdCurveText } from '@foh/acoustics';
+import { FrdCurve, interpolateFrdCurveLogFreq, parseFrdCurveText } from 'stagebus/acoustics';
+import type { WssSpeakerJson } from 'stagebus/contracts';
 import {
   synthesizeParametricBalloon,
   type DirectivityBalloon,
@@ -100,26 +101,23 @@ export function buildSpeakerFromFrdText(
 
 /** Lossless JSON serialization for custom/imported `SpeakerDefinition` objects. */
 export function serializeSpeakerToJson(speaker: SpeakerDefinition): string {
-  return JSON.stringify(
-    {
-      format: 'wss-speaker-v1',
-      ...speaker,
-      balloon: {
-        frequenciesHz: Array.from(speaker.balloon.frequenciesHz),
-        symmetry: speaker.balloon.symmetry,
-        polarAnglesDeg: Array.from(speaker.balloon.polarAnglesDeg),
-        meridianAnglesDeg: Array.from(speaker.balloon.meridianAnglesDeg),
-        onAxisMagDb: Array.from(speaker.balloon.onAxisMagDb),
-        onAxisPhaseRad: Array.from(speaker.balloon.onAxisPhaseRad),
-        attenuationDb: Array.from(speaker.balloon.attenuationDb),
-        offAxisPhaseRad: speaker.balloon.offAxisPhaseRad
-          ? Array.from(speaker.balloon.offAxisPhaseRad)
-          : undefined,
-      },
+  const payload: WssSpeakerJson = {
+    format: 'wss-speaker-v1',
+    ...speaker,
+    balloon: {
+      frequenciesHz: Array.from(speaker.balloon.frequenciesHz),
+      symmetry: speaker.balloon.symmetry,
+      polarAnglesDeg: Array.from(speaker.balloon.polarAnglesDeg),
+      meridianAnglesDeg: Array.from(speaker.balloon.meridianAnglesDeg),
+      onAxisMagDb: Array.from(speaker.balloon.onAxisMagDb),
+      onAxisPhaseRad: Array.from(speaker.balloon.onAxisPhaseRad),
+      attenuationDb: Array.from(speaker.balloon.attenuationDb),
+      offAxisPhaseRad: speaker.balloon.offAxisPhaseRad
+        ? Array.from(speaker.balloon.offAxisPhaseRad)
+        : undefined,
     },
-    null,
-    2,
-  );
+  };
+  return JSON.stringify(payload, null, 2);
 }
 
 /** Parses a serialized `.wss-speaker.json` string back into a `SpeakerDefinition`. */

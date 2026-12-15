@@ -5,7 +5,7 @@
  * Property inspector for Point Source loudspeaker enclosures.
  */
 
-import { numVal } from '@foh/ui';
+import { numVal } from 'stagebus/ui';
 import { html, type TemplateResult } from 'lit';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { PointSourceInstance } from '../../model/project-types.js';
@@ -21,10 +21,10 @@ export function renderPointSourceInspector(
 
   return html`
     <div data-testid="inspector-point-source">
-      <div class="foh-insp-header">
-        <span class="foh-insp-title">Point Source</span>
+      <div class="sbus-insp-header">
+        <span class="sbus-insp-title">Point Source</span>
         <button
-          class="foh-btn foh-btn-xs foh-btn-danger"
+          class="sbus-btn sbus-btn-xs sbus-btn-danger"
           data-testid="btn-delete-entity"
           @click=${() => store.removePointSource(ps.id)}
         >
@@ -32,8 +32,8 @@ export function renderPointSourceInspector(
         </button>
       </div>
 
-      <div class="foh-form-section">
-        <div class="foh-form-section-title">Enclosure & Routing</div>
+      <div class="sbus-form-section">
+        <div class="sbus-form-section-title">Enclosure & Routing</div>
         <div class="field-row">
           <label class="field-label" for="ps-name-input">Name</label>
           <input
@@ -73,7 +73,7 @@ export function renderPointSourceInspector(
         ${
           activeSpk
             ? html`
-                <div class="foh-insp-subtitle">
+                <div class="sbus-insp-subtitle">
                   Max SPL @ 1m: ${activeSpk.maxContinuousSpl1mDb} dB · Passband:
                   ${activeSpk.passbandHz.low3dB}–${activeSpk.passbandHz.high3dB} Hz
                 </div>
@@ -101,8 +101,8 @@ export function renderPointSourceInspector(
           </select>
         </div>
 
-        <div class="foh-check-row">
-          <label class="foh-check-label">
+        <div class="sbus-check-row">
+          <label class="sbus-check-label">
             <input
               type="checkbox"
               name="ps-mirror-lr"
@@ -115,7 +115,7 @@ export function renderPointSourceInspector(
             />
             Symmetric L/R Pair
           </label>
-          <label class="foh-check-label">
+          <label class="sbus-check-label">
             <input
               type="checkbox"
               name="ps-muted"
@@ -130,10 +130,10 @@ export function renderPointSourceInspector(
         </div>
       </div>
 
-      <div class="foh-form-section">
-        <div class="foh-form-section-title">3D Position & Aiming</div>
-        <div class="foh-xyz-grid" style="margin-bottom:6px">
-          <label class="foh-mini-field">
+      <div class="sbus-form-section">
+        <div class="sbus-form-section-title">3D Position & Aiming</div>
+        <div class="sbus-xyz-grid" style="margin-bottom:6px">
+          <label class="sbus-mini-field">
             <span>X Throw (m)</span>
             <input
               type="number"
@@ -149,7 +149,7 @@ export function renderPointSourceInspector(
                 )}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Y Lateral (m)</span>
             <input
               type="number"
@@ -165,7 +165,7 @@ export function renderPointSourceInspector(
                 )}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Z Height (m)</span>
             <input
               type="number"
@@ -183,8 +183,8 @@ export function renderPointSourceInspector(
           </label>
         </div>
 
-        <div class="foh-xyz-grid">
-          <label class="foh-mini-field">
+        <div class="sbus-xyz-grid">
+          <label class="sbus-mini-field">
             <span>Azimuth (°)</span>
             <input
               type="number"
@@ -205,7 +205,7 @@ export function renderPointSourceInspector(
                 )}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Tilt (°)</span>
             <input
               type="number"
@@ -226,7 +226,7 @@ export function renderPointSourceInspector(
                 )}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Roll (°)</span>
             <input
               type="number"
@@ -249,10 +249,10 @@ export function renderPointSourceInspector(
         </div>
       </div>
 
-      <div class="foh-form-section">
-        <div class="foh-form-section-title">Cabinet Trim</div>
-        <div class="foh-xy-grid">
-          <label class="foh-mini-field">
+      <div class="sbus-form-section">
+        <div class="sbus-form-section-title">Cabinet Trim</div>
+        <div class="sbus-xy-grid">
+          <label class="sbus-mini-field">
             <span>Trim Gain (dB)</span>
             <input
               type="number"
@@ -267,7 +267,7 @@ export function renderPointSourceInspector(
                 )}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Trim Delay (ms)</span>
             <input
               type="number"
@@ -284,8 +284,8 @@ export function renderPointSourceInspector(
             />
           </label>
         </div>
-        <div class="foh-check-row">
-          <label class="foh-check-label">
+        <div class="sbus-check-row">
+          <label class="sbus-check-label">
             <input
               type="checkbox"
               name="ps-invert-polarity"

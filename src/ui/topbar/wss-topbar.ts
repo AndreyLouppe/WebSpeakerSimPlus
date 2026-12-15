@@ -10,12 +10,12 @@
 import {
   StoreSubscriptionController,
   type WcoSafeInsets,
-  fohControlsCss,
-  fohPanelsCss,
-  fohTokensCss,
-  fohTopbarCss,
+  sbusControlsCss,
+  sbusPanelsCss,
+  sbusTokensCss,
+  sbusTopbarCss,
   toggleAnchoredPopover,
-} from '@foh/ui';
+} from 'stagebus/ui';
 import { LitElement, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { ProjectStore } from '../../model/project-store.js';
@@ -27,10 +27,10 @@ import { renderTopbar } from './topbar-view.js';
 /** Top application toolbar custom element with responsive controls and anchored popovers. */
 export class WssTopbar extends LitElement {
   static styles = [
-    fohTokensCss,
-    fohControlsCss,
-    fohPanelsCss,
-    fohTopbarCss,
+    sbusTokensCss,
+    sbusControlsCss,
+    sbusPanelsCss,
+    sbusTopbarCss,
     css`
       :host {
         display: block;
@@ -80,14 +80,14 @@ export class WssTopbar extends LitElement {
         justify-content: space-between;
         gap: 8px;
         padding-top: 6px;
-        border-top: 1px solid var(--_foh-border-subtle, #1e293b);
+        border-top: 1px solid var(--_sbus-border-subtle, #1e293b);
       }
 
       .wss-sim-time {
-        font-family: var(--_foh-font-mono, monospace);
+        font-family: var(--_sbus-font-mono, monospace);
         font-variant-numeric: tabular-nums;
         font-size: 10.5px;
-        color: var(--_foh-text-muted, #94a3b8);
+        color: var(--_sbus-text-muted, #94a3b8);
       }
 
       @container topbar (max-width: 1379px) {

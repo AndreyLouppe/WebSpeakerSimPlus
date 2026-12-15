@@ -2,17 +2,17 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Application shell layout styles composing `@foh/ui` design tokens, controls, and panels.
+ * Application shell layout styles composing `stagebus/ui` design tokens, controls, and panels.
  */
 
-import { fohControlsCss, fohPanelsCss, fohTokensCss } from '@foh/ui';
+import { sbusControlsCss, sbusPanelsCss, sbusTokensCss } from 'stagebus/ui';
 import { css } from 'lit';
 
 /** Lit CSS stylesheet array for `<web-speaker-sim-app>` workspace and inspector layout. */
 export const appShellStyles = [
-  fohTokensCss,
-  fohControlsCss,
-  fohPanelsCss,
+  sbusTokensCss,
+  sbusControlsCss,
+  sbusPanelsCss,
   css`
     :host {
       display: flex;
@@ -21,9 +21,9 @@ export const appShellStyles = [
       height: 100vh;
       height: 100dvh;
       overflow: hidden;
-      background: var(--_foh-bg-app);
-      color: var(--_foh-text-primary);
-      font-family: var(--_foh-font-sans);
+      background: var(--_sbus-bg-app);
+      color: var(--_sbus-text-primary);
+      font-family: var(--_sbus-font-sans);
       font-size: 12px;
       box-sizing: border-box;
     }
@@ -85,8 +85,8 @@ export const appShellStyles = [
     .right-dock {
       display: flex;
       flex-direction: column;
-      background: var(--_foh-bg-panel);
-      border-left: 1px solid var(--_foh-border-subtle);
+      background: var(--_sbus-bg-panel);
+      border-left: 1px solid var(--_sbus-border-subtle);
       min-height: 0;
       overflow: hidden;
     }
@@ -96,7 +96,7 @@ export const appShellStyles = [
       min-height: 180px;
       max-height: 46%;
       overflow-y: auto;
-      border-bottom: 1px solid var(--_foh-border-subtle);
+      border-bottom: 1px solid var(--_sbus-border-subtle);
       padding: 6px 8px;
     }
 
@@ -128,15 +128,15 @@ export const appShellStyles = [
 
     .field-label {
       font-size: 11px;
-      color: var(--_foh-text-secondary);
+      color: var(--_sbus-text-secondary);
     }
 
     .cabinet-table {
       width: 100%;
       border-collapse: collapse;
-      font-family: var(--_foh-font-mono);
+      font-family: var(--_sbus-font-mono);
       font-size: 10px;
-      color: var(--_foh-text-secondary);
+      color: var(--_sbus-text-secondary);
     }
 
     .cabinet-table th,
@@ -147,7 +147,7 @@ export const appShellStyles = [
     }
 
     .cabinet-table th {
-      color: var(--_foh-text-muted);
+      color: var(--_sbus-text-muted);
       font-weight: 600;
     }
   `,

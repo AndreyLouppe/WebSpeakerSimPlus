@@ -6,8 +6,8 @@
  * and Side Section Slice plane.
  */
 
-import { computeSpeedOfSoundMpS } from '@foh/acoustics';
-import { numVal } from '@foh/ui';
+import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
+import { numVal } from 'stagebus/ui';
 import { html, type TemplateResult } from 'lit';
 import type {
   ColormapPaletteId,
@@ -26,12 +26,12 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
 
   return html`
     <div data-testid="inspector-environment">
-      <div class="foh-insp-header">
-        <span class="foh-insp-title">Atmosphere, Colormap & Venue Bounds</span>
+      <div class="sbus-insp-header">
+        <span class="sbus-insp-title">Atmosphere, Colormap & Venue Bounds</span>
       </div>
 
-      <div class="foh-form-section">
-        <div class="foh-form-section-title">Project & Drive Level</div>
+      <div class="sbus-form-section">
+        <div class="sbus-form-section-title">Project & Drive Level</div>
         <div class="field-row">
           <label class="field-label" for="env-project-name">Project Name</label>
           <input
@@ -62,13 +62,13 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
         </div>
       </div>
 
-      <div class="foh-form-section">
-        <div class="foh-form-section-title">
+      <div class="sbus-form-section">
+        <div class="sbus-form-section-title">
           <span>ISO 9613-1 Atmosphere</span>
           <span>c = ${speedOfSound.toFixed(1)} m/s</span>
         </div>
-        <div class="foh-xyz-grid">
-          <label class="foh-mini-field">
+        <div class="sbus-xyz-grid">
+          <label class="sbus-mini-field">
             <span>Temp (°C)</span>
             <input
               type="number"
@@ -85,7 +85,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
                 )}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Humidity (%)</span>
             <input
               type="number"
@@ -107,7 +107,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
                 )}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Pressure (kPa)</span>
             <input
               type="number"
@@ -124,8 +124,8 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
         </div>
       </div>
 
-      <div class="foh-form-section">
-        <div class="foh-form-section-title">Ground-Plane Reflection (Z = 0)</div>
+      <div class="sbus-form-section">
+        <div class="sbus-form-section-title">Ground-Plane Reflection (Z = 0)</div>
         <div class="field-row">
           <label class="field-label" for="env-ground-reflect">ReflectFactor</label>
           <input
@@ -146,8 +146,8 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
         </div>
       </div>
 
-      <div class="foh-form-section">
-        <div class="foh-form-section-title">SPL Colormap & Contours</div>
+      <div class="sbus-form-section">
+        <div class="sbus-form-section-title">SPL Colormap & Contours</div>
         <div class="field-row">
           <label class="field-label" for="env-cmap-range">Range Mode</label>
           <select
@@ -216,8 +216,8 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
             <option value="0" ?selected=${cmap.isolineStepDb === 0}>Off</option>
           </select>
         </div>
-        <div class="foh-xy-grid" style="margin-top:6px">
-          <label class="foh-mini-field">
+        <div class="sbus-xy-grid" style="margin-top:6px">
+          <label class="sbus-mini-field">
             <span>Manual Min (dB)</span>
             <input
               type="number"
@@ -227,7 +227,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               @input=${(ev: Event) => store.setColormap({ minSplDb: numVal(ev, cmap.minSplDb) })}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Manual Max (dB)</span>
             <input
               type="number"
@@ -238,8 +238,8 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
             />
           </label>
         </div>
-        <div class="foh-check-row">
-          <label class="foh-check-label">
+        <div class="sbus-check-row">
+          <label class="sbus-check-label">
             <input
               type="checkbox"
               name="env-cmap-stepped"
@@ -252,8 +252,8 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
             Stepped Isobar Color Bands
           </label>
         </div>
-        <div class="foh-check-row">
-          <label class="foh-check-label">
+        <div class="sbus-check-row">
+          <label class="sbus-check-label">
             <input
               type="checkbox"
               name="env-cmap-outside"
@@ -268,10 +268,10 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
         </div>
       </div>
 
-      <div class="foh-form-section">
-        <div class="foh-form-section-title">Venue Grid Bounds & Section Slice (m)</div>
-        <div class="foh-xy-grid">
-          <label class="foh-mini-field">
+      <div class="sbus-form-section">
+        <div class="sbus-form-section-title">Venue Grid Bounds & Section Slice (m)</div>
+        <div class="sbus-xy-grid">
+          <label class="sbus-mini-field">
             <span>X Min (m)</span>
             <input
               type="number"
@@ -283,7 +283,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
                 store.setVenueBounds({ xMin: numVal(ev, scene.planBounds.xMin) }, 'env-bounds')}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>X Max (m)</span>
             <input
               type="number"
@@ -295,7 +295,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
                 store.setVenueBounds({ xMax: numVal(ev, scene.planBounds.xMax) }, 'env-bounds')}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Y Min (m)</span>
             <input
               type="number"
@@ -307,7 +307,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
                 store.setVenueBounds({ yMin: numVal(ev, scene.planBounds.yMin) }, 'env-bounds')}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Y Max (m)</span>
             <input
               type="number"
@@ -320,8 +320,8 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
             />
           </label>
         </div>
-        <div class="foh-xy-grid" style="margin-top:6px">
-          <label class="foh-mini-field">
+        <div class="sbus-xy-grid" style="margin-top:6px">
+          <label class="sbus-mini-field">
             <span>Ceiling Z Max (m)</span>
             <input
               type="number"
@@ -334,7 +334,7 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
                 store.setVenueBounds({ zMax: numVal(ev, scene.sectionBounds.zMax) }, 'env-bounds')}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Slice Y (m)</span>
             <input
               type="number"

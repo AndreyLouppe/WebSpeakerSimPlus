@@ -6,7 +6,7 @@
  * (`#wss-heatmap-popover`) rendered inside `<wss-topbar>`.
  */
 
-import { syncAnchoredPopoverToggle, type PopoverParentRootLike } from '@foh/ui';
+import { syncAnchoredPopoverToggle, type PopoverParentRootLike } from 'stagebus/ui';
 import { html, nothing, type TemplateResult } from 'lit';
 import type {
   ColormapPaletteId,
@@ -47,15 +47,15 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
     <div
       id="wss-heatmap-popover"
       popover="auto"
-      class="foh-popover"
+      class="sbus-popover"
       data-doc-region="heatmap-popover"
       @toggle=${(ev: Event) => {
         if (popoverRoot) syncAnchoredPopoverToggle(ev, popoverRoot);
       }}
     >
-      <div class="foh-popover-title">SPL Heatmap &amp; Contours</div>
-      <div class="foh-popover-grid">
-        <div class="foh-popover-row">
+      <div class="sbus-popover-title">SPL Heatmap &amp; Contours</div>
+      <div class="sbus-popover-grid">
+        <div class="sbus-popover-row">
           <label for="colormap-range-select">SPL Color Window</label>
           <select
             id="colormap-range-select"
@@ -85,8 +85,8 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
         ${
           cmap.rangeMode === 'manual'
             ? html`
-                <div class="foh-xy-grid">
-                  <div class="foh-popover-row">
+                <div class="sbus-xy-grid">
+                  <div class="sbus-popover-row">
                     <label for="topbar-min-spl">Min SPL (dB)</label>
                     <input
                       type="number"
@@ -104,7 +104,7 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
                       }}
                     />
                   </div>
-                  <div class="foh-popover-row">
+                  <div class="sbus-popover-row">
                     <label for="topbar-max-spl">Max SPL (dB)</label>
                     <input
                       type="number"
@@ -127,8 +127,8 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
             : nothing
         }
 
-        <div class="foh-xy-grid">
-          <div class="foh-popover-row">
+        <div class="sbus-xy-grid">
+          <div class="sbus-popover-row">
             <label for="colormap-palette-select">Color Palette</label>
             <select
               id="colormap-palette-select"
@@ -146,7 +146,7 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
             </select>
           </div>
 
-          <div class="foh-popover-row">
+          <div class="sbus-popover-row">
             <label for="isoline-select">Isobar Contours</label>
             <select
               id="isoline-select"
@@ -170,7 +170,7 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
         <div class="wss-popover-footer">
           <button
             type="button"
-            class="foh-tb-pill"
+            class="sbus-tb-pill"
             data-testid="btn-colormap-stepped"
             aria-pressed=${String(cmap.stepped)}
             title="Toggle discrete dB isobar color bands vs. smooth gradient"

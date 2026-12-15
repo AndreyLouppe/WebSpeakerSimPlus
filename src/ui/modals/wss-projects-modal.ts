@@ -6,7 +6,7 @@
  * local workspace autosave resets.
  */
 
-import { fohControlsCss, fohTokensCss } from '@foh/ui';
+import { sbusControlsCss, sbusTokensCss } from 'stagebus/ui';
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { SavedProjectRecord } from '../../model/session-storage.js';
@@ -15,8 +15,8 @@ import type { SavedProjectRecord } from '../../model/session-storage.js';
 /** Modal dialog for managing saved IndexedDB projects and workspace session resets. */
 export class WssProjectsModal extends LitElement {
   static styles = [
-    fohTokensCss,
-    fohControlsCss,
+    sbusTokensCss,
+    sbusControlsCss,
     css`
       *,
       *::before,
@@ -32,7 +32,7 @@ export class WssProjectsModal extends LitElement {
       }
 
       .empty-note {
-        color: var(--_foh-text-muted, #94a3b8);
+        color: var(--_sbus-text-muted, #94a3b8);
         font-size: 12px;
       }
 
@@ -48,14 +48,14 @@ export class WssProjectsModal extends LitElement {
         justify-content: space-between;
         gap: 10px;
         padding: 7px 9px;
-        background: var(--_foh-bg-card, #080d19);
-        border: 1px solid var(--_foh-border-subtle, #1e293b);
+        background: var(--_sbus-bg-card, #080d19);
+        border: 1px solid var(--_sbus-border-subtle, #1e293b);
         border-radius: 5px;
       }
 
       .proj-meta {
         font-size: 10.5px;
-        color: var(--_foh-text-muted, #94a3b8);
+        color: var(--_sbus-text-muted, #94a3b8);
         margin-top: 2px;
       }
 
@@ -84,7 +84,7 @@ export class WssProjectsModal extends LitElement {
     if (!this.open) return nothing;
 
     return html`
-      <foh-modal
+      <sbus-modal
         .open=${this.open}
         modalTitle="Saved Browser Projects (IndexedDB)"
         maxWidth="560px"
@@ -95,13 +95,13 @@ export class WssProjectsModal extends LitElement {
         <div class="actions-row">
           <button
             type="button"
-            class="foh-btn foh-btn-primary"
+            class="sbus-btn sbus-btn-primary"
             data-testid="btn-save-project-db"
             @click=${this.onSaveCurrent}
           >
             Save Current Scene ("${this.sceneName}")
           </button>
-          <button type="button" class="foh-btn foh-btn-danger" @click=${this.onResetAutosave}>
+          <button type="button" class="sbus-btn sbus-btn-danger" @click=${this.onResetAutosave}>
             Reset Local Autosave
           </button>
         </div>
@@ -123,7 +123,7 @@ export class WssProjectsModal extends LitElement {
                         <div class="proj-btns">
                           <button
                             type="button"
-                            class="foh-btn foh-btn-primary"
+                            class="sbus-btn sbus-btn-primary"
                             data-testid="btn-load-proj-${proj.id}"
                             @click=${() => this.onLoadProject(proj)}
                           >
@@ -131,7 +131,7 @@ export class WssProjectsModal extends LitElement {
                           </button>
                           <button
                             type="button"
-                            class="foh-btn foh-btn-danger"
+                            class="sbus-btn sbus-btn-danger"
                             @click=${() => this.onDeleteProject(proj.id)}
                           >
                             Delete
@@ -143,7 +143,7 @@ export class WssProjectsModal extends LitElement {
                 </div>
               `
         }
-      </foh-modal>
+      </sbus-modal>
     `;
   }
 }

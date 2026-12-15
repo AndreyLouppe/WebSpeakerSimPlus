@@ -4,17 +4,17 @@
 /**
  * `<wss-chart-panel>` Lit 3 Web Component rendering Virtual Microphone Magnitude,
  * Phase, Group Delay, Impulse Arrivals, Audience SPL Histogram, and live draggable
- * DSP Group EQ handles via `@foh/charts`.
+ * DSP Group EQ handles via `stagebus/charts`.
  */
 
 import {
-  FohChartPanelBase,
-  fohChartPanelStyles,
+  SbusChartPanelBase,
+  sbusChartPanelStyles,
   type ChartScene,
   type CursorReadoutModel,
   type EqBandDragDetail,
   type MagnitudeSpanMode,
-} from '@foh/charts';
+} from 'stagebus/charts';
 import { css, html, nothing, type TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { ProjectStore } from '../model/project-store.js';
@@ -38,9 +38,9 @@ const PLOT_TABS: readonly { readonly id: SimPlotType; readonly shortLabel: strin
  * Acoustic response chart panel for WebSpeakerSim with plot mode tabs, magnitude span selector, and interactive EQ handles.
  */
 @customElement('wss-chart-panel')
-export class WssChartPanel extends FohChartPanelBase {
+export class WssChartPanel extends SbusChartPanelBase {
   static styles = [
-    fohChartPanelStyles,
+    sbusChartPanelStyles,
     css`
       .chart-header {
         min-height: 29px;
@@ -69,7 +69,7 @@ export class WssChartPanel extends FohChartPanelBase {
       }
 
       .span-label {
-        color: var(--foh-text-muted, #94a3b8);
+        color: var(--sbus-text-muted, #94a3b8);
         font-size: 10px;
         margin-left: 6px;
       }
@@ -79,8 +79,8 @@ export class WssChartPanel extends FohChartPanelBase {
         align-items: center;
         gap: 12px;
         font-size: 10.5px;
-        color: var(--foh-text-secondary, #cbd5e1);
-        font-family: var(--foh-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+        color: var(--sbus-text-secondary, #cbd5e1);
+        font-family: var(--sbus-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
         min-width: 0;
         overflow-x: auto;
         white-space: nowrap;

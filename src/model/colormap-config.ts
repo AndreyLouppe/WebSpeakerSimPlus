@@ -5,24 +5,19 @@
  * SPL colormap configuration, contour settings, and adaptive audience-anchored range resolver.
  */
 
-export type ColormapPaletteId = 'turbo' | 'inferno' | 'viridis';
+import type { WssColormapConfig } from 'stagebus/contracts';
+
+/** SPL heatmap color palette identifier. */
+export type ColormapPaletteId = WssColormapConfig['palette'];
 
 /** SPL color range scaling strategy, either audience-anchored auto span or manual min/max bounds. */
-export type ColormapRangeMode = 'auto-6' | 'auto-12' | 'auto-21' | 'auto-36' | 'manual';
+export type ColormapRangeMode = WssColormapConfig['rangeMode'];
 
 /** SPL isoline contour spacing in dB (`0` disables contour lines). */
-export type IsolineStepDb = 0 | 1 | 2 | 3 | 6;
+export type IsolineStepDb = WssColormapConfig['isolineStepDb'];
 
 /** Configuration controlling SPL heatmap palette, range window, isolines, and surface masking. */
-export interface ColormapConfig {
-  readonly palette: ColormapPaletteId;
-  readonly rangeMode: ColormapRangeMode;
-  readonly stepped: boolean;
-  readonly minSplDb: number;
-  readonly maxSplDb: number;
-  readonly isolineStepDb: IsolineStepDb;
-  readonly showOutsideSurfaces: boolean;
-}
+export type ColormapConfig = WssColormapConfig;
 
 /** Default SPL colormap configuration (`turbo`, `auto-21` range, 3 dB isolines). */
 export const DEFAULT_COLORMAP_CONFIG: ColormapConfig = {

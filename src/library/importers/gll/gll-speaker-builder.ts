@@ -8,7 +8,7 @@
  * measured `-6 dB` beamwidths) from parsed `EASE_GLL` containers.
  */
 
-import { ISO_THIRD_OCTAVE_BANDS_HZ } from '@foh/acoustics';
+import { ISO_THIRD_OCTAVE_BANDS_HZ } from 'stagebus/acoustics';
 import {
   DSP_REFERENCE_SAMPLE_RATE_HZ,
   type BiquadCoefficients,
@@ -16,7 +16,7 @@ import {
   designBiquad,
   designCrossoverSections,
   evaluateBiquadCascade,
-} from '@foh/dsp';
+} from 'stagebus/dsp';
 import {
   synthesizeParametricBalloon,
   type BalloonSymmetry,

@@ -11,8 +11,8 @@ import {
   computeAirAbsorptionTable,
   computeFrequencyWeightingDb,
   computeSpeedOfSoundMpS,
-} from '@foh/acoustics';
-import { evaluateCompiledDspAtFrequency } from '@foh/dsp';
+} from 'stagebus/acoustics';
+import { evaluateCompiledDspAtFrequency } from 'stagebus/dsp';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type {
   AnalysisBandSelection,

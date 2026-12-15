@@ -1,7 +1,7 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
 // SPDX-License-Identifier: MIT
 
-import { expect, test } from '../../../../scripts/e2e-coverage-fixture.ts';
+import { expect, test } from 'stagebus/doc-tools/e2e-coverage-fixture';
 import { WssPageDriver } from './wss-page-driver.ts';
 
 test.describe('WebSpeakerSim End-to-End Application Suite', () => {
@@ -30,13 +30,13 @@ test.describe('WebSpeakerSim End-to-End Application Suite', () => {
       'https://github.com/mkruisselbrink/WebSoundTools/issues',
     );
     const cardBoxes = await page
-      .locator('foh-help-modal .resource-card')
+      .locator('sbus-help-modal .resource-card')
       .evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
     expect(cardBoxes).toHaveLength(4);
     expect(cardBoxes[0].bottom).toBeLessThanOrEqual(cardBoxes[2].top);
     expect(cardBoxes[1].bottom).toBeLessThanOrEqual(cardBoxes[3].top);
     await expect(page.getByTestId('help-link-commit')).toHaveCount(0);
-    await page.locator('foh-help-modal').evaluate((el: Element) => {
+    await page.locator('sbus-help-modal').evaluate((el: Element) => {
       (el as HTMLElement & { commitSha: string }).commitSha =
         'df48c8b1a2b3c4d5e6f708192a3b4c5d6e7f8091';
     });

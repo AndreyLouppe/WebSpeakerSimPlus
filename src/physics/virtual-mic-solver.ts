@@ -14,8 +14,8 @@ import {
   computeSpeedOfSoundMpS,
   createLogFrequencyGrid,
   serializeFrdText,
-} from '@foh/acoustics';
-import { computeGroupDelayFromPhasorsMs, evaluateCompiledDspAtFrequency } from '@foh/dsp';
+} from 'stagebus/acoustics';
+import { computeGroupDelayFromPhasorsMs, evaluateCompiledDspAtFrequency } from 'stagebus/dsp';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { ProjectScene, VirtualMicInstance } from '../model/project-types.js';
 import { sampleDirectivityBalloon } from './directivity-balloon.js';

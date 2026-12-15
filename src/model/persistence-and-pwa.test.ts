@@ -28,7 +28,7 @@ import {
   selectObsoleteCaches,
   shouldInterceptSameOriginGet,
   withCrossOriginIsolationHeaders,
-} from '@foh/pwa/sw';
+} from 'stagebus/pwa/sw';
 
 class MemoryStorage implements StorageLike {
   private readonly map = new Map<string, string>();

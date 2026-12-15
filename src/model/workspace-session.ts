@@ -5,7 +5,12 @@
  * LocalStorage persistence for restoring the active WebSpeakerSim workspace session across reloads.
  */
 
-import { type StorageLike, readStorageJson, removeStorageKey, writeStorageJson } from '@foh/state';
+import {
+  type StorageLike,
+  readStorageJson,
+  removeStorageKey,
+  writeStorageJson,
+} from 'stagebus/state';
 import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from './project-store.js';
 import type { ProjectScene } from './project-types.js';
 import type { ViewportLayoutMode } from './url-state.js';

@@ -12,7 +12,7 @@ import {
   createGlProgram,
   evaluateColorStopsRgb,
   type ColorStopRgb,
-} from '@foh/canvas';
+} from 'stagebus/canvas';
 import type { ColormapConfig, ColormapPaletteId } from '../model/project-store.js';
 import { screenToWorld, type ViewportCamera2D } from './viewport-coords.js';
 

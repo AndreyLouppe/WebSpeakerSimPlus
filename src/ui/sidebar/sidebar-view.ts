@@ -6,7 +6,7 @@
  * Audience/Stage Surfaces, Virtual Microphones, and Venue Environment.
  */
 
-import { renderEntityTreeSection } from '@foh/ui';
+import { renderEntityTreeSection } from 'stagebus/ui';
 import { html, type TemplateResult } from 'lit';
 import type { ProjectStore, SelectedEntity } from '../../model/project-store.js';
 
@@ -29,7 +29,7 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
         title: `Point Sources (${scene.pointSources.length})`,
         headerActions: html`
           <button
-            class="foh-btn foh-btn-xs"
+            class="sbus-btn sbus-btn-xs"
             data-testid="btn-add-point-source"
             title="Add Point Source (P)"
             @click=${() => store.addPointSource()}
@@ -59,7 +59,7 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
         title: `Subwoofer Arrays (${scene.subArrays.length})`,
         headerActions: html`
           <button
-            class="foh-btn foh-btn-xs"
+            class="sbus-btn sbus-btn-xs"
             data-testid="btn-add-sub-array"
             title="Add Subwoofer Array (S)"
             @click=${() => store.addSubArray()}
@@ -89,7 +89,7 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
         title: `DSP Groups (${scene.dspGroups.length})`,
         headerActions: html`
           <button
-            class="foh-btn foh-btn-xs"
+            class="sbus-btn sbus-btn-xs"
             data-testid="btn-add-dsp-group"
             @click=${() => store.addDspGroup()}
           >
@@ -118,7 +118,7 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
         title: `Audience & Stage Zones (${scene.surfaces.length})`,
         headerActions: html`
           <button
-            class="foh-btn foh-btn-xs"
+            class="sbus-btn sbus-btn-xs"
             data-testid="btn-add-surface"
             @click=${() => store.addSurface()}
           >
@@ -146,7 +146,7 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
         title: `Virtual Mics (${scene.virtualMics.length})`,
         headerActions: html`
           <button
-            class="foh-btn foh-btn-xs"
+            class="sbus-btn sbus-btn-xs"
             data-testid="btn-add-virtual-mic"
             title="Add Virtual Measurement Mic (M)"
             @click=${() => store.addVirtualMic()}

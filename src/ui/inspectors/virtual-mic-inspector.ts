@@ -6,7 +6,7 @@
  * and interactive inter-group Auto Time-Alignment.
  */
 
-import { downloadTextFile, numVal, slugifyFilename } from '@foh/ui';
+import { downloadTextFile, numVal, slugifyFilename } from 'stagebus/ui';
 import { html, type TemplateResult } from 'lit';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { VirtualMicInstance } from '../../model/project-types.js';
@@ -77,10 +77,10 @@ export function renderVirtualMicInspector(
 
   return html`
     <div data-testid="inspector-virtual-mic">
-      <div class="foh-insp-header">
-        <span class="foh-insp-title">Virtual Measurement Mic</span>
+      <div class="sbus-insp-header">
+        <span class="sbus-insp-title">Virtual Measurement Mic</span>
         <button
-          class="foh-btn foh-btn-xs foh-btn-danger"
+          class="sbus-btn sbus-btn-xs sbus-btn-danger"
           data-testid="btn-delete-entity"
           @click=${() => store.removeVirtualMic(mic.id)}
         >
@@ -88,8 +88,8 @@ export function renderVirtualMicInspector(
         </button>
       </div>
 
-      <div class="foh-form-section">
-        <div class="foh-form-section-title">Microphone Coordinates</div>
+      <div class="sbus-form-section">
+        <div class="sbus-form-section-title">Microphone Coordinates</div>
         <div class="field-row">
           <label class="field-label" for="mic-name-input">Name</label>
           <input
@@ -102,8 +102,8 @@ export function renderVirtualMicInspector(
           />
         </div>
 
-        <div class="foh-xyz-grid" style="margin-top:6px">
-          <label class="foh-mini-field">
+        <div class="sbus-xyz-grid" style="margin-top:6px">
+          <label class="sbus-mini-field">
             <span>X (m)</span>
             <input
               type="number"
@@ -119,7 +119,7 @@ export function renderVirtualMicInspector(
                 )}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Y (m)</span>
             <input
               type="number"
@@ -135,7 +135,7 @@ export function renderVirtualMicInspector(
                 )}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Z Ear (m)</span>
             <input
               type="number"
@@ -157,15 +157,18 @@ export function renderVirtualMicInspector(
       ${
         micRes
           ? html`
-              <div class="foh-form-section" data-testid="mic-predicted-readout">
-                <div class="foh-form-section-title">Predicted Level & Arrival</div>
-                <div class="foh-xyz-grid" style="font-family:var(--_foh-font-mono);font-size:11px">
+              <div class="sbus-form-section" data-testid="mic-predicted-readout">
+                <div class="sbus-form-section-title">Predicted Level & Arrival</div>
+                <div
+                  class="sbus-xyz-grid"
+                  style="font-family:var(--_sbus-font-mono);font-size:11px"
+                >
                   <div><strong>${micRes.broadbandSplADb.toFixed(1)}</strong> dBA</div>
                   <div><strong>${micRes.broadbandSplCDb.toFixed(1)}</strong> dBC</div>
                   <div><strong>${micRes.referenceDelayMs.toFixed(2)}</strong> ms</div>
                 </div>
                 <button
-                  class="foh-btn foh-btn-xs"
+                  class="sbus-btn sbus-btn-xs"
                   style="width:100%;margin-top:8px"
                   data-testid="btn-export-mic-frd"
                   title="Export predicted Magnitude + Phase curve as .frd for WebSoundMeter comparison"
@@ -183,8 +186,8 @@ export function renderVirtualMicInspector(
           : ''
       }
 
-      <div class="foh-form-section" data-testid="auto-time-align-panel">
-        <div class="foh-form-section-title">Auto Time-Alignment @ ${mic.name}</div>
+      <div class="sbus-form-section" data-testid="auto-time-align-panel">
+        <div class="sbus-form-section-title">Auto Time-Alignment @ ${mic.name}</div>
         <div class="field-row">
           <label class="field-label" for="align-ref-select">Reference</label>
           <select
@@ -238,12 +241,12 @@ export function renderVirtualMicInspector(
           rec
             ? html`
                 <div
-                  style="margin:6px 0;font-family:var(--_foh-font-mono);font-size:10.5px;color:var(--_foh-text-secondary)"
+                  style="margin:6px 0;font-family:var(--_sbus-font-mono);font-size:10.5px;color:var(--_sbus-text-secondary)"
                 >
                   Ref arrival: ${rec.referenceMeanArrivalMs.toFixed(2)} ms · Target raw:
                   ${rec.targetMeanArrivalMs.toFixed(2)} ms<br />
                   Recommended Δ:
-                  <strong style="color:var(--_foh-accent-bright)">
+                  <strong style="color:var(--_sbus-accent-bright)">
                     ${rec.recommendedDeltaDelayMs >= 0 ? '+' : ''}${rec.recommendedDeltaDelayMs.toFixed(
                       2,
                     )}
@@ -253,7 +256,7 @@ export function renderVirtualMicInspector(
                   <strong>${rec.recommendedInvertPolarity ? 'Invert (Ø)' : 'Normal (+)'}</strong>
                 </div>
                 <button
-                  class="foh-btn foh-btn-primary"
+                  class="sbus-btn sbus-btn-primary"
                   style="width:100%"
                   data-testid="btn-apply-alignment"
                   @click=${applyAutoAlignment}
@@ -262,7 +265,7 @@ export function renderVirtualMicInspector(
                 </button>
               `
             : html`
-                <div class="foh-insp-subtitle">
+                <div class="sbus-insp-subtitle">
                   Select two distinct active DSP groups to compute time & phase alignment.
                 </div>
               `

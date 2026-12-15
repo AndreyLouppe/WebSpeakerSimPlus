@@ -5,38 +5,31 @@
  * Loudspeaker data structures (`src/library/speaker-schema.ts`).
  */
 
-import type { SourceDspConfig } from '@foh/dsp';
+import type {
+  WssCabinetDimensionsMeters,
+  WssNominalDispersionDeg,
+  WssSpeakerCategory,
+  WssSpeakerOriginKind,
+  WssSpeakerPassbandHz,
+} from 'stagebus/contracts';
+import type { SourceDspConfig } from 'stagebus/dsp';
 import type { DirectivityBalloon } from '../physics/directivity-balloon.js';
 import type { Vec3 } from '../physics/transform3d.js';
 
 /** Acoustic loudspeaker category for placement and defaults. */
-export type SpeakerCategory = 'point-source' | 'subwoofer';
+export type SpeakerCategory = WssSpeakerCategory;
 
 /** Provenance of a loudspeaker definition in the catalog. */
-export type SpeakerOriginKind = 'builtin' | 'spec-builder' | 'gll' | 'clf' | 'frd' | 'json';
+export type SpeakerOriginKind = WssSpeakerOriginKind;
 
 /** Physical loudspeaker enclosure dimensions in meters. */
-export interface CabinetDimensionsMeters {
-  readonly width: number;
-  readonly height: number;
-  readonly depth: number;
-}
+export type CabinetDimensionsMeters = WssCabinetDimensionsMeters;
 
 /** Nominal -6 dB horizontal and vertical dispersion angles in degrees. */
-export interface NominalDispersionDeg {
-  readonly horizontal: number;
-  readonly vertical: number;
-  readonly asymmetricVertical?: {
-    readonly upDeg: number;
-    readonly downDeg: number;
-  };
-}
+export type NominalDispersionDeg = WssNominalDispersionDeg;
 
 /** Usable -3 dB low and high passband frequency limits in hertz. */
-export interface SpeakerPassbandHz {
-  readonly low3dB: number;
-  readonly high3dB: number;
-}
+export type SpeakerPassbandHz = WssSpeakerPassbandHz;
 
 /** Factory or user DSP preset associated with a loudspeaker model. */
 export interface SpeakerPresetEntry {

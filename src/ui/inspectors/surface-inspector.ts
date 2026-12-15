@@ -5,7 +5,7 @@
  * Property inspector for Audience Listening Planes and Stage Rejection Surfaces.
  */
 
-import { numVal } from '@foh/ui';
+import { numVal } from 'stagebus/ui';
 import { html, type TemplateResult } from 'lit';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { AudienceSurface } from '../../model/project-types.js';
@@ -14,10 +14,10 @@ import type { AudienceSurface } from '../../model/project-types.js';
 export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurface): TemplateResult {
   return html`
     <div data-testid="inspector-surface">
-      <div class="foh-insp-header">
-        <span class="foh-insp-title">Audience / Stage Surface</span>
+      <div class="sbus-insp-header">
+        <span class="sbus-insp-title">Audience / Stage Surface</span>
         <button
-          class="foh-btn foh-btn-xs foh-btn-danger"
+          class="sbus-btn sbus-btn-xs sbus-btn-danger"
           data-testid="btn-delete-entity"
           @click=${() => store.removeSurface(surf.id)}
         >
@@ -25,8 +25,8 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
         </button>
       </div>
 
-      <div class="foh-form-section">
-        <div class="foh-form-section-title">Classification</div>
+      <div class="sbus-form-section">
+        <div class="sbus-form-section-title">Classification</div>
         <div class="field-row">
           <label class="field-label" for="surf-name-input">Name</label>
           <input
@@ -57,10 +57,10 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
         </div>
       </div>
 
-      <div class="foh-form-section">
-        <div class="foh-form-section-title">Plan & Section Geometry (m)</div>
-        <div class="foh-xy-grid" style="margin-bottom:6px">
-          <label class="foh-mini-field">
+      <div class="sbus-form-section">
+        <div class="sbus-form-section-title">Plan & Section Geometry (m)</div>
+        <div class="sbus-xy-grid" style="margin-bottom:6px">
+          <label class="sbus-mini-field">
             <span>X Start (m)</span>
             <input
               type="number"
@@ -75,7 +75,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
                 )}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>X End (m)</span>
             <input
               type="number"
@@ -88,8 +88,8 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
           </label>
         </div>
 
-        <div class="foh-xyz-grid" style="margin-bottom:6px">
-          <label class="foh-mini-field">
+        <div class="sbus-xyz-grid" style="margin-bottom:6px">
+          <label class="sbus-mini-field">
             <span>Y Center</span>
             <input
               type="number"
@@ -104,7 +104,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
                 )}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Width Start</span>
             <input
               type="number"
@@ -120,7 +120,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
                 )}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Width End</span>
             <input
               type="number"
@@ -138,8 +138,8 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
           </label>
         </div>
 
-        <div class="foh-xyz-grid">
-          <label class="foh-mini-field">
+        <div class="sbus-xyz-grid">
+          <label class="sbus-mini-field">
             <span>Deck Z Start</span>
             <input
               type="number"
@@ -154,7 +154,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
                 )}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Deck Z End</span>
             <input
               type="number"
@@ -165,7 +165,7 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
                 store.updateSurface(surf.id, { zEnd: numVal(ev, surf.zEnd) }, `sf-z-${surf.id}`)}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Ear Height</span>
             <input
               type="number"

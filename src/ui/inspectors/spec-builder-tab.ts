@@ -171,7 +171,7 @@ export function renderSpecBuilderTab(params: {
     <div style="margin-top:14px;display:flex;justify-content:flex-end">
       <button
         type="button"
-        class="foh-btn foh-btn-primary"
+        class="sbus-btn sbus-btn-primary"
         data-testid="btn-create-spec-speaker"
         @click=${onCreate}
       >

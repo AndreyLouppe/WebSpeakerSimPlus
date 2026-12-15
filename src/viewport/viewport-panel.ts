@@ -6,8 +6,8 @@
  * for Plan and Section views.
  */
 
-import { DualCanvasController } from '@foh/canvas';
-import { fohTokensCss } from '@foh/ui';
+import { DualCanvasController } from 'stagebus/canvas';
+import { sbusTokensCss } from 'stagebus/ui';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { resolveEffectiveSplRange, type ProjectStore } from '../model/project-store.js';
@@ -27,7 +27,7 @@ import { ViewportGestureController } from './viewport-interaction.js';
 /** Interactive 2D Plan/Section viewport combining a WebGL2 SPL heatmap and CAD overlay canvas. */
 export class WssViewportPanel extends LitElement {
   static styles = [
-    fohTokensCss,
+    sbusTokensCss,
     css`
       :host {
         display: flex;
@@ -36,9 +36,9 @@ export class WssViewportPanel extends LitElement {
         width: 100%;
         height: 100%;
         min-height: 140px;
-        background: var(--foh-bg-app);
-        border: 1px solid var(--foh-border-subtle);
-        border-radius: var(--foh-radius-md);
+        background: var(--sbus-bg-app);
+        border: 1px solid var(--sbus-border-subtle);
+        border-radius: var(--sbus-radius-md);
         overflow: hidden;
         user-select: none;
       }
@@ -49,16 +49,16 @@ export class WssViewportPanel extends LitElement {
         justify-content: space-between;
         gap: 8px;
         padding: 4px 10px;
-        background: var(--foh-bg-header);
-        border-bottom: 1px solid var(--foh-border-subtle);
+        background: var(--sbus-bg-header);
+        border-bottom: 1px solid var(--sbus-border-subtle);
         font-size: 11px;
-        color: var(--foh-text-secondary);
+        color: var(--sbus-text-secondary);
         z-index: 3;
       }
 
       .vp-title {
         font-weight: 600;
-        color: var(--foh-text-primary);
+        color: var(--sbus-text-primary);
         display: flex;
         align-items: center;
         gap: 8px;
@@ -71,21 +71,21 @@ export class WssViewportPanel extends LitElement {
       }
 
       .cursor-readout {
-        font-family: var(--foh-font-mono);
+        font-family: var(--sbus-font-mono);
         font-size: 10.5px;
-        color: var(--foh-text-muted);
+        color: var(--sbus-text-muted);
       }
 
       .cursor-spl {
-        color: var(--foh-accent-bright);
+        color: var(--sbus-accent-bright);
         font-weight: 600;
       }
 
       .vp-btn {
         background: #1e293b;
         color: #e2e8f0;
-        border: 1px solid var(--foh-border-strong);
-        border-radius: var(--foh-radius-sm);
+        border: 1px solid var(--sbus-border-strong);
+        border-radius: var(--sbus-radius-sm);
         padding: 2px 7px;
         font-size: 10.5px;
         cursor: pointer;
@@ -96,8 +96,8 @@ export class WssViewportPanel extends LitElement {
       }
 
       .vp-btn[data-active='true'] {
-        background: var(--foh-accent);
-        border-color: var(--foh-accent-bright);
+        background: var(--sbus-accent);
+        border-color: var(--sbus-accent-bright);
         color: #ffffff;
       }
 

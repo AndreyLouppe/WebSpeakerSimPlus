@@ -5,8 +5,8 @@
  * Property inspector and enclosure schedule for Subwoofer Arrays.
  */
 
-import { computeSpeedOfSoundMpS } from '@foh/acoustics';
-import { numVal } from '@foh/ui';
+import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
+import { numVal } from 'stagebus/ui';
 import { html, type TemplateResult } from 'lit';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { SubArrayInstance, SubArrayMode } from '../../model/project-types.js';
@@ -33,10 +33,10 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
 
   return html`
     <div data-testid="inspector-sub-array">
-      <div class="foh-insp-header">
-        <span class="foh-insp-title">Subwoofer Array Designer</span>
+      <div class="sbus-insp-header">
+        <span class="sbus-insp-title">Subwoofer Array Designer</span>
         <button
-          class="foh-btn foh-btn-xs foh-btn-danger"
+          class="sbus-btn sbus-btn-xs sbus-btn-danger"
           data-testid="btn-delete-entity"
           @click=${() => store.removeSubArray(sa.id)}
         >
@@ -44,8 +44,8 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
         </button>
       </div>
 
-      <div class="foh-form-section">
-        <div class="foh-form-section-title">Topology & Model</div>
+      <div class="sbus-form-section">
+        <div class="sbus-form-section-title">Topology & Model</div>
         <div class="field-row">
           <label class="field-label" for="sa-name-input">Name</label>
           <input
@@ -116,8 +116,8 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
           </select>
         </div>
 
-        <div class="foh-xy-grid" style="margin-top:6px">
-          <label class="foh-mini-field">
+        <div class="sbus-xy-grid" style="margin-top:6px">
+          <label class="sbus-mini-field">
             <span>Enclosures (1–24)</span>
             <input
               type="number"
@@ -135,7 +135,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                 )}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Tune Freq (Hz)</span>
             <input
               type="number"
@@ -161,11 +161,11 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
         </div>
       </div>
 
-      <div class="foh-form-section">
-        <div class="foh-form-section-title">
+      <div class="sbus-form-section">
+        <div class="sbus-form-section-title">
           <span>Geometry & Spacing</span>
           <button
-            class="foh-btn foh-btn-xs"
+            class="sbus-btn sbus-btn-xs"
             data-testid="btn-sa-quarter-wave"
             title="Set spacing to quarter-wavelength at Tune Freq (${quarterWaveM.toFixed(2)} m)"
             @click=${() =>
@@ -181,8 +181,8 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
           </button>
         </div>
 
-        <div class="foh-xyz-grid" style="margin-bottom:6px">
-          <label class="foh-mini-field">
+        <div class="sbus-xyz-grid" style="margin-bottom:6px">
+          <label class="sbus-mini-field">
             <span>Origin X (m)</span>
             <input
               type="number"
@@ -197,7 +197,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                 )}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Origin Y (m)</span>
             <input
               type="number"
@@ -212,7 +212,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                 )}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Origin Z (m)</span>
             <input
               type="number"
@@ -229,8 +229,8 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
           </label>
         </div>
 
-        <div class="foh-xyz-grid">
-          <label class="foh-mini-field">
+        <div class="sbus-xyz-grid">
+          <label class="sbus-mini-field">
             <span>Spacing (m)</span>
             <input
               type="number"
@@ -246,7 +246,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                 )}
             />
           </label>
-          <label class="foh-mini-field">
+          <label class="sbus-mini-field">
             <span>Azimuth (°)</span>
             <input
               type="number"
@@ -264,7 +264,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
           ${
             sa.mode === 'cardioid-csa'
               ? html`
-                  <label class="foh-mini-field">
+                  <label class="sbus-mini-field">
                     <span>CSA Depth (m)</span>
                     <input
                       type="number"
@@ -288,7 +288,7 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
                 `
               : sa.mode === 'delay-arc'
                 ? html`
-                    <label class="foh-mini-field">
+                    <label class="sbus-mini-field">
                       <span>Arc Angle (°)</span>
                       <input
                         type="number"
@@ -311,8 +311,8 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
         </div>
       </div>
 
-      <div class="foh-form-section">
-        <div class="foh-form-section-title">Generated Enclosure Schedule (${expanded.length})</div>
+      <div class="sbus-form-section">
+        <div class="sbus-form-section-title">Generated Enclosure Schedule (${expanded.length})</div>
         <table class="cabinet-table">
           <thead>
             <tr>

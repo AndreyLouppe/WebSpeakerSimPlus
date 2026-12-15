@@ -3,7 +3,7 @@
 
 /**
  * Pure scene adapter mapping WebSpeakerSim Virtual Mic responses, Audience SPL grid,
- * and selected DSP Group EQ bands into `@foh/charts` `ChartScene` descriptors.
+ * and selected DSP Group EQ bands into `stagebus/charts` `ChartScene` descriptors.
  */
 
 import {
@@ -21,7 +21,7 @@ import {
   type MagnitudeSpanMode,
   type StemPoint,
   type TraceSeries,
-} from '@foh/charts';
+} from 'stagebus/charts';
 import type { DspGroup, VirtualMicInstance } from '../model/project-types.js';
 import { CELL_MASK_AUDIENCE, type PlanGridResult } from '../physics/summation-solver.js';
 import type { VirtualMicResponse } from '../physics/virtual-mic-solver.js';
@@ -262,7 +262,7 @@ export function computeEqReferenceSplDb(
   return Math.round(clamped * 2) / 2;
 }
 
-/** Input data required to construct a `@foh/charts` `ChartScene` for WebSpeakerSim. */
+/** Input data required to construct a `stagebus/charts` `ChartScene` for WebSpeakerSim. */
 export interface WssChartSceneInput {
   readonly plotType: SimPlotType;
   readonly magSpanMode: MagnitudeSpanMode;
@@ -272,7 +272,7 @@ export interface WssChartSceneInput {
   readonly activeDspGroup: DspGroup | null;
 }
 
-/** Builds a complete `@foh/charts` `ChartScene` from virtual mic responses, plan grid statistics, and active DSP EQ bands. */
+/** Builds a complete `stagebus/charts` `ChartScene` from virtual mic responses, plan grid statistics, and active DSP EQ bands. */
 export function buildWssChartScene(input: WssChartSceneInput): ChartScene {
   const { plotType, magSpanMode, mics, responses, planGrid, activeDspGroup } = input;
   const meta = SIM_PLOT_METADATA[plotType];

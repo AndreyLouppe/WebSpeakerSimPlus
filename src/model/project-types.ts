@@ -6,8 +6,8 @@
  * DSP groups, virtual measurement microphones, and simulation settings (`src/model/project-types.ts`).
  */
 
-import type { AtmosphericConditions, FrequencyWeighting } from '@foh/acoustics';
-import type { SourceDspConfig } from '@foh/dsp';
+import type { AtmosphericConditions, FrequencyWeighting } from 'stagebus/acoustics';
+import type { SourceDspConfig } from 'stagebus/dsp';
 import type { EulerOrientationDeg, PlanarReflector, Vec3 } from '../physics/transform3d.js';
 
 /** Acoustic role of a planar surface used for coverage and stage rejection statistics. */

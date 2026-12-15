@@ -6,13 +6,13 @@
  * complex interpolation, and analytical piston + horn synthesis (`src/physics/directivity-balloon.ts`).
  */
 
-import { ISO_THIRD_OCTAVE_BANDS_HZ } from '@foh/acoustics';
+import { ISO_THIRD_OCTAVE_BANDS_HZ } from 'stagebus/acoustics';
 import {
   DSP_REFERENCE_SAMPLE_RATE_HZ,
   designCrossoverSections,
   evaluateBiquadCascade,
   type ComplexSample,
-} from '@foh/dsp';
+} from 'stagebus/dsp';
 import { DEG_TO_RAD } from './transform3d.js';
 
 /** Symmetry class governing how meridian angles fold across a directivity balloon. */

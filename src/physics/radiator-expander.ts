@@ -6,8 +6,8 @@
  * into 3D radiators with precomputed orientation matrices, image-source poses, and compiled DSP chains.
  */
 
-import { computeSpeedOfSoundMpS } from '@foh/acoustics';
-import { DEFAULT_SOURCE_DSP_CONFIG, compileDspChain, type CompiledDspChain } from '@foh/dsp';
+import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
+import { DEFAULT_SOURCE_DSP_CONFIG, compileDspChain, type CompiledDspChain } from 'stagebus/dsp';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { DspGroup, ProjectScene } from '../model/project-types.js';
 import type { DirectivityBalloon } from './directivity-balloon.js';

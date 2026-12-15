@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Property inspector for DSP Processor Groups using `@foh/ui` `renderDspChainEditor`.
+ * Property inspector for DSP Processor Groups using `stagebus/audio-ui` `renderDspChainEditor`.
  */
 
-import type { ParametricEqBand } from '@foh/dsp';
-import { renderDspChainEditor } from '@foh/ui';
+import type { ParametricEqBand } from 'stagebus/dsp';
+import { renderDspChainEditor } from 'stagebus/audio-ui';
 import { html, type TemplateResult } from 'lit';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { DspGroup } from '../../model/project-types.js';
@@ -48,10 +48,10 @@ export function renderDspGroupInspector(store: ProjectStore, grp: DspGroup): Tem
 
   return html`
     <div data-testid="inspector-dsp-group">
-      <div class="foh-insp-header">
-        <span class="foh-insp-title">DSP Processor Group</span>
+      <div class="sbus-insp-header">
+        <span class="sbus-insp-title">DSP Processor Group</span>
         <button
-          class="foh-btn foh-btn-xs foh-btn-danger"
+          class="sbus-btn sbus-btn-xs sbus-btn-danger"
           ?disabled=${!canDelete}
           @click=${() => store.removeDspGroup(grp.id)}
         >
@@ -59,8 +59,8 @@ export function renderDspGroupInspector(store: ProjectStore, grp: DspGroup): Tem
         </button>
       </div>
 
-      <div class="foh-form-section">
-        <div class="foh-form-section-title">Group Identity</div>
+      <div class="sbus-form-section">
+        <div class="sbus-form-section-title">Group Identity</div>
         <div class="field-row">
           <label class="field-label" for="dsp-group-name-input">Group Name</label>
           <input

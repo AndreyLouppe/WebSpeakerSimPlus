@@ -6,7 +6,7 @@
  * and Retina documentation screenshot generators.
  */
 
-import type { MagnitudeSpanMode } from '@foh/charts';
+import type { MagnitudeSpanMode } from 'stagebus/charts';
 import { expect, type Download, type Locator, type Page } from '@playwright/test';
 import type { SimPlotType } from '../../src/charts/wss-chart-adapter.js';
 import type {
@@ -184,7 +184,7 @@ export class WssPageDriver {
   }
 
   async togglePointSourceMute(id: PresetPointSourceId): Promise<void> {
-    await this.treeRow('ps', id).locator('button.foh-tree-toggle-btn').click();
+    await this.treeRow('ps', id).locator('button.sbus-tree-toggle-btn').click();
   }
 
   async selectSubArray(id: PresetSubArrayId): Promise<void> {

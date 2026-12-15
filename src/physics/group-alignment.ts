@@ -5,8 +5,8 @@
  * Pure inter-group time & phase alignment solver at a Virtual Microphone position.
  */
 
-import { computeSpeedOfSoundMpS } from '@foh/acoustics';
-import { compileDspChain, evaluateCompiledDspAtFrequency } from '@foh/dsp';
+import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
+import { compileDspChain, evaluateCompiledDspAtFrequency } from 'stagebus/dsp';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { DspGroup, ProjectScene } from '../model/project-types.js';
 import { expandSceneRadiators } from './radiator-expander.js';

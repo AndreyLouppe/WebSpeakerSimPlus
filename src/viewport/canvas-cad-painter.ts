@@ -5,7 +5,7 @@
  * HiDPI 2D Canvas CAD Overlay coordinator for Plan View (X-Y) and Side Section View (X-Z).
  */
 
-import { computeSpeedOfSoundMpS } from '@foh/acoustics';
+import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { ColormapConfig, SelectedEntity } from '../model/project-store.js';
 import type { ProjectScene } from '../model/project-types.js';

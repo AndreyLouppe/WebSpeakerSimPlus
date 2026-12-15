@@ -6,15 +6,15 @@
  */
 
 import {
-  FOH_GITHUB_ISSUES_URL,
-  FOH_GITHUB_REPO_URL,
-  FOH_GITHUB_TUTORIALS_URL,
+  SBUS_GITHUB_ISSUES_URL,
+  SBUS_GITHUB_REPO_URL,
+  SBUS_GITHUB_TUTORIALS_URL,
   type HelpResourceLink,
   type HelpShortcutItem,
-} from '@foh/ui';
+} from 'stagebus/ui';
 
 /** URL of the WebSpeakerSim user and inspector guide on GitHub. */
-export const WSS_USER_GUIDE_URL = `${FOH_GITHUB_REPO_URL}/blob/main/apps/WebSpeakerSim/docs/user-guide.md`;
+export const WSS_USER_GUIDE_URL = `${SBUS_GITHUB_REPO_URL}/blob/main/apps/WebSpeakerSim/docs/user-guide.md`;
 
 /** Short overview displayed at the top of the Help dialog. */
 export const WSS_HELP_SUMMARY =
@@ -36,19 +36,19 @@ export const WSS_HELP_RESOURCES: readonly HelpResourceLink[] = [
     title: 'Step-by-Step FOH Tutorials',
     description:
       'Illustrated walkthroughs for club/balcony/festival prediction, cardioid & end-fire sub arrays, and Predict-to-Measure.',
-    href: FOH_GITHUB_TUTORIALS_URL,
+    href: SBUS_GITHUB_TUTORIALS_URL,
   },
   {
     title: 'Report a Bug / Request Feature',
     description:
       'File an issue, report loudspeaker file import quirks, or suggest features on GitHub Issues.',
-    href: FOH_GITHUB_ISSUES_URL,
+    href: SBUS_GITHUB_ISSUES_URL,
     testId: 'help-link-issues',
   },
   {
     title: 'GitHub Source Repository',
     description: 'Browse, fork, or self-host the WebSoundTools TypeScript monorepo (MIT).',
-    href: FOH_GITHUB_REPO_URL,
+    href: SBUS_GITHUB_REPO_URL,
     testId: 'help-link-source',
   },
 ];

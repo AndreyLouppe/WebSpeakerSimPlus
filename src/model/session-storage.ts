@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Tier-3 `IndexedDB` persistence (`web-speaker-sim-db` v2) backed by `@foh/state`
+ * Tier-3 `IndexedDB` persistence (`web-speaker-sim-db` v2) backed by `stagebus/state`
  * + portable `.wss-project.json` project bundle I/O (`src/model/session-storage.ts`).
  */
 
-import { IdbRepository } from '@foh/state';
+import type { WssProjectBundle, WssSpeakerJson } from 'stagebus/contracts';
+import { IdbRepository } from 'stagebus/state';
 import {
   deserializeSpeakerFromJson,
   serializeSpeakerToJson,
@@ -67,18 +68,17 @@ export function serializeProjectBundle(
   colormap: ColormapConfig,
   customSpeakers: readonly SpeakerDefinition[],
 ): string {
-  const speakerJsonObjects = customSpeakers.map((s) => JSON.parse(serializeSpeakerToJson(s)));
-  return JSON.stringify(
-    {
-      format: 'wss-project-v1',
-      exportedAtIso: new Date().toISOString(),
-      scene,
-      colormap,
-      customSpeakers: speakerJsonObjects,
-    },
-    null,
-    2,
+  const speakerJsonObjects: WssSpeakerJson[] = customSpeakers.map(
+    (s) => JSON.parse(serializeSpeakerToJson(s)) as WssSpeakerJson,
   );
+  const bundle: WssProjectBundle = {
+    format: 'wss-project-v1',
+    exportedAtIso: new Date().toISOString(),
+    scene,
+    colormap,
+    customSpeakers: speakerJsonObjects,
+  };
+  return JSON.stringify(bundle, null, 2);
 }
 
 /** Parses and validates a `.wss-project.json` string into a `ProjectFileBundle`. */

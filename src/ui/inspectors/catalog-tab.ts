@@ -34,13 +34,13 @@ export function renderCatalogTab(params: {
               </div>
             </div>
             <div style="display:flex;gap:6px">
-              <button type="button" class="foh-btn" @click=${() => onExportJson(spk)}>JSON</button>
+              <button type="button" class="sbus-btn" @click=${() => onExportJson(spk)}>JSON</button>
               ${
                 spk.origin !== 'builtin'
                   ? html`
                       <button
                         type="button"
-                        class="foh-btn foh-btn-danger"
+                        class="sbus-btn sbus-btn-danger"
                         data-testid="btn-delete-speaker-${spk.id}"
                         @click=${() => onDeleteCustom(spk.id)}
                       >

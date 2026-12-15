@@ -6,7 +6,11 @@
  * (`#wss-scene-popover`) rendered inside `<wss-topbar>` so `popovertarget` stays in the same Shadow Root.
  */
 
-import { closePopoverById, syncAnchoredPopoverToggle, type PopoverParentRootLike } from '@foh/ui';
+import {
+  closePopoverById,
+  syncAnchoredPopoverToggle,
+  type PopoverParentRootLike,
+} from 'stagebus/ui';
 import { html, nothing, type TemplateResult } from 'lit';
 import { DEMO_VENUE_PRESETS } from '../../library/demo-presets.js';
 
@@ -43,15 +47,15 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
     <div
       id="wss-scene-popover"
       popover="auto"
-      class="foh-popover"
+      class="sbus-popover"
       data-doc-region="scene-popover"
       @toggle=${(ev: Event) => {
         if (popoverRoot) syncAnchoredPopoverToggle(ev, popoverRoot);
       }}
     >
-      <div class="foh-popover-title">Venue Scene &amp; Project File</div>
-      <div class="foh-popover-grid">
-        <div class="foh-popover-row">
+      <div class="sbus-popover-title">Venue Scene &amp; Project File</div>
+      <div class="sbus-popover-grid">
+        <div class="sbus-popover-row">
           <label for="preset-select">Load Demo Venue Preset</label>
           <select
             id="preset-select"
@@ -82,10 +86,10 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
             : nothing
         }
 
-        <div class="foh-popover-actions">
+        <div class="sbus-popover-actions">
           <button
             type="button"
-            class="foh-tb-pill ${activeFileName && hasUnsavedFileChanges ? 'foh-tb-primary' : ''}"
+            class="sbus-tb-pill ${activeFileName && hasUnsavedFileChanges ? 'sbus-tb-primary' : ''}"
             data-testid="btn-save-project-file"
             title="Save directly to .wss-project.json file (Cmd/Ctrl+S)"
             @click=${() => {
@@ -101,7 +105,7 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
           </button>
           <button
             type="button"
-            class="foh-tb-pill"
+            class="sbus-tb-pill"
             data-testid="btn-import-project"
             title="Open or import a .wss-project.json bundle"
             @click=${() => {
@@ -113,7 +117,7 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
           </button>
           <button
             type="button"
-            class="foh-tb-pill"
+            class="sbus-tb-pill"
             data-testid="btn-export-project"
             title="Save a copy / export .wss-project.json bundle"
             @click=${() => {
@@ -125,7 +129,7 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
           </button>
           <button
             type="button"
-            class="foh-tb-pill"
+            class="sbus-tb-pill"
             data-testid="btn-projects"
             @click=${() => {
               closePopoverById(popoverRoot, 'wss-scene-popover');
@@ -136,7 +140,7 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
           </button>
           <button
             type="button"
-            class="foh-tb-pill"
+            class="sbus-tb-pill"
             data-testid="btn-save-snapshot"
             @click=${() => {
               closePopoverById(popoverRoot, 'wss-scene-popover');

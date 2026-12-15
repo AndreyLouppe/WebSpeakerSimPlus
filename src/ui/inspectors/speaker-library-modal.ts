@@ -6,7 +6,7 @@
  * and client-side `.gll` / `.clf` / `.frd` / `.csv` / `.json` Loudspeaker File Importer.
  */
 
-import { downloadTextFile, fohControlsCss, fohTokensCss } from '@foh/ui';
+import { downloadTextFile, sbusControlsCss, sbusTokensCss } from 'stagebus/ui';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { importSpeakerArrayBuffer, serializeSpeakerToJson } from '../../library/importers/index.js';
@@ -23,8 +23,8 @@ type LibraryModalTab = 'catalog' | 'spec-builder' | 'import';
 /** Modal dialog for browsing, synthesizing, and importing loudspeaker definitions. */
 export class WssSpeakerLibraryModal extends LitElement {
   static styles = [
-    fohTokensCss,
-    fohControlsCss,
+    sbusTokensCss,
+    sbusControlsCss,
     css`
       :where(button, select, input, a, [tabindex]):focus-visible {
         outline: 2px solid #38bdf8;
@@ -269,7 +269,7 @@ export class WssSpeakerLibraryModal extends LitElement {
     const allSpeakers = this.store.getAllSpeakers();
 
     return html`
-      <foh-modal
+      <sbus-modal
         .open=${this.open}
         modalTitle="Loudspeaker Library, Spec Builder & File Importer"
         maxWidth="700px"
@@ -390,7 +390,7 @@ export class WssSpeakerLibraryModal extends LitElement {
           }
           ${this.statusMessage ? html`<div class="status">${this.statusMessage}</div>` : ''}
         </div>
-      </foh-modal>
+      </sbus-modal>
     `;
   }
 }

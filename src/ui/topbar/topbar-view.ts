@@ -16,7 +16,7 @@ import {
   renderSpeakerCabinetIconSvg,
   renderUndoIconSvg,
   renderWssAppMarkSvg,
-} from '@foh/ui';
+} from 'stagebus/ui';
 import { html, nothing, type TemplateResult } from 'lit';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { ViewportLayoutMode } from '../../model/url-state.js';
@@ -85,12 +85,12 @@ export function renderTopbar(
 
   const wcoStyle =
     cb.wcoVisible && cb.wcoInsets
-      ? `--foh-wco-left:${cb.wcoInsets.left}px;--foh-wco-right:${cb.wcoInsets.right}px;--foh-wco-top:${cb.wcoInsets.top}px;--foh-wco-height:${cb.wcoInsets.height}px`
+      ? `--sbus-wco-left:${cb.wcoInsets.left}px;--sbus-wco-right:${cb.wcoInsets.right}px;--sbus-wco-top:${cb.wcoInsets.top}px;--sbus-wco-height:${cb.wcoInsets.height}px`
       : '';
 
   return html`
     <header
-      class="foh-topbar"
+      class="sbus-topbar"
       role="toolbar"
       aria-label="WebSpeakerSim Workspace Toolbar"
       data-testid="app-topbar"
@@ -98,29 +98,29 @@ export function renderTopbar(
       data-wco-visible=${String(Boolean(cb.wcoVisible))}
       style=${wcoStyle || nothing}
     >
-      <div class="foh-topbar-track">
+      <div class="sbus-topbar-track">
         <!-- Zone 1: Brand + Scene/Project Menu + Undo/Redo -->
-        <div class="foh-topbar-zone">
-          <div class="foh-brand">
-            <span class="foh-brand-mark">${renderWssAppMarkSvg()}</span>
-            <span class="foh-brand-name">WebSpeakerSim</span>
+        <div class="sbus-topbar-zone">
+          <div class="sbus-brand">
+            <span class="sbus-brand-mark">${renderWssAppMarkSvg()}</span>
+            <span class="sbus-brand-name">WebSpeakerSim</span>
           </div>
 
           <button
             type="button"
-            class="foh-tb-pill wss-scene-pill"
+            class="sbus-tb-pill wss-scene-pill"
             data-testid="btn-scene-popover"
             data-popover-trigger="wss-scene-popover"
             popovertarget="wss-scene-popover"
             aria-expanded="false"
             title="Switch Demo Venue Preset, Save/Load Projects, or Import/Export .wss-project.json"
           >
-            <span class="foh-pill-k foh-hide-below-medium">Scene</span>
-            <span class="foh-pill-val">${scene.name}</span>
+            <span class="sbus-pill-k sbus-hide-below-medium">Scene</span>
+            <span class="sbus-pill-val">${scene.name}</span>
             ${
               cb.isSceneModified
                 ? html`<span
-                    class="foh-dirty-dot"
+                    class="sbus-dirty-dot"
                     title="Modified scene (autosaved to local browser session)"
                   ></span>`
                 : nothing
@@ -141,10 +141,10 @@ export function renderTopbar(
             onExportProjectJson: cb.onExportProjectJson,
           })}
 
-          <div class="foh-segmented foh-hide-below-wide" role="group" aria-label="Edit History">
+          <div class="sbus-segmented sbus-hide-below-wide" role="group" aria-label="Edit History">
             <button
               type="button"
-              class="foh-seg-btn"
+              class="sbus-seg-btn"
               data-testid="btn-undo"
               aria-label="Undo"
               aria-disabled=${String(!store.canUndo)}
@@ -157,7 +157,7 @@ export function renderTopbar(
             </button>
             <button
               type="button"
-              class="foh-seg-btn"
+              class="sbus-seg-btn"
               data-testid="btn-redo"
               aria-label="Redo"
               aria-disabled=${String(!store.canRedo)}
@@ -171,16 +171,16 @@ export function renderTopbar(
           </div>
         </div>
 
-        <div class="foh-topbar-spacer" aria-hidden="true"></div>
+        <div class="sbus-topbar-spacer" aria-hidden="true"></div>
 
         <!-- Zone 2: Primary Band + Ground Bounce / Heatmap Split-Pill + Zero-Jitter Coverage LCD -->
-        <div class="foh-topbar-zone">
+        <div class="sbus-topbar-zone">
           <select
             id="band-select"
             name="analysis-band"
             aria-label="Analysis Frequency Band"
             data-testid="band-select"
-            class="foh-tb-select wss-band-select"
+            class="sbus-tb-select wss-band-select"
             title="Acoustic Analysis Frequency Band"
             .value=${activeBandKey}
             @change=${(ev: Event) => {
@@ -198,7 +198,7 @@ export function renderTopbar(
           </select>
 
           <div
-            class="foh-split-pill"
+            class="sbus-split-pill"
             role="group"
             aria-label="Ground Reflection and Heatmap Display"
           >
@@ -212,7 +212,7 @@ export function renderTopbar(
               @click=${() => store.setGroundReflection(!groundEnabled)}
             >
               ${renderGroundBounceIconSvg()}
-              <span class="foh-hide-below-medium">Bounce</span>
+              <span class="sbus-hide-below-medium">Bounce</span>
             </button>
             <button
               type="button"
@@ -229,7 +229,7 @@ export function renderTopbar(
                 style="background:${PALETTE_SWATCH_CSS[cmap.palette]}"
                 aria-hidden="true"
               ></span>
-              <span class="foh-hide-below-medium">${rangeShort} · ${contourShort}</span>
+              <span class="sbus-hide-below-medium">${rangeShort} · ${contourShort}</span>
               ${renderChevronDownSvg()}
             </button>
           </div>
@@ -241,25 +241,25 @@ export function renderTopbar(
           })}
 
           <div
-            class="foh-lcd"
+            class="sbus-lcd"
             data-testid="coverage-metrics"
             role="group"
             aria-label="Audience Coverage Telemetry"
           >
-            <span class="foh-lcd-kv">
-              <span class="foh-lcd-k">Mean</span>
+            <span class="sbus-lcd-kv">
+              <span class="sbus-lcd-k">Mean</span>
               <span
-                class="foh-lcd-v"
-                style="inline-size:7.4ch;color:var(--_foh-accent-bright, #38bdf8)"
+                class="sbus-lcd-v"
+                style="inline-size:7.4ch;color:var(--_sbus-accent-bright, #38bdf8)"
               >
                 ${hasStats && stats ? `${stats.meanAudienceSplDb.toFixed(1)} dB` : '—'}
               </span>
             </span>
-            <span class="foh-lcd-sep foh-hide-below-narrow" aria-hidden="true"></span>
-            <span class="foh-lcd-kv foh-hide-below-narrow">
-              <span class="foh-lcd-k">±3dB</span>
+            <span class="sbus-lcd-sep sbus-hide-below-narrow" aria-hidden="true"></span>
+            <span class="sbus-lcd-kv sbus-hide-below-narrow">
+              <span class="sbus-lcd-k">±3dB</span>
               <span
-                class="foh-lcd-v ${
+                class="sbus-lcd-v ${
                   hasStats && stats && stats.homogeneityPlusMinus3DbPercent >= 75 ? 'good' : ''
                 }"
                 style="inline-size:3.8ch"
@@ -267,10 +267,10 @@ export function renderTopbar(
                 ${hasStats && stats ? `${stats.homogeneityPlusMinus3DbPercent.toFixed(0)}%` : '—'}
               </span>
             </span>
-            <span class="foh-lcd-sep foh-hide-below-full" aria-hidden="true"></span>
-            <span class="foh-lcd-kv foh-hide-below-full">
-              <span class="foh-lcd-k">Stage Rej</span>
-              <span class="foh-lcd-v" style="inline-size:6.6ch">
+            <span class="sbus-lcd-sep sbus-hide-below-full" aria-hidden="true"></span>
+            <span class="sbus-lcd-kv sbus-hide-below-full">
+              <span class="sbus-lcd-k">Stage Rej</span>
+              <span class="sbus-lcd-v" style="inline-size:6.6ch">
                 ${
                   hasStats && stats && stats.audienceToStageRejectionDb !== null
                     ? `${stats.audienceToStageRejectionDb.toFixed(1)} dB`
@@ -281,26 +281,26 @@ export function renderTopbar(
           </div>
         </div>
 
-        <div class="foh-topbar-spacer" aria-hidden="true"></div>
+        <div class="sbus-topbar-spacer" aria-hidden="true"></div>
 
         <!-- Zone 3: Speaker Library + Viewport Layout + Charts + Help -->
-        <div class="foh-topbar-zone">
+        <div class="sbus-topbar-zone">
           <button
             type="button"
-            class="foh-tb-pill foh-tb-primary"
+            class="sbus-tb-pill sbus-tb-primary"
             data-testid="btn-speaker-library"
             aria-label="Speakers"
             title="Open Loudspeaker Library, Spec Builder & .gll/.clf/.frd Importer (L)"
             @click=${cb.onOpenSpeakerLibrary}
           >
             ${renderSpeakerCabinetIconSvg()}
-            <span class="foh-hide-below-medium">Speakers</span>
+            <span class="sbus-hide-below-medium">Speakers</span>
           </button>
 
-          <div class="foh-segmented" role="group" aria-label="Viewport layout">
+          <div class="sbus-segmented" role="group" aria-label="Viewport layout">
             <button
               type="button"
-              class="foh-seg-btn"
+              class="sbus-seg-btn"
               data-testid="layout-split"
               aria-pressed=${String(layoutMode === 'split')}
               @click=${() => cb.onSetLayoutMode('split')}
@@ -309,7 +309,7 @@ export function renderTopbar(
             </button>
             <button
               type="button"
-              class="foh-seg-btn"
+              class="sbus-seg-btn"
               data-testid="layout-plan"
               aria-pressed=${String(layoutMode === 'plan')}
               @click=${() => cb.onSetLayoutMode('plan')}
@@ -318,7 +318,7 @@ export function renderTopbar(
             </button>
             <button
               type="button"
-              class="foh-seg-btn"
+              class="sbus-seg-btn"
               data-testid="layout-section"
               aria-pressed=${String(layoutMode === 'section')}
               @click=${() => cb.onSetLayoutMode('section')}
@@ -329,7 +329,7 @@ export function renderTopbar(
 
           <button
             type="button"
-            class="foh-tb-pill"
+            class="sbus-tb-pill"
             data-testid="btn-toggle-charts"
             aria-pressed=${String(chartDrawerExpanded)}
             title="Toggle Frequency Response & Histogram Drawer"
@@ -340,7 +340,7 @@ export function renderTopbar(
 
           <button
             type="button"
-            class="foh-tb-pill foh-tb-icon-btn"
+            class="sbus-tb-pill sbus-tb-icon-btn"
             data-testid="btn-help"
             data-update-ready=${String(Boolean(cb.updateReady))}
             aria-label=${
@@ -358,7 +358,7 @@ export function renderTopbar(
             ${renderHelpQuestionSvg()}
             ${
               cb.updateReady
-                ? html`<span class="foh-update-dot" aria-hidden="true"></span>`
+                ? html`<span class="sbus-update-dot" aria-hidden="true"></span>`
                 : nothing
             }
           </button>
