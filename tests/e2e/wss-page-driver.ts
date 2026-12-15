@@ -6,8 +6,9 @@
  * and Retina documentation screenshot generators.
  */
 
+import { expect, type Download, type Locator } from '@playwright/test';
 import type { MagnitudeSpanMode } from 'stagebus/charts';
-import { expect, type Download, type Locator, type Page } from '@playwright/test';
+import { SbusPageDriverBase } from 'stagebus/doc-tools';
 import type { SimPlotType } from '../../src/charts/wss-chart-adapter.js';
 import type {
   PresetDspGroupId,
@@ -47,17 +48,7 @@ const CHART_TAB_LABELS: Record<SimPlotType, string> = {
   histogram: 'SPL Histogram',
 };
 
-export class WssPageDriver {
-  readonly page: Page;
-
-  constructor(page: Page) {
-    this.page = page;
-  }
-
-  byTestId(id: WssTestId): Locator {
-    return this.page.getByTestId(id);
-  }
-
+export class WssPageDriver extends SbusPageDriverBase<WssTestId> {
   async goto(urlOrPath: string = '/'): Promise<void> {
     await this.page.goto(urlOrPath);
     await this.waitForSimulationReady();
@@ -71,33 +62,14 @@ export class WssPageDriver {
     await this.waitForUiSettled();
   }
 
-  async waitForUiSettled(): Promise<void> {
+  override async waitForUiSettled(): Promise<void> {
     await this.page.evaluate(async () => {
       const app = document.querySelector('web-speaker-sim-app') as unknown as {
         simController?: { whenIdle?: () => Promise<void> };
       } | null;
       await app?.simController?.whenIdle?.();
-      if (document.fonts?.ready) {
-        await document.fonts.ready;
-      }
-      const flushLit = async (root: ParentNode): Promise<void> => {
-        const els = Array.from(root.querySelectorAll('*'));
-        for (const el of els) {
-          const litEl = el as Element & { updateComplete?: Promise<boolean> };
-          if (litEl.updateComplete) {
-            await litEl.updateComplete;
-          }
-          if (el.shadowRoot) {
-            await flushLit(el.shadowRoot);
-          }
-        }
-      };
-      await flushLit(document);
-      await flushLit(document);
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      );
     });
+    await super.waitForUiSettled();
   }
 
   async selectVenuePreset(presetId: VenuePresetId): Promise<void> {
