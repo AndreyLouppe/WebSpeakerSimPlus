@@ -42,7 +42,9 @@ import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
 import '../viewport/viewport-panel.js';
 import { appShellStyles } from './app-shell-styles.js';
 import {
+  WSS_GITHUB_REPO_URL,
   WSS_HELP_ATTRIBUTION,
+  WSS_HELP_FOOTER_NOTE,
   WSS_HELP_RESOURCES,
   WSS_HELP_SHORTCUTS,
   WSS_HELP_SUMMARY,
@@ -555,7 +557,9 @@ export class WebSpeakerSimApp extends LitElement {
         .appSummary=${WSS_HELP_SUMMARY}
         .resources=${WSS_HELP_RESOURCES}
         .shortcuts=${WSS_HELP_SHORTCUTS}
+        .footerNote=${WSS_HELP_FOOTER_NOTE}
         .attribution=${WSS_HELP_ATTRIBUTION}
+        .repoUrl=${WSS_GITHUB_REPO_URL}
         dialogTestId="help-modal"
         @apply-app-update=${() => this.shellWindow.applyServiceWorkerUpdate()}
         @close-modal=${() => {

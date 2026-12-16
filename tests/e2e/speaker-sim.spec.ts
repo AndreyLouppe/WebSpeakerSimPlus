@@ -23,11 +23,11 @@ test.describe('WebSpeakerSim End-to-End Application Suite', () => {
     await expect(page.getByTestId('help-modal')).toBeVisible();
     await expect(page.getByTestId('help-link-source')).toHaveAttribute(
       'href',
-      'https://github.com/mkruisselbrink/WebSoundTools',
+      'https://github.com/mkruisselbrink/WebSpeakerSim',
     );
     await expect(page.getByTestId('help-link-issues')).toHaveAttribute(
       'href',
-      'https://github.com/mkruisselbrink/WebSoundTools/issues',
+      'https://github.com/mkruisselbrink/WebSpeakerSim/issues',
     );
     const cardBoxes = await page
       .locator('sbus-help-modal .resource-card')
@@ -42,7 +42,7 @@ test.describe('WebSpeakerSim End-to-End Application Suite', () => {
     });
     await expect(page.getByTestId('help-link-commit')).toHaveAttribute(
       'href',
-      'https://github.com/mkruisselbrink/WebSoundTools/commit/df48c8b1a2b3c4d5e6f708192a3b4c5d6e7f8091',
+      'https://github.com/mkruisselbrink/WebSpeakerSim/commit/df48c8b1a2b3c4d5e6f708192a3b4c5d6e7f8091',
     );
     await expect(page.getByTestId('help-link-commit')).toContainText('df48c8b1');
     await page.keyboard.press('Escape');

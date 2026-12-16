@@ -5,20 +5,27 @@
  * Help dialog summary, attribution, external resource links, and keyboard shortcut catalog.
  */
 
-import {
-  SBUS_GITHUB_ISSUES_URL,
-  SBUS_GITHUB_REPO_URL,
-  SBUS_GITHUB_TUTORIALS_URL,
-  type HelpResourceLink,
-  type HelpShortcutItem,
-} from 'stagebus/ui';
+import type { HelpResourceLink, HelpShortcutItem } from 'stagebus/ui';
+
+/** Canonical GitHub repository URL for WebSpeakerSim. */
+export const WSS_GITHUB_REPO_URL = 'https://github.com/mkruisselbrink/WebSpeakerSim';
+
+/** GitHub issue tracker URL for reporting WebSpeakerSim bugs and feature requests. */
+export const WSS_GITHUB_ISSUES_URL = `${WSS_GITHUB_REPO_URL}/issues`;
 
 /** URL of the WebSpeakerSim user and inspector guide on GitHub. */
-export const WSS_USER_GUIDE_URL = `${SBUS_GITHUB_REPO_URL}/blob/main/apps/WebSpeakerSim/docs/user-guide.md`;
+export const WSS_USER_GUIDE_URL = `${WSS_GITHUB_REPO_URL}/blob/main/docs/user-guide.md`;
+
+/** URL of the WebSpeakerSim tutorial index on GitHub. */
+export const WSS_TUTORIALS_URL = `${WSS_GITHUB_REPO_URL}/blob/main/docs/tutorials/README.md`;
 
 /** Short overview displayed at the top of the Help dialog. */
 export const WSS_HELP_SUMMARY =
   'Synchronized 2D Plan & Side Section venue simulator over a 3D direct-field + ground-reflection acoustic solver, point-source & cardioid/end-fire/arc subwoofer modeling, .gll/.clf/.frd importers, and Virtual Mic .frd target export.';
+
+/** Runtime and privacy note displayed in the Help dialog footer. */
+export const WSS_HELP_FOOTER_NOTE =
+  'Runs 100% locally in your browser — venue projects never leave your device.';
 
 /** Third-party attribution text shown in the Help dialog. */
 export const WSS_HELP_ATTRIBUTION =
@@ -36,19 +43,19 @@ export const WSS_HELP_RESOURCES: readonly HelpResourceLink[] = [
     title: 'Step-by-Step FOH Tutorials',
     description:
       'Illustrated walkthroughs for club/balcony/festival prediction, cardioid & end-fire sub arrays, and Predict-to-Measure.',
-    href: SBUS_GITHUB_TUTORIALS_URL,
+    href: WSS_TUTORIALS_URL,
   },
   {
     title: 'Report a Bug / Request Feature',
     description:
       'File an issue, report loudspeaker file import quirks, or suggest features on GitHub Issues.',
-    href: SBUS_GITHUB_ISSUES_URL,
+    href: WSS_GITHUB_ISSUES_URL,
     testId: 'help-link-issues',
   },
   {
     title: 'GitHub Source Repository',
-    description: 'Browse, fork, or self-host the WebSoundTools TypeScript monorepo (MIT).',
-    href: SBUS_GITHUB_REPO_URL,
+    description: 'Browse, fork, or self-host the WebSpeakerSim TypeScript repository (MIT).',
+    href: WSS_GITHUB_REPO_URL,
     testId: 'help-link-source',
   },
 ];
