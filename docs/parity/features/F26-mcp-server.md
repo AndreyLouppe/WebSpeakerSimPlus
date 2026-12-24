@@ -234,6 +234,8 @@ type D9 = {
   `music dBA`, `music dBC`, `sub`.
 - When absent: `bands` is `A` and the octaves from 63 Hz to 8 kHz, except in `sweep` where it is `A`
   alone; `line.count` is 11; `top` is 5; `timeLimitS` is 30, at most 600; `width` is 1200.
+- `create_project` and `saveAs` give the new file a `scene.id` of its own, that starts with `proj-`: the
+  library of the app keeps one project per ID.
 - An "empty" project has one group, `main`, the ground, a venue of 25 by 16 m, and nothing else.
 - `evaluate_coverage` uses the fine grid of the app, so its rows with `zone: null` are the figures of
   the app. In `evaluate_points`, `dBA`, `dBC` and `dBZ` are the readings of the app's microphones

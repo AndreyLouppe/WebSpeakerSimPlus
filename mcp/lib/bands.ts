@@ -97,17 +97,27 @@ export function parseBand(name: string | number, bandwidth: Bandwidth): Band {
 
 /** Name of a selection found in a project. */
 export function describeSelection(selection: AnalysisBandSelection): string {
-  if (selection.kind === 'band-average') return selection.label;
+  if (selection.kind === 'band-average') {
+    const isSame = (option: AnalysisBandSelection): boolean =>
+      option.kind === 'band-average' &&
+      option.minHz === selection.minHz &&
+      option.maxHz === selection.maxHz &&
+      option.weighting === selection.weighting &&
+      option.spectrumShape === selection.spectrumShape;
+    const known = ANALYSIS_BAND_OPTIONS.find((option) => isSame(option.selection));
+    const named = [...NAMED_BANDS.values()].find(({ key }) => key === known?.key);
+    return named?.label ?? selection.label;
+  }
   const width = (Object.keys(BANDWIDTH_OCTAVES) as Bandwidth[]).find(
     (key) => Math.abs(BANDWIDTH_OCTAVES[key] - (selection.bandwidthOctaves ?? 0)) < 0.01,
   );
-  return `${formatHertz(selection.frequencyHz)}, ${describeBandwidth(width ?? 'tone')}`;
+  return `${formatHertz(selection.frequencyHz)}, width ${describeBandwidth(width ?? 'tone')}`;
 }
 
-/** Words for a width, for the header of a table. */
+/** Words for a width. */
 export function describeBandwidth(bandwidth: Bandwidth): string {
   return {
-    tone: 'pure tone',
+    tone: '0 (pure tone)',
     third: '1/3 octave',
     octave: '1 octave',
     three: '3 octaves',

@@ -231,3 +231,9 @@ description: Loudspeaker Library modal after importing a custom polar dispersion
 | `Escape`                                        | Close open modal or clear selection                                               |
 | `Shift + Drag` (in viewport)                    | Measure acoustic distance (`m`) & flight time (`ms`)                              |
 | `Shift + Drag` / `Shift + Wheel` (on EQ handle) | Adjust DSP Group EQ band `Q` (`0.25 .. 36`)                                       |
+
+---
+
+## 7. Working with an AI Assistant
+
+`mcp/` holds a server that gives an AI assistant, such as Claude Code or Claude Desktop, the same engine and the same views as the application. It reads and writes `.wss-project.json` files: save your project, let the assistant change or compare it, then open the result here with **Open .json** in the scene menu. See [`mcp/README.md`](../mcp/README.md) to connect it.

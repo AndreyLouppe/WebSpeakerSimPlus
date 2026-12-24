@@ -5,12 +5,13 @@
 
 import * as z from 'zod/v4';
 import { alignGroups } from '../lib/alignment.js';
-import { describeBandwidth, parseBands } from '../lib/bands.js';
+import { describeBandwidth, parseBands, type Bandwidth } from '../lib/bands.js';
 import { evaluateCoverage, type CoverageRow } from '../lib/coverage.js';
 import { tryChanges } from '../lib/edit.js';
 import { ToolError } from '../lib/errors.js';
 import { resolveProjectPath } from '../lib/files.js';
 import { cleanName, level, position, short, table } from '../lib/format.js';
+import { createDraft, readValue } from '../lib/naming.js';
 import {
   evaluatePoints,
   resolveLine,
@@ -171,7 +172,8 @@ export function createCalculationTools(root: string): ToolDefinition[] {
               ...(hasStage ? [level(row.stageMeanDb), level(row.audienceMinusStageDb)] : []),
             ]),
           ),
-          `±3 dB: share of the surface within 3 dB of the mean. Single frequencies: ${describeBandwidth(width)}.`,
+          '±3 dB %: share of the surface within 3 dB of the mean.',
+          describeBands(width),
         ].join('\n');
         return { text, data: { results } };
       },
@@ -227,7 +229,7 @@ export function createCalculationTools(root: string): ToolDefinition[] {
             ['point', 'x, y, z', ...labels],
             results.flatMap((result) => describeLevels(result, labels)),
           ),
-          `dB SPL. Single frequencies: ${describeBandwidth(width)}.`,
+          describeBands(width),
           ...results.flatMap(describeArrivals),
         ].join('\n');
         return { text, data: { points: results } };
@@ -319,10 +321,18 @@ export function createCalculationTools(root: string): ToolDefinition[] {
           },
           context,
         );
-        return { text: describeSweep(result, args.rankBy), data: result };
+        return { text: describeSweep(opened, result, args.rankBy), data: result };
       },
     }),
   ];
+}
+
+/** How to read the levels: the app gives each band all the power, so bands do not add up. */
+function describeBands(width: Bandwidth): string {
+  return (
+    `Bands around one frequency are ${describeBandwidth(width)} wide, each computed as if it received ` +
+    'all the power: compare a band with itself elsewhere, not with dBA or with another band.'
+  );
 }
 
 function describeRow(row: CoverageRow): string[] {
@@ -331,8 +341,8 @@ function describeRow(row: CoverageRow): string[] {
     level(row.minDb),
     level(row.maxDb),
     level(row.stdDevDb),
-    row.within3DbPercent === null ? '–' : short(row.within3DbPercent, 0),
-    row.within6DbPercent === null ? '–' : short(row.within6DbPercent, 0),
+    percent(row.within3DbPercent),
+    percent(row.within6DbPercent),
   ];
 }
 
@@ -374,45 +384,53 @@ function describeArrivals({ name, arrivals }: PointResult): string[] {
   ];
 }
 
-function describeSweep(result: SweepResult, rankBy: SweepRanking): string {
+function describeSweep(project: Project, result: SweepResult, rankBy: SweepRanking): string {
   const { combinations, evaluated, complete, current, best } = result;
-  // Values that are the same everywhere would only widen the table.
-  const names = [...new Set(best.flatMap(({ set }) => Object.keys(set)))];
-  const shown = names.filter(
-    (name) => new Set(best.map(({ set }) => JSON.stringify(set[name]))).size > 1,
-  );
-  const fixed = names.filter((name) => !shown.includes(name));
-  const rows = [...best, current];
-  const labels = current.rows.map(({ band, zone }) => (zone ? `${band} ${zone}` : band));
-  const describeEntry = (entry: SweepEntry, i: number): string[] => [
-    i < best.length ? String(i + 1) : 'now',
-    ...shown.map((name) => describeValue(entry.set[name])),
+  const names = Object.keys(best[0].set);
+  // A value that is the same everywhere would only widen the table.
+  const isFixed = (name: string): boolean =>
+    new Set(best.map(({ set }) => JSON.stringify(set[name]))).size === 1;
+  const shown = names.filter((name) => !isFixed(name));
+  const fixed = names.filter(isFixed);
+  const draft = createDraft(project);
+  const describeEntry = (rank: string, entry: SweepEntry): string[] => [
+    rank,
+    ...shown.map((name) => describeValue(entry.set[name] ?? readValue(draft, name).value)),
     entry.score === null ? '–' : short(entry.score, 1),
-    ...entry.rows.map((row) => `${level(row.meanDb)} / ${row.within3DbPercent?.toFixed(0) ?? '–'}`),
+    ...entry.rows.map((row) => `${level(row.meanDb)} / ${percent(row.within3DbPercent)}`),
     ...Object.values(entry.quietDb ?? {}).map(level),
   ];
   return [
     complete
       ? `${combinations} combinations tried.`
       : `Time limit reached: ${evaluated} of ${combinations} combinations tried, spread over the whole range. Raise timeLimitS, or use fewer values.`,
-    `Score: ${RANKINGS[rankBy]}, averaged over the bands. Then, for each band: mean dB / % within ±3 dB.`,
+    `Score: ${RANKINGS[rankBy]}, averaged over the bands. Then, for each band: mean dB / % within ±3 dB. "now": the project as it is.`,
     '',
     table(
       [
-        ...['rank', ...shown, 'score', ...labels],
+        ...['rank', ...shown, 'score'],
+        ...current.rows.map(({ band, zone }) => (zone ? `${band} ${zone}` : band)),
         ...Object.keys(current.quietDb ?? {}).map((band) => `${band} at quiet points`),
       ],
-      rows.map(describeEntry),
+      [
+        ...best.map((entry, i) => describeEntry(String(i + 1), entry)),
+        describeEntry('now', current),
+      ],
     ),
     ...(fixed.length > 0
-      ? [`Same in all: ${fixed.map((n) => `${n} ${describeValue(best[0].set[n])}`).join(', ')}`]
+      ? [
+          `Same in all results: ${fixed.map((n) => `${n} ${describeValue(best[0].set[n])}`).join(', ')}`,
+        ]
       : []),
     '',
     `Not written. To keep the first one, edit_project with "set": ${JSON.stringify(best[0].set)}`,
   ].join('\n');
 }
 
+function percent(share: number | null): string {
+  return share === null ? '–' : short(share, 0);
+}
+
 function describeValue(value: unknown): string {
-  if (value === undefined) return '';
   return typeof value === 'number' ? short(value, 3) : JSON.stringify(value).replace(/^"|"$/g, '');
 }

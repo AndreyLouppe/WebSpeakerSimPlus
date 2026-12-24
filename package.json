@@ -16,6 +16,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "docs:screenshots": "node docs/scripts/generate-screenshots.ts",
+    "mcp": "node mcp/start.mjs",
+    "build:mcp": "node scripts/build-mcp.mjs",
     "gate": "node scripts/gate.mjs",
     "parity:status": "node scripts/parity-status.ts"
   },

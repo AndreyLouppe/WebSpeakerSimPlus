@@ -16,7 +16,13 @@ import { ToolError } from '../lib/errors.js';
 import { assertCanCreate, resolveProjectPath, PROJECT_EXTENSION } from '../lib/files.js';
 import { cleanName, level, position, short, table } from '../lib/format.js';
 import { additionsSchema } from '../lib/objects.js';
-import { createProject, readProject, writeProject, type Project } from '../lib/project-file.js';
+import {
+  copyProject,
+  createProject,
+  readProject,
+  writeProject,
+  type Project,
+} from '../lib/project-file.js';
 import { describeSpeaker, loadSpeakers, type SpeakerInfo } from '../lib/speakers.js';
 import { defineTool, type ToolDefinition } from '../lib/tool.js';
 import { findWarnings } from '../lib/warnings.js';
@@ -117,14 +123,8 @@ export function createProjectTools(root: string): ToolDefinition[] {
         assertCanCreate(target, overwrite);
         const source = openTemplate(root, from);
         const title = name ?? (from === EMPTY ? titleFromPath(target) : source.scene.name);
-        const created = createProject(
-          target,
-          { ...source.raw, scene: { ...source.scene, name: title } },
-          { ...source.scene, name: title },
-          source.colormap,
-          [...source.storedSpeakerIds].flatMap((id) => source.speakers.get(id) ?? []),
-        );
-        writeProject(created, target);
+        const created = copyProject(source, target, title);
+        writeProject(created);
         return { text: `Written: ${target}\n\n${describeProject(created)}`, data: infoOf(created) };
       },
     }),
@@ -178,8 +178,9 @@ export function createProjectTools(root: string): ToolDefinition[] {
           speakers,
           set,
         });
-        const edited = { ...outcome.project, path: target };
-        writeProject(edited, target);
+        const edited =
+          target === source.path ? outcome.project : copyProject(outcome.project, target);
+        writeProject(edited);
 
         const warnings = findWarnings(edited);
         const lines = [
@@ -382,8 +383,8 @@ function emptyScene(): ProjectScene {
     '',
     {},
     {
-      id: `proj-${Date.now().toString(36)}`,
-      name: 'Project',
+      id: EMPTY,
+      name: EMPTY,
       driveOffsetDb: 0,
       atmosphere: { ...DEFAULT_ATMOSPHERE },
       reflectors: [{ ...DEFAULT_GROUND_REFLECTOR }],

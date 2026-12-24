@@ -62,6 +62,12 @@ interface Field {
   readonly keys: readonly string[];
 }
 
+/** A possible reading of the first part of a name, with the rest of it. */
+interface Candidate {
+  readonly target: Target;
+  readonly rest: string;
+}
+
 const ROOTS = ['scene', 'colormap', 'venue'] as const;
 
 /** Words that cannot be the ID of a new object. */
@@ -137,15 +143,9 @@ export function findObjects(scene: ProjectScene, name: string): SceneObject[] {
 
 function findField(draft: Readonly<Draft>, name: string): Field {
   const candidates = findTargets(draft, name);
-  const fields = candidates.flatMap(({ target, rest }) => {
-    const keys = rest === '' ? [] : rest.split('.');
-    if (hasKeys(target.object, keys)) return [{ target, keys, isExact: true }];
-    return listKeys(target.object)
-      .filter((path) => isShortenedForm(keys, path) && !isInsideList(target, path))
-      .map((path) => ({ target, keys: path, isExact: false }));
-  });
-  const exact = fields.filter((field) => field.isExact);
-  const matches = exact.length > 0 ? exact : fields;
+  // An ID can hold dots and begin like another name: the longest ID that has the field wins.
+  const matches =
+    candidates.map((sameId) => matchFields(sameId)).find((fields) => fields.length > 0) ?? [];
 
   if (matches.length === 1) {
     const [{ target, keys }] = matches;
@@ -161,7 +161,7 @@ function findField(draft: Readonly<Draft>, name: string): Field {
     const names = matches.map((match) => fullName(draft, match.target, match.keys));
     throw new ToolError(`"${name}" can mean several values: ${listForMessage(names)}.`);
   }
-  const [{ target }] = candidates;
+  const [[{ target }]] = candidates;
   const known = listKeys(target.object)
     .filter((path) => path.at(-1) !== 'id' && !isInsideList(target, path))
     .filter((path) => !isRecord(readKeys(target.object, path)))
@@ -169,13 +169,29 @@ function findField(draft: Readonly<Draft>, name: string): Field {
   throw new ToolError(`"${name}": no such field. Fields: ${listForMessage(known)}.`);
 }
 
-function findTargets(draft: Readonly<Draft>, name: string): { target: Target; rest: string }[] {
+/** Fields that `candidates` have under the rest of the name: written in full, otherwise shortened. */
+function matchFields(candidates: readonly Candidate[]): Field[] {
+  const split = candidates.map(({ target, rest }) => ({
+    target,
+    keys: rest === '' ? [] : rest.split('.'),
+  }));
+  const exact = split.filter(({ target, keys }) => hasKeys(target.object, keys));
+  if (exact.length > 0) return exact;
+  return split.flatMap(({ target, keys }) =>
+    listKeys(target.object)
+      .filter((path) => isShortenedForm(keys, path) && !isInsideList(target, path))
+      .map((path) => ({ target, keys: path })),
+  );
+}
+
+/** What `name` can begin with: one list per ID, the longest ID first. */
+function findTargets(draft: Readonly<Draft>, name: string): Candidate[][] {
   const { list, path } = splitList(name);
   const root = list ? undefined : ROOTS.find((r) => path === r || path.startsWith(`${r}.`));
   if (root) {
     const object = root === 'venue' ? describeVenue(draft.scene) : draft[root];
     const target = { kind: root, object: object as unknown as JsonObject };
-    return [{ target, rest: path.slice(root.length + 1) }];
+    return [[{ target, rest: path.slice(root.length + 1) }]];
   }
 
   const objects = listObjects(draft.scene).filter((o) => !list || o.collection === list);
@@ -187,13 +203,17 @@ function findTargets(draft: Readonly<Draft>, name: string): { target: Target; re
         `Other starts: ${ROOTS.join(', ')}.`,
     );
   }
-  const longest = Math.max(...owners.map(({ object }) => object.id.length));
-  return owners
-    .filter(({ object }) => object.id.length === longest)
-    .map(({ collection, object }) => ({
-      target: { kind: collection, object },
-      rest: path.slice(longest + 1),
-    }));
+  const lengths = [...new Set(owners.map(({ object }) => object.id.length))];
+  return lengths
+    .sort((a, b) => b - a)
+    .map((length) =>
+      owners
+        .filter(({ object }) => object.id.length === length)
+        .map(({ collection, object }) => ({
+          target: { kind: collection, object },
+          rest: path.slice(length + 1),
+        })),
+    );
 }
 
 /** Splits `dspGroups:main.name` into its list and the rest. */

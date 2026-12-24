@@ -131,11 +131,14 @@ export const SCENE_RULES = z.looseObject({
   defaultListenerHeightM: number.min(0).max(5),
 });
 
-const id = z
-  .string()
-  .regex(/^[A-Za-z0-9_-]{1,60}$/, 'letters, digits, "-" and "_" only')
-  .describe('Short name you choose, used everywhere else, e.g. "tops"');
+const id = z.string().regex(/^[A-Za-z0-9_-]{1,60}$/, 'letters, digits, "-" and "_" only');
 const worldPoint = z.strictObject(xyz);
+const newFilter = z
+  .strictObject({ topology: filter.topology, frequencyHz: filterHz.optional() })
+  .refine((f) => f.topology === 'off' || f.frequencyHz !== undefined, {
+    path: ['frequencyHz'],
+    message: 'needed, unless topology is "off"',
+  });
 
 const speakerSpec = z
   .strictObject({
@@ -164,127 +167,129 @@ const speakerSpec = z
   .describe('Loudspeaker built from its data sheet');
 
 /** Objects that `edit_project` can add. */
-export const additionsSchema = z.strictObject({
-  speakers: z
-    .array(
-      z.union([
+export const additionsSchema = z
+  .strictObject({
+    speakers: z
+      .array(
+        z.union([
+          z.strictObject({
+            file: text.describe('.wss-speaker.json, .gll, .clf, .tab, .frd, .csv or .txt'),
+            id: id.optional(),
+            name: text.optional(),
+          }),
+          z.strictObject({ spec: speakerSpec }),
+        ]),
+      )
+      .optional()
+      .describe('Loudspeakers to store in the project file; an ID already stored is replaced'),
+    groups: z
+      .array(
         z.strictObject({
-          file: text.describe('.wss-speaker.json, .gll, .clf, .tab, .frd, .csv or .txt'),
-          id: id.optional(),
+          id,
           name: text.optional(),
+          color: color.optional(),
+          dsp: z
+            .strictObject({
+              ...dsp,
+              highPass: newFilter,
+              lowPass: newFilter,
+              eqBands: z.array(
+                z.strictObject({
+                  ...eqBand,
+                  id: eqBand.id.optional(),
+                  enabled: eqBand.enabled.optional(),
+                  gainDb: eqBand.gainDb.optional(),
+                  q: eqBand.q.optional(),
+                }),
+              ),
+            })
+            .partial()
+            .optional(),
         }),
-        z.strictObject({ spec: speakerSpec }),
-      ]),
-    )
-    .optional()
-    .describe('Loudspeakers to store in the project file; an ID already stored is replaced'),
-  groups: z
-    .array(
-      z.strictObject({
-        id,
-        name: text.optional(),
-        color: color.optional(),
-        dsp: z
-          .strictObject({
-            ...dsp,
-            highPass: z.strictObject(filter),
-            lowPass: z.strictObject(filter),
-            eqBands: z.array(
-              z.strictObject({
-                ...eqBand,
-                id: eqBand.id.optional(),
-                enabled: eqBand.enabled.optional(),
-                gainDb: eqBand.gainDb.optional(),
-                q: eqBand.q.optional(),
-              }),
-            ),
-          })
-          .partial()
-          .optional(),
-      }),
-    )
-    .optional()
-    .describe('Processor outputs: gain, delay, polarity and filters shared by sources'),
-  sources: z
-    .array(
-      z.strictObject({
-        id,
-        speakerId: text.describe('From list_speakers'),
-        position: worldPoint,
-        dspGroupId: text.optional().describe('May be left out when there is one group'),
-        name: text.optional(),
-        orientation: z
-          .strictObject(orientation)
-          .partial()
-          .optional()
-          .describe('tiltDeg < 0 aims down; azimuthDeg < 0 turns towards -y'),
-        mirrorLeftRight: z
-          .boolean()
-          .optional()
-          .describe('true: also a twin at -y with the opposite azimuth (false when absent)'),
-        trimGainDb: gainDb.optional(),
-        trimDelayMs: delayMs.optional(),
-        invertPolarity: z.boolean().optional(),
-        muted: z.boolean().optional(),
-      }),
-    )
-    .optional()
-    .describe('Loudspeakers placed in the venue'),
-  subArrays: z
-    .array(
-      z.strictObject({
-        id,
-        speakerId: text,
-        mode: subArray.mode.describe(
-          'broadside: a line across; cardioid-csa: pairs or threes with a reversed box; ' +
-            'end-fire: a line along +x; delay-arc: a line across with delays',
-        ),
-        boxCount: subArray.boxCount,
-        origin: worldPoint.describe('Centre; first box for end-fire'),
-        dspGroupId: text.optional(),
-        name: text.optional(),
-        azimuthDeg: number.optional(),
-        spacingM: subArray.spacingM.optional().describe('Between centres (1.4)'),
-        cardioidDepthOffsetM: subArray.cardioidDepthOffsetM.optional().describe('(0.85)'),
-        tuningFrequencyHz: subArray.tuningFrequencyHz.optional().describe('(63)'),
-        arcAngleDeg: subArray.arcAngleDeg.optional().describe('Coverage of delay-arc (75)'),
-        muted: z.boolean().optional(),
-      }),
-    )
-    .optional()
-    .describe('Groups of identical subwoofers'),
-  zones: z
-    .array(
-      z.strictObject({
-        id,
-        xStart: number,
-        xEnd: number,
-        widthStart: surface.widthStart.describe('Full width along y, at xStart'),
-        widthEnd: surface.widthEnd.optional(),
-        yCenter: number.optional(),
-        zStart: number.optional().describe('Height of the floor at xStart (0)'),
-        zEnd: number.optional(),
-        earHeightM: surface.earHeightM.optional(),
-        role: surface.role.optional().describe('audience (when absent) or stage'),
-        name: text.optional(),
-        enabled: z.boolean().optional(),
-      }),
-    )
-    .optional()
-    .describe('Areas where the level is judged'),
-  mics: z
-    .array(
-      z.strictObject({
-        id,
-        position: z.strictObject({ ...xyz, z: number.optional() }),
-        name: text.optional(),
-        color: color.optional(),
-        enabled: z.boolean().optional(),
-      }),
-    )
-    .optional()
-    .describe('Measuring points; without z, at ear height'),
-});
+      )
+      .optional()
+      .describe('Processor outputs: gain, delay, polarity and filters shared by sources'),
+    sources: z
+      .array(
+        z.strictObject({
+          id,
+          speakerId: text.describe('From list_speakers'),
+          position: worldPoint,
+          dspGroupId: text.optional().describe('May be left out when there is one group'),
+          name: text.optional(),
+          orientation: z
+            .strictObject(orientation)
+            .partial()
+            .optional()
+            .describe('tiltDeg < 0 aims down; azimuthDeg < 0 turns towards -y'),
+          mirrorLeftRight: z
+            .boolean()
+            .optional()
+            .describe('true: also a twin at -y with the opposite azimuth (false when absent)'),
+          trimGainDb: gainDb.optional(),
+          trimDelayMs: delayMs.optional(),
+          invertPolarity: z.boolean().optional(),
+          muted: z.boolean().optional(),
+        }),
+      )
+      .optional()
+      .describe('Loudspeakers placed in the venue'),
+    subArrays: z
+      .array(
+        z.strictObject({
+          id,
+          speakerId: text,
+          mode: subArray.mode.describe(
+            'broadside: a line across; cardioid-csa: pairs or threes with a reversed box; ' +
+              'end-fire: a line along +x; delay-arc: a line across with delays',
+          ),
+          boxCount: subArray.boxCount,
+          origin: worldPoint.describe('Centre; first box for end-fire'),
+          dspGroupId: text.optional(),
+          name: text.optional(),
+          azimuthDeg: number.optional(),
+          spacingM: subArray.spacingM.optional().describe('Between centres (1.4)'),
+          cardioidDepthOffsetM: subArray.cardioidDepthOffsetM.optional().describe('(0.85)'),
+          tuningFrequencyHz: subArray.tuningFrequencyHz.optional().describe('(63)'),
+          arcAngleDeg: subArray.arcAngleDeg.optional().describe('Coverage of delay-arc (75)'),
+          muted: z.boolean().optional(),
+        }),
+      )
+      .optional()
+      .describe('Groups of identical subwoofers'),
+    zones: z
+      .array(
+        z.strictObject({
+          id,
+          xStart: number,
+          xEnd: number,
+          widthStart: surface.widthStart.describe('Full width along y, at xStart'),
+          widthEnd: surface.widthEnd.optional(),
+          yCenter: number.optional(),
+          zStart: number.optional().describe('Height of the floor at xStart (0)'),
+          zEnd: number.optional(),
+          earHeightM: surface.earHeightM.optional(),
+          role: surface.role.optional().describe('audience (when absent) or stage'),
+          name: text.optional(),
+          enabled: z.boolean().optional(),
+        }),
+      )
+      .optional()
+      .describe('Areas where the level is judged'),
+    mics: z
+      .array(
+        z.strictObject({
+          id,
+          position: z.strictObject({ ...xyz, z: number.optional() }),
+          name: text.optional(),
+          color: color.optional(),
+          enabled: z.boolean().optional(),
+        }),
+      )
+      .optional()
+      .describe('Measuring points; without z, at ear height'),
+  })
+  .describe('New objects. "id" is a short name you choose, used everywhere else, e.g. "tops"');
 
 /** Objects to add, already checked. */
 export type Additions = z.output<typeof additionsSchema>;

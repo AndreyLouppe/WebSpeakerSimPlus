@@ -3,6 +3,7 @@
 
 /** Reads and writes `.wss-project.json` files without losing what this version does not know. */
 
+import { randomUUID } from 'node:crypto';
 import { validateWssProjectV1 } from 'stagebus/contracts';
 import { getBuiltinSpeakerMap } from '../../src/library/builtin-speakers.js';
 import { serializeSpeakerToJson } from '../../src/library/importers/frd-importer.js';
@@ -103,15 +104,26 @@ export function changeProject(project: Project, change: ProjectChange): Project 
   );
 }
 
+/**
+ * The project under another path. It gets an ID of its own: the library of the app keeps one project
+ * per ID, so two files with the same one would replace each other there.
+ */
+export function copyProject(project: Project, absolutePath: string, name?: string): Project {
+  const { scene } = project;
+  const id = `proj-${randomUUID().slice(0, 13)}`;
+  const copy = changeProject(project, { scene: { ...scene, id, name: name ?? scene.name } });
+  return { ...copy, path: absolutePath };
+}
+
 /** Checks a project against the file format of the app, then writes it. */
-export function writeProject(project: Project, absolutePath: string): void {
+export function writeProject(project: Project): void {
   const bundle = { ...project.raw, exportedAtIso: new Date().toISOString() };
   const { valid, issues } = validateWssProjectV1(bundle);
   if (!valid) {
     const list = issues.slice(0, 5).map((issue) => `${issue.path}: ${issue.message}`);
     throw new ToolError(`Nothing written, the project would not open: ${list.join(' ')}`);
   }
-  writeFileAtomically(absolutePath, JSON.stringify(bundle, null, 2));
+  writeFileAtomically(project.path, JSON.stringify(bundle, null, 2));
 }
 
 /** True for a plain JSON object. */
