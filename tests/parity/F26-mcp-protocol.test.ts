@@ -175,7 +175,10 @@ describe('F26 AC1, AC9: over the protocol', () => {
       server.on('close', () => reject(new Error(`The server ended after: ${output}`)));
       server.stdout.on('data', (chunk: Buffer) => {
         output += chunk.toString();
-        if (output.includes('"id":4')) resolve();
+        // Answers may come in any order.
+        if ([1, 2, 3, 4].every((id) => output.includes(`"id":${id}`)) && output.endsWith('\n')) {
+          resolve();
+        }
       });
     });
     const send = (message: object): void => {
@@ -225,9 +228,10 @@ describe('F26 AC8: speed', () => {
     };
     const figuresMs = await timed('evaluate_coverage', { bands: ['A', 63, 125, 250, '1k', '4k'] });
     const pictureMs = await timed('render_view', { band: 'A' });
-    console.log(
+    // Not `console.log`, which some reporters hide when a test passes.
+    process.stdout.write(
       `F26 AC8: start ${startMs.toFixed(0)} ms, six bands ${figuresMs.toFixed(0)} ms, ` +
-        `picture ${pictureMs.toFixed(0)} ms`,
+        `picture ${pictureMs.toFixed(0)} ms\n`,
     );
     expect(startMs).toBeLessThan(2 * 1000);
     expect(figuresMs).toBeLessThan(2 * 2000);
@@ -257,7 +261,7 @@ describe('F26: command line', () => {
     const one = run(['tools', 'align_groups']);
     expect(one.status).toBe(0);
     expect(one.stdout).toContain('crossoverHz');
-    expect(one.stdout).not.toContain('evaluate_points');
+    expect(one.stdout).not.toContain('timeLimitS'); // an argument of `sweep` alone
   });
 
   it('runs a tool with its arguments as JSON, from a file or from standard input', () => {

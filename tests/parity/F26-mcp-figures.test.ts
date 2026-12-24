@@ -677,14 +677,35 @@ describe('F26 AC5: align_groups', () => {
   });
 
   it('phase: delays all groups rather than giving a negative delay', async () => {
-    // Same distance and no delay: the best delay of the high group is negative.
-    const project = pair({}, {});
-    project.scene.pointSources[0].position = { x: 0.5, y: 2, z: 0.4 };
+    // The middle group arrives last, so it should keep its delay of 0. But the filters want the
+    // high group 0.25 ms ahead of it, and that one is a centimetre closer only: 0.04 ms.
+    const project = rig({
+      low: { at: { x: 1.5, y: 0, z: 0.4 }, dsp: { lowPass: lr24(80) } },
+      mid: {
+        at: { x: 0, y: 3, z: 3.4 },
+        dsp: { highPass: bw24(100), lowPass: { topology: 'linkwitz-riley-12', frequencyHz: 900 } },
+      },
+      high: { at: { x: 0, y: 3, z: 3.3 }, dsp: { highPass: bw24(1000) } },
+    });
     const { before, after, result } = await align(project);
-    expect(bruteForce(before, 'low', 'high', 100).delayMs).toBeLessThan(-0.5);
+    expect(arrivalMs(before, 'mid')).toBeGreaterThan(arrivalMs(before, 'high'));
+    expect(arrivalMs(before, 'high')).toBeGreaterThan(arrivalMs(before, 'low'));
+    expect(bruteForce(before, 'mid', 'high', Math.sqrt(900 * 1000)).delayMs).toBeLessThan(-0.1);
     expect(dspOf(after, 'high').delayMs).toBe(0);
-    expect(dspOf(after, 'low').delayMs).toBeGreaterThan(0.5);
+    expect(dspOf(after, 'mid').delayMs).toBeGreaterThan(0.1);
+    expect(result.pairs).toHaveLength(2);
     expectBest(before, after, result);
+
+    // The low group moves with the others: the delays between groups are those of the same system
+    // when the middle group has 1 ms to begin with, and nothing has to move.
+    project.scene.dspGroups[1].dsp.delayMs = 1;
+    const { after: still } = await align(project);
+    expect(dspOf(still, 'mid').delayMs).toBe(1);
+    const fromMid = (scene: ProjectScene, id: string): number =>
+      dspOf(scene, id).delayMs - dspOf(scene, 'mid').delayMs;
+    for (const id of ['low', 'high']) {
+      expectNear(fromMid(after, id), fromMid(still, id), 0.021); // two delays rounded to 0.01 ms
+    }
   });
 
   it('asks for a crossover when the filters do not tell, for two groups only', async () => {
@@ -752,7 +773,9 @@ describe('F26 AC6: sweep', () => {
     expect(result.best[0].set).toEqual(direct[0].set);
     result.best.forEach((entry, i) => {
       expectNear(entry.score, direct[i].score, 0.051);
-      const same = direct.find(({ set }) => JSON.stringify(set) === JSON.stringify(entry.set));
+      const same = direct.find(({ set }) =>
+        Object.entries(set).every(([name, value]) => entry.set[name] === value),
+      );
       expectSameRows(entry.rows, same?.rows ?? []);
     });
     expect(result.current.set).toEqual({});
@@ -884,6 +907,7 @@ describe('F26 AC6: sweep', () => {
     await refuse({ vary: { 'ps-main-l.z': [] } });
     await refuse({ vary: { 'ps-main-l.z': { from: 3, to: 4, step: 0 } } });
     await refuse({ vary: { 'ps-main-l.z': [3, 'high'] } });
+    await refuse({ vary: { 'ps-main-l.z': { from: 3, to: 5, step: 0.00001 } } }); // over 100,000
     await refuse({ vary, timeLimitS: 601 });
     expect(await refuse({ vary, rankBy: 'quiet' })).toContain('quietAt');
   });
@@ -938,30 +962,50 @@ function decodePng(bytes: Uint8Array): Picture {
 }
 
 describe('F26 AC7: the map inside the picture of render_view', () => {
-  it.each(['plan', 'section'] as const)('%s: that of the app, at its place', async (view) => {
+  it.each<{ view: 'plan' | 'section'; sliceY?: number; range?: { min: number; max: number } }>([
+    { view: 'plan' },
+    { view: 'section' },
+    { view: 'section', sliceY: 4, range: { min: 75, max: 105 } },
+  ])('is that of the app, at its place: %o', async (options) => {
+    const { view } = options;
     const project = demoProject('club-cardioid-pa');
     project.colormap.isolineStepDb = 0;
+    project.scene.virtualMics = []; // their labels come and go with the map
     bench.write(FILE, project);
-    const args = { project: FILE, view, band: 'A', width: 900 };
-    const { data, image } = await bench.call('render_view', args);
-    const empty = await bench.call('render_view', { ...args, heatmap: false });
-    if (!image || !empty.image) throw new Error('No picture.');
-    expect(image.mimeType).toBe('image/png');
-    const [picture, frame] = [decodePng(image.bytes), decodePng(empty.image.bytes)];
+    const draw = async (args: Args = {}): Promise<Picture & { data: unknown }> => {
+      const { data, image } = await bench.call('render_view', {
+        ...{ project: FILE, band: 'A', width: 900 },
+        ...options,
+        ...args,
+      });
+      if (image?.mimeType !== 'image/png') throw new Error('No picture.');
+      return { data, ...decodePng(image.bytes) };
+    };
+    const picture = await draw();
+    const frame = await draw({ heatmap: false });
+    const noZone = await draw({ heatmap: false, set: { 'surf-floor.enabled': false } });
 
-    // Range of colours: the one of the app, from the figures of the plan.
-    const { scene, speakers } = openInApp(bench.text(FILE));
+    // Range of colours: the one asked for, else that of the app, from the figures of the plan.
+    const { scene: stored, speakers } = openInApp(bench.text(FILE));
+    const sliceYM = options.sliceY ?? stored.sectionBounds.sliceYM;
+    const scene = { ...stored, sectionBounds: { ...stored.sectionBounds, sliceYM } };
     const maps = mapsOfApp(scene, speakers, average('A'));
     const plan = maps.planGrid as PlanGridResult;
-    const range = resolveEffectiveSplRange(project.colormap, plan.stats);
-    expect(data).toMatchObject({
+    const range = options.range
+      ? { minSplDb: options.range.min, maxSplDb: options.range.max }
+      : resolveEffectiveSplRange(project.colormap, plan.stats);
+    expect(picture.data).toMatchObject({
       ...{ view, band: 'dBA', widthPx: 900, heightPx: picture.height, file: null },
       ...{ minDb: range.minSplDb, maxDb: range.maxSplDb },
     });
     expect([picture.width, frame.width, frame.height]).toEqual([900, 900, picture.height]);
 
-    // The map is where the two pictures differ. Rows and columns that differ on less than half of
-    // it are something else, such as a legend. Its corners give the camera, to half a pixel.
+    // The legend of the colours comes and goes with the map too. In the app it covers 210 by 52 px
+    // of the bottom right corner: that corner is left out, for a picture up to twice as dense.
+    const legend = { left: 900 - 2 * 212, top: picture.height - 2 * 54 };
+
+    // The map is where the two pictures differ, on most of a row or column. Its corners give the
+    // camera, to half a pixel.
     const columns = new Array<number>(900).fill(0);
     const rows = new Array<number>(picture.height).fill(0);
     const colours = new Map<number, number>();
@@ -970,12 +1014,13 @@ describe('F26 AC7: the map inside the picture of render_view', () => {
         const colour = frame.at(x, y);
         colours.set(colour, (colours.get(colour) ?? 0) + 1);
         if (picture.at(x, y) === colour) continue;
-        columns[x]++;
-        rows[y]++;
+        if (y < legend.top) columns[x]++;
+        if (x < legend.left) rows[y]++;
       }
     }
     const extent = (counts: number[]): [number, number] => {
-      const inside = counts.map((count) => count > Math.max(...counts) / 2);
+      const half = Math.max(...counts) / 2;
+      const inside = counts.map((count) => count > half);
       return [inside.indexOf(true), inside.lastIndexOf(true) + 1];
     };
     const [left, right] = extent(columns);
@@ -991,6 +1036,22 @@ describe('F26 AC7: the map inside the picture of render_view', () => {
     const { xMin, xMax } = scene.planBounds;
     const pixelsPerMeter = (right - left) / (xMax - xMin);
     expectNear((bottom - top) / (grid.vMax - grid.vMin), pixelsPerMeter, pixelsPerMeter * 0.02);
+
+    // The venue is drawn with the same camera: the end of a zone, found by drawing the picture
+    // without it, is where the map has it. 3 px: half a line, and the rounding of the two edges.
+    const [floor] = scene.surfaces;
+    const lowest = view === 'plan' ? floor.yCenter - floor.widthEnd / 2 : floor.zEnd;
+    const zone = { right: 0, bottom: 0 };
+    for (let y = 0; y < picture.height; y++) {
+      for (let x = 0; x < 900; x++) {
+        if (frame.at(x, y) === noZone.at(x, y)) continue;
+        zone.right = Math.max(zone.right, x + 1);
+        zone.bottom = Math.max(zone.bottom, y + 1);
+      }
+    }
+    expectNear(zone.right, left + (floor.xEnd - xMin) * pixelsPerMeter, 3);
+    expectNear(zone.bottom, top + (grid.vMax - lowest) * pixelsPerMeter, 3);
+
     const camera = {
       centerX: xMin + (450 - left) / pixelsPerMeter,
       centerV: grid.vMax - (picture.height / 2 - top) / pixelsPerMeter,
@@ -1011,7 +1072,7 @@ describe('F26 AC7: the map inside the picture of render_view', () => {
     let equal = 0;
     for (let y = top; y < bottom; y++) {
       for (let x = left; x < right; x++) {
-        if (frame.at(x, y) !== background) continue;
+        if (frame.at(x, y) !== background || (x >= legend.left && y >= legend.top)) continue;
         const colour = picture.at(x, y);
         const i = (y * 900 + x) * 4;
         const difference = Math.max(
@@ -1027,5 +1088,11 @@ describe('F26 AC7: the map inside the picture of render_view', () => {
     // Half a pixel of doubt on the camera moves steep colours by a few levels: 6 levels and 95 %
     // here. The exact comparison, 3 levels and 99 %, is in tests/e2e/mcp-parity.spec.ts.
     expect(equal / bare).toBeGreaterThan(0.95);
+  });
+
+  it('refuses a width out of 200 to 4000, and an unknown band', async () => {
+    for (const args of [{ width: 199 }, { width: 4001 }, { band: 'loud' }]) {
+      await bench.failure('render_view', { project: FILE, ...args });
+    }
   });
 });
