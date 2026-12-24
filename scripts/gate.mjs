@@ -52,6 +52,40 @@ function hashWorkingTree() {
   }
 }
 
+function isProcessAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Runs `task` while no other worktree on this machine runs its browser tests. */
+async function withBrowserLock(task) {
+  const lockPath = path.join(os.tmpdir(), 'wss-gate-browser.lock');
+  for (;;) {
+    try {
+      fs.writeFileSync(lockPath, String(process.pid), { flag: 'wx' });
+      break;
+    } catch {
+      let owner = Number.NaN;
+      try {
+        owner = Number(fs.readFileSync(lockPath, 'utf8'));
+      } catch {
+        continue;
+      }
+      if (owner > 0 && !isProcessAlive(owner)) fs.rmSync(lockPath, { force: true });
+      else await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+  try {
+    return await task();
+  } finally {
+    fs.rmSync(lockPath, { force: true });
+  }
+}
+
 function readRecord() {
   try {
     return JSON.parse(fs.readFileSync(RECORD_PATH, 'utf8'));
@@ -128,9 +162,11 @@ async function main() {
 
   const treeBefore = hashWorkingTree();
   const results = [];
-  for (const stage of [1, 2]) {
-    const checks = selected.filter((c) => c.stage === stage);
-    results.push(...(await Promise.all(checks.map((check) => runCheck(check, env)))));
+  const runStage = (stage) =>
+    Promise.all(selected.filter((c) => c.stage === stage).map((check) => runCheck(check, env)));
+  results.push(...(await runStage(1)));
+  if (selected.some((c) => c.stage === 2)) {
+    results.push(...(await withBrowserLock(() => runStage(2))));
   }
 
   const treeAfter = hashWorkingTree();
