@@ -3,6 +3,7 @@
 
 /** Changes to a project, checked as a whole: either everything is right, or nothing changes. */
 
+import { isDeepStrictEqual } from 'node:util';
 import type { SpeakerDefinition } from '../../src/library/speaker-schema.js';
 import type { AudienceSurface, ProjectScene } from '../../src/model/project-types.js';
 import { resolvePlanPointSurface } from '../../src/physics/coverage-stats.js';
@@ -70,14 +71,8 @@ export function editProject(project: Project, request: EditRequest): EditOutcome
         .join('\n'),
     );
   }
-  assertReferences(draft.scene, speakerIds, new Set([...added, ...changes.map((c) => c.name)]));
-
-  const touched = new Set([...added, ...changes.map((change) => change.name)]);
-  const notes = extendVenue(draft, (zone) =>
-    [...touched].some(
-      (name) => name === zone.id || name.replace(/^\w+:/, '').startsWith(`${zone.id}.`),
-    ),
-  );
+  assertReferences(project.scene, draft.scene, speakerIds);
+  const notes = extendVenue(draft, project.scene.surfaces);
   return {
     project: changeProject(project, {
       scene: draft.scene,
@@ -224,38 +219,41 @@ function problemKey(problem: { readonly name: string; readonly message: string }
   return `${problem.name}: ${problem.message}`;
 }
 
-/** Fails when a source that was added or changed uses a group or a loudspeaker that does not exist. */
+/** Fails when a source gets a group or a loudspeaker that does not exist. */
 function assertReferences(
-  scene: ProjectScene,
+  before: ProjectScene,
+  after: ProjectScene,
   speakerIds: ReadonlySet<string>,
-  touched: ReadonlySet<string>,
 ): void {
-  if (scene.dspGroups.length === 0) throw new ToolError('A project needs at least one group.');
-  const groupIds = new Set(scene.dspGroups.map(({ id }) => id));
-  const isTouched = (id: string, field: string): boolean =>
-    touched.has(id) || [...touched].some((name) => name.endsWith(`${id}.${field}`));
-
-  for (const source of [...scene.pointSources, ...scene.subArrays]) {
-    if (!speakerIds.has(source.speakerId) && isTouched(source.id, 'speakerId')) {
-      throw new ToolError(
-        `${source.id}: unknown loudspeaker "${source.speakerId}". Known: ${listForMessage(speakerIds)}.`,
-      );
-    }
-    if (!groupIds.has(source.dspGroupId) && isTouched(source.id, 'dspGroupId')) {
-      throw new ToolError(
-        `${source.id}: unknown group "${source.dspGroupId}". Groups: ${listForMessage(groupIds)}.`,
-      );
+  if (after.dspGroups.length === 0) throw new ToolError('A project needs at least one group.');
+  const groupIds = new Set(after.dspGroups.map(({ id }) => id));
+  for (const list of ['pointSources', 'subArrays'] as const) {
+    const previous = new Map(before[list].map((source) => [source.id, source]));
+    for (const { id, speakerId, dspGroupId } of after[list]) {
+      const old = previous.get(id);
+      if (!speakerIds.has(speakerId) && speakerId !== old?.speakerId) {
+        throw new ToolError(
+          `${id}: unknown loudspeaker "${speakerId}". Known: ${listForMessage(speakerIds)}.`,
+        );
+      }
+      if (!groupIds.has(dspGroupId) && dspGroupId !== old?.dspGroupId) {
+        throw new ToolError(
+          `${id}: unknown group "${dspGroupId}". Groups: ${listForMessage(groupIds)}.`,
+        );
+      }
     }
   }
 }
 
 /**
- * Moves the edges of the venue outwards so that they contain the zones selected by `isTouched`: the
- * app leaves the part of a zone outside the venue out of its figures.
+ * Moves the edges of the venue outwards so that they contain the zones that are not among `before`:
+ * the app leaves the part of a zone outside the venue out of its figures.
  */
-function extendVenue(draft: Draft, isTouched: (zone: AudienceSurface) => boolean): string[] {
+function extendVenue(draft: Draft, before: readonly AudienceSurface[]): string[] {
   const { planBounds: plan, sectionBounds: section } = draft.scene;
-  const zones = draft.scene.surfaces.filter((zone) => zone.enabled && isTouched(zone));
+  const zones = draft.scene.surfaces.filter(
+    (zone) => zone.enabled && !before.some((old) => isDeepStrictEqual(old, zone)),
+  );
   const halfWidth = (zone: AudienceSurface): number => Math.max(zone.widthStart, zone.widthEnd) / 2;
   const edges = {
     xMin: Math.min(plan.xMin, ...zones.map((z) => Math.min(z.xStart, z.xEnd))),

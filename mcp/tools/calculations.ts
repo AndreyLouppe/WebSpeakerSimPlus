@@ -12,13 +12,7 @@ import { ToolError } from '../lib/errors.js';
 import { resolveProjectPath } from '../lib/files.js';
 import { cleanName, level, position, short, table } from '../lib/format.js';
 import { createDraft, readValue } from '../lib/naming.js';
-import {
-  evaluatePoints,
-  resolveLine,
-  resolvePlace,
-  type PlacedPoint,
-  type PointResult,
-} from '../lib/points.js';
+import { evaluatePoints, resolveLine, resolvePlace, type PointResult } from '../lib/points.js';
 import { readProject, type Project } from '../lib/project-file.js';
 import {
   alignmentChanges,
@@ -209,14 +203,11 @@ export function createCalculationTools(root: string): ToolDefinition[] {
       handler({ project, mics, points, line, bands, bandwidth: width, set, ...options }) {
         const opened = open(project, set);
         const { scene } = opened;
-        const isDefault = !mics && !points && !line;
-        const places: PlacedPoint[] = [
-          ...(mics ?? points ?? []).map((entry) => resolvePlace(scene, entry)),
-          ...(mics && points ? points.map((entry) => resolvePlace(scene, entry)) : []),
+        const enabledMics = scene.virtualMics.filter((mic) => mic.enabled).map((mic) => mic.id);
+        const named = mics ?? (points || line ? [] : enabledMics);
+        const places = [
+          ...[...named, ...(points ?? [])].map((entry) => resolvePlace(scene, entry)),
           ...(line ? resolveLine(scene, line) : []),
-          ...(isDefault
-            ? scene.virtualMics.filter((m) => m.enabled).map((m) => resolvePlace(scene, m.id))
-            : []),
         ];
         if (places.length === 0) {
           throw new ToolError('No enabled microphone in the project: give "points" or a "line".');

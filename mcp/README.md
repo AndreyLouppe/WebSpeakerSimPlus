@@ -7,8 +7,8 @@ open in the app.
 
 ## Connect it
 
-**Claude Code, in this repository:** run `npm install` once. `.mcp.json` declares the server; Claude
-Code asks for your approval at the next start.
+**Claude Code, in this repository:** run `npm install` once, then start Claude Code at the root of the
+repository. `.mcp.json` declares the server; Claude Code asks for your approval the first time.
 
 **Claude Code, everywhere else:** build the single file, then register it. It needs Node.js 20 or
 later and nothing else, so you can copy it where you want.
