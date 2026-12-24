@@ -208,12 +208,12 @@ type A8 = {
 };
 type D8 = {
   combinations: number; evaluated: number; complete: boolean;
-  current: SweepEntry | null; // the project with `set` alone
+  current: SweepEntry; // the project with `set` alone
   best: SweepEntry[]; // best first
 };
 type SweepEntry = {
-  set: Changes; // every value that differs from the file, ready for `edit_project`
-  score: number; // the figure used for the ranking, averaged over the bands
+  set: Changes; // full names of `set`, of the values tried and of the alignment, for `edit_project`
+  score: number | null; // the figure used for the ranking, averaged over the bands; null: no level
   rows: CoverageRow[]; // zone null, or one row per zone and band when `zones` is given
   quietDb?: Record<string /* band */, number | null>; // average level at the quiet points
 };
@@ -232,6 +232,9 @@ type D9 = {
 
 - Labels of the bands in `data`: `63 Hz`, `1.25 kHz`, `40 Hz-100 Hz`, `dBA`, `dBC`, `dBZ`,
   `music dBA`, `music dBC`, `sub`.
+- When absent: `bands` is `A` and the octaves from 63 Hz to 8 kHz, except in `sweep` where it is `A`
+  alone; `line.count` is 11; `top` is 5; `timeLimitS` is 30, at most 600; `width` is 1200.
+- An "empty" project has one group, `main`, the ground, a venue of 25 by 16 m, and nothing else.
 - `evaluate_coverage` uses the fine grid of the app, so its rows with `zone: null` are the figures of
   the app. In `evaluate_points`, `dBA`, `dBC` and `dBZ` are the readings of the app's microphones
   (241 frequencies), the other bands are the value of the map at that point.

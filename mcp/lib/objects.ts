@@ -1,0 +1,390 @@
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * The objects of a scene as the tools accept them: limits of every value, and what is filled in when a
+ * new object leaves a field out. Field names are those of the project file.
+ */
+
+import { DEFAULT_SOURCE_DSP_CONFIG } from 'stagebus/dsp';
+import * as z from 'zod/v4';
+import type { ProjectScene } from '../../src/model/project-types.js';
+import type { CollectionName } from './naming.js';
+
+const EQ_TYPES = [
+  'peaking',
+  'lowshelf',
+  'highshelf',
+  'notch',
+  'allpass',
+  'bandpass',
+  'lowpass',
+  'highpass',
+] as const;
+const FILTERS = [
+  'off',
+  'butterworth-12',
+  'butterworth-18',
+  'butterworth-24',
+  'butterworth-48',
+  'linkwitz-riley-12',
+  'linkwitz-riley-24',
+  'linkwitz-riley-48',
+] as const;
+const SUB_ARRAY_MODES = ['broadside', 'cardioid-csa', 'end-fire', 'delay-arc'] as const;
+const GROUP_COLORS = ['#38bdf8', '#10b981', '#f59e0b', '#a855f7', '#ec4899', '#eab308'];
+
+const number = z.number();
+const text = z.string().min(1).max(200);
+const color = z.string().regex(/^#[0-9a-f]{6}$/i, 'expected a colour such as "#38bdf8"');
+const gainDb = number.min(-100).max(40);
+const delayMs = number.min(0).max(2000);
+const filterHz = number.min(10).max(24000);
+const xyz = { x: number, y: number, z: number };
+
+const filter = { topology: z.enum(FILTERS), frequencyHz: filterHz };
+const eqBand = {
+  id: text,
+  enabled: z.boolean(),
+  type: z.enum(EQ_TYPES),
+  frequencyHz: filterHz,
+  gainDb: number.min(-40).max(40),
+  q: number.min(0.05).max(50),
+};
+
+const surface = {
+  name: text,
+  role: z.enum(['audience', 'stage']),
+  enabled: z.boolean(),
+  xStart: number,
+  xEnd: number,
+  yCenter: number,
+  widthStart: number.min(0),
+  widthEnd: number.min(0),
+  zStart: number,
+  zEnd: number,
+  earHeightM: number.min(0).max(5),
+};
+const dsp = {
+  gainDb,
+  delayMs,
+  invertPolarity: z.boolean(),
+  muted: z.boolean(),
+  highPass: z.looseObject(filter),
+  lowPass: z.looseObject(filter),
+  eqBands: z.array(z.looseObject(eqBand)),
+};
+const group = { name: text, color, dsp: z.looseObject(dsp) };
+const orientation = { azimuthDeg: number, tiltDeg: number, rollDeg: number };
+const pointSource = {
+  name: text,
+  speakerId: text,
+  dspGroupId: text,
+  position: z.looseObject(xyz),
+  orientation: z.looseObject(orientation),
+  mirrorLeftRight: z.boolean(),
+  trimGainDb: gainDb,
+  trimDelayMs: delayMs,
+  invertPolarity: z.boolean(),
+  muted: z.boolean(),
+};
+// The engine brings values outside these limits back to them without a word, so they are refused here.
+const subArray = {
+  name: text,
+  speakerId: text,
+  dspGroupId: text,
+  mode: z.enum(SUB_ARRAY_MODES),
+  boxCount: z.int().min(1).max(24),
+  origin: z.looseObject(xyz),
+  azimuthDeg: number,
+  spacingM: number.min(0.3).max(30),
+  cardioidDepthOffsetM: number.min(0.25).max(5),
+  tuningFrequencyHz: number.min(20).max(250),
+  arcAngleDeg: number.min(5).max(150),
+  muted: z.boolean(),
+};
+const mic = { name: text, color, position: z.looseObject(xyz), enabled: z.boolean() };
+const reflector = { enabled: z.boolean(), reflectionFactor: number.min(0).max(1), offset: number };
+
+/** Limits of the values of each kind of object. */
+export const OBJECT_RULES: Readonly<Record<CollectionName, z.ZodType>> = {
+  surfaces: z.looseObject(surface).refine((s) => s.xEnd > s.xStart, {
+    path: ['xEnd'],
+    message: 'must be larger than xStart',
+  }),
+  dspGroups: z.looseObject(group),
+  pointSources: z.looseObject(pointSource),
+  subArrays: z.looseObject(subArray),
+  virtualMics: z.looseObject(mic),
+  reflectors: z.looseObject(reflector),
+};
+
+/** Limits of the values of the scene itself. */
+export const SCENE_RULES = z.looseObject({
+  name: text,
+  driveOffsetDb: number.min(-100).max(20),
+  atmosphere: z.looseObject({
+    temperatureCelsius: number.min(-30).max(60),
+    relativeHumidityPercent: number.min(0).max(100),
+    pressureKpa: number.min(50).max(120),
+  }),
+  defaultListenerHeightM: number.min(0).max(5),
+});
+
+const id = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{1,60}$/, 'letters, digits, "-" and "_" only')
+  .describe('Short name you choose, used everywhere else, e.g. "tops"');
+const worldPoint = z.strictObject(xyz);
+
+const speakerSpec = z
+  .strictObject({
+    id: id.optional(),
+    name: text,
+    manufacturer: text.optional(),
+    category: z.enum(['point-source', 'subwoofer']),
+    description: z.string().max(1000).optional(),
+    horizontalDispersionDeg: number.min(15).max(180).optional(),
+    verticalDispersionDeg: number.min(10).max(180).optional(),
+    asymmetricVerticalDeg: z.strictObject({ upDeg: number, downDeg: number }).optional(),
+    low3dBHz: number.min(18).max(500),
+    high3dBHz: number.min(48).max(24000),
+    maxContinuousSpl1mDb: number.min(60).max(170),
+    sensitivity1W1mDbSpl: number.min(60).max(125).optional(),
+    lfPattern: z.enum(['omni', 'cardioid']).optional(),
+    dimensionsMeters: z
+      .strictObject({
+        width: number.min(0.02).max(5),
+        height: number.min(0.02).max(5),
+        depth: number.min(0.02).max(5),
+      })
+      .optional(),
+    hornControlHz: number.min(100).max(10000).optional(),
+  })
+  .describe('Loudspeaker built from its data sheet');
+
+/** Objects that `edit_project` can add. */
+export const additionsSchema = z.strictObject({
+  speakers: z
+    .array(
+      z.union([
+        z.strictObject({
+          file: text.describe('.wss-speaker.json, .gll, .clf, .tab, .frd, .csv or .txt'),
+          id: id.optional(),
+          name: text.optional(),
+        }),
+        z.strictObject({ spec: speakerSpec }),
+      ]),
+    )
+    .optional()
+    .describe('Loudspeakers to store in the project file; an ID already stored is replaced'),
+  groups: z
+    .array(
+      z.strictObject({
+        id,
+        name: text.optional(),
+        color: color.optional(),
+        dsp: z
+          .strictObject({
+            ...dsp,
+            highPass: z.strictObject(filter),
+            lowPass: z.strictObject(filter),
+            eqBands: z.array(
+              z.strictObject({
+                ...eqBand,
+                id: eqBand.id.optional(),
+                enabled: eqBand.enabled.optional(),
+                gainDb: eqBand.gainDb.optional(),
+                q: eqBand.q.optional(),
+              }),
+            ),
+          })
+          .partial()
+          .optional(),
+      }),
+    )
+    .optional()
+    .describe('Processor outputs: gain, delay, polarity and filters shared by sources'),
+  sources: z
+    .array(
+      z.strictObject({
+        id,
+        speakerId: text.describe('From list_speakers'),
+        position: worldPoint,
+        dspGroupId: text.optional().describe('May be left out when there is one group'),
+        name: text.optional(),
+        orientation: z
+          .strictObject(orientation)
+          .partial()
+          .optional()
+          .describe('tiltDeg < 0 aims down; azimuthDeg < 0 turns towards -y'),
+        mirrorLeftRight: z
+          .boolean()
+          .optional()
+          .describe('true: also a twin at -y with the opposite azimuth (false when absent)'),
+        trimGainDb: gainDb.optional(),
+        trimDelayMs: delayMs.optional(),
+        invertPolarity: z.boolean().optional(),
+        muted: z.boolean().optional(),
+      }),
+    )
+    .optional()
+    .describe('Loudspeakers placed in the venue'),
+  subArrays: z
+    .array(
+      z.strictObject({
+        id,
+        speakerId: text,
+        mode: subArray.mode.describe(
+          'broadside: a line across; cardioid-csa: pairs or threes with a reversed box; ' +
+            'end-fire: a line along +x; delay-arc: a line across with delays',
+        ),
+        boxCount: subArray.boxCount,
+        origin: worldPoint.describe('Centre; first box for end-fire'),
+        dspGroupId: text.optional(),
+        name: text.optional(),
+        azimuthDeg: number.optional(),
+        spacingM: subArray.spacingM.optional().describe('Between centres (1.4)'),
+        cardioidDepthOffsetM: subArray.cardioidDepthOffsetM.optional().describe('(0.85)'),
+        tuningFrequencyHz: subArray.tuningFrequencyHz.optional().describe('(63)'),
+        arcAngleDeg: subArray.arcAngleDeg.optional().describe('Coverage of delay-arc (75)'),
+        muted: z.boolean().optional(),
+      }),
+    )
+    .optional()
+    .describe('Groups of identical subwoofers'),
+  zones: z
+    .array(
+      z.strictObject({
+        id,
+        xStart: number,
+        xEnd: number,
+        widthStart: surface.widthStart.describe('Full width along y, at xStart'),
+        widthEnd: surface.widthEnd.optional(),
+        yCenter: number.optional(),
+        zStart: number.optional().describe('Height of the floor at xStart (0)'),
+        zEnd: number.optional(),
+        earHeightM: surface.earHeightM.optional(),
+        role: surface.role.optional().describe('audience (when absent) or stage'),
+        name: text.optional(),
+        enabled: z.boolean().optional(),
+      }),
+    )
+    .optional()
+    .describe('Areas where the level is judged'),
+  mics: z
+    .array(
+      z.strictObject({
+        id,
+        position: z.strictObject({ ...xyz, z: number.optional() }),
+        name: text.optional(),
+        color: color.optional(),
+        enabled: z.boolean().optional(),
+      }),
+    )
+    .optional()
+    .describe('Measuring points; without z, at ear height'),
+});
+
+/** Objects to add, already checked. */
+export type Additions = z.output<typeof additionsSchema>;
+
+type New<K extends 'groups' | 'sources' | 'subArrays' | 'zones' | 'mics'> = NonNullable<
+  Additions[K]
+>[number];
+
+/** Completes a new processor output. */
+export function completeGroup(input: New<'groups'>, index: number): ProjectScene['dspGroups'][0] {
+  const { highPass, lowPass, eqBands, ...rest } = input.dsp ?? {};
+  return {
+    id: input.id,
+    name: input.name ?? input.id,
+    color: input.color ?? GROUP_COLORS[index % GROUP_COLORS.length],
+    dsp: {
+      ...DEFAULT_SOURCE_DSP_CONFIG,
+      ...rest,
+      highPass: { ...DEFAULT_SOURCE_DSP_CONFIG.highPass, ...highPass },
+      lowPass: { ...DEFAULT_SOURCE_DSP_CONFIG.lowPass, ...lowPass },
+      eqBands: completeEqBands(eqBands ?? []) as ProjectScene['dspGroups'][0]['dsp']['eqBands'],
+    },
+  };
+}
+
+/** Fills in what a list of equaliser bands leaves out. Items that are not objects stay as they are. */
+export function completeEqBands(bands: readonly unknown[]): unknown[] {
+  return bands.map((band, i) =>
+    typeof band === 'object' && band !== null && !Array.isArray(band)
+      ? { id: `eq-${i + 1}`, enabled: true, gainDb: 0, q: 1, ...band }
+      : band,
+  );
+}
+
+/** Completes a new loudspeaker position: straight ahead, no twin. */
+export function completeSource(
+  input: New<'sources'>,
+  dspGroupId: string,
+): ProjectScene['pointSources'][0] {
+  return {
+    name: input.id,
+    mirrorLeftRight: false,
+    trimGainDb: 0,
+    trimDelayMs: 0,
+    invertPolarity: false,
+    muted: false,
+    ...input,
+    dspGroupId,
+    orientation: { azimuthDeg: 0, tiltDeg: 0, rollDeg: 0, ...input.orientation },
+  };
+}
+
+/** Completes a new sub array with the values the app starts with. */
+export function completeSubArray(
+  input: New<'subArrays'>,
+  dspGroupId: string,
+): ProjectScene['subArrays'][0] {
+  return {
+    name: input.id,
+    azimuthDeg: 0,
+    spacingM: 1.4,
+    cardioidDepthOffsetM: 0.85,
+    tuningFrequencyHz: 63,
+    arcAngleDeg: 75,
+    muted: false,
+    ...input,
+    dspGroupId,
+  };
+}
+
+/** Completes a new zone: flat, centred, as wide at the end as at the start. */
+export function completeZone(
+  input: New<'zones'>,
+  defaultEarHeightM: number,
+): ProjectScene['surfaces'][0] {
+  return {
+    name: input.id,
+    role: 'audience',
+    enabled: true,
+    yCenter: 0,
+    widthEnd: input.widthStart,
+    zStart: 0,
+    zEnd: input.zStart ?? 0,
+    earHeightM: defaultEarHeightM,
+    ...input,
+  };
+}
+
+/** Completes a new microphone, at ear height when its height is left out. */
+export function completeMic(
+  input: New<'mics'>,
+  index: number,
+  earHeightAt: (x: number, y: number) => number,
+): ProjectScene['virtualMics'][0] {
+  const { x, y, z } = input.position;
+  return {
+    name: input.id,
+    color: GROUP_COLORS[index % GROUP_COLORS.length],
+    enabled: true,
+    ...input,
+    position: { x, y, z: z ?? earHeightAt(x, y) },
+  };
+}

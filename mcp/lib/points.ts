@@ -1,0 +1,184 @@
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: MIT
+
+/** Levels and arrival times at microphones and at any other point. */
+
+import { evaluatePointLevels, expandSceneRadiators } from '../../src/physics/summation-solver.js';
+import { evaluateVirtualMicFromRadiators } from '../../src/physics/virtual-mic-solver.js';
+import type { ProjectScene } from '../../src/model/project-types.js';
+import type { Band } from './bands.js';
+import { earHeightAt } from './edit.js';
+import { ToolError, listForMessage } from './errors.js';
+import { cleanName, short } from './format.js';
+import type { Project } from './project-file.js';
+
+/** A point as given by the caller; without z, at ear height. */
+export interface PointInput {
+  readonly x: number;
+  readonly y: number;
+  readonly z?: number | undefined;
+  readonly name?: string | undefined;
+}
+
+/** A point with a name and a height. */
+export interface PlacedPoint {
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+/** A sound that reaches a point, direct or reflected by the ground. */
+export interface Arrival {
+  readonly source: string;
+  readonly group: string;
+  readonly reflected: boolean;
+  readonly timeMs: number;
+  readonly levelDb: number;
+  readonly distanceM: number;
+}
+
+/** What is computed at one point. */
+export interface PointResult extends PlacedPoint {
+  readonly levels: Readonly<Record<string, number | null>>;
+  readonly groups?: Readonly<Record<string, Readonly<Record<string, number | null>>>>;
+  readonly arrivals?: readonly Arrival[];
+}
+
+/** Bands that the microphones of the app read themselves. */
+const MIC_READINGS = {
+  dBA: 'broadbandSplADb',
+  dBC: 'broadbandSplCDb',
+  dBZ: 'broadbandSplZDb',
+} as const;
+const SILENCE_DB = -110;
+
+/** Turns the ID of a microphone, or coordinates, into a point. */
+export function resolvePlace(scene: ProjectScene, place: string | PointInput): PlacedPoint {
+  if (typeof place === 'string') {
+    const mic = scene.virtualMics.find(({ id }) => id === place);
+    if (!mic) {
+      const ids = scene.virtualMics.map(({ id }) => id);
+      throw new ToolError(
+        `No microphone "${place}". Microphones: ${listForMessage(ids)}. Or give a point: {"x": 10, "y": 0}.`,
+      );
+    }
+    return { name: mic.id, ...mic.position };
+  }
+  const { x, y, z = earHeightAt(scene, x, y), name } = place;
+  return { name: name ? cleanName(name) : `${short(x)}, ${short(y)}`, x, y, z };
+}
+
+/** Points spread evenly from one end of a line to the other. */
+export function resolveLine(
+  scene: ProjectScene,
+  line: { readonly from: PointInput; readonly to: PointInput; readonly count: number },
+): PlacedPoint[] {
+  const { from, to, count } = line;
+  return Array.from({ length: count }, (_, i) => {
+    const t = count > 1 ? i / (count - 1) : 0;
+    const x = from.x + (to.x - from.x) * t;
+    const y = from.y + (to.y - from.y) * t;
+    const z = from.z !== undefined && to.z !== undefined ? from.z + (to.z - from.z) * t : undefined;
+    return resolvePlace(scene, { x, y, z });
+  });
+}
+
+/** Levels of `bands` at `points`, optionally of each group alone and with the arrivals. */
+export function evaluatePoints(
+  project: Project,
+  points: readonly PlacedPoint[],
+  bands: readonly Band[],
+  options: { readonly perGroup?: boolean; readonly arrivals?: boolean } = {},
+): PointResult[] {
+  const { scene } = project;
+  const all = evaluateLevels(project, scene, points, bands);
+  const byGroup = options.perGroup
+    ? listActiveGroups(scene).map(
+        (id) => [id, evaluateLevels(project, onlyGroup(scene, id), points, bands)] as const,
+      )
+    : null;
+  return points.map((point, i) => ({
+    ...point,
+    levels: all[i],
+    ...(byGroup && {
+      groups: Object.fromEntries(byGroup.map(([id, levels]) => [id, levels[i]])),
+    }),
+    ...(options.arrivals && { arrivals: listArrivals(project, point) }),
+  }));
+}
+
+/** Groups that have a source that is not muted. */
+export function listActiveGroups(scene: ProjectScene): string[] {
+  const used = new Set(
+    [...scene.pointSources, ...scene.subArrays]
+      .filter((source) => !source.muted)
+      .map((source) => source.dspGroupId),
+  );
+  return scene.dspGroups.filter(({ id, dsp }) => used.has(id) && !dsp.muted).map(({ id }) => id);
+}
+
+/** The scene with the sources of one group alone. */
+export function onlyGroup(scene: ProjectScene, groupId: string): ProjectScene {
+  return {
+    ...scene,
+    pointSources: scene.pointSources.filter((source) => source.dspGroupId === groupId),
+    subArrays: scene.subArrays.filter((source) => source.dspGroupId === groupId),
+  };
+}
+
+function evaluateLevels(
+  project: Project,
+  scene: ProjectScene,
+  points: readonly PlacedPoint[],
+  bands: readonly Band[],
+): Record<string, number | null>[] {
+  const results = points.map((): Record<string, number | null> => ({}));
+  const record = (i: number, label: string, levelDb: number): void => {
+    results[i][label] = levelDb > SILENCE_DB ? levelDb : null;
+  };
+
+  if (bands.some(({ label }) => label in MIC_READINGS)) {
+    const radiators = expandSceneRadiators(scene, project.speakers);
+    points.forEach((point, i) => {
+      const response = evaluateVirtualMicFromRadiators(asMic(point), scene, radiators);
+      for (const { label } of bands) {
+        if (label in MIC_READINGS) {
+          record(i, label, response[MIC_READINGS[label as keyof typeof MIC_READINGS]]);
+        }
+      }
+    });
+  }
+  for (const { label, selection } of bands) {
+    if (label in MIC_READINGS) continue;
+    const levels = evaluatePointLevels(
+      { ...scene, bandSelection: selection },
+      project.speakers,
+      points,
+    );
+    levels.forEach((levelDb, i) => record(i, label, levelDb));
+  }
+  return results.map((levels) =>
+    Object.fromEntries(bands.map(({ label }) => [label, levels[label] ?? null])),
+  );
+}
+
+function listArrivals(project: Project, point: PlacedPoint): Arrival[] {
+  const { scene, speakers } = project;
+  const radiators = expandSceneRadiators(scene, speakers);
+  return evaluateVirtualMicFromRadiators(asMic(point), scene, radiators).arrivals.map(
+    (arrival) => ({
+      source: arrival.radiatorId,
+      group: arrival.dspGroupId,
+      reflected: arrival.isReflection,
+      timeMs: arrival.arrivalTimeMs,
+      levelDb: arrival.levelDbSpl,
+      distanceM: arrival.distanceM,
+    }),
+  );
+}
+
+function asMic(point: PlacedPoint): ProjectScene['virtualMics'][0] {
+  const { name, x, y, z } = point;
+  return { id: name, name, color: '#ffffff', position: { x, y, z }, enabled: true };
+}

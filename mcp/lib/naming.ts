@@ -1,0 +1,318 @@
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * One way to name any value of a project: `<id>.<field>`, with the field names of the project file,
+ * plus `scene.<field>`, `colormap.<field>` and `venue.<edge>`. Used to change values, to try them and
+ * to sweep them.
+ */
+
+import type { ColormapConfig } from '../../src/model/colormap-config.js';
+import { ProjectStore } from '../../src/model/project-store.js';
+import type { ProjectScene } from '../../src/model/project-types.js';
+import { parseBand } from './bands.js';
+import { ToolError, listForMessage } from './errors.js';
+import { completeEqBands } from './objects.js';
+import { isRecord } from './project-file.js';
+
+/** Lists of the scene whose objects have an ID. */
+export const COLLECTIONS = [
+  'dspGroups',
+  'pointSources',
+  'subArrays',
+  'surfaces',
+  'virtualMics',
+  'reflectors',
+] as const;
+
+/** Name of one of these lists. */
+export type CollectionName = (typeof COLLECTIONS)[number];
+
+/** Private copy of a project's scene and view settings, free to change. */
+export interface Draft {
+  scene: ProjectScene;
+  colormap: ColormapConfig;
+}
+
+/** One value changed in a draft, under its full name. */
+export interface AppliedChange {
+  readonly name: string;
+  readonly before: unknown;
+  readonly after: unknown;
+}
+
+/** An object of the scene, with the list it belongs to. */
+export interface SceneObject {
+  readonly collection: CollectionName;
+  readonly object: JsonObject & { readonly id: string };
+}
+
+type JsonObject = Record<string, unknown>;
+type VenueEdge = 'xMin' | 'xMax' | 'yMin' | 'yMax' | 'zMax';
+
+/** What the first part of a name designates. */
+interface Target {
+  /** `scene`, `colormap`, `venue`, or the list of an object with an ID. */
+  readonly kind: (typeof ROOTS)[number] | CollectionName;
+  readonly object: JsonObject;
+}
+
+interface Field {
+  readonly target: Target;
+  readonly keys: readonly string[];
+}
+
+const ROOTS = ['scene', 'colormap', 'venue'] as const;
+
+/** Words that cannot be the ID of a new object. */
+export const RESERVED_IDS: ReadonlySet<string> = new Set(ROOTS);
+
+/** Copies the parts of a project that can change. */
+export function createDraft(source: Readonly<Draft>): Draft {
+  return { scene: structuredClone(source.scene), colormap: structuredClone(source.colormap) };
+}
+
+/** Applies `changes` (name to value) to `draft`. The edges of the venue move together, at the end. */
+export function applyChanges(
+  draft: Draft,
+  changes: Readonly<Record<string, unknown>>,
+): AppliedChange[] {
+  const applied: AppliedChange[] = [];
+  const edges: Partial<Record<VenueEdge, number>> = {};
+
+  for (const [name, value] of Object.entries(changes)) {
+    const { target, keys } = findField(draft, name);
+    assign(target, keys, value, (path, before) => {
+      const after = readKeys(target.object, path);
+      if (target.kind === 'venue') edges[path[0] as VenueEdge] = after as number;
+      applied.push({ name: fullName(draft, target, path), before, after: structuredClone(after) });
+    });
+  }
+
+  if (Object.keys(edges).length > 0) draft.scene = withVenueBounds(draft.scene, edges);
+  const venue = describeVenue(draft.scene);
+  return applied.map((change) =>
+    change.name.startsWith('venue.')
+      ? { ...change, after: readKeys(venue, [change.name.slice(6)]) }
+      : change,
+  );
+}
+
+/** Full name and present value of the field that `name` designates. */
+export function readValue(
+  draft: Readonly<Draft>,
+  name: string,
+): { readonly name: string; readonly value: unknown } {
+  const { target, keys } = findField(draft, name);
+  return { name: fullName(draft, target, keys), value: readKeys(target.object, keys) };
+}
+
+/** The scene with new edges for the plan and the section, limited as in the app. */
+export function withVenueBounds(
+  scene: ProjectScene,
+  patch: Readonly<Partial<Record<VenueEdge, number>>>,
+): ProjectScene {
+  const store = new ProjectStore(scene, 1);
+  store.setVenueBounds(patch);
+  return store.scene;
+}
+
+/** All the objects of the scene that have an ID. */
+export function listObjects(scene: ProjectScene): SceneObject[] {
+  return COLLECTIONS.flatMap((collection) =>
+    scene[collection].map((object) => ({
+      collection,
+      object: object as unknown as SceneObject['object'],
+    })),
+  );
+}
+
+/** Objects whose ID is `name`, or `<list>:<id>` when an ID is used in several lists. */
+export function findObjects(scene: ProjectScene, name: string): SceneObject[] {
+  const { list, path } = splitList(name);
+  return listObjects(scene).filter(
+    ({ collection, object }) => object.id === path && (!list || list === collection),
+  );
+}
+
+function findField(draft: Readonly<Draft>, name: string): Field {
+  const candidates = findTargets(draft, name);
+  const fields = candidates.flatMap(({ target, rest }) => {
+    const keys = rest === '' ? [] : rest.split('.');
+    if (hasKeys(target.object, keys)) return [{ target, keys, isExact: true }];
+    return listKeys(target.object)
+      .filter((path) => isShortenedForm(keys, path) && !isInsideList(target, path))
+      .map((path) => ({ target, keys: path, isExact: false }));
+  });
+  const exact = fields.filter((field) => field.isExact);
+  const matches = exact.length > 0 ? exact : fields;
+
+  if (matches.length === 1) {
+    const [{ target, keys }] = matches;
+    if (keys.at(-1) === 'id') throw new ToolError(`${name}: an ID cannot be changed.`);
+    if (isInsideList(target, keys)) {
+      throw new ToolError(
+        `${name}: name an object by its ID, as in "tops.position.z"; add and remove objects with "add" and "remove".`,
+      );
+    }
+    return matches[0];
+  }
+  if (matches.length > 1) {
+    const names = matches.map((match) => fullName(draft, match.target, match.keys));
+    throw new ToolError(`"${name}" can mean several values: ${listForMessage(names)}.`);
+  }
+  const [{ target }] = candidates;
+  const known = listKeys(target.object)
+    .filter((path) => path.at(-1) !== 'id' && !isInsideList(target, path))
+    .filter((path) => !isRecord(readKeys(target.object, path)))
+    .map((path) => path.join('.'));
+  throw new ToolError(`"${name}": no such field. Fields: ${listForMessage(known)}.`);
+}
+
+function findTargets(draft: Readonly<Draft>, name: string): { target: Target; rest: string }[] {
+  const { list, path } = splitList(name);
+  const root = list ? undefined : ROOTS.find((r) => path === r || path.startsWith(`${r}.`));
+  if (root) {
+    const object = root === 'venue' ? describeVenue(draft.scene) : draft[root];
+    const target = { kind: root, object: object as unknown as JsonObject };
+    return [{ target, rest: path.slice(root.length + 1) }];
+  }
+
+  const objects = listObjects(draft.scene).filter((o) => !list || o.collection === list);
+  const owners = objects.filter(({ object: { id } }) => path === id || path.startsWith(`${id}.`));
+  if (owners.length === 0) {
+    throw new ToolError(
+      `"${name}" does not start with an ID of the project. ` +
+        `IDs: ${listForMessage(objects.map(({ object }) => object.id))}. ` +
+        `Other starts: ${ROOTS.join(', ')}.`,
+    );
+  }
+  const longest = Math.max(...owners.map(({ object }) => object.id.length));
+  return owners
+    .filter(({ object }) => object.id.length === longest)
+    .map(({ collection, object }) => ({
+      target: { kind: collection, object },
+      rest: path.slice(longest + 1),
+    }));
+}
+
+/** Splits `dspGroups:main.name` into its list and the rest. */
+function splitList(name: string): { list: CollectionName | undefined; path: string } {
+  const colon = name.indexOf(':');
+  const list = COLLECTIONS.find((collection) => collection === name.slice(0, colon));
+  return { list, path: list ? name.slice(colon + 1) : name };
+}
+
+/** Name that designates this field and no other: the list comes first only when an ID is used twice. */
+function fullName(draft: Readonly<Draft>, target: Target, keys: readonly string[]): string {
+  const { kind, object } = target;
+  if (kind === 'scene' || kind === 'colormap' || kind === 'venue') return [kind, ...keys].join('.');
+  const id = String(object.id);
+  const twins = findObjects(draft.scene, id).filter((twin) => hasKeys(twin.object, keys));
+  return [twins.length > 1 ? `${kind}:${id}` : id, ...keys].join('.');
+}
+
+/** True for a path that goes through one of the lists of the scene, whose objects are named by ID. */
+function isInsideList(target: Target, keys: readonly string[]): boolean {
+  return target.kind === 'scene' && COLLECTIONS.some((collection) => collection === keys[0]);
+}
+
+/** True when `typed` keeps the last name of `full` and leaves out only names before it. */
+function isShortenedForm(typed: readonly string[], full: readonly string[]): boolean {
+  if (typed.length === 0 || typed.at(-1) !== full.at(-1)) return false;
+  let next = 0;
+  for (const key of full) if (key === typed[next]) next++;
+  return next === typed.length;
+}
+
+/** Paths of all the values below `object`, containers included. */
+function listKeys(object: unknown, prefix: readonly string[] = []): string[][] {
+  if (typeof object !== 'object' || object === null) return [];
+  return Object.entries(object).flatMap(([key, value]) => [
+    [...prefix, key],
+    ...listKeys(value, [...prefix, key]),
+  ]);
+}
+
+function hasKeys(object: unknown, keys: readonly string[]): boolean {
+  let current = object;
+  for (const key of keys) {
+    if (typeof current !== 'object' || current === null || !Object.hasOwn(current, key)) {
+      return false;
+    }
+    current = (current as JsonObject)[key];
+  }
+  return true;
+}
+
+function readKeys(object: unknown, keys: readonly string[]): unknown {
+  return keys.reduce<unknown>((current, key) => (current as JsonObject)[key], object);
+}
+
+/** Writes `value` at `keys`. Objects are merged field by field; lists and single values are replaced. */
+function assign(
+  target: Target,
+  keys: readonly string[],
+  value: unknown,
+  onChange: (keys: readonly string[], before: unknown) => void,
+): void {
+  const label = [
+    target.kind === 'scene' ? 'scene' : String(target.object.id ?? target.kind),
+    ...keys,
+  ];
+  const name = label.join('.');
+  const current = readKeys(target.object, keys);
+
+  if (name === 'scene.bandSelection') {
+    const selection = isRecord(value) ? value : parseBand(asBandName(value), 'third').selection;
+    replace(selection);
+    return;
+  }
+  if (isRecord(current)) {
+    if (!isRecord(value)) throw typeError(name, current, value);
+    for (const [key, inner] of Object.entries(value)) {
+      if (key === 'id') throw new ToolError(`${name}.id: an ID cannot be changed.`);
+      if (!Object.hasOwn(current, key)) {
+        const known = Object.keys(current).filter((k) => k !== 'id');
+        throw new ToolError(`${name}.${key}: no such field. Fields: ${listForMessage(known)}.`);
+      }
+      assign(target, [...keys, key], inner, onChange);
+    }
+    return;
+  }
+  const isSameType = Array.isArray(current)
+    ? Array.isArray(value)
+    : typeof current === typeof value;
+  if (!isSameType || value === null || (typeof value === 'number' && !Number.isFinite(value))) {
+    throw typeError(name, current, value);
+  }
+  replace(keys.at(-1) === 'eqBands' ? completeEqBands(value as unknown[]) : value);
+
+  function replace(next: unknown): void {
+    const before = structuredClone(current);
+    const parent = readKeys(target.object, keys.slice(0, -1)) as JsonObject;
+    parent[keys[keys.length - 1]] = structuredClone(next);
+    onChange(keys, before);
+  }
+}
+
+function asBandName(value: unknown): string | number {
+  if (typeof value === 'string' || typeof value === 'number') return value;
+  throw new ToolError('scene.bandSelection must be a band, for example "A", 63 or "40-100".');
+}
+
+function typeError(name: string, current: unknown, value: unknown): ToolError {
+  const expected = Array.isArray(current)
+    ? 'a list'
+    : isRecord(current)
+      ? `an object with ${Object.keys(current)
+          .filter((key) => key !== 'id')
+          .join(', ')}`
+      : `a ${typeof current}`;
+  const received = JSON.stringify(value)?.slice(0, 60) ?? 'nothing';
+  return new ToolError(`${name} must be ${expected}, not ${received}.`);
+}
+
+function describeVenue(scene: ProjectScene): JsonObject {
+  return { ...scene.planBounds, zMax: scene.sectionBounds.zMax };
+}

@@ -188,7 +188,11 @@ function sampleLevels(
   return levels;
 }
 
-/** Share of the pixel covered by an isoline, from the level and its variation over 2 × 2 pixels as `fwidth` does. */
+/**
+ * Share of the pixel covered by an isoline. As `fwidth` does on a GPU, the variation of the level is
+ * the same for the four pixels of a 2 × 2 block, taken from its lower left pixel, and the blocks are
+ * counted from the bottom row.
+ */
 function contourCoverage(
   levels: Float32Array,
   x: number,
@@ -202,9 +206,10 @@ function contourCoverage(
   if (distance > 0.45 * 1.45) return 0;
 
   const x0 = x & ~1;
-  const y0 = y & ~1;
-  const dx = x0 + 1 < width ? levels[y * width + x0 + 1] - levels[y * width + x0] : 0;
-  const dy = y0 + 1 < height ? levels[(y0 + 1) * width + x] - levels[y0 * width + x] : 0;
+  const y0 = height - 1 - ((height - 1 - y) & ~1);
+  const corner = levels[y0 * width + x0];
+  const dx = x0 + 1 < width ? levels[y0 * width + x0 + 1] - corner : 0;
+  const dy = y0 > 0 ? levels[(y0 - 1) * width + x0] - corner : 0;
   const variation = ((Math.abs(dx) || 0) + (Math.abs(dy) || 0)) / stepDb;
   const lineWidth = Math.max(1e-4, Math.min(0.45, variation)) * 1.45;
   const t = Math.min(1, distance / lineWidth);
