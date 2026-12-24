@@ -37,6 +37,12 @@ Status: **done** (merged in this fork), **planned**, **out** (not possible or no
 | F24 | Interface in French                                                                    | 5.3          | English                                                     | planned |
 | F25 | System definition exported as text                                                     | history      | Missing                                                     | planned |
 
+## Beyond EASE Focus 3
+
+| ID  | Feature                                                                            | §    | Before the fork | Status      |
+| --- | ---------------------------------------------------------------------------------- | ---- | --------------- | ----------- |
+| F26 | MCP server: an AI assistant builds, computes, compares and draws systems by itself | none | Missing         | in progress |
+
 ## Out of reach
 
 | EASE Focus 3 feature                         | §         | Reason                                                                    |
