@@ -22,6 +22,7 @@ export default createSbusEslintConfig({
     '*.config.{ts,js}',
   ],
   docCommentFiles: ['main.ts', 'src/**/*.ts', 'mcp/**/*.ts'],
+  extraIgnores: ['dist-mcp/**'],
   extraConfigs: [
     // Architectural DAG: Zero-DOM physics & worker layers must never import lit or UI
     {

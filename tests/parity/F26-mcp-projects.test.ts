@@ -16,6 +16,7 @@ import { evaluateVirtualMic } from '../../src/physics/virtual-mic-solver.js';
 import {
   Workbench,
   demoProject,
+  expectNear,
   legacyProject,
   openInApp,
   type Args,
@@ -238,7 +239,7 @@ describe('F26 AC4: all or nothing', () => {
 
     // In a new file: another project for the app, with an ID of its own.
     await bench.run('create_project', { project: 'copy.wss-project.json', from: FILE });
-    await bench.run('edit_project', { project: FILE, set: {}, saveAs: 'saved.wss-project.json' });
+    await bench.run('edit_project', { project: FILE, set: GOOD, saveAs: 'saved.wss-project.json' });
     const [copy, saved] = ['copy', 'saved'].map((name) => bench.json(`${name}.wss-project.json`));
     for (const file of [copy, saved]) {
       expect(file.scene.id).toMatch(/^proj-./);
@@ -368,17 +369,17 @@ describe('F26: objects', () => {
     });
     expect(after.scene.surfaces[2]).toMatchObject({ role: 'audience', enabled: true, widthEnd: 1 });
 
-    const changed = await bench.run<EditResult>('edit_project', {
-      project: FILE,
-      set: {
-        'delays.dsp.gainDb': -2,
-        'delay-l.position.z': 3,
-        'rear-subs.boxCount': 3,
-        'bar.xEnd': 17,
-        'mic-bar.position.y': 4.5,
-      },
-    });
-    expect(changed.changes.map((change) => change.after)).toEqual([-2, 3, 3, 17, 4.5]);
+    const set = {
+      'delays.dsp.gainDb': -2,
+      'delay-l.position.z': 3,
+      'rear-subs.boxCount': 3,
+      'bar.xEnd': 17,
+      'mic-bar.position.y': 4.5,
+    };
+    const changed = await bench.run<EditResult>('edit_project', { project: FILE, set });
+    expect(Object.fromEntries(changed.changes.map(({ name, after }) => [name, after]))).toEqual(
+      set,
+    );
     const { scene } = bench.json(FILE);
     expect([scene.pointSources[2].position.z, scene.subArrays[1].boxCount]).toEqual([3, 3]);
     expect(changed.scene).toEqual(scene);
@@ -594,9 +595,8 @@ describe('F26 AC2: a project made only with the tools', () => {
     expect(expected).toHaveLength(2);
     expected.forEach((mic, i) => {
       expect(mic.broadbandSplADb).toBeGreaterThan(80);
-      // Same engine, same frequencies: only rounding may differ.
-      expect(points[i].levels.dBA).toBeCloseTo(mic.broadbandSplADb, 6);
-      expect(points[i].levels.dBC).toBeCloseTo(mic.broadbandSplCDb, 6);
+      expectNear(points[i].levels.dBA, mic.broadbandSplADb);
+      expectNear(points[i].levels.dBC, mic.broadbandSplCDb);
     });
   });
 });

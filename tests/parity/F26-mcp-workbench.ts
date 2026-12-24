@@ -18,7 +18,10 @@ import { getDemoPresetById } from '../../src/library/demo-presets.js';
 import type { SpeakerDefinition } from '../../src/library/speaker-schema.js';
 import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from '../../src/model/colormap-config.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
-import { deserializeProjectBundle, serializeProjectBundle } from '../../src/model/session-storage.js';
+import {
+  deserializeProjectBundle,
+  serializeProjectBundle,
+} from '../../src/model/session-storage.js';
 
 export type Mutable<T> = T extends readonly (infer Item)[]
   ? Mutable<Item>[]
@@ -173,6 +176,18 @@ export class Workbench {
   public dispose(): void {
     fs.rmSync(this.root, { recursive: true, force: true });
   }
+}
+
+/** Compares a figure of an answer, which may be rounded to hundredths: the app itself shows tenths. */
+export function expectNear(
+  actual: number | null | undefined,
+  expected: number,
+  tolerance = 0.0051,
+): void {
+  expect(actual, `a number near ${expected}`).toBeTypeOf('number');
+  expect(Math.abs((actual as number) - expected), `${actual} is not ${expected}`).toBeLessThan(
+    tolerance,
+  );
 }
 
 /** Scene and loudspeakers of a project file, as the app has them after opening it. */

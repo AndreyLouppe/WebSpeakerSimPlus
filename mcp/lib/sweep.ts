@@ -98,7 +98,6 @@ type Figures = Pick<SweepEntry, 'rows' | 'quietDb'> & {
 };
 
 const MAX_COMBINATIONS = 100_000;
-const MAX_VALUES = 2000;
 /** The coarse grid can swap close neighbours: at least this many candidates are computed again. */
 const MIN_SHORTLIST = 20;
 /** Share of the time limit after which no new combination is tried. */
@@ -117,11 +116,7 @@ export async function runSweep(
   assertCanRank(project.scene, request);
   const axes = buildAxes(project, request);
   const combinations = axes.reduce((product, axis) => product * axis.settings.length, 1);
-  if (combinations > MAX_COMBINATIONS) {
-    throw new ToolError(
-      `${combinations} combinations: more than ${MAX_COMBINATIONS}. Use fewer values, or larger steps.`,
-    );
-  }
+  if (combinations > MAX_COMBINATIONS) throw tooMany(combinations);
 
   const shortlistSize = Math.max(MIN_SHORTLIST, top);
   const shortlist: Candidate[] = [];
@@ -180,7 +175,7 @@ export function alignmentChanges(project: Project, alignment: Alignment): Record
   );
 }
 
-/** Reads the values to try, and checks each of them before anything is computed. */
+/** Reads the values to try, and checks them before anything is computed. */
 function buildAxes(project: Project, request: SweepRequest): Axis[] {
   const draft = createDraft(project);
   const followers = Object.entries(request.follow).map(([name, rule]) => ({
@@ -200,11 +195,9 @@ function buildAxes(project: Project, request: SweepRequest): Axis[] {
   }
 
   return Object.values(request.vary).map((values, i) => {
-    const list = 'from' in values ? listRange(names[i], values) : values;
+    const isRange = 'from' in values;
+    const list = isRange ? listRange(names[i], values) : values;
     if (list.length === 0) throw new ToolError(`${names[i]}: no value to try.`);
-    if (list.length > MAX_VALUES) {
-      throw new ToolError(`${names[i]}: ${list.length} values, more than ${MAX_VALUES}.`);
-    }
     const settings = [...new Set(list)].map((value) => {
       const setting: Record<string, SweepValue> = { [names[i]]: value };
       for (const { name, of, rule } of followers) {
@@ -212,9 +205,11 @@ function buildAxes(project: Project, request: SweepRequest): Axis[] {
         if (typeof value !== 'number') throw new ToolError(`${name} can only follow a number.`);
         setting[name] = tidy(value * rule.times + rule.plus);
       }
-      editProject(project, { set: setting });
       return setting;
     });
+    // Both ends of a range tell whether it fits the limits of the field.
+    const checked = isRange ? [settings[0], settings[settings.length - 1]] : settings;
+    for (const setting of checked) editProject(project, { set: setting });
     return { settings };
   });
 }
@@ -227,21 +222,26 @@ function listRange(
   if (step === 0) throw new ToolError(`${name}: the step cannot be 0.`);
   const signedStep = to >= from ? Math.abs(step) : -Math.abs(step);
   const count = Math.floor((to - from) / signedStep + 1e-9) + 1;
-  if (count > MAX_VALUES) {
-    throw new ToolError(`${name}: ${count} values, more than ${MAX_VALUES}. Use a larger step.`);
-  }
+  if (count > MAX_COMBINATIONS) throw tooMany(count);
   return Array.from({ length: count }, (_, i) => tidy(from + signedStep * i));
 }
 
+function tooMany(combinations: number): ToolError {
+  return new ToolError(
+    `${combinations} combinations, more than ${MAX_COMBINATIONS}: use fewer values, or larger steps.`,
+  );
+}
+
+/** Settings of combination number `index`: the last field varies fastest. */
 function pickSettings(axes: readonly Axis[], index: number): Record<string, SweepValue> {
   let rest = index;
-  const picked: Record<string, SweepValue> = {};
+  const picked = axes.map(({ settings }) => settings[0]);
   for (let i = axes.length - 1; i >= 0; i--) {
     const { settings } = axes[i];
-    Object.assign(picked, settings[rest % settings.length]);
+    picked[i] = settings[rest % settings.length];
     rest = Math.floor(rest / settings.length);
   }
-  return picked;
+  return Object.assign({}, ...picked) as Record<string, SweepValue>;
 }
 
 function buildVariant(

@@ -49,7 +49,7 @@ export function createPictureTools(root: string): ToolDefinition[] {
           .optional()
           .describe('Levels in dB at both ends of the colours'),
         heatmap: z.boolean().default(true).describe('false: the geometry alone'),
-        width: z.number().int().min(320).max(4000).default(DEFAULT_WIDTH_PX).describe('Pixels'),
+        width: z.number().int().min(200).max(4000).default(DEFAULT_WIDTH_PX).describe('Pixels'),
         set: trialSet,
         saveAs: z.string().optional().describe('Also writes the picture: name.png or name.svg'),
         overwrite: z.boolean().optional().describe('Allows saveAs to replace a file'),

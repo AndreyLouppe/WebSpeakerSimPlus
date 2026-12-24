@@ -233,7 +233,8 @@ type D9 = {
 - Labels of the bands in `data`: `63 Hz`, `1.25 kHz`, `40 Hz-100 Hz`, `dBA`, `dBC`, `dBZ`,
   `music dBA`, `music dBC`, `sub`.
 - When absent: `bands` is `A` and the octaves from 63 Hz to 8 kHz, except in `sweep` where it is `A`
-  alone; `line.count` is 11; `top` is 5; `timeLimitS` is 30, at most 600; `width` is 1200.
+  alone; `line.count` is 11; `top` is 5; `timeLimitS` is 30, at most 600; `width` is 1200, from 200
+  to 4000. A sweep has at most 100,000 combinations.
 - `create_project` and `saveAs` give the new file a `scene.id` of its own, that starts with `proj-`: the
   library of the app keeps one project per ID.
 - An "empty" project has one group, `main`, the ground, a venue of 25 by 16 m, and nothing else.
