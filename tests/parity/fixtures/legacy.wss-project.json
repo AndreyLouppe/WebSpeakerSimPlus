@@ -1,0 +1,339 @@
+{
+  "format": "wss-project-v1",
+  "exportedAtIso": "2026-12-01T12:00:00.000Z",
+  "scene": {
+    "id": "legacy-project",
+    "name": "Legacy project file",
+    "driveOffsetDb": -6,
+    "atmosphere": {
+      "temperatureCelsius": 20,
+      "relativeHumidityPercent": 50,
+      "pressureKpa": 101.325
+    },
+    "reflectors": [
+      {
+        "id": "ground-plane",
+        "normal": {
+          "x": 0,
+          "y": 0,
+          "z": 1
+        },
+        "offset": 0,
+        "reflectionFactor": 0.9,
+        "enabled": true
+      }
+    ],
+    "bandSelection": {
+      "kind": "single",
+      "frequencyHz": 63
+    },
+    "planBounds": {
+      "xMin": -5,
+      "xMax": 20,
+      "yMin": -7,
+      "yMax": 7
+    },
+    "sectionBounds": {
+      "xMin": -5,
+      "xMax": 20,
+      "zMin": 0,
+      "zMax": 6,
+      "sliceYM": 0
+    },
+    "defaultListenerHeightM": 1.65,
+    "surfaces": [
+      {
+        "id": "surf-floor",
+        "name": "Main Standing Floor",
+        "role": "audience",
+        "enabled": true,
+        "xStart": 1.5,
+        "xEnd": 18.5,
+        "yCenter": 0,
+        "widthStart": 12,
+        "widthEnd": 12,
+        "zStart": 0,
+        "zEnd": 0,
+        "earHeightM": 1.65
+      },
+      {
+        "id": "surf-stage",
+        "name": "Stage Deck",
+        "role": "stage",
+        "enabled": true,
+        "xStart": -4.2,
+        "xEnd": -0.8,
+        "yCenter": 0,
+        "widthStart": 9,
+        "widthEnd": 9,
+        "zStart": 0.9,
+        "zEnd": 0.9,
+        "earHeightM": 1.55
+      }
+    ],
+    "dspGroups": [
+      {
+        "id": "grp-mains",
+        "name": "Main L/R Tops",
+        "color": "#38bdf8",
+        "dsp": {
+          "gainDb": 0,
+          "delayMs": 1.8,
+          "invertPolarity": false,
+          "muted": false,
+          "highPass": {
+            "topology": "linkwitz-riley-24",
+            "frequencyHz": 90
+          },
+          "lowPass": {
+            "topology": "off",
+            "frequencyHz": 120
+          },
+          "eqBands": []
+        }
+      },
+      {
+        "id": "grp-fills",
+        "name": "Front Fills",
+        "color": "#10b981",
+        "dsp": {
+          "gainDb": -6,
+          "delayMs": 3.4,
+          "invertPolarity": false,
+          "muted": false,
+          "highPass": {
+            "topology": "linkwitz-riley-24",
+            "frequencyHz": 100
+          },
+          "lowPass": {
+            "topology": "off",
+            "frequencyHz": 120
+          },
+          "eqBands": []
+        }
+      },
+      {
+        "id": "grp-subs",
+        "name": "Cardioid Sub Array",
+        "color": "#f59e0b",
+        "dsp": {
+          "gainDb": 3,
+          "delayMs": 0,
+          "invertPolarity": false,
+          "muted": false,
+          "highPass": {
+            "topology": "butterworth-24",
+            "frequencyHz": 32
+          },
+          "lowPass": {
+            "topology": "linkwitz-riley-24",
+            "frequencyHz": 90
+          },
+          "eqBands": []
+        }
+      }
+    ],
+    "pointSources": [
+      {
+        "id": "ps-main-l",
+        "name": "Main L",
+        "speakerId": "builtin-top-12-90x60",
+        "dspGroupId": "grp-mains",
+        "position": {
+          "x": 0.4,
+          "y": 4.5,
+          "z": 3.8
+        },
+        "orientation": {
+          "azimuthDeg": -12,
+          "tiltDeg": -11,
+          "rollDeg": 0
+        },
+        "mirrorLeftRight": true,
+        "trimGainDb": 0,
+        "trimDelayMs": 0,
+        "invertPolarity": false,
+        "muted": false
+      },
+      {
+        "id": "ps-fill-l",
+        "name": "Front Fill L",
+        "speakerId": "builtin-top-8-90x70",
+        "dspGroupId": "grp-fills",
+        "position": {
+          "x": 0.1,
+          "y": 1.6,
+          "z": 1.05
+        },
+        "orientation": {
+          "azimuthDeg": 0,
+          "tiltDeg": 4,
+          "rollDeg": 90
+        },
+        "mirrorLeftRight": true,
+        "trimGainDb": 0,
+        "trimDelayMs": 0,
+        "invertPolarity": false,
+        "muted": false
+      }
+    ],
+    "subArrays": [
+      {
+        "id": "sa-center-cardioid",
+        "name": "Center Cardioid Subs",
+        "speakerId": "legacy-tiny-sub",
+        "dspGroupId": "grp-subs",
+        "mode": "cardioid-csa",
+        "boxCount": 4,
+        "origin": {
+          "x": 0.5,
+          "y": 0,
+          "z": 0.35
+        },
+        "azimuthDeg": 0,
+        "spacingM": 1.4,
+        "cardioidDepthOffsetM": 0.85,
+        "tuningFrequencyHz": 63,
+        "arcAngleDeg": 60,
+        "muted": false
+      }
+    ],
+    "virtualMics": [
+      {
+        "id": "mic-foh",
+        "name": "FOH Mix Position",
+        "color": "#38bdf8",
+        "position": {
+          "x": 13.5,
+          "y": 0,
+          "z": 1.65
+        },
+        "enabled": true
+      },
+      {
+        "id": "mic-front",
+        "name": "Front Row Center",
+        "color": "#10b981",
+        "position": {
+          "x": 2.5,
+          "y": 0,
+          "z": 1.65
+        },
+        "enabled": true
+      },
+      {
+        "id": "mic-stage-vox",
+        "name": "Downstage Vocal Mic",
+        "color": "#ef4444",
+        "position": {
+          "x": -1.5,
+          "y": 0,
+          "z": 2.45
+        },
+        "enabled": true
+      }
+    ]
+  },
+  "colormap": {
+    "palette": "turbo",
+    "rangeMode": "auto-12",
+    "stepped": false,
+    "minSplDb": 84,
+    "maxSplDb": 114,
+    "isolineStepDb": 3,
+    "showOutsideSurfaces": true
+  },
+  "customSpeakers": [
+    {
+      "format": "wss-speaker-v1",
+      "id": "legacy-tiny-sub",
+      "name": "Legacy Tiny Sub",
+      "manufacturer": "Fixture",
+      "category": "subwoofer",
+      "origin": "json",
+      "description": "Hand-written balloon with off-axis phase, for file compatibility tests.",
+      "dimensionsMeters": {
+        "width": 0.6,
+        "height": 0.55,
+        "depth": 0.8
+      },
+      "acousticCenterOffset": {
+        "x": 0.4,
+        "y": 0,
+        "z": 0
+      },
+      "nominalDispersionDeg": {
+        "horizontal": 180,
+        "vertical": 180
+      },
+      "passbandHz": {
+        "low3dB": 38,
+        "high3dB": 160
+      },
+      "sensitivity1W1mDbSpl": 98,
+      "maxContinuousSpl1mDb": 128,
+      "balloon": {
+        "frequenciesHz": [
+          31.5,
+          63,
+          125
+        ],
+        "symmetry": "axial",
+        "polarAnglesDeg": [
+          0,
+          45,
+          90,
+          135,
+          180
+        ],
+        "meridianAnglesDeg": [
+          0
+        ],
+        "onAxisMagDb": [
+          -6,
+          0,
+          -0.5
+        ],
+        "onAxisPhaseRad": [
+          0.8999999761581421,
+          0.30000001192092896,
+          -0.4000000059604645
+        ],
+        "attenuationDb": [
+          0,
+          0,
+          -0.20000000298023224,
+          -0.4000000059604645,
+          -0.5,
+          0,
+          -0.30000001192092896,
+          -1,
+          -2,
+          -2.5,
+          0,
+          -0.800000011920929,
+          -2.5,
+          -5,
+          -6
+        ],
+        "offAxisPhaseRad": [
+          0,
+          0,
+          0.05000000074505806,
+          0.10000000149011612,
+          0.10000000149011612,
+          0,
+          0.05000000074505806,
+          0.10000000149011612,
+          0.20000000298023224,
+          0.25,
+          0,
+          0.10000000149011612,
+          0.30000001192092896,
+          0.5,
+          0.6000000238418579
+        ]
+      }
+    }
+  ]
+}

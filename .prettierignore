@@ -8,3 +8,5 @@ package-lock.json
 apps/*/public/
 apps/*/docs/images/
 docs/tutorials/images/
+.gate/
+tests/parity/fixtures/

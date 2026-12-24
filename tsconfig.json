@@ -9,6 +9,7 @@
     "src/**/*.ts",
     "tests/*.test.ts",
     "tests/integration/**/*.ts",
+    "tests/parity/**/*.ts",
     "vite.config.ts",
     "vitest.config.ts"
   ]

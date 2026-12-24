@@ -15,7 +15,9 @@
     "test:e2e": "tsc --noEmit -p tests/e2e/tsconfig.json && playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "docs:screenshots": "node docs/scripts/generate-screenshots.ts"
+    "docs:screenshots": "node docs/scripts/generate-screenshots.ts",
+    "gate": "node scripts/gate.mjs",
+    "parity:status": "node scripts/parity-status.ts"
   },
   "dependencies": {
     "lit": "^3.3.3",

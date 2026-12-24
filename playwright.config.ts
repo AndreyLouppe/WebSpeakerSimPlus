@@ -4,7 +4,19 @@
 import { defineConfig, devices } from '@playwright/test';
 import { resolveE2eServer } from 'stagebus/doc-tools';
 
-const { port, reuseExistingServer } = resolveE2eServer(5174, 5274, 'web-speaker-sim-app');
+/**
+ * Dev server port. Give every parallel git worktree its own `WSS_E2E_PORT`: an existing server on
+ * the default port is reused, so two worktrees sharing it would test each other's code.
+ */
+const preferredPort = Number(process.env.WSS_E2E_PORT ?? 5174);
+const { port, reuseExistingServer } = resolveE2eServer(
+  preferredPort,
+  preferredPort + 100,
+  'web-speaker-sim-app',
+);
+
+/** Preinstalled Chromium to launch instead of Playwright's own download (cloud containers). */
+const chromiumPath = process.env.WSS_E2E_CHROMIUM_PATH;
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -17,6 +29,7 @@ export default defineConfig({
     baseURL: `http://localhost:${port}`,
     actionTimeout: 6000,
     trace: 'on-first-retry',
+    ...(chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {}),
   },
   projects: [
     {

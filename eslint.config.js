@@ -17,6 +17,7 @@ export default createSbusEslintConfig({
     'src/**/*.{ts,js,mjs}',
     'tests/**/*.{ts,js,mjs}',
     'docs/scripts/**/*.{ts,js,mjs}',
+    'scripts/**/*.{ts,js,mjs}',
     '*.config.{ts,js}',
   ],
   docCommentFiles: ['main.ts', 'src/**/*.ts'],

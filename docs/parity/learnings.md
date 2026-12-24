@@ -1,0 +1,31 @@
+# Learnings
+
+Rules learnt from defects and from surprises, newest last. Every agent reads this file before it
+starts. A rule stays only if it names what enforces it and if it is still useful: merge, rewrite or
+delete freely. Keep the file under 40 rules.
+
+Each rule has three parts: the rule, **Why** (what happened), **Enforced by** (test, gate step, role
+file, or "reading this file").
+
+## Data and compatibility
+
+- **L01. New scene fields are optional, and code reads them through one resolver function that holds
+  the default.** **Why:** `workspace-session.ts` and `session-storage.ts` return the parsed scene as
+  is, without filling anything in, so `scene.newField.x` crashes on every project saved earlier.
+  **Enforced by:** `tests/parity/legacy-lock.test.ts`.
+- **L02. Do not add values to an existing enumeration of the project format; add an optional field
+  beside it.** **Why:** the validator in `stagebus/contracts` cannot be changed and rejects unknown
+  values of `bandSelection.kind`, `bandSelection.weighting`, `bandSelection.spectrumShape`,
+  `subArrays[].mode`, `surfaces[].role`, `colormap.rangeMode`, `colormap.palette`,
+  `colormap.isolineStepDb` and speaker `category`. It ignores unknown fields, so new fields and new
+  top-level lists are safe, and upstream still opens the file. **Enforced by:** the round trip
+  required in every spec that touches the data model.
+
+## Tools
+
+- **L03. Run checks through `npm run gate`, not one by one.** **Why:** the browser tests fail with
+  "Executable doesn't exist" when Playwright does not find its own download; the gate points it to the
+  preinstalled Chromium. **Enforced by:** `scripts/gate.mjs`.
+- **L04. One `WSS_E2E_PORT` per worktree.** **Why:** `resolveE2eServer` reuses any server that serves
+  this application on the port, so a second worktree would silently test the code of the first one.
+  **Enforced by:** `playwright.config.ts` reads the variable; the cycle skill sets it.

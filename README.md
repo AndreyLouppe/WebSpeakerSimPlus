@@ -4,6 +4,8 @@
 
 - **Live Web App:** **[speakersim.mkrsound.com](https://speakersim.mkrsound.com)** _(installable offline PWA)_
 
+> **This is a fork.** It adds, one feature at a time, what [WebSpeakerSim](https://github.com/mkruisselbrink/WebSpeakerSim) lacks compared with AFMG EASE Focus 3. The live application above is the original, without these additions. See the [feature matrix](docs/parity/matrix.md) and the [development pipeline](docs/parity/README.md).
+
 ---
 
 ## Key Features
