@@ -388,6 +388,24 @@ export function evaluatePointSplDb(
   return 10 * Math.log10(totalWeightedEnergy);
 }
 
+/** Level of `scene.bandSelection` at each of `points`, computed exactly like the maps. */
+export function evaluatePointLevels(
+  scene: ProjectScene,
+  speakerMap: ReadonlyMap<string, SpeakerDefinition>,
+  points: readonly Vec3[],
+): Float32Array {
+  const bands = buildEvaluationBands(scene.bandSelection, scene);
+  const tables = precomputeRadiatorTables(
+    expandSceneRadiators(scene, speakerMap),
+    bands.frequenciesHz,
+  );
+  const scratchRe = new Float64Array(bands.frequenciesHz.length);
+  const scratchIm = new Float64Array(bands.frequenciesHz.length);
+  return Float32Array.from(points, (point) =>
+    evaluatePointSplDb(point, tables, bands, scratchRe, scratchIm),
+  );
+}
+
 /** Evaluates the 2D Plan view SPL grid across `scene.planBounds` and computes audience coverage statistics. */
 export function evaluatePlanGrid(
   scene: ProjectScene,

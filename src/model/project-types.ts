@@ -105,6 +105,8 @@ export type AnalysisBandSelection =
   | {
       readonly kind: 'single';
       readonly frequencyHz: number;
+      /** Width in octaves of the band centred on `frequencyHz`; a pure tone when absent. */
+      readonly bandwidthOctaves?: number;
     }
   | {
       readonly kind: 'band-average';

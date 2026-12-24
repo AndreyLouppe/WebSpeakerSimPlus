@@ -15,12 +15,13 @@ export default createSbusEslintConfig({
   spdxFiles: [
     'main.ts',
     'src/**/*.{ts,js,mjs}',
+    'mcp/**/*.{ts,js,mjs}',
     'tests/**/*.{ts,js,mjs}',
     'docs/scripts/**/*.{ts,js,mjs}',
     'scripts/**/*.{ts,js,mjs}',
     '*.config.{ts,js}',
   ],
-  docCommentFiles: ['main.ts', 'src/**/*.ts'],
+  docCommentFiles: ['main.ts', 'src/**/*.ts', 'mcp/**/*.ts'],
   extraConfigs: [
     // Architectural DAG: Zero-DOM physics & worker layers must never import lit or UI
     {

@@ -30,15 +30,19 @@ export const CELL_MASK_AUDIENCE = 1;
 /** Surface classification code for stage rejection zone grid cells. */
 export const CELL_MASK_STAGE = 2;
 
-/** Resolves listener ear height `z` and surface classification `mask` at world `(x, y)`. */
+/**
+ * Resolves listener ear height `z`, surface classification `mask` and position `surfaceIndex` in
+ * `surfaces` (`-1` on the background) at world `(x, y)`.
+ */
 export function resolvePlanPointSurface(
   surfaces: readonly AudienceSurface[],
   x: number,
   y: number,
   defaultZ: number,
-): { readonly z: number; readonly mask: number } {
+): { readonly z: number; readonly mask: number; readonly surfaceIndex: number } {
   let chosenZ = defaultZ;
   let chosenMask = CELL_MASK_BACKGROUND;
+  let chosenIndex = -1;
   let highestAudienceZ = Number.NEGATIVE_INFINITY;
 
   for (let i = 0; i < surfaces.length; i++) {
@@ -51,14 +55,16 @@ export function resolvePlanPointSurface(
         highestAudienceZ = z;
         chosenZ = z;
         chosenMask = CELL_MASK_AUDIENCE;
+        chosenIndex = i;
       }
     } else if (chosenMask === CELL_MASK_BACKGROUND) {
       chosenZ = z;
       chosenMask = CELL_MASK_STAGE;
+      chosenIndex = i;
     }
   }
 
-  return { z: chosenZ, mask: chosenMask };
+  return { z: chosenZ, mask: chosenMask, surfaceIndex: chosenIndex };
 }
 
 /** Computes audience SPL min/max/mean, +/-3 dB coverage percentage, and stage rejection from `splDb` and `surfaceMask`. */

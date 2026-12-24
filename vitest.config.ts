@@ -10,6 +10,7 @@ export default defineConfig({
     name: 'web-speaker-sim',
     include: [
       'src/**/*.test.ts',
+      'mcp/**/*.test.ts',
       'tests/*.test.ts',
       'tests/integration/**/*.test.ts',
       'tests/parity/**/*.test.ts',

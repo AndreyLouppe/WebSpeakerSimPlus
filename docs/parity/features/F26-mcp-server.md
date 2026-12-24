@@ -28,7 +28,7 @@ takes the path of a `.wss-project.json` file. The same file also works as a comm
 | `create_project`    | New file, empty, from a demo venue, or from another project                                   |
 | `describe_project`  | Everything in the project with the IDs, plus a list of likely mistakes                        |
 | `edit_project`      | Adds, changes, removes; all or nothing; can write to another file                             |
-| `align_groups`      | Delays and polarities that bring groups in phase at a point; can write them                   |
+| `align_groups`      | Delays and polarities that bring groups in phase at a point                                   |
 | `evaluate_coverage` | Level statistics on the audience zones, for several bands and several files                   |
 | `evaluate_points`   | Levels at the microphones, at any point, along a line; per group; arrival times               |
 | `sweep`             | Tries combinations of values, ranks them, optionally realigns the groups for each combination |
@@ -82,20 +82,175 @@ No change to the project format.
 
 ## Contract
 
-- `mcp/tools.ts` exports `createTools(options): readonly ToolDefinition[]`; a tool has `name`,
-  `title`, `description`, `inputSchema` (zod), `annotations` and
-  `run(args, context): Promise<ToolResult>`, with
-  `ToolResult = { text: string; data: unknown; image?: { mimeType: string; bytes: Uint8Array } }` and
-  `context = { signal?: AbortSignal; onProgress?(done, total, message) }`.
-- `mcp/main.ts`: without argument, the server; `tools [name]` prints the documentation;
-  `call <tool> <json | @file | -> [--json]` runs one tool and prints its text, or its data as JSON.
-  Exit code 1 and the message on standard error when a tool fails.
+### Code
+
+- `mcp/tools.ts` exports `createTools(options: { readonly root: string }): readonly ToolDefinition[]`;
+  relative paths start from `root`. A tool has `name`, `title`, `description`, `inputSchema` (zod
+  object), `annotations` and `run(args, context?): Promise<ToolResult>`, where `args` is checked by
+  `run` itself, `ToolResult = { text: string; data: unknown; image?: { mimeType: string; bytes:
+Uint8Array } }` and `context = { signal?: AbortSignal; onProgress?(done: number, total: number,
+message: string): void }`. A failure is a thrown `ToolError` (`mcp/lib/errors.ts`).
+- `mcp/main.ts`: without argument, the server on standard input and output; `tools [name]` prints the
+  documentation; `call <tool> <json | @file | -> [--json]` runs one tool and prints its text, or its
+  `data` as JSON. Exit code 1 and the message on standard error when a tool fails.
 - `mcp/start.mjs` starts it from the repository; `npm run build:mcp` writes `dist-mcp/wss-mcp.mjs`, a
-  single file that needs only Node.js 20 or later.
-- `.mcp.json` declares the server for Claude Code.
+  single file that needs only Node.js 20 or later. `.mcp.json` declares the server for Claude Code.
 - `src/physics/grid-steps.ts`: `resolveGridSteps(scene, quality)`, used by the app and the server.
 - `src/viewport/software-heatmap.ts`: `renderHeatmapPixels(...)`, the map without a GPU, used by the
   server and by the app when WebGL2 is missing.
+
+### Arguments and `data` of the tools
+
+Only `create_project`, `edit_project` and `render_view` (with `saveAs`) write files. Unknown arguments
+are refused.
+
+```ts
+/** Meters. Without z: ear height of the zone at that place, otherwise of the project. */
+type Point = { x: number; y: number; z?: number; name?: string };
+/** A point, or the ID of a microphone. */
+type Place = string | Point;
+type Band = string | number;
+type Bandwidth = 'tone' | 'third' | 'octave' | 'three'; // 'third' when absent
+type Changes = Record<string, unknown>; // name -> value
+
+// list_speakers: with `id`, one entry with its details
+type A1 = { project?: string; search?: string; id?: string };
+type D1 = { speakers: SpeakerInfo[] };
+type SpeakerInfo = {
+  id: string; name: string; manufacturer: string; category: 'point-source' | 'subwoofer';
+  stored: boolean; // in the project file, not built in
+  horizontalDeg: number; verticalDeg: number; low3dBHz: number; high3dBHz: number;
+  maxContinuousSpl1mDb: number; sensitivity1W1mDbSpl: number;
+  dimensionsMeters: { width: number; height: number; depth: number };
+  beamwidth?: { frequencyHz: number; horizontalDeg: number; verticalDeg: number }[]; // -6 dB
+  response?: { frequencyHz: number; levelDb: number }[]; // on axis, relative
+};
+
+// create_project: `from` is "empty" (when absent), a demo venue ID, or the path of a project
+type A2 = { project: string; name?: string; from?: string; overwrite?: boolean };
+type ProjectInfo = {
+  project: string; // absolute path
+  scene: ProjectScene; colormap: ColormapConfig; storedSpeakers: string[]; warnings: string[];
+};
+
+// describe_project: data is a ProjectInfo
+type A3 = { project: string; set?: Changes };
+
+// edit_project: removes, then adds, then sets. Objects use the field names of the project file.
+type A4 = {
+  project: string; set?: Changes; remove?: string[]; saveAs?: string; overwrite?: boolean;
+  add?: {
+    speakers?: ({ file: string; id?: string; name?: string } | { spec: DatasheetSpecInput })[];
+    groups?: { id: string; name?; color?; dsp?: /* any part of SourceDspConfig */ }[];
+    sources?: { id: string; speakerId: string; position: Point; dspGroupId?; name?; orientation?;
+      mirrorLeftRight?; trimGainDb?; trimDelayMs?; invertPolarity?; muted? }[];
+    subArrays?: { id: string; speakerId: string; mode; boxCount: number; origin: Point; dspGroupId?;
+      name?; azimuthDeg?; spacingM?; cardioidDepthOffsetM?; tuningFrequencyHz?; arcAngleDeg?; muted? }[];
+    zones?: { id: string; xStart: number; xEnd: number; widthStart: number; widthEnd?; yCenter?;
+      zStart?; zEnd?; earHeightM?; role?; name?; enabled? }[];
+    mics?: { id: string; position: Point; name?; color?; enabled? }[];
+  };
+};
+type D4 = ProjectInfo & {
+  changes: { name: string; before: unknown; after: unknown }[]; // full names
+  added: string[]; removed: string[];
+};
+
+// align_groups: `set` holds the full names `<group>.dsp.delayMs` and `<group>.dsp.invertPolarity`
+type A5 = {
+  project: string; at: Place; groups?: string[]; method?: 'phase' | 'arrival';
+  crossoverHz?: number; // two groups only, when their filters do not tell
+  set?: Changes;
+};
+type D5 = {
+  set: Changes;
+  pairs: { low: string; high: string; crossoverHz: number; lossBeforeDb: number; lossAfterDb: number }[];
+};
+
+// evaluate_coverage
+type A6 = {
+  project: string | string[]; bands?: Band[]; bandwidth?: Bandwidth; zones?: string[]; set?: Changes;
+};
+type D6 = { results: { project: string; name: string; rows: CoverageRow[] }[] };
+type CoverageRow = {
+  band: string;
+  zone: string | null; // null: all audience zones together, the figures of the app
+  points: number;
+  meanDb: number | null; minDb: number | null; maxDb: number | null; stdDevDb: number | null;
+  within3DbPercent: number | null; within6DbPercent: number | null;
+  stageMeanDb: number | null; audienceMinusStageDb: number | null; // on the row with zone null
+};
+
+// evaluate_points: every enabled microphone when no point, line or microphone is given
+type A7 = {
+  project: string; mics?: string[]; points?: Point[]; line?: { from: Point; to: Point; count?: number };
+  bands?: Band[]; bandwidth?: Bandwidth; perGroup?: boolean; arrivals?: boolean; set?: Changes;
+};
+type D7 = {
+  points: {
+    name: string; x: number; y: number; z: number;
+    levels: Record<string /* band */, number | null>;
+    groups?: Record<string /* group ID */, Record<string, number | null>>; // each group alone
+    arrivals?: { source: string; group: string; reflected: boolean; timeMs: number; levelDb: number;
+      distanceM: number }[];
+  }[];
+};
+
+// sweep
+type A8 = {
+  project: string;
+  vary: Record<string, (number | string | boolean)[] | { from: number; to: number; step: number }>;
+  follow?: Record<string, { of: string; times?: number; plus?: number }>; // value = times * of + plus
+  align?: { at: Place; groups?: string[]; method?: 'phase' | 'arrival'; crossoverHz?: number };
+  bands?: Band[]; bandwidth?: Bandwidth; zones?: string[]; quietAt?: Place[]; set?: Changes;
+  rankBy?: 'within3' | 'within6' | 'evenness' | 'level' | 'stage' | 'quiet'; // 'within3' when absent
+  top?: number; timeLimitS?: number;
+};
+type D8 = {
+  combinations: number; evaluated: number; complete: boolean;
+  current: SweepEntry | null; // the project with `set` alone
+  best: SweepEntry[]; // best first
+};
+type SweepEntry = {
+  set: Changes; // every value that differs from the file, ready for `edit_project`
+  score: number; // the figure used for the ranking, averaged over the bands
+  rows: CoverageRow[]; // zone null, or one row per zone and band when `zones` is given
+  quietDb?: Record<string /* band */, number | null>; // average level at the quiet points
+};
+
+// render_view: also returns the picture
+type A9 = {
+  project: string; view?: 'plan' | 'section'; band?: Band; bandwidth?: Bandwidth; sliceY?: number;
+  range?: { min: number; max: number }; heatmap?: boolean; width?: number; set?: Changes;
+  saveAs?: string; overwrite?: boolean;
+};
+type D9 = {
+  view: 'plan' | 'section'; band: string; widthPx: number; heightPx: number;
+  minDb: number; maxDb: number; file: string | null;
+};
+```
+
+- Labels of the bands in `data`: `63 Hz`, `1.25 kHz`, `40 Hz-100 Hz`, `dBA`, `dBC`, `dBZ`,
+  `music dBA`, `music dBC`, `sub`.
+- `evaluate_coverage` uses the fine grid of the app, so its rows with `zone: null` are the figures of
+  the app. In `evaluate_points`, `dBA`, `dBC` and `dBZ` are the readings of the app's microphones
+  (241 frequencies), the other bands are the value of the map at that point.
+- `scene.bandSelection` accepts a band name, for example `"A"` or `63`: the band shown when the project
+  is opened. Items of `eqBands` need `type` and `frequencyHz`; `id`, `enabled`, `gainDb` (0) and `q`
+  (1) are filled in. A list replaces the previous list.
+- A new or moved zone that leaves the venue extends the venue, and the answer says so: the app ignores
+  the part of a zone outside the venue.
+- IDs of new objects: letters, digits, `-` and `_`, unique in the project, not `scene`, `colormap` or
+  `venue`. A group or a loudspeaker in use cannot be removed, nor the last group.
+- `align_groups` orders the groups by the band their filters leave. Two neighbours have a crossover
+  when at least one of the two filters facing each other is on and the bands overlap by less than two
+  octaves; its frequency is the geometric mean of the filters that are on. Otherwise the call fails
+  and explains what to pass. `lossDb = 10·log10(Σ|A+B|² / Σ(|A|+|B|)²)` with the complex pressures of
+  the two groups at the point, ground included, on frequencies spaced regularly on a logarithmic
+  scale over the octave centred on the crossover.
+- Scores of `sweep`: `within3` and `within6` share of the audience, `evenness` standard deviation
+  (lowest first), `level` mean level, `stage` audience minus stage, `quiet` audience minus the average
+  level at `quietAt`. With `zones`, the average over these zones.
 
 ## Reference method
 
