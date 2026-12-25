@@ -1,8 +1,8 @@
 # Status
 
-Written on 25 December 2026, 13:09 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 13:14 UTC, and again at every merge and every stop.
 
-**Next step:** finish F05: controls, browser tests, review, merge. Then F02, whose tests are ready.
+**Next step:** finish F05 (controls, browser tests, review, merge) and F02 (build, review, merge).
 
 ## Open
 
@@ -14,9 +14,15 @@ Branch `wip/F05-sub-arrays`.
 - Not verified: the interface, and everything by someone other than the builder.
 - Next: browser tests, review, merge.
 
+### F02 Hybrid summation
+
+Spec and reference tests ready, being built.
+
+- Not verified: everything.
+- Next: build, review, merge.
+
 ## Paused
 
-- **F02 Hybrid summation.** Spec and reference tests ready. Branch `wip/F02-tests`.
 - **F06 Group editing.** Draft of a spec, too long. Branch `wip/F06-spec`.
 - **F11, F12, F13 Pictures, report, layout picture.** Specs ready, merged.
 
