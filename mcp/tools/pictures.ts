@@ -49,6 +49,10 @@ export function createPictureTools(root: string): ToolDefinition[] {
           .optional()
           .describe('Levels in dB at both ends of the colours'),
         heatmap: z.boolean().default(true).describe('false: the geometry alone'),
+        mics: z
+          .boolean()
+          .default(true)
+          .describe('false: without the microphones, whose labels can hide what is under them'),
         width: z.number().int().min(200).max(4000).default(DEFAULT_WIDTH_PX).describe('Pixels'),
         set: trialSet,
         saveAs: z.string().optional().describe('Also writes the picture: name.png or name.svg'),
@@ -56,7 +60,7 @@ export function createPictureTools(root: string): ToolDefinition[] {
       }),
       annotations: { readOnlyHint: false, destructiveHint: false },
       async handler(args) {
-        const { view, sliceY, range, heatmap, width, saveAs, overwrite = false } = args;
+        const { view, sliceY, range, heatmap, mics, width, saveAs, overwrite = false } = args;
         const opened = tryChanges(readProject(resolveProjectPath(root, args.project)), {
           ...args.set,
           ...(sliceY !== undefined && { 'scene.sectionBounds.sliceYM': sliceY }),
@@ -83,17 +87,20 @@ export function createPictureTools(root: string): ToolDefinition[] {
           widthPx: width,
           range: range ? { minDb: range.min, maxDb: range.max } : null,
           heatmap,
+          mics,
         });
         const png = await convertToPng(picture);
         if (target !== null) writeFileAtomically(target, extension === '.svg' ? picture.svg : png);
 
         const { minDb, maxDb, widthPx, heightPx } = picture;
         const slice = short(opened.scene.sectionBounds.sliceYM);
+        const hasLabels = heatmap && mics && opened.scene.virtualMics.some((mic) => mic.enabled);
         const text = [
           view === 'plan' ? 'Plan, from above' : `Section at y ${slice} m`,
           heatmap
             ? `${band.label}, colours from ${short(minDb)} to ${short(maxDb)} dB`
             : 'geometry',
+          ...(hasLabels && band.label !== 'dBA' ? ['labels of the microphones in dBA'] : []),
           ...(target === null ? [] : [`written: ${target}`]),
         ].join('; ');
         return {

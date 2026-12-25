@@ -54,9 +54,14 @@ export function readFile(absolutePath: string): Buffer {
   }
 }
 
+/** True when there is a file or a folder at this place. */
+export function pathExists(absolutePath: string): boolean {
+  return fs.existsSync(absolutePath);
+}
+
 /** Fails when `absolutePath` exists and `overwrite` is not set. */
 export function assertCanCreate(absolutePath: string, overwrite: boolean): void {
-  if (!overwrite && fs.existsSync(absolutePath)) {
+  if (!overwrite && pathExists(absolutePath)) {
     throw new ToolError(
       `${absolutePath} already exists. Choose another name, or pass "overwrite": true to replace it.`,
     );

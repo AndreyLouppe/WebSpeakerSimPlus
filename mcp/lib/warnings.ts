@@ -4,10 +4,19 @@
 /** Likely mistakes in a project: things the app accepts without a word and that spoil the figures. */
 
 import type { SpeakerDefinition } from '../../src/library/speaker-schema.js';
-import type { DspGroup, ProjectScene } from '../../src/model/project-types.js';
-import { short } from './format.js';
+import {
+  evaluateSurfaceListenerZ,
+  type DspGroup,
+  type ProjectScene,
+} from '../../src/model/project-types.js';
+import { expandSceneRadiators } from '../../src/physics/radiator-expander.js';
+import { listZoneCells } from './coverage.js';
 import { earHeightAt } from './edit.js';
+import { short } from './format.js';
 import type { Project } from './project-file.js';
+
+/** A box this close to the front edge of a zone stands in front of the listeners, not among them. */
+const FRONT_EDGE_M = 0.5;
 
 /** Lists the likely mistakes of a project, the gravest first. */
 export function findWarnings(project: Project): string[] {
@@ -16,6 +25,7 @@ export function findWarnings(project: Project): string[] {
     ...findSilentSources(scene, speakers),
     ...findZoneProblems(scene),
     ...findPlacementProblems(scene, speakers),
+    ...findBoxesAmongListeners(scene, speakers),
     ...findFilterProblems(scene, speakers),
   ];
 }
@@ -64,7 +74,36 @@ function findZoneProblems(scene: ProjectScene): string[] {
       );
     }
   }
+  const enabled = scene.surfaces.filter((zone) => zone.enabled).map((zone) => zone.id);
+  for (const [id, points] of listZoneCells(scene, enabled).zones) {
+    if (points.length === 0) {
+      warnings.push(`The zone ${id} counts for nothing: no point of the map is in it.`);
+    }
+  }
   return warnings;
+}
+
+/** Boxes on the floor of the audience, lower than the ears: a wrong origin or orientation, mostly. */
+function findBoxesAmongListeners(
+  scene: ProjectScene,
+  speakers: ReadonlyMap<string, SpeakerDefinition>,
+): string[] {
+  const zones = scene.surfaces.filter((zone) => zone.enabled && zone.role === 'audience');
+  const boxes = expandSceneRadiators({ ...scene, reflectors: [] }, speakers);
+  const isIn = (zone: (typeof zones)[0], { x, y, z }: (typeof boxes)[0]['position']): boolean => {
+    const earHeight = evaluateSurfaceListenerZ(zone, x, y);
+    const isAtEdge = evaluateSurfaceListenerZ(zone, x - FRONT_EDGE_M, y) === null;
+    return earHeight !== null && z < earHeight && !isAtEdge;
+  };
+  return [...scene.pointSources, ...scene.subArrays].flatMap(({ id }) => {
+    const own = boxes.filter((box) => box.id === id || box.id.startsWith(`${id}:`));
+    return zones.flatMap((zone) => {
+      const count = own.filter(({ position }) => isIn(zone, position)).length;
+      if (count === 0) return [];
+      const who = own.length > 1 ? `${count} of the ${own.length} boxes of ${id}` : id;
+      return `${who} ${count > 1 ? 'stand' : 'stands'} among the listeners of the zone ${zone.id}.`;
+    });
+  });
 }
 
 function findPlacementProblems(
@@ -81,7 +120,7 @@ function findPlacementProblems(
   for (const { id, position: p } of places) {
     if (p.z < 0) warnings.push(`${id} is below the ground (z ${short(p.z)}).`);
     if (p.x < plan.xMin || p.x > plan.xMax || p.y < plan.yMin || p.y > plan.yMax) {
-      warnings.push(`${id} is outside the venue: it counts, but the pictures do not show it.`);
+      warnings.push(`${id} is outside the venue: it counts, but stands outside the pictures.`);
     } else if (p.z > section.zMax) {
       warnings.push(`${id} is higher than the venue (venue.zMax ${short(section.zMax)}).`);
     }

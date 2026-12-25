@@ -3,17 +3,26 @@
 
 /** Tools that list loudspeakers and create, describe and change projects. */
 
-import { DEFAULT_ATMOSPHERE } from 'stagebus/acoustics';
+import { DEFAULT_ATMOSPHERE, computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import * as z from 'zod/v4';
 import { getBuiltinSpeakerMap } from '../../src/library/builtin-speakers.js';
 import { DEMO_VENUE_PRESETS } from '../../src/library/demo-presets.js';
 import { DEFAULT_COLORMAP_CONFIG } from '../../src/model/colormap-config.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
+import {
+  expandSubwooferArray,
+  type GeneratedSubCabinet,
+} from '../../src/physics/sub-array-designer.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../../src/physics/transform3d.js';
 import { describeSelection, formatHertz, parseBand } from '../lib/bands.js';
 import { editProject, tryChanges } from '../lib/edit.js';
 import { ToolError } from '../lib/errors.js';
-import { assertCanCreate, resolveProjectPath, PROJECT_EXTENSION } from '../lib/files.js';
+import {
+  PROJECT_EXTENSION,
+  assertCanCreate,
+  pathExists,
+  resolveProjectPath,
+} from '../lib/files.js';
 import { cleanName, level, position, short, table } from '../lib/format.js';
 import { additionsSchema } from '../lib/objects.js';
 import {
@@ -133,9 +142,10 @@ export function createProjectTools(root: string): ToolDefinition[] {
       name: 'describe_project',
       title: 'Describe a project',
       description:
-        'Everything a project holds: groups with their filters, loudspeakers, sub arrays, zones and ' +
-        'microphones, with the IDs and fields that the other tools take, and a list of likely mistakes ' +
-        '(silent loudspeakers, zones cut by the venue, missing filters).',
+        'Everything a project holds: groups with their filters, loudspeakers, sub arrays with the ' +
+        'place, delay, gain and polarity of each box, zones and microphones, with the IDs and fields ' +
+        'that the other tools take, and a list of likely mistakes (silent loudspeakers, zones cut by ' +
+        'the venue, missing filters).',
       inputSchema: z.strictObject({ project: projectPath, set: trialSet }),
       annotations: { readOnlyHint: true },
       handler({ project, set }) {
@@ -159,6 +169,7 @@ export function createProjectTools(root: string): ToolDefinition[] {
         '"saveAs" writes a variant to another file and leaves the first one as it is.',
       inputSchema: z.strictObject({
         project: projectPath,
+        name: z.string().min(1).max(200).optional().describe('New title shown in the app'),
         remove: z.array(z.string()).optional().describe('IDs of objects or stored loudspeakers'),
         add: additionsSchema.optional(),
         set: z.record(z.string(), z.unknown()).optional().describe('Name of a value -> new value'),
@@ -166,7 +177,7 @@ export function createProjectTools(root: string): ToolDefinition[] {
         overwrite: z.boolean().optional().describe('Allows saveAs to replace a file'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: true },
-      async handler({ project, remove, add = {}, set, saveAs, overwrite = false }) {
+      async handler({ project, name, remove, add = {}, set, saveAs, overwrite = false }) {
         const { speakers: speakerRequests = [], ...objects } = add;
         const speakers = await loadSpeakers(root, speakerRequests);
         // No "await" from here to the write: of two edits sent together, one would be lost.
@@ -177,22 +188,22 @@ export function createProjectTools(root: string): ToolDefinition[] {
           remove,
           add: objects,
           speakers,
-          set,
+          set: { ...set, ...(name !== undefined && { 'scene.name': name }) },
         });
         const edited =
           target === source.path ? outcome.project : copyProject(outcome.project, target);
         writeProject(edited);
 
-        const warnings = findWarnings(edited);
         const lines = [
           `Written: ${target}`,
           ...(removed.length ? [`Removed: ${removed.join(', ')}`] : []),
           ...(added.length ? [`Added: ${added.join(', ')}`] : []),
           ...changes.map(
-            ({ name, before, after }) => `${name}: ${brief(before)} -> ${brief(after)}`,
+            ({ name: field, before, after }) => `${field}: ${brief(before)} -> ${brief(after)}`,
           ),
           ...notes,
-          ...(warnings.length ? ['', 'To check:', ...warnings.map((w) => `- ${w}`)] : []),
+          '',
+          describeWarnings(edited),
         ];
         return { text: lines.join('\n'), data: { ...infoOf(edited), changes, added, removed } };
       },
@@ -205,6 +216,7 @@ export function describeProject(project: Project): string {
   const { scene, colormap, speakers, storedSpeakerIds } = project;
   const { planBounds: plan, sectionBounds: section, atmosphere } = scene;
   const ground = scene.reflectors.find((r) => r.id === DEFAULT_GROUND_REFLECTOR.id);
+  const boxes = listBoxes(scene);
   const blocks = [
     [
       `${cleanName(scene.name)} (${project.path})`,
@@ -276,6 +288,19 @@ export function describeProject(project: Project): string {
       ),
       scene.subArrays.length,
     ),
+    boxes.length > 0
+      ? `Boxes of the sub arrays, with what each needs on top of its group\n${table(
+          ['box', 'x, y, z', 'azimuth', 'gain dB', 'delay ms', 'polarity'],
+          boxes.map((box) => [
+            box.id,
+            position(box.position),
+            short(box.orientation.azimuthDeg),
+            short(box.trimGainDb),
+            short(box.trimDelayMs),
+            box.invertPolarity ? 'inverted' : 'normal',
+          ]),
+        )}`
+      : '',
     section_(
       'Zones',
       table(
@@ -312,9 +337,19 @@ export function describeProject(project: Project): string {
           .join('\n')}`
       : '',
   ];
+  return [...blocks, describeWarnings(project)].filter(Boolean).join('\n\n');
+}
+
+function describeWarnings(project: Project): string {
   const warnings = findWarnings(project);
-  if (warnings.length > 0) blocks.push(`To check\n${warnings.map((w) => `- ${w}`).join('\n')}`);
-  return blocks.filter(Boolean).join('\n\n');
+  if (warnings.length === 0) return 'To check: nothing found.';
+  return ['To check:', ...warnings.map((warning) => `- ${warning}`)].join('\n');
+}
+
+/** Every box of the sub arrays, as the app places and drives it. */
+function listBoxes({ subArrays, atmosphere }: ProjectScene): GeneratedSubCabinet[] {
+  const speedMpS = computeSpeedOfSoundMpS(atmosphere);
+  return subArrays.flatMap((subArray) => expandSubwooferArray(subArray, speedMpS));
 }
 
 function section_(title: string, content: string, count: number): string {
@@ -363,6 +398,7 @@ function infoOf(project: Project): Record<string, unknown> {
     project: project.path,
     scene: project.scene,
     colormap: project.colormap,
+    boxes: listBoxes(project.scene),
     storedSpeakers: [...project.storedSpeakerIds],
     warnings: findWarnings(project),
   };
@@ -372,11 +408,12 @@ function openTemplate(root: string, from: string): Project {
   if (from === EMPTY) return createProject('', {}, emptyScene(), DEFAULT_COLORMAP_CONFIG, []);
   const preset = DEMO_VENUE_PRESETS.find(({ id }) => id === from);
   if (preset) return createProject('', {}, preset.createScene(), DEFAULT_COLORMAP_CONFIG, []);
-  if (!/[./\\~]/.test(from)) {
+  const file = resolveProjectPath(root, from);
+  if (!/[./\\~]/.test(from) && !pathExists(file)) {
     const ids = [EMPTY, ...DEMO_VENUE_PRESETS.map(({ id }) => id)].join(', ');
     throw new ToolError(`from: "${from}" is unknown. Use ${ids}, or the path of a project.`);
   }
-  return readProject(resolveProjectPath(root, from));
+  return readProject(file);
 }
 
 function emptyScene(): ProjectScene {

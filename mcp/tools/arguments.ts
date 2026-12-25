@@ -17,7 +17,10 @@ export const projectPath = z
 export const trialSet = z
   .record(z.string(), z.unknown())
   .optional()
-  .describe('Values to try without writing them: {"tops.position.z": 3.5, "subs.delayMs": 2}');
+  .describe(
+    'Values to try without writing them: {"tops.position.z": 3.5, "subs.delayMs": 2}. To try an ' +
+      'extra object, write a variant with edit_project and "saveAs"',
+  );
 
 /** Bands to compute. */
 export const bandList = z
@@ -26,8 +29,9 @@ export const bandList = z
   .max(40)
   .optional()
   .describe(
-    '63, "1.25k", "40-100", "octaves", "thirds", "A", "C", "Z", "music-A", "music-C", "sub". ' +
-      'When absent: "A" and the octaves from 63 Hz to 8 kHz',
+    '63, "1.25k"; a range is one band: "2000-8000"; "octaves" and "thirds" are lists of bands. ' +
+      '"A", "C", "Z": pink noise from 31.5 Hz to 16 kHz; "music-A", "music-C": more bass and less ' +
+      'treble; "sub": 31.5 to 100 Hz in dBC. When absent: "A" and the octaves from 63 Hz to 8 kHz',
   );
 
 /** Width of the bands around single frequencies. */

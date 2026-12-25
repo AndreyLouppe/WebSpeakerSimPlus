@@ -11,7 +11,7 @@ import type { ToolDefinition, ToolResult } from './lib/tool.js';
 /** What an assistant should know before it uses the tools. Claude Code cuts it at 2,048 characters. */
 export const INSTRUCTIONS = `WebSpeakerSim predicts the levels of a loudspeaker system on audience zones: it places, filters, aligns and compares. Every tool takes the path of a .wss-project.json file, the file that the user opens in the WebSpeakerSim app. Nothing is kept between two calls.
 
-Usual order: list_speakers; create_project; edit_project to add zones, groups (one per processor output, with its filters), loudspeakers and microphones; read the "To check" list; render_view to look; align_groups; evaluate_coverage, evaluate_points and sweep to compare; edit_project to keep the best settings.
+Usual order: list_speakers; create_project; edit_project to add zones, groups (one per processor output, with its filters), loudspeakers and microphones; read the "To check" list; render_view to look; align_groups; evaluate_coverage, evaluate_points and sweep to compare; edit_project to keep the best settings. The app does not reload a file: tell the user to open it again, since saving in the app would undo your changes.
 
 Meters, degrees, milliseconds, dB SPL. x goes from the stage to the audience, y to stage left, z up; the zones say where the listeners are. tiltDeg below 0 aims down. azimuthDeg below 0 turns a loudspeaker at y > 0 towards the axis y = 0. mirrorLeftRight adds a twin at -y. position is the centre of the cabinet, not its base.
 
@@ -19,7 +19,7 @@ A value is named "<id>.<field>", as in the file: "tops.position.z", "subs.dsp.de
 
 Levels are those of every loudspeaker at its continuous maximum, lowered by gains and by scene.driveOffsetDb: compare them, do not promise them. Single frequencies are 1/3-octave bands. The model has direct sound, ground reflection and air absorption; it has no walls, no obstacles and no wind. Below 63 Hz and near obstacles, measure on site.
 
-Prefer few loudspeakers and few groups. To judge evenness use "A" or 2 to 8 kHz for full-range loudspeakers, and "sub" or 63 for subwoofers. Tell the user which values you assumed.`;
+Prefer few loudspeakers and few groups. To judge evenness use "2000-8000" (one band) for full-range loudspeakers and "sub" for subwoofers; a narrow high band always looks uneven. Tell the user which values you assumed.`;
 
 /** Builds a server that offers `tools`. */
 export function createServer(tools: readonly ToolDefinition[]): McpServer {

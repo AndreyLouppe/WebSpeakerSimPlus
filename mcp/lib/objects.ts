@@ -240,8 +240,9 @@ export const additionsSchema = z
           id,
           speakerId: text,
           mode: subArray.mode.describe(
-            'broadside: a line across; cardioid-csa: pairs or threes with a reversed box; ' +
-              'end-fire: a line along +x; delay-arc: a line across with delays',
+            'broadside: a line across; cardioid-csa: threes when boxCount is a multiple of 3, ' +
+              'otherwise pairs, each with one box turned backwards; end-fire: a line along +x; ' +
+              'delay-arc: a line across with delays. describe_project lists every box',
           ),
           boxCount: subArray.boxCount,
           origin: worldPoint.describe('Centre; first box for end-fire'),
@@ -249,8 +250,12 @@ export const additionsSchema = z
           name: text.optional(),
           azimuthDeg: number.optional(),
           spacingM: subArray.spacingM.optional().describe('Between centres (1.4)'),
-          cardioidDepthOffsetM: subArray.cardioidDepthOffsetM.optional().describe('(0.85)'),
-          tuningFrequencyHz: subArray.tuningFrequencyHz.optional().describe('(63)'),
+          cardioidDepthOffsetM: subArray.cardioidDepthOffsetM
+            .optional()
+            .describe('Between the front and the back boxes of cardioid-csa (0.85)'),
+          tuningFrequencyHz: subArray.tuningFrequencyHz
+            .optional()
+            .describe('The app proposes a spacing from it; no effect on the levels (63)'),
           arcAngleDeg: subArray.arcAngleDeg.optional().describe('Coverage of delay-arc (75)'),
           muted: z.boolean().optional(),
         }),

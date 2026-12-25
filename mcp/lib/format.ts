@@ -19,13 +19,21 @@ export function level(value: number | null | undefined): string {
   return value <= SILENCE_DB ? 'silent' : value.toFixed(1);
 }
 
+/** A difference with its sign: `+3.5`, `-0.9`, `0.0`. */
+export function signed(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return '–';
+  const text = value.toFixed(1);
+  if (Number(text) === 0) return '0.0';
+  return value > 0 ? `+${text}` : text;
+}
+
 /** Position in meters: `0.5, -4, 3`. */
 export function position(p: {
   readonly x: number;
   readonly y: number;
   readonly z: number;
 }): string {
-  return `${short(p.x)}, ${short(p.y)}, ${short(p.z)}`;
+  return [p.x, p.y, p.z].map((value) => short(value, 3)).join(', ');
 }
 
 /** Aligned columns: the first is left-aligned, the others follow their content. */

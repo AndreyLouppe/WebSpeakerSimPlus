@@ -6,6 +6,16 @@ export class ToolError extends Error {
   public override readonly name = 'ToolError';
 }
 
+/** Result of `compute`, or `undefined` when it fails with a message for the assistant. */
+export function unlessRefused<T>(compute: () => T): T | undefined {
+  try {
+    return compute();
+  } catch (error) {
+    if (error instanceof ToolError) return undefined;
+    throw error;
+  }
+}
+
 /** Joins a list for a message, cut after `limit` entries. */
 export function listForMessage(items: Iterable<string>, limit: number = 40): string {
   const all = [...items];

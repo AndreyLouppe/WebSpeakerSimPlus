@@ -38,10 +38,16 @@ export interface Arrival {
   readonly distanceM: number;
 }
 
+/** Levels in dB by name of band; `null` where nothing is heard. */
+export type BandLevels = Readonly<Record<string, number | null>>;
+
 /** What is computed at one point. */
 export interface PointResult extends PlacedPoint {
-  readonly levels: Readonly<Record<string, number | null>>;
-  readonly groups?: Readonly<Record<string, Readonly<Record<string, number | null>>>>;
+  readonly levels: BandLevels;
+  /** Each group alone, by ID. */
+  readonly groups?: Readonly<Record<string, BandLevels>>;
+  /** What the groups would give if they all arrived in phase: the level cannot be higher. */
+  readonly inPhase?: BandLevels;
   readonly arrivals?: readonly Arrival[];
 }
 
@@ -103,9 +109,23 @@ export function evaluatePoints(
     levels: all[i],
     ...(byGroup && {
       groups: Object.fromEntries(byGroup.map(([id, levels]) => [id, levels[i]])),
+      inPhase: addInPhase(
+        bands,
+        byGroup.map(([, levels]) => levels[i]),
+      ),
     }),
     ...(options.arrivals && { arrivals: listArrivals(project, point) }),
   }));
+}
+
+function addInPhase(bands: readonly Band[], groups: readonly BandLevels[]): BandLevels {
+  return Object.fromEntries(
+    bands.map(({ label }) => {
+      const amplitudes = groups.flatMap((levels) => 10 ** ((levels[label] ?? -Infinity) / 20));
+      const sum = amplitudes.reduce((total, amplitude) => total + amplitude, 0);
+      return [label, sum > 0 ? 20 * Math.log10(sum) : null];
+    }),
+  );
 }
 
 /** Groups that have a source that is not muted. */
@@ -132,7 +152,7 @@ function evaluateLevels(
   scene: ProjectScene,
   points: readonly PlacedPoint[],
   bands: readonly Band[],
-): Record<string, number | null>[] {
+): BandLevels[] {
   const results = points.map((): Record<string, number | null> => ({}));
   const record = (i: number, label: string, levelDb: number): void => {
     results[i][label] = levelDb > SILENCE_DB ? levelDb : null;

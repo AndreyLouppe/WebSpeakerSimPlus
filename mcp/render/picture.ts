@@ -33,6 +33,8 @@ export interface PictureRequest {
   readonly range: { readonly minDb: number; readonly maxDb: number } | null;
   /** Without the levels, the picture shows the geometry alone. */
   readonly heatmap: boolean;
+  /** Microphones and their labels, which can hide what is under them. */
+  readonly mics: boolean;
 }
 
 /** A finished picture, as SVG, with its size and its range. */
@@ -61,10 +63,14 @@ let drawingTools: Promise<DrawingTools> | null = null;
 
 /** Draws one view of the project. */
 export async function drawPicture(project: Project, request: PictureRequest): Promise<Picture> {
-  const { view, band, widthPx, heatmap } = request;
+  const { view, band, widthPx, heatmap, mics } = request;
   const { fonts } = await loadDrawingTools();
   const { speakers } = project;
-  const scene: ProjectScene = { ...project.scene, bandSelection: band.selection };
+  const scene: ProjectScene = {
+    ...project.scene,
+    bandSelection: band.selection,
+    ...(!mics && { virtualMics: [] }),
+  };
   const colormap: ColormapConfig = request.range
     ? {
         ...project.colormap,
