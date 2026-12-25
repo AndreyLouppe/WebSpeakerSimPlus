@@ -36,6 +36,7 @@ Spec and reference tests ready, being built.
 ## Where the code is
 
 On the fork: finished work on `ease-focus-parity`, unfinished work on `wip/…`, `main` as upstream.
+GitHub runs every check at each push of `ease-focus-parity`.
 
 ## Cost
 

@@ -39,6 +39,10 @@ file, or "reading this file").
   removes the element. Keep in the store or in the application what must last longer. **Why:** the class
   width came back to its default, against the first version of the spec. **Enforced by:** reading this
   file.
+- **L09. The width of a text depends on the fonts of the machine.** Give each row an element that
+  shrinks. **Why:** the font "Inter" is not shipped with the application; with a wider one, the last
+  button of the top bar left the window at 1280 px, although every test passed here. **Enforced by:**
+  the browser tests on GitHub, whose machine has a wide font.
 
 ## Tools
 
