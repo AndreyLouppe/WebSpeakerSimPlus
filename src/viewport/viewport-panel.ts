@@ -130,6 +130,8 @@ export class WssViewportPanel extends LitElement {
         height: 100%;
         overflow: hidden;
         cursor: crosshair;
+        /* Otherwise the browser takes a finger that moves for a scroll and ends the drag */
+        touch-action: none;
       }
 
       canvas {
@@ -178,6 +180,8 @@ export class WssViewportPanel extends LitElement {
 
   private camera: ViewportCamera2D | null = null;
   private lastFittedSceneId: string | null = null;
+  /** The pointer that drags. A second finger would make the object jump from one to the other. */
+  private activePointerId: number | null = null;
   private pointerDownPos: { readonly x: number; readonly y: number } | null = null;
 
   private isInsideLegendBar(px: number, py: number): boolean {
@@ -352,6 +356,7 @@ export class WssViewportPanel extends LitElement {
           scene: this.store.scene,
           speakerMap: this.store.getSpeakerMap(),
           selected: this.store.selectedEntity,
+          selectedObjects: this.store.selectedObjects,
           virtualMicResponses: this.snapshot?.virtualMics ?? [],
           camera: this.camera,
           cssWidth,
@@ -368,7 +373,7 @@ export class WssViewportPanel extends LitElement {
   private handlePointerDown(ev: PointerEvent): void {
     const cadCanvas = this.stageController.overlayCanvas;
     const { cssWidth, cssHeight } = this.stageController.dimensions;
-    if (!this.camera || !this.gestures || !cadCanvas) return;
+    if (!this.camera || !this.gestures || !cadCanvas || this.isOtherPointer(ev)) return;
     const rect = cadCanvas.getBoundingClientRect();
     const px = ev.clientX - rect.left;
     const py = ev.clientY - rect.top;
@@ -377,10 +382,16 @@ export class WssViewportPanel extends LitElement {
       return;
     }
     cadCanvas.setPointerCapture(ev.pointerId);
+    this.activePointerId = ev.pointerId;
     this.gestures.onPointerDown(ev, this.camera, cssWidth, cssHeight, px, py);
   }
 
+  private isOtherPointer({ pointerId }: PointerEvent): boolean {
+    return this.activePointerId !== null && this.activePointerId !== pointerId;
+  }
+
   private handlePointerMove(ev: PointerEvent): void {
+    if (this.isOtherPointer(ev)) return;
     const cadCanvas = this.stageController.overlayCanvas;
     const { cssWidth, cssHeight } = this.stageController.dimensions;
     if (!this.camera || !cadCanvas) return;
@@ -413,6 +424,8 @@ export class WssViewportPanel extends LitElement {
   }
 
   private handlePointerUp(ev: PointerEvent): void {
+    if (this.isOtherPointer(ev)) return;
+    this.activePointerId = null;
     const cadCanvas = this.stageController.overlayCanvas;
     if (cadCanvas && this.pointerDownPos) {
       const rect = cadCanvas.getBoundingClientRect();
@@ -431,7 +444,8 @@ export class WssViewportPanel extends LitElement {
     if (cadCanvas?.hasPointerCapture(ev.pointerId)) {
       cadCanvas.releasePointerCapture(ev.pointerId);
     }
-    this.gestures?.onPointerUp();
+    if (ev.type === 'pointercancel') this.gestures?.onPointerCancel();
+    else this.gestures?.onPointerUp();
   }
 
   private handleWheel(ev: WheelEvent): void {

@@ -98,6 +98,9 @@ Each viewport header contains its own **`Ruler`** toggle, **`Fit`** camera reset
 | :-------------------------------------------------------- | :------------------------------------------------------------------------------------------------------- |
 | **Click entity**                                          | Selects a Point Source, Subwoofer Array, Virtual Mic, or Zone in the Right Inspector.                    |
 | **Drag entity**                                           | Moves `(X, Y)` in Plan View or `(X, Z)` in Side Section (coalesced into one Undo step).                  |
+| **`Ctrl` / `Cmd` + Click entity**                         | Adds it to the selection or takes it away. It never moves.                                               |
+| **Drag one of several selected entities**                 | Moves them all: this one snaps to `5 cm`, the others keep their distance to it.                          |
+| **Click one of several selected entities**                | Selects it alone.                                                                                        |
 | **Drag white aim handle**                                 | Aims Point Source **Azimuth (`°`)** in Plan View or **Tilt (`°`)** in Side Section.                      |
 | **Drag empty space** / **Middle-drag** / **`Alt + Drag`** | Pans the viewport camera.                                                                                |
 | **Mouse wheel / trackpad pinch**                          | Zooms smoothly around the cursor position.                                                               |
@@ -127,6 +130,21 @@ The other figures beside the `SPL Histogram` (`Within ±3 dB`, `Points`…) are 
 ---
 
 ## 4. Scene Tree & Property Inspectors
+
+### Several Objects at Once (`Arrange`)
+
+Point sources, subwoofer arrays, zones, and microphones can be selected together, in the views and in the scene tree: `Ctrl` or `Cmd` and a click adds an object or takes it away. Without a keyboard, open **`Arrange`** under the title of the inspector and press **`Select several`**: each click or tap then does the same, until you press it again. A press does not move objects in this mode, so turn it off before you drag the group. Zones cover most of the plan: while several objects are selected, a drag that starts in a zone moves the view.
+
+With several objects, the inspector shows how many there are, their names, **`Delete`**, and the **`Arrange`** section:
+
+- **`X`, `Y`, `Z`:** `−` and `+` move all objects by the step written between them, from `0.01` to `100 m`. A move down stops for all when the lowest source, array, or microphone is at `0.05 m`.
+- **`Turn`:** `↺` turns counter-clockwise seen from above, `↻` clockwise, by `0.1` to `180°`. The center is the average place of the sources, arrays, and microphones. A single source or array turns on the spot. Zones do not turn.
+- **`Duplicate`** puts copies `1 m` further along `X` and selects them. **`Copy`** and **`Paste`** do the same, `1 m` further at each paste, also into another project opened in the same page. A copy of `Main L` is called `Main L (2)`.
+- **`Flip`:** Left and right change sides about the same center, and the directions are mirrored. One exception: in a centered cardioid row with an odd number of boxes, the single box stays at the left end.
+
+Each action is one undo step. The same move or turn repeated within `0.8 s` continues the step. In a **`Symmetric L/R Pair`**, an action applies to the selected side and the twin stays its mirror image: a move along `Y` widens or narrows the pair, a turn toes it in or out.
+
+The keys are in section 6. They have no effect in a text field, or while a dialog or a menu is open. `Delete` removes only what you selected yourself, not the source that is selected when a project opens.
 
 ### Point Source Inspector (`+ Top` / `P`)
 
@@ -271,6 +289,12 @@ description: Loudspeaker Library modal after importing a custom polar dispersion
 | `S`                                             | Add Subwoofer Array (`+ Sub`)                                                     |
 | `M`                                             | Add Virtual Microphone (`+ Mic`)                                                  |
 | `G`                                             | Toggle 1st-order Ground Bounce                                                    |
+| `Ctrl / Cmd + Click`                            | Add an object to the selection or take it away                                    |
+| `←` / `→` and `↓` / `↑`                         | Move the selected objects along `X` and along `Y` by one step                     |
+| `Page Down` / `Page Up`                         | Move the selected objects down or up by one step                                  |
+| `R` / `Shift + R`                               | Turn the selected objects counter-clockwise or clockwise                          |
+| `Cmd / Ctrl + C`, `V`, `D`                      | Copy, paste, duplicate the selected objects                                       |
+| `Delete` / `Backspace`                          | Delete the selected objects                                                       |
 | `L`                                             | Open Loudspeaker Library / Spec Builder / Importer                                |
 | `1` / `2` / `3`                                 | Switch viewport layout (`Split` / `Plan` / `Section`)                             |
 | `?`                                             | Open or close Help, Keyboard Shortcuts & GitHub dialog                            |

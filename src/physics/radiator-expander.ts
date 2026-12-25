@@ -54,11 +54,11 @@ export function formatMirroredSourceLabel(name: string): string {
   if (/\bRight\b/i.test(trimmed)) {
     return trimmed.replace(/\bRight\b/i, (m) => (m[0] === 'r' ? 'left' : 'Left'));
   }
-  if (/(^|\s|[-_])L(\s*)$/.test(trimmed)) {
-    return trimmed.replace(/(^|\s|[-_])L(\s*)$/, '$1R$2');
+  if (/(^|\s|[-_])L(\s*\(\d+\))?$/.test(trimmed)) {
+    return trimmed.replace(/(^|\s|[-_])L(\s*\(\d+\))?$/, '$1R$2');
   }
-  if (/(^|\s|[-_])R(\s*)$/.test(trimmed)) {
-    return trimmed.replace(/(^|\s|[-_])R(\s*)$/, '$1L$2');
+  if (/(^|\s|[-_])R(\s*\(\d+\))?$/.test(trimmed)) {
+    return trimmed.replace(/(^|\s|[-_])R(\s*\(\d+\))?$/, '$1L$2');
   }
   return `${trimmed} (Mirror)`;
 }

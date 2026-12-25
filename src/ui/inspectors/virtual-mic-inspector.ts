@@ -29,6 +29,7 @@ export function renderVirtualMicInspector(
   snapshot: SimulationSnapshot | null,
   mic: VirtualMicInstance,
   alignUi: AlignmentUiState,
+  arrangeSection: TemplateResult,
 ): TemplateResult {
   const scene = store.scene;
   const micRes = snapshot?.virtualMics.find((m) => m.micId === mic.id);
@@ -87,6 +88,8 @@ export function renderVirtualMicInspector(
           Delete
         </button>
       </div>
+
+      ${arrangeSection}
 
       <div class="sbus-form-section">
         <div class="sbus-form-section-title">Microphone Coordinates</div>

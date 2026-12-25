@@ -5,6 +5,8 @@
  * Audience Listening Plane and Stage Rejection Zone painter for Plan and Section views.
  */
 
+import type { SceneObjectRef } from '../model/group-edit.js';
+import { isHighlighted } from '../model/object-selection.js';
 import type { SelectedEntity } from '../model/project-store.js';
 import type { ProjectScene } from '../model/project-types.js';
 import type { OccupiedPillRect, ViewportMode } from './cad-grid-ruler.js';
@@ -17,17 +19,18 @@ export function drawSurfaces(
     readonly mode: ViewportMode;
     readonly scene: ProjectScene;
     readonly selected: SelectedEntity | null;
+    readonly selectedObjects?: readonly SceneObjectRef[];
     readonly camera: ViewportCamera2D;
     readonly cssWidth: number;
     readonly cssHeight: number;
     readonly occupiedPills?: OccupiedPillRect[];
   },
 ): void {
-  const { mode, scene, selected, camera, cssWidth, cssHeight, occupiedPills } = params;
+  const { mode, scene, camera, cssWidth, cssHeight, occupiedPills } = params;
 
   for (const surf of scene.surfaces) {
     if (!surf.enabled) continue;
-    const isSel = selected?.kind === 'surface' && selected.id === surf.id;
+    const isSel = isHighlighted(params, { kind: 'surface', id: surf.id });
     const isStage = surf.role === 'stage';
 
     if (mode === 'plan') {

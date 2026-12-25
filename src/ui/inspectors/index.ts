@@ -9,20 +9,23 @@
 import type { TemplateResult } from 'lit';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { SimulationSnapshot } from '../../physics/sim-controller.js';
+import { renderArrangeSection, type ArrangeUiState } from './arrange-section.js';
 import { renderDspGroupInspector } from './dsp-group-inspector.js';
 import { renderEnvironmentInspector } from './environment-inspector.js';
+import { renderGroupInspector } from './group-inspector.js';
 import { renderPointSourceInspector } from './point-source-inspector.js';
 import { renderSubArrayInspector } from './sub-array-inspector.js';
 import { renderSurfaceInspector } from './surface-inspector.js';
 import { renderVirtualMicInspector, type AlignmentUiState } from './virtual-mic-inspector.js';
 
-export type { AlignmentUiState };
+export type { AlignmentUiState, ArrangeUiState };
 
 /** Dispatches to the property inspector matching the currently selected scene entity. */
 export function renderEntityInspector(
   store: ProjectStore,
   snapshot: SimulationSnapshot | null,
   alignUi: AlignmentUiState,
+  arrangeUi: ArrangeUiState,
 ): TemplateResult {
   const sel = store.selectedEntity;
   const scene = store.scene;
@@ -30,15 +33,19 @@ export function renderEntityInspector(
   if (!sel) {
     return renderEnvironmentInspector(store);
   }
+  if (store.selectedObjects.length > 1) return renderGroupInspector(store, arrangeUi);
+  const arrange = renderArrangeSection(store, arrangeUi);
 
   switch (sel.kind) {
     case 'point-source': {
       const ps = scene.pointSources.find((p) => p.id === sel.id);
-      return ps ? renderPointSourceInspector(store, ps) : renderEnvironmentInspector(store);
+      return ps
+        ? renderPointSourceInspector(store, ps, arrange)
+        : renderEnvironmentInspector(store);
     }
     case 'sub-array': {
       const sa = scene.subArrays.find((s) => s.id === sel.id);
-      return sa ? renderSubArrayInspector(store, sa) : renderEnvironmentInspector(store);
+      return sa ? renderSubArrayInspector(store, sa, arrange) : renderEnvironmentInspector(store);
     }
     case 'dsp-group': {
       const grp = scene.dspGroups.find((g) => g.id === sel.id);
@@ -46,12 +53,14 @@ export function renderEntityInspector(
     }
     case 'surface': {
       const surf = scene.surfaces.find((s) => s.id === sel.id);
-      return surf ? renderSurfaceInspector(store, surf) : renderEnvironmentInspector(store);
+      return surf
+        ? renderSurfaceInspector(store, surf, arrange)
+        : renderEnvironmentInspector(store);
     }
     case 'virtual-mic': {
       const mic = scene.virtualMics.find((m) => m.id === sel.id);
       return mic
-        ? renderVirtualMicInspector(store, snapshot, mic, alignUi)
+        ? renderVirtualMicInspector(store, snapshot, mic, alignUi, arrange)
         : renderEnvironmentInspector(store);
     }
     case 'environment':

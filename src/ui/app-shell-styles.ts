@@ -7,6 +7,7 @@
 
 import { sbusControlsCss, sbusPanelsCss, sbusTokensCss } from 'stagebus/ui';
 import { css } from 'lit';
+import { arrangeSectionStyles } from './inspectors/arrange-section.js';
 
 /** Lit CSS stylesheet array for `<web-speaker-sim-app>` workspace and inspector layout. */
 export const appShellStyles = [
@@ -198,4 +199,5 @@ export const appShellStyles = [
       gap: 3px;
     }
   `,
+  arrangeSectionStyles,
 ];

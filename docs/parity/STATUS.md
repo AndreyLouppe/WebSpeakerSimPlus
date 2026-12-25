@@ -1,8 +1,8 @@
 # Status
 
-Written on 25 December 2026, 14:30 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 15:15 UTC, and again at every merge and every stop.
 
-**Next step:** F06, whose spec must first be cut to half, in two parts: move and copy, then stack.
+**Next step:** F27 Stack, space and mirror boxes (spec ready), then F12, F13.
 
 ## Open
 
@@ -10,11 +10,12 @@ Nothing.
 
 ## Paused
 
-- **F06 Group editing.** Draft of a spec, too long. Branch `wip/F06-spec`.
+- **F27 Stack, space and mirror boxes.** Spec ready, cut from the draft of F06.
 - **F12, F13 Report, layout picture.** Specs ready, merged.
 
 ## Merged
 
+- **F06 Group editing.** Full gate and review. Not tried: a real touch screen, Firefox, Safari, a Mac.
 - **F11 Picture export.** Full gate and review. Not tried: Firefox, Safari, touch.
 - **F02 Hybrid summation.** Full gate and review. Not tried: Firefox, Safari, a real GLL file.
 - **F05 Sub arrays.** Full gate and review. Known: older number fields still correct a small number at each
@@ -45,5 +46,5 @@ GitHub runs every check at each push of `ease-focus-parity`.
 ## Cost
 
 Used until 25 December, 07:00 UTC: 48.5 units, three allowances ([review](process-review.md)).
-From 12:40 to 14:30 UTC: about 9 units for the end of F26, F05, F02 and F11. Half of it is the conversation
+From 12:40 to 15:15 UTC: about 11 units for the end of F26, F05, F02, F11 and F06. Half of it is the conversation
 that coordinates.

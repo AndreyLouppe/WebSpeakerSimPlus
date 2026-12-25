@@ -7,6 +7,7 @@
 
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import type { SceneObjectRef } from '../model/group-edit.js';
 import type { ColormapConfig, SelectedEntity } from '../model/project-store.js';
 import type { ProjectScene } from '../model/project-types.js';
 import type { VirtualMicResponse } from '../physics/virtual-mic-solver.js';
@@ -36,6 +37,8 @@ export interface CadPaintOptions {
   readonly scene: ProjectScene;
   readonly speakerMap: ReadonlyMap<string, SpeakerDefinition>;
   readonly selected: SelectedEntity | null;
+  /** What is highlighted. Without it, `selected` alone. */
+  readonly selectedObjects?: readonly SceneObjectRef[];
   readonly virtualMicResponses: readonly VirtualMicResponse[];
   readonly camera: ViewportCamera2D;
   readonly cssWidth: number;
@@ -50,8 +53,17 @@ export function paintViewportCadOverlay(
   ctx: CanvasRenderingContext2D,
   opts: CadPaintOptions,
 ): void {
-  const { mode, scene, speakerMap, selected, virtualMicResponses, camera, cssWidth, cssHeight } =
-    opts;
+  const {
+    mode,
+    scene,
+    speakerMap,
+    selected,
+    selectedObjects,
+    virtualMicResponses,
+    camera,
+    cssWidth,
+    cssHeight,
+  } = opts;
   if (cssWidth <= 0 || cssHeight <= 0) return;
 
   ctx.clearRect(0, 0, cssWidth, cssHeight);
@@ -82,6 +94,7 @@ export function paintViewportCadOverlay(
     mode,
     scene,
     selected,
+    selectedObjects,
     camera,
     cssWidth,
     cssHeight,
@@ -94,6 +107,7 @@ export function paintViewportCadOverlay(
     scene,
     speakerMap,
     selected,
+    selectedObjects,
     groupColors,
     speedOfSoundMpS: c,
     camera,
@@ -107,6 +121,7 @@ export function paintViewportCadOverlay(
     scene,
     speakerMap,
     selected,
+    selectedObjects,
     groupColors,
     camera,
     cssWidth,
@@ -118,6 +133,7 @@ export function paintViewportCadOverlay(
     mode,
     scene,
     selected,
+    selectedObjects,
     micSplMap,
     camera,
     cssWidth,

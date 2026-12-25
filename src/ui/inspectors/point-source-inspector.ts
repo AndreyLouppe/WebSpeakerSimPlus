@@ -14,6 +14,7 @@ import type { PointSourceInstance } from '../../model/project-types.js';
 export function renderPointSourceInspector(
   store: ProjectStore,
   ps: PointSourceInstance,
+  arrangeSection: TemplateResult,
 ): TemplateResult {
   const scene = store.scene;
   const speakers = store.getAllSpeakers();
@@ -31,6 +32,8 @@ export function renderPointSourceInspector(
           Delete
         </button>
       </div>
+
+      ${arrangeSection}
 
       <div class="sbus-form-section">
         <div class="sbus-form-section-title">Enclosure & Routing</div>

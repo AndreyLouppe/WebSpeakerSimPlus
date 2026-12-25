@@ -42,6 +42,7 @@ import { SimulationController, type SimulationSnapshot } from '../physics/sim-co
 import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
 import '../viewport/viewport-panel.js';
 import { appShellStyles } from './app-shell-styles.js';
+import { DEFAULT_ARRANGE_STEPS, selectionHandlers, type ArrangeSteps } from './arrange-actions.js';
 import {
   WSS_GITHUB_REPO_URL,
   WSS_HELP_ATTRIBUTION,
@@ -52,10 +53,10 @@ import {
 } from './help-content.js';
 import { renderEntityInspector } from './inspectors/index.js';
 import './inspectors/speaker-library-modal.js';
-import { dispatchAppShortcut } from './keyboard-shortcuts.js';
+import { dispatchAppShortcut, worksBehindDialog } from './keyboard-shortcuts.js';
 import './modals/wss-projects-modal.js';
 import { renderSceneSidebar } from './sidebar/sidebar-view.js';
-import { closeOpenPopovers } from './open-popovers.js';
+import { closeOpenPopovers, hasOpenOverlay, OPEN_DIALOG } from './open-popovers.js';
 import './topbar/wss-topbar.js';
 import type { WssTopbar } from './topbar/wss-topbar.js';
 
@@ -85,6 +86,9 @@ export class WebSpeakerSimApp extends LitElement {
   @state() private alignRefGroupId = '';
   @state() private alignTargetGroupId = '';
   @state() private alignFreqHz = 80;
+
+  @state() private arrangeSteps: ArrangeSteps = DEFAULT_ARRANGE_STEPS;
+  @state() private isArrangeOpen = false;
 
   // Counter incremented on store notifications to trigger Lit re-render & viewport sync
   @state() private storeRevision = 0;
@@ -198,7 +202,14 @@ export class WebSpeakerSimApp extends LitElement {
   }
 
   private handleKeyDown(ev: KeyboardEvent): void {
+    if (!worksBehindDialog(ev) && hasOpenOverlay(this.renderRoot, OPEN_DIALOG)) return;
     dispatchAppShortcut(ev, {
+      ...(!hasOpenOverlay(this.renderRoot) &&
+        selectionHandlers(this.store, this.arrangeSteps, (count) =>
+          this.showToast(
+            `Deleted ${count} ${count === 1 ? 'object' : 'objects'}. Undo with Ctrl/Cmd + Z.`,
+          ),
+        )),
       undo: () => this.store.undo(),
       redo: () => this.store.redo(),
       save: () => {
@@ -507,18 +518,30 @@ export class WebSpeakerSimApp extends LitElement {
         <aside class="right-dock" data-doc-region="right-dock">
           ${renderSceneSidebar(this.store)}
           <div class="inspector-pane" data-testid="inspector-pane" data-doc-region="inspector-pane">
-            ${renderEntityInspector(this.store, this.snapshot, {
-              refGroupId: this.alignRefGroupId,
-              targetGroupId: this.alignTargetGroupId,
-              alignFreqHz: this.alignFreqHz,
-              onChange: (patch) => {
-                if (patch.refGroupId !== undefined) this.alignRefGroupId = patch.refGroupId;
-                if (patch.targetGroupId !== undefined)
-                  this.alignTargetGroupId = patch.targetGroupId;
-                if (patch.alignFreqHz !== undefined) this.alignFreqHz = patch.alignFreqHz;
+            ${renderEntityInspector(
+              this.store,
+              this.snapshot,
+              {
+                refGroupId: this.alignRefGroupId,
+                targetGroupId: this.alignTargetGroupId,
+                alignFreqHz: this.alignFreqHz,
+                onChange: (patch) => {
+                  if (patch.refGroupId !== undefined) this.alignRefGroupId = patch.refGroupId;
+                  if (patch.targetGroupId !== undefined)
+                    this.alignTargetGroupId = patch.targetGroupId;
+                  if (patch.alignFreqHz !== undefined) this.alignFreqHz = patch.alignFreqHz;
+                },
+                onNotify: (msg) => this.showToast(msg),
               },
-              onNotify: (msg) => this.showToast(msg),
-            })}
+              {
+                steps: this.arrangeSteps,
+                isOpen: this.isArrangeOpen,
+                onChange: ({ steps, isOpen }) => {
+                  this.arrangeSteps = steps ?? this.arrangeSteps;
+                  this.isArrangeOpen = isOpen ?? this.isArrangeOpen;
+                },
+              },
+            )}
           </div>
         </aside>
       </main>
