@@ -10,6 +10,7 @@
 import type { ColormapConfig } from '../../src/model/colormap-config.js';
 import { ProjectStore } from '../../src/model/project-store.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
+import { resolveSummationSettings } from '../../src/physics/summation-mode.js';
 import { parseBand } from './bands.js';
 import { ToolError, listForMessage } from './errors.js';
 import { completeEqBands } from './objects.js';
@@ -85,6 +86,8 @@ export function applyChanges(
 ): AppliedChange[] {
   const applied: AppliedChange[] = [];
   const edges: Partial<Record<VenueEdge, number>> = {};
+  const { summation } = draft.scene;
+  draft.scene = withOptionalFields(draft.scene);
 
   for (const [name, value] of Object.entries(changes)) {
     const { target, keys } = findField(draft, name);
@@ -93,6 +96,12 @@ export function applyChanges(
       if (target.kind === 'venue') edges[path[0] as VenueEdge] = after as number;
       applied.push({ name: fullName(draft, target, path), before, after: structuredClone(after) });
     });
+  }
+
+  if (!applied.some(({ name }) => name.startsWith('scene.summation'))) {
+    // Not named: the file keeps what it had, most often nothing
+    const { summation: _default, ...rest } = draft.scene;
+    draft.scene = summation === undefined ? rest : { ...draft.scene, summation };
   }
 
   const isSet = (...names: string[]): boolean => applied.some(({ name }) => names.includes(name));
@@ -115,8 +124,13 @@ export function readValue(
   draft: Readonly<Draft>,
   name: string,
 ): { readonly name: string; readonly value: unknown } {
-  const { target, keys } = findField(draft, name);
+  const { target, keys } = findField({ ...draft, scene: withOptionalFields(draft.scene) }, name);
   return { name: fullName(draft, target, keys), value: readKeys(target.object, keys) };
+}
+
+/** The scene with the fields that a file can leave out, so that they can be named like the others. */
+function withOptionalFields(scene: ProjectScene): ProjectScene {
+  return { ...scene, summation: resolveSummationSettings(scene) };
 }
 
 /** The scene with new edges for the plan and the section, limited as in the app. */

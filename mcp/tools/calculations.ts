@@ -30,6 +30,7 @@ import {
   type SweepRanking,
   type SweepResult,
 } from '../lib/sweep.js';
+import { describeSummation } from '../lib/summation.js';
 import { createPause, defineTool, type ToolDefinition } from '../lib/tool.js';
 import {
   DEFAULT_BANDS,
@@ -59,6 +60,8 @@ const sweepValue = z.union([z.number(), z.string(), z.boolean()]);
 interface CoverageResult {
   readonly project: string;
   readonly name: string;
+  /** How separate sources add up, when it is not with their phase. */
+  readonly summation?: string;
   readonly rows: readonly CoverageRow[];
   /** The file as it is, when the call tries other values on one project. */
   readonly savedRows?: readonly CoverageRow[];
@@ -188,7 +191,14 @@ export function createCalculationTools(root: string): ToolDefinition[] {
               ? await unlessRefused(() => evaluateCoverage(saved, list, zones, pause))
               : undefined;
           const name = cleanName(tried.scene.name);
-          results.push({ project: tried.path, name, rows, ...(savedRows && { savedRows }) });
+          const summation = describeSummation(tried.scene);
+          results.push({
+            project: tried.path,
+            name,
+            ...(summation && { summation }),
+            rows,
+            ...(savedRows && { savedRows }),
+          });
         }
         const letter = (i: number): string => String.fromCharCode(65 + i);
         const rows = results
@@ -200,7 +210,9 @@ export function createCalculationTools(root: string): ToolDefinition[] {
         const text = [
           ...results.map(
             (result, i) =>
-              (isComparison ? `${letter(i)}: ` : '') + `${result.name} (${result.project})`,
+              (isComparison ? `${letter(i)}: ` : '') +
+              `${result.name} (${result.project})` +
+              (result.summation ? `, ${result.summation}` : ''),
           ),
           '',
           table(
@@ -287,12 +299,14 @@ export function createCalculationTools(root: string): ToolDefinition[] {
         ];
         const isWide = labels.length > MAX_BAND_COLUMNS && labels.length > cells.length;
         const [header, ...rows] = isWide ? transpose(cells) : cells;
+        const summation = describeSummation(scene);
         const text = [
           table(header, rows),
+          ...(summation ? [`Levels with ${summation}.`] : []),
           ...describeBands(list, width),
           ...results.flatMap(describeArrivals),
         ].join('\n');
-        return { text, data: { points: results } };
+        return { text, data: { ...(summation && { summation }), points: results } };
       },
     }),
 
@@ -541,6 +555,8 @@ function describeSweep(
     ...Object.values(entry.quietDb ?? {}).map(level),
   ];
   const drop = findDrop(current.rows, best[0].rows);
+  const isSummationVaried = varied.some((name) => name.startsWith('scene.summation'));
+  const summation = isSummationVaried ? null : describeSummation(project.scene);
   const isTrial = project !== file;
   return [
     progress,
@@ -549,6 +565,7 @@ function describeSweep(
       ...(isTrial ? ['"set": the project with your "set" alone.'] : []),
       ...(saved || !isTrial ? ['"now": the file as it is.'] : []),
     ].join(' '),
+    ...(summation ? [`Levels with ${summation}.`] : []),
     '',
     table(
       [

@@ -33,6 +33,7 @@ import {
   type Project,
 } from '../lib/project-file.js';
 import { describeSpeaker, loadSpeakers, type SpeakerInfo } from '../lib/speakers.js';
+import { describeSummation } from '../lib/summation.js';
 import { defineTool, type ToolDefinition } from '../lib/tool.js';
 import { findWarnings } from '../lib/warnings.js';
 import { projectPath, trialSet } from './arguments.js';
@@ -163,9 +164,12 @@ export function createProjectTools(root: string): ToolDefinition[] {
         '"set" names a value by ID and field, as in the file: {"tops.position.z": 3.5, ' +
         '"tops.orientation.tiltDeg": -8, "subs.dsp.delayMs": 4.2, "subs.dsp.lowPass": {"topology": ' +
         '"linkwitz-riley-24", "frequencyHz": 90}, "venue.xMax": 40, "scene.driveOffsetDb": -3, ' +
-        '"scene.bandSelection": "A", "ground-plane.enabled": false, "colormap.isolineStepDb": 3}. ' +
+        '"scene.bandSelection": "A", "scene.summation.mode": "hybrid", ' +
+        '"ground-plane.enabled": false, "colormap.isolineStepDb": 3}. ' +
         'Names in the middle may be left out when the end is unique: "tops.tiltDeg", ' +
         '"subs.lowPass.frequencyHz". An object is merged, a list (dsp.eqBands) is replaced.\n' +
+        '"scene.summation.mode": separate sources add with their phase ("coherent", default), as ' +
+        '"power", or "hybrid": with phase up to "scene.summation.transitionHz" (250), as power above.\n' +
         '"saveAs" writes a variant to another file and leaves the first one as it is.',
       inputSchema: z.strictObject({
         project: projectPath,
@@ -216,13 +220,14 @@ export function describeProject(project: Project): string {
   const { scene, colormap, speakers, storedSpeakerIds } = project;
   const { planBounds: plan, sectionBounds: section, atmosphere } = scene;
   const ground = scene.reflectors.find((r) => r.id === DEFAULT_GROUND_REFLECTOR.id);
+  const summation = describeSummation(scene);
   const boxes = listBoxes(scene);
   const blocks = [
     [
       `${cleanName(scene.name)} (${project.path})`,
       `Venue: x ${short(plan.xMin)} to ${short(plan.xMax)}, y ${short(plan.yMin)} to ${short(plan.yMax)}, z up to ${short(section.zMax)} m; section at y ${short(section.sliceYM)}`,
       `Drive ${short(scene.driveOffsetDb)} dB, ${short(atmosphere.temperatureCelsius)} °C, ${short(atmosphere.relativeHumidityPercent)} % humidity, ground reflection ${ground?.enabled ? short(ground.reflectionFactor) : 'off'}, ear height ${short(scene.defaultListenerHeightM)} m`,
-      `Shown in the app: ${describeSelection(scene.bandSelection)}, colours ${colormap.rangeMode}, isolines ${colormap.isolineStepDb || 'off'}`,
+      `Shown in the app: ${describeSelection(scene.bandSelection)}, colours ${colormap.rangeMode}, isolines ${colormap.isolineStepDb || 'off'}${summation ? `, ${summation}` : ''}`,
     ].join('\n'),
     titled(
       'Groups',
