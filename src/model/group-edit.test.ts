@@ -486,6 +486,25 @@ describe('F27 AC1: spread and copy to the other side', () => {
     expect(hasNegativeZero(scene)).toBe(false);
   });
 
+  it('keeps piles together when it spreads', () => {
+    const at = (id: string, y: number, z: number): PointSourceInstance => ({
+      ...source(id, y),
+      position: { x: 0, y, z },
+    });
+    const pointSources = [at('a', 0, 0.3), at('b', 1, 0.3), at('c', 1, 0.9), at('d', 6, 0.3)];
+    const scene = { ...TABLE, pointSources, virtualMics: [], subArrays: [] };
+    const spread = spreadObjects(scene, allRefs(scene));
+    expect(spread.pointSources.map(({ position }) => position.y)).toEqual([0, 3, 3, 6]);
+  });
+
+  it('copies nothing to a place that is taken', () => {
+    const first = copyToOtherSide(TABLE, refs);
+    expect(first.created).toHaveLength(refs.length);
+    const second = copyToOtherSide(first.scene, first.created);
+    expect(second.created).toEqual([]);
+    expect(second.scene).toBe(first.scene);
+  });
+
   it('makes a pair into two sources, named like its twin', () => {
     const pair = { ...source('a', 3), name: 'Main L (2)', mirrorLeftRight: true };
     const scene = deepFreeze({ ...TABLE, pointSources: [pair] });

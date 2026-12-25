@@ -208,7 +208,7 @@ export function renderArrangeSection(
           'btn-spread',
           SPREAD_ACTION,
           'Spread evenly',
-          'Spread evenly: equal distances between the first and the last of three objects or more',
+          'Spread evenly: equal distances between the first and the last of three objects or piles',
         )}
         ${actionButton(
           'btn-other-side',

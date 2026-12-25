@@ -1,16 +1,12 @@
 # Status
 
-Written on 25 December 2026, 16:55 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 17:15 UTC, and again at every merge and every stop.
 
-**Next step:** finish F27 on `work/f27` (worktree `wss-b`): calculations first, then interface, review, merge. Then F28, the correction of Auto Time-Alignment, then F12, F13.
+**Next step:** F28, the correction of Auto Time-Alignment (spec ready), then F12, F13.
 
 ## Open
 
-### F27 Stack, space and mirror boxes
-
-Short cycle. Branch `wip/F27-stack-and-space`.
-
-- Not verified: everything.
+Nothing.
 
 ## Paused
 
@@ -18,6 +14,8 @@ Short cycle. Branch `wip/F27-stack-and-space`.
 
 ## Merged
 
+- **F27 Stack, space and mirror boxes.** Full gate and review. Not tried: imported loudspeakers, Firefox,
+  Safari, touch.
 - **F06 Group editing.** Full gate and review. Not tried: a real touch screen, Firefox, Safari, a Mac.
 - **F11 Picture export.** Full gate and review. Not tried: Firefox, Safari, touch.
 - **F02 Hybrid summation.** Full gate and review. Not tried: Firefox, Safari, a real GLL file.

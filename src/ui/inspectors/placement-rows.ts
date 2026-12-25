@@ -4,7 +4,7 @@
 /** The end of the Arrange section: put boxes on top of, below or beside others, or on the ground. */
 
 import { css, html, nothing, type TemplateResult } from 'lit';
-import { nearestTarget, type BoxPlacement } from '../../model/box-placement.js';
+import { listTargets, nearestTarget, type BoxPlacement } from '../../model/box-placement.js';
 import type { SceneObjectRef } from '../../model/group-edit.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import { placeAction, type ArrangeAction } from '../arrange-actions.js';
@@ -36,8 +36,8 @@ type ActionButton = (
 
 /** Test ID, placement, text and title of each button that needs a target. */
 const BUTTONS: readonly (readonly [string, BoxPlacement, string, string])[] = [
-  ['place-on-top', 'on-top', 'On top', 'Put on top, centered'],
-  ['place-below', 'below', 'Below', 'Put below, centered, when there is enough room'],
+  ['place-on-top', 'on-top', 'On top', 'Put on top of the pile, centered'],
+  ['place-below', 'below', 'Below', 'Put below the pile, centered, when there is enough room'],
   ['place-left', 'left', 'Left', 'Put against its left side, seen from behind'],
   ['place-right', 'right', 'Right', 'Put against its right side, seen from behind'],
 ];
@@ -59,15 +59,16 @@ export function renderPlacementRows(
   if (!selectedObjects.some(isBox)) return nothing;
 
   const selection = selectedObjects.map(valueOf).join();
-  const isSelected = new Set(selectedObjects.map(valueOf));
-  const candidates = [
-    ...scene.pointSources.map(({ id, name }) => ({ kind: 'point-source' as const, id, name })),
-    ...scene.subArrays.map(({ id, name }) => ({ kind: 'sub-array' as const, id, name })),
-  ].filter((candidate) => !isSelected.has(valueOf(candidate)));
-  const target =
-    candidates.find(
-      (candidate) => chosen?.selection === selection && valueOf(candidate) === chosen.value,
-    ) ?? nearestTarget(scene, selectedObjects);
+  const candidates = listTargets(scene, selectedObjects);
+  const find = (wanted: string): SceneObjectRef | undefined =>
+    candidates.find(({ ref }) => valueOf(ref) === wanted)?.ref;
+  // A fresh copy goes next to what it was copied from, not to a front fill that stands nearer
+  const origin = store.copyOrigins
+    .map(valueOf)
+    .filter((value) => find(value))
+    .at(-1);
+  const wanted = chosen?.selection === selection ? chosen.value : origin;
+  const target = (wanted && find(wanted)) || nearestTarget(scene, selectedObjects);
   const value = target ? valueOf(target) : '';
   // Kept once used: the nearest object can change with the place of the boxes
   const keepTarget = (): void => onTarget({ value, selection });
@@ -85,12 +86,9 @@ export function renderPlacementRows(
                   onTarget({ value: (ev.target as HTMLSelectElement).value, selection })}
               >
                 ${candidates.map(
-                  (candidate) =>
-                    html`<option
-                      value=${valueOf(candidate)}
-                      .selected=${valueOf(candidate) === value}
-                    >
-                      ${candidate.name}
+                  ({ ref, name }) =>
+                    html`<option value=${valueOf(ref)} .selected=${valueOf(ref) === value}>
+                      ${name}
                     </option>`,
                 )}
               </select>

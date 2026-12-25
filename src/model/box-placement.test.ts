@@ -7,7 +7,7 @@ import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
 import { DEMO_VENUE_PRESETS } from '../library/demo-presets.js';
 import { expandSubwooferArray, SUB_ARRAY_FALLBACK_BOX } from '../physics/sub-array-designer.js';
 import { buildOrientationMatrix, localToWorldVec3 } from '../physics/transform3d.js';
-import { nearestTarget, placeObjects } from './box-placement.js';
+import { listTargets, nearestTarget, placeObjects } from './box-placement.js';
 import { duplicateObjects, type SceneObjectRef } from './group-edit.js';
 import type {
   PointSourceInstance,
@@ -161,7 +161,7 @@ describe('F27 AC1: the list', () => {
 });
 
 describe('F27: the nearest target', () => {
-  it('takes the highest of those at the nearest place, whatever the order', () => {
+  it('counts the height, and takes the highest of those as near', () => {
     const scene = sceneOf(
       [
         source('high', TOP, [1, 0, 2]),
@@ -171,8 +171,10 @@ describe('F27: the nearest target', () => {
       [subs('row', [0, 8, 0.3])],
     );
     expect(nearestTarget({ ...scene }, [src('far')])).toEqual(src('high'));
+    const between = sceneOf([...scene.pointSources, source('mid', TOP, [2, 0, 1.15])]);
+    expect(nearestTarget(between, [src('mid')])).toEqual(src('high'));
     expect(nearestTarget(scene, [src('high')])).toEqual(src('low'));
-    expect(nearestTarget(scene, [arr('row')])).toEqual(src('high'));
+    expect(nearestTarget(scene, [arr('row')])).toEqual(src('low'));
   });
 
   it('measures to the nearest box of an array', () => {
@@ -327,8 +329,11 @@ describe('F27: random boxes touch without overlapping', () => {
     const axis = placement === 'on-top' || placement === 'below' ? 2 : 1;
     const after = placement === 'on-top' || placement === 'left';
     const gap = after ? block[axis][0] - under[axis][1] : under[axis][0] - block[axis][1];
-    const boxes = own ? expandSubwooferArray(own).length : count;
-    const isSingleOnArray = axis === 2 && targetArray !== null && boxes === 1;
+    const places = own ? expandSubwooferArray(own).map((box) => box.position) : [];
+    const isPile = own
+      ? places.every(({ x, y }) => Math.hypot(x - places[0].x, y - places[0].y) < 1e-3)
+      : count === 1;
+    const isSingleOnArray = axis === 2 && targetArray !== null && isPile;
     // All piles of an array are as high, so the contact holds for a single pile too
     expect(Math.abs(gap)).toBeLessThanOrEqual(1e-9);
     if (axis === 1) expect(block[2][0]).toBeCloseTo(under[2][0], 9);
@@ -338,5 +343,85 @@ describe('F27: random boxes touch without overlapping', () => {
     }
     const grounded = placeObjects(scene, moving, 'ground', null, SPEAKERS)!;
     expect(bounds(grounded, moving, 0)[2][0]).toBeCloseTo(0, 9);
+  });
+});
+
+describe('F27: what the review found', () => {
+  const sub = (id: string, x: number, y: number, floor = 0): PointSourceInstance =>
+    source(id, SUB18, [x, y, 0.345 + 0.69 * floor]);
+  const heights = (scene: ProjectScene | null, ...ids: string[]): number[] =>
+    ids.map((id) => scene!.pointSources.find((s) => s.id === id)!.position.z);
+
+  it('puts a pile beside a pile, both on the ground, whichever box is the target', () => {
+    const scene = sceneOf([
+      sub('a1', 0, 2),
+      sub('a2', 0, 2, 1),
+      sub('b1', 3, 0),
+      sub('b2', 3, 0, 1),
+    ]);
+    for (const target of ['a1', 'a2']) {
+      const placed = placeObjects(scene, [src('b1'), src('b2')], 'right', src(target), SPEAKERS);
+      expect(heights(placed, 'b1', 'b2')).toEqual([
+        expect.closeTo(0.345, 9),
+        expect.closeTo(1.035, 9),
+      ]);
+      expect(placed!.pointSources[2].position.y).toBeCloseTo(2 - 0.56, 9);
+    }
+  });
+
+  it('puts a box above the whole pile, never inside, and refuses it below', () => {
+    const scene = sceneOf([sub('a1', 0, 2), sub('a2', 0, 2, 1), sub('k', 2, 2)]);
+    for (const target of ['a1', 'a2']) {
+      const onTop = placeObjects(scene, [src('k')], 'on-top', src(target), SPEAKERS);
+      expect(heights(onTop, 'k')[0]).toBeCloseTo(0.345 + 1.38, 9);
+      expect(placeObjects(scene, [src('k')], 'below', src(target), SPEAKERS)).toBeNull();
+    }
+  });
+
+  it('leaves out a top flown above', () => {
+    const scene = sceneOf([sub('a', 0, 3), source('top', TOP, [0, 3, 5]), sub('copy', 1, 3)]);
+    const target = nearestTarget(scene, [src('copy')]);
+    expect(target).toEqual(src('a'));
+    const placed = placeObjects(scene, [src('copy')], 'on-top', target, SPEAKERS);
+    expect(heights(placed, 'copy')[0]).toBeCloseTo(1.035, 9);
+  });
+
+  it('knows the twin of a pair, as a target and beside another one', () => {
+    const pair = { ...sub('subL', 0, 3), name: 'Sub L', mirrorLeftRight: true };
+    const scene = sceneOf([pair, source('top', TOP, [0.2, -3, 2])]);
+    expect(listTargets(scene, [src('top')])).toEqual([
+      { ref: src('subL'), name: 'Sub L' },
+      { ref: src('subL:mirror'), name: 'Sub R' },
+    ]);
+    const target = nearestTarget(scene, [src('top')]);
+    expect(target).toEqual(src('subL:mirror'));
+    const placed = placeObjects(scene, [src('top')], 'on-top', target, SPEAKERS)!;
+    expectAt(placed.pointSources[1].position, [0, -3, 1]);
+    expect(listTargets(scene, [src('subL')])).toEqual([{ ref: src('top'), name: 'top' }]);
+  });
+
+  it('refuses a place where the two boxes of a pair would meet', () => {
+    const pair = { ...sub('p', 3, 3), mirrorLeftRight: true };
+    for (const y of [0, 0.05, -0.2]) {
+      const scene = sceneOf([sub('c', 0, y), pair]);
+      expect(placeObjects(scene, [src('p')], 'on-top', src('c'), SPEAKERS), `y ${y}`).toBeNull();
+    }
+    const beside = placeObjects(
+      sceneOf([sub('c', 0, 0), pair]),
+      [src('p')],
+      'left',
+      src('c'),
+      SPEAKERS,
+    );
+    expect(beside!.pointSources[1].position.y).toBeCloseTo(0.56, 9);
+  });
+
+  it('puts a pile of two on one pile of a row, not over the gap', () => {
+    const scene = sceneOf(
+      [sub('a', 3, 1.2), source('b', TOP, [3, 1.2, 1])],
+      [subs('row', [0, 0, 0.345], { boxCount: 2, spacingM: 2 })],
+    );
+    const placed = placeObjects(scene, [src('a'), src('b')], 'on-top', arr('row'), SPEAKERS)!;
+    expect(Math.abs(placed.pointSources[0].position.y)).toBeCloseTo(1, 9);
   });
 });

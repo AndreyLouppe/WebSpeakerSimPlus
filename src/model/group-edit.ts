@@ -50,6 +50,8 @@ const MIN_HEIGHT_M = 0.05;
 const DUPLICATE_OFFSET: Vec3 = { x: 1, y: 0, z: 0 };
 /** As near to the centre line as a pair without a twin: its mirror image would be itself. */
 const CENTRE_LINE_M = 0.001;
+/** Objects closer than this are at the same place. */
+const SAME_PLACE_M = 0.001;
 
 /** Null without a source, an array or a microphone. */
 export function selectionCentre(scene: ProjectScene, refs: Refs): Pick<Vec3, 'x' | 'y'> | null {
@@ -136,8 +138,9 @@ export function flipObjects(scene: ProjectScene, refs: Refs, planeY?: number): P
 }
 
 /**
- * Sources, arrays and microphones from three on: the first and the last one along the longer
- * axis stay, the others go on the line between them at equal distances.
+ * Sources, arrays and microphones at three places or more: the first and the last one along the
+ * longer axis stay, the others go on the line between them at equal distances. What stands at the
+ * same place in plan, such as a pile, stays together.
  */
 export function spreadObjects(scene: ProjectScene, refs: Refs): ProjectScene {
   const selected = copyObjects(scene, refs);
@@ -154,14 +157,23 @@ export function spreadObjects(scene: ProjectScene, refs: Refs): ProjectScene {
   const axis = extent('y') > extent('x') ? 'y' : 'x';
   // The sort is stable, so objects level with each other keep their order
   const ordered = [...items].sort((a, b) => a.at[axis] - b.at[axis]);
-  const from = ordered[0].at;
-  const to = ordered[ordered.length - 1].at;
+  const piles: (typeof items)[] = [];
+  for (const item of ordered) {
+    const pile = piles.find(
+      ([{ at }]) => Math.hypot(at.x - item.at.x, at.y - item.at.y) <= SAME_PLACE_M,
+    );
+    if (pile) pile.push(item);
+    else piles.push([item]);
+  }
+  if (piles.length < 3) return scene;
+  const from = piles[0][0].at;
+  const to = piles[piles.length - 1][0].at;
   const places = new Map(
-    ordered.map((item, i) => {
-      const share = i / (ordered.length - 1);
+    piles.flatMap((pile, i) => {
+      const share = i / (piles.length - 1);
       const x = unsignedZero(from.x + (to.x - from.x) * share);
       const y = unsignedZero(from.y + (to.y - from.y) * share);
-      return [item.key, { x, y }];
+      return pile.map((item) => [item.key, { x, y }] as const);
     }),
   );
   return editObjects(scene, refs, {
@@ -178,11 +190,20 @@ export function spreadObjects(scene: ProjectScene, refs: Refs): ProjectScene {
 export function copyToOtherSide(scene: ProjectScene, refs: Refs): CopyResult {
   const selected = copyObjects(scene, refs);
   const off = (y: number): boolean => Math.abs(y) > CENTRE_LINE_M;
+  // A second copy at the same place would only double the sound
+  const isFree = ({ x, y, z }: Vec3, taken: readonly Vec3[]): boolean =>
+    off(y) && !taken.some((p) => Math.hypot(p.x - x, p.y + y, p.z - z) <= SAME_PLACE_M);
+  const sourcePlaces = scene.pointSources.map((s) => s.position);
+  const arrayPlaces = scene.subArrays.map((a) => a.origin);
+  const zonePlaces = scene.surfaces.map((s) => ({ x: s.xStart, y: s.yCenter, z: s.xEnd }));
+  const micPlaces = scene.virtualMics.map((m) => m.position);
   const sideways: CopiedObjects = {
-    pointSources: selected.pointSources.filter((s) => off(s.position.y)),
-    subArrays: selected.subArrays.filter((a) => off(a.origin.y)),
-    surfaces: selected.surfaces.filter((s) => off(s.yCenter)),
-    virtualMics: selected.virtualMics.filter((m) => off(m.position.y)),
+    pointSources: selected.pointSources.filter((s) => isFree(s.position, sourcePlaces)),
+    subArrays: selected.subArrays.filter((a) => isFree(a.origin, arrayPlaces)),
+    surfaces: selected.surfaces.filter((s) =>
+      isFree({ x: s.xStart, y: s.yCenter, z: s.xEnd }, zonePlaces),
+    ),
+    virtualMics: selected.virtualMics.filter((m) => isFree(m.position, micPlaces)),
   };
   const mirrored = flipObjects({ ...scene, ...sideways }, refs, 0);
   const renamed = <T extends { readonly name: string }>(item: T): T => ({

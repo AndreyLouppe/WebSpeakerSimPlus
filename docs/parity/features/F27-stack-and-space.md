@@ -1,7 +1,7 @@
 ---
 id: F27
 title: Stack, space and mirror boxes
-status: specified
+status: done
 guide: '§2.17'
 ---
 
@@ -34,8 +34,14 @@ arrays, then On top, Below, Left, Right, On ground.
   Right**, seen from behind the target: box against box, centres in line, undersides level. **On
   ground**: lowest underside at Z = 0. One object alone takes the direction of the target, as in EASE
   Focus 3; several keep theirs and move as one block. Below is refused without enough room. The list
-  starts with the nearest object, the highest of those at the same place: Duplicate then On top,
-  repeated, builds a pile. Centres are in line, not grilles: the sound source is at the centre (F05).
+  starts with the nearest object, or with the original of a fresh copy: Duplicate then On top, repeated,
+  builds a pile. Centres are in line, not grilles: the sound source is at the centre (F05).
+
+- **Piles.** Boxes that touch, one above the other, count as one pile, whichever of them is the target. On
+  top goes above all of it, Below under it, Left and Right stand as low as it does.
+- **Pairs.** The twin of a left/right pair is a target like any other box. A place where the two boxes of a
+  pair would meet on the centre line is refused.
+- What stands at the same place in plan is spread as one. Nothing is copied to a place that is taken.
 
 ## Data model
 
@@ -58,6 +64,11 @@ export function placeObjects(
   target: SceneObjectRef | null,
   speakers: ReadonlyMap<string, SpeakerDefinition>,
 ): ProjectScene | null;
+/** What is not selected, with the twins of pairs (`<id>:mirror`). */
+export function listTargets(
+  scene: ProjectScene,
+  refs: Refs,
+): readonly { readonly ref: SceneObjectRef; readonly name: string }[];
 export function nearestTarget(scene: ProjectScene, refs: Refs): SceneObjectRef | null;
 ```
 
@@ -100,11 +111,11 @@ placed is the built-in 12-inch top (0.37, 0.62, 0.36) or 15-inch sub (0.46, 0.56
 
 ## Acceptance criteria
 
-- [ ] AC1: both tables and the list, within 0.1 mm and 0.001° (unit).
-- [ ] AC2: a refused action changes nothing and leaves no undo step (unit).
-- [ ] AC3: separating the pairs of the demo venues changes no point of the map by more than 0.001 dB, at
+- [x] AC1: both tables and the list, within 0.1 mm and 0.001° (unit).
+- [x] AC2: a refused action changes nothing and leaves no undo step (unit).
+- [x] AC3: separating the pairs of the demo venues changes no point of the map by more than 0.001 dB, at
       63 Hz, 1 kHz and broadband (integration).
-- [ ] AC4: at 1280 and 960 px the section has no horizontal scroll bar (browser).
+- [x] AC4: at 1280 and 960 px the section has no horizontal scroll bar (browser).
 
 ## Out of scope
 
@@ -113,10 +124,24 @@ Ctrl selects, the buttons stack. A warning when boxes of different objects overl
 
 ## Cycle log
 
-| Step | Result                                                 |
-| ---- | ------------------------------------------------------ |
-| Spec | Cut from the draft of F06, values from the same script |
+| Step   | Result                                                                                                                   |
+| ------ | ------------------------------------------------------------------------------------------------------------------------ |
+| Spec   | Cut from the draft of F06, values from the same script                                                                   |
+| Build  | Calculations by a cheaper model, buttons by the coordinator                                                              |
+| Review | 3,632 random placements at 1 µm, 300 random sequences with undo. 2 major and 6 minor defects, all fixed but for overlaps |
+| Cost   | About 2 units, spec included                                                                                             |
 
 ## Retrospective
 
-To be written at the end of the cycle.
+Found by the review, with the geometry right to 1 µm over 3,632 random placements:
+
+- The numbers were right and the results still surprised: a pile put beside another one floated at 0.69 m,
+  a copy went onto a top flown above, a second press doubled a box at its own place. The spec described
+  boxes, and the user thinks in piles. The reviewer found it by playing a sound engineer with real tasks;
+  its brief should always ask for that.
+- The twin of a pair was in no list, so a box put on it went to the other side of the stage.
+
+Accepted: a row put on a row that carries something on one pile goes above that thing. An odd, centred
+cardioid row is not mirrored exactly (F06). No warning when boxes of different objects overlap.
+
+Not verified: imported loudspeakers, Firefox, Safari, touch.

@@ -77,6 +77,7 @@ export class ProjectStore {
   private selection: readonly SelectedEntity[] = [];
   private isSelectSeveralOn = false;
   private isPicked = false;
+  private origins: readonly SceneObjectRef[] = [];
   private copied: CopiedObjects | null = null;
   private pasteCount = 0;
   private colormapState: ColormapConfig = { ...DEFAULT_COLORMAP_CONFIG };
@@ -119,6 +120,11 @@ export class ProjectStore {
   /** False for the object that is selected when a project opens: no key may delete it. */
   public get isSelectionPicked(): boolean {
     return this.isPicked;
+  }
+
+  /** What was selected when the selected copies were made. Empty when they are no fresh copies. */
+  public get copyOrigins(): readonly SceneObjectRef[] {
+    return this.origins;
   }
 
   public get canPaste(): boolean {
@@ -210,6 +216,7 @@ export class ProjectStore {
   public setSelection(selection: SelectedEntity | null): void {
     this.selection = selection ? [selection] : [];
     this.isPicked = true;
+    this.origins = [];
     this.emit('selection', false);
   }
 
@@ -219,6 +226,7 @@ export class ProjectStore {
         isInScene(this.scene, ref) && index === refs.findIndex((r) => isSameEntity(r, ref)),
     );
     this.isPicked = true;
+    this.origins = [];
     this.emit('selection', false);
   }
 
@@ -256,6 +264,7 @@ export class ProjectStore {
     if (created) {
       this.selection = created;
       this.isPicked = true;
+      this.origins = refs;
     }
     const ids = refs.map(({ kind, id }) => `${kind}/${id}`).join();
     this.updateScene(() => scene, transactionKey && `${transactionKey}:${ids}`);
@@ -319,6 +328,7 @@ export class ProjectStore {
     }
     this.isSelectSeveralOn = false;
     this.isPicked = false;
+    this.origins = [];
     this.sceneStore.replace(scene, recordUndo);
   }
 
