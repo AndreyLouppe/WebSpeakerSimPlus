@@ -4,8 +4,8 @@
 /** Tools that compute levels, compare variants and align groups. None of them writes a file. */
 
 import * as z from 'zod/v4';
-import { alignGroups } from '../lib/alignment.js';
 import type { BandwidthKey } from '../../src/physics/analysis-bands.js';
+import { CARDIOID_ADVICE, alignGroups, type Alignment } from '../lib/alignment.js';
 import { describeBandwidth, parseBands } from '../lib/bands.js';
 import { evaluateCoverage, type CoverageRow } from '../lib/coverage.js';
 import { tryChanges } from '../lib/edit.js';
@@ -82,10 +82,12 @@ export function createCalculationTools(root: string): ToolDefinition[] {
       description:
         'Computes the delays and polarities that bring groups in phase at one place, around the ' +
         'crossover between each group and the next one in frequency. The crossover comes from their ' +
-        'filters. The group whose sound arrives last keeps its delay. Nothing is written: the answer ' +
-        'has a "set" to pass to edit_project. Groups that play the same band (front fill, delay line) ' +
-        'have no crossover: align them with the main loudspeakers at a place where both are heard, ' +
-        'with "groups" and "method": "arrival".',
+        'filters. The group whose sound arrives last keeps its delay, unless another one would need ' +
+        'a negative delay: then all of them wait. Nothing is written: the answer has a "set" to pass ' +
+        'to edit_project. Of two groups that play the same band (front fill, delay line, subwoofers ' +
+        'turned backwards), the quieter one is not aligned: it moves with the other one. To align a ' +
+        'front fill or a delay line, choose a place where both are heard, and pass both "groups" ' +
+        'with "method": "arrival".',
       inputSchema: z.strictObject({
         project: projectPath,
         at: place.describe('ID of a microphone, or {"x": 12, "y": 0}'),
@@ -137,16 +139,12 @@ export function createCalculationTools(root: string): ToolDefinition[] {
                   'of the second, each alone. Loss: how far the sum is below a sum in perfect phase.',
               ]
             : []),
-          ...result.leftOut.map(
-            ({ id, sameBandAs }) =>
-              `Left out: ${id}, which plays the same band as ${sameBandAs} and is quieter here. Align ` +
-              `it where both are heard: "groups": ["${sameBandAs}", "${id}"], "method": "arrival".`,
-          ),
+          ...describeSameBand(result),
           '',
           `Not written. To keep it, edit_project with "set": ${JSON.stringify(changes)}`,
         ].join('\n');
-        const { pairs, leftOut } = result;
-        return { text, data: { set: changes, pairs, leftOut } };
+        const { pairs, leftOut, facingAway } = result;
+        return { text, data: { set: changes, pairs, leftOut, facingAway } };
       },
     }),
 
@@ -385,6 +383,22 @@ export function createCalculationTools(root: string): ToolDefinition[] {
   ];
 }
 
+/** What became of the groups that play the band of another one. */
+function describeSameBand({ leftOut, facingAway }: Alignment): string[] {
+  const isTurned = (id: string, from: string): boolean =>
+    facingAway.some((pair) => pair.id === id && pair.from === from);
+  return [
+    ...leftOut.map(({ id, sameBandAs }) =>
+      isTurned(id, sameBandAs)
+        ? `${id} is turned away from ${sameBandAs} and plays the same band: it moves with it, so what they do together stays the same.`
+        : `${id} plays the same band as ${sameBandAs} and is quieter here: it moves with it. To align it, where both are heard: "groups": ["${sameBandAs}", "${id}"], "method": "arrival".`,
+    ),
+    ...facingAway
+      .filter(({ id }) => !leftOut.some((group) => group.id === id))
+      .map(({ id, from }) => `Careful, ${id} is turned away from ${from}: ${CARDIOID_ADVICE}.`),
+  ];
+}
+
 /** How to read the levels: the app gives each band all the power, so bands do not add up. */
 function describeBands(width: BandwidthKey): string {
   return (
@@ -484,6 +498,9 @@ function describeSweep(
     return `${progress} All of them lower the mean level of a band by more than maxDropDb.`;
   }
   const names = Object.keys(best[0].set);
+  if (names.every((name) => name in current.set)) {
+    return `${progress} None of them changes these figures: ${result.withoutEffect.join(', ')} has no effect here.`;
+  }
   // A value that is the same everywhere would only widen the table.
   const isFixed = (name: string): boolean =>
     new Set(best.map(({ set }) => JSON.stringify(set[name]))).size === 1;

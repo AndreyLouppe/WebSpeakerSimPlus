@@ -56,9 +56,16 @@ export function table(header: readonly string[], rows: readonly (readonly string
   return [line(header), ...rows.map(line)].join('\n');
 }
 
-/** Drops control characters and line breaks from a name found in a file, and limits its length. */
+/** Line breaks, control characters, and characters without a shape, some of which reverse the text. */
+const INVISIBLE = /[\p{C}\p{Zl}\p{Zp}]+/gu;
+
+/** A name found in a file, on one line, without invisible characters, and not too long. */
 export function cleanName(text: string, maxLength: number = 80): string {
-  // eslint-disable-next-line no-control-regex
-  const clean = text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim();
+  const clean = text.replace(INVISIBLE, ' ').replace(/ {2,}/g, ' ').trim();
   return clean.length > maxLength ? `${clean.slice(0, maxLength - 1)}…` : clean;
+}
+
+/** True when every character of `text` shows, on one line. */
+export function isPlain(text: string): boolean {
+  return text.search(INVISIBLE) < 0;
 }

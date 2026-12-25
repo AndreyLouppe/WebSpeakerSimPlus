@@ -28,6 +28,8 @@ export function resolvePath(root: string, input: string): string {
 /** Absolute path of a project; the extension may be left out. */
 export function resolveProjectPath(root: string, input: string): string {
   const absolute = resolvePath(root, input);
+  if (/(^|[\\/])\.{0,2}$/.test(input))
+    throw new ToolError(`"${input}" is a folder, not a project.`);
   if (absolute.toLowerCase().endsWith(PROJECT_EXTENSION)) return absolute;
   if (path.extname(absolute) === '') return absolute + PROJECT_EXTENSION;
   throw new ToolError(
@@ -70,6 +72,11 @@ export function assertCanCreate(absolutePath: string, overwrite: boolean): void 
 
 /** Writes next to the target, then replaces it at once, so a reader never sees half a file. */
 export function writeFileAtomically(absolutePath: string, content: string | Uint8Array): void {
+  if (content.length > MAX_FILE_BYTES) {
+    throw new ToolError(
+      `Nothing written: the file would be larger than ${MAX_FILE_BYTES / 1024 / 1024} MB.`,
+    );
+  }
   let target = absolutePath;
   let mode: number | undefined;
   try {
@@ -80,17 +87,28 @@ export function writeFileAtomically(absolutePath: string, content: string | Uint
   }
   const folder = path.dirname(target);
   if (!fs.existsSync(folder)) throw new ToolError(`The folder ${folder} does not exist.`);
+  if (mode !== undefined) assertCanWrite(target);
 
   const temporary = path.join(
     folder,
     `.${path.basename(target)}.${process.pid}-${++temporaryFileCounter}.tmp`,
   );
   try {
-    fs.writeFileSync(temporary, content, { flag: 'wx', mode });
+    fs.writeFileSync(temporary, content, { flag: 'wx' });
+    if (mode !== undefined) fs.chmodSync(temporary, mode);
     fs.renameSync(temporary, target);
   } catch (error) {
     fs.rmSync(temporary, { force: true });
     throw new ToolError(`Cannot write ${target} (${errorCode(error)}).`);
+  }
+}
+
+/** A read-only file must stay as it is, although its folder would let another one take its place. */
+function assertCanWrite(absolutePath: string): void {
+  try {
+    fs.accessSync(absolutePath, fs.constants.W_OK);
+  } catch {
+    throw new ToolError(`${absolutePath} is read-only. Write a copy with "saveAs".`);
   }
 }
 

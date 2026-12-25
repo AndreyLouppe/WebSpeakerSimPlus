@@ -13,6 +13,8 @@ import type { ProjectScene } from '../../src/model/project-types.js';
 import { deserializeProjectBundle } from '../../src/model/session-storage.js';
 import { ToolError } from './errors.js';
 import { readFile, writeFileAtomically } from './files.js';
+import { cleanName, isPlain } from './format.js';
+import { OBJECT_RULES } from './objects.js';
 
 /** Content of a project file, with the loudspeakers it can use. */
 export interface Project {
@@ -37,7 +39,9 @@ export interface ProjectChange {
 
 /** Opens a project file. */
 export function readProject(absolutePath: string): Project {
-  const text = readFile(absolutePath).toString('utf8');
+  const text = readFile(absolutePath)
+    .toString('utf8')
+    .replace(/^\uFEFF/, '');
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -50,10 +54,32 @@ export function readProject(absolutePath: string): Project {
   }
   try {
     const { scene, colormap, customSpeakers } = deserializeProjectBundle(text);
+    assertUsable(
+      scene,
+      customSpeakers.map(({ id }) => id),
+    );
     return createProject(absolutePath, raw, scene, colormap, customSpeakers);
   } catch (error) {
-    throw new ToolError(`${absolutePath} cannot be opened: ${messageOf(error)}`);
+    throw new ToolError(`${absolutePath} cannot be opened: ${cleanName(messageOf(error), 300)}`);
   }
+}
+
+/** Fails on what the app never writes: the solver could not compute it, or the answers not show it. */
+function assertUsable(scene: ProjectScene, speakerIds: readonly string[]): void {
+  const unknown = scene.dspGroups
+    .flatMap((group) => OBJECT_RULES.dspGroups.safeParse(group).error?.issues ?? [])
+    .find(({ code }) => code === 'invalid_value');
+  if (unknown) throw new ToolError(`${unknown.path.join('.')}: ${unknown.message}`);
+
+  const visit = (value: unknown, path: readonly string[]): void => {
+    if (typeof value === 'object' && value !== null) {
+      for (const [key, inner] of Object.entries(value)) visit(inner, [...path, key]);
+    } else if (typeof value === 'string' && path.at(-1) !== 'name' && !isPlain(value)) {
+      throw new ToolError(`${path.join('.')} has a line break or an invisible character.`);
+    }
+  };
+  visit(scene, ['scene']);
+  visit(speakerIds, ['customSpeakers']);
 }
 
 /** Builds a project in memory. */

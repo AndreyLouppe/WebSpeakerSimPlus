@@ -125,8 +125,8 @@ const MAX_CHECKED = 200;
 const FIRST_PASS_SHARE = 0.8;
 /** Error of the quick pass on the difference of mean level between two variants. */
 const QUICK_LEVEL_ERROR_DB = 0.1;
-/** Two merits closer than this are the same result. */
-const SAME_MERIT = 1e-9;
+/** Two results whose fingerprints are closer than this are the same. */
+const SAME_FINGERPRINT = 1e-6;
 /** With fewer values, the best one is often at an end. */
 const MIN_VALUES_FOR_END = 3;
 const PROGRESS_INTERVAL_MS = 500;
@@ -146,7 +146,7 @@ export async function runSweep(
   if (combinations > MAX_COMBINATIONS) throw tooMany(combinations);
 
   const shortlist: Candidate[] = [];
-  const merits = new Float64Array(combinations).fill(Number.NaN);
+  const fingerprints = new Float64Array(combinations).fill(Number.NaN);
   const cellsOf = createCellCache(request);
   const quickCurrent = estimate(project, request, cellsOf(project));
   const pause = createPause(context, combinations + Math.min(combinations, MIN_CHECKED));
@@ -157,14 +157,15 @@ export async function runSweep(
     const figures = estimate(variant.project, request, cellsOf(variant.project));
     const isTooQuiet = findDrop(quickCurrent.rows, figures.rows) > maxDropDb + QUICK_LEVEL_ERROR_DB;
     const score = isTooQuiet ? null : scoreOf(figures, request);
-    merits[index] = meritOf(score, figures.rows, rankBy);
-    insertByMerit(shortlist, { index, variant, merit: merits[index] }, ({ merit }) => merit);
+    const candidate = { index, variant, merit: meritOf(score, figures.rows, rankBy) };
+    insertByMerit(shortlist, candidate, ({ merit }) => merit);
+    fingerprints[index] = fingerprintOf(figures);
     if (shortlist.length > MAX_CHECKED) shortlist.pop();
     evaluated++;
     await pause(evaluated, `${evaluated} of ${combinations} tried`);
   }
 
-  const idle = findIdleAxes(axes, merits);
+  const idle = findIdleAxes(axes, fingerprints);
   const idleNames = new Set(idle.flatMap(({ settings }) => Object.keys(settings[0])));
   const current = measure({ set: trial, project }, request);
   const best: { readonly entry: Measurement; readonly project: Project }[] = [];
@@ -215,19 +216,32 @@ export function findDrop(before: readonly CoverageRow[], after: readonly Coverag
   );
 }
 
-/** Fields that give the same merit whatever their value. Needs all the combinations. */
-function findIdleAxes(axes: readonly Axis[], merits: Float64Array): Axis[] {
-  if (merits.some(Number.isNaN) || !merits.some(Number.isFinite)) return [];
+/** Fields that give the same figures whatever their value. Needs all the combinations. */
+function findIdleAxes(axes: readonly Axis[], fingerprints: Float64Array): Axis[] {
+  if (fingerprints.some(Number.isNaN)) return [];
   return axes.filter((axis) => {
     const stride = strideOf(axes, axis);
     return (
       axis.settings.length > 1 &&
-      merits.every((merit, index) => {
-        const first = merits[index - positionOn(axes, axis, index) * stride];
-        return merit === first || Math.abs(merit - first) < SAME_MERIT;
+      fingerprints.every((fingerprint, index) => {
+        const first = fingerprints[index - positionOn(axes, axis, index) * stride];
+        return Math.abs(fingerprint - first) < SAME_FINGERPRINT;
       })
     );
   });
+}
+
+/** A number that changes when any of the figures does. */
+function fingerprintOf({ rows, stageMeans, quietDb }: Figures): number {
+  const figures = [
+    ...rows.flatMap((row) => [
+      ...[row.meanDb, row.minDb, row.maxDb, row.stdDevDb],
+      ...[row.within3DbPercent, row.within6DbPercent],
+    ]),
+    ...stageMeans,
+    ...Object.values(quietDb ?? {}),
+  ];
+  return figures.reduce<number>((sum, figure, i) => sum + (figure ?? 0) * Math.sqrt(i + 1), 0);
 }
 
 function findAxesAtEnd(axes: readonly Axis[], { set }: Measurement): string[] {

@@ -41,8 +41,10 @@ export interface AlignedPair {
 export interface Alignment {
   readonly groups: readonly GroupTiming[];
   readonly pairs: readonly AlignedPair[];
-  /** Groups set aside because a louder one plays the same band. */
+  /** Groups not aligned, because a louder one plays the same band: they move with it. */
   readonly leftOut: readonly { readonly id: string; readonly sameBandAs: string }[];
+  /** Neighbours of the same band turned away from each other, as in a cardioid pair. */
+  readonly facingAway: readonly { readonly id: string; readonly from: string }[];
 }
 
 /** One group seen from the point, without its own delay and polarity. */
@@ -52,6 +54,8 @@ interface GroupAtPoint {
   readonly highEdgeHz: number;
   /** First direct sound. */
   readonly arrivalMs: number;
+  /** Where the group aims on average, in the plan; short when its boxes aim in all directions. */
+  readonly aim: { readonly x: number; readonly y: number };
   /** Complex pressure `[re, im, re, im…]` at the given frequencies. */
   readonly pressure: (frequenciesHz: Float32Array) => Float64Array;
 }
@@ -65,8 +69,15 @@ interface Timing {
 const FREQUENCY_COUNT = 49;
 /** Delays tried over one period of the crossover, before the refinement around the best one. */
 const DELAY_STEPS = 96;
-/** Two bands that overlap by more than this ratio are the same band, not a crossover. */
-const MAX_OVERLAP_RATIO = 4;
+/** Two bands with more than this in common are the same band, not two sides of a crossover. */
+const MAX_OVERLAP_OCTAVES = 2;
+/** The same limit for narrow bands, as a share of the wider one. */
+const MAX_OVERLAP_SHARE = 0.5;
+
+/** What to do instead of an alignment with a subwoofer turned backwards. */
+export const CARDIOID_ADVICE =
+  'a subwoofer turned backwards needs the delay of a cardioid pair, not the one that brings both ' +
+  'sounds together: sweep its delay with "rankBy": "stage" or "quiet"';
 
 /** Computes the settings that align `groupIds`, or every group that has a source, at `point`. */
 export function alignGroups(
@@ -85,20 +96,16 @@ export function alignGroups(
   if (crossoverHz !== undefined && selected.length !== 2) {
     throw new ToolError('crossoverHz is for two groups: list them with "groups".');
   }
-  const { groups, leftOut } =
-    groupIds || method === 'arrival'
-      ? { groups: selected, leftOut: [] }
-      : setAsideSameBand(selected);
+  const { groups, leftOut } = groupIds
+    ? { groups: selected, leftOut: [] }
+    : setAsideSameBand(selected);
   const crossovers = groups
     .slice(1)
     .map((high, i) => crossoverHz ?? findCrossover(groups[i], high));
   const gap = crossovers.indexOf(null);
   if (method === 'phase' && gap >= 0) throw noCrossover(groups[gap], groups[gap + 1]);
 
-  const before = groups.map(({ group }): Timing => ({
-    delayMs: group.dsp.delayMs,
-    invertPolarity: group.dsp.invertPolarity,
-  }));
+  const before = groups.map(({ group }) => timingOf(group));
   const after = before.map((timing) => ({ ...timing }));
   const totals = groups.map(({ arrivalMs }, i) => arrivalMs + before[i].delayMs);
   const anchor = totals.indexOf(Math.max(...totals));
@@ -112,17 +119,22 @@ export function alignGroups(
   for (let i = anchor - 1; i >= 0; i--) alignTo(i + 1, i);
   for (let i = anchor + 1; i < groups.length; i++) alignTo(i - 1, i);
 
+  const timings = new Map(groups.map(({ group }, i) => [group.id, after[i]]));
+  moveAlong(timings, leftOut, project.scene);
   // A delay cannot be negative: the whole system waits instead.
-  const shiftMs = Math.max(0, -Math.min(...after.map(({ delayMs }) => delayMs)));
-  for (const timing of after) timing.delayMs = round(timing.delayMs + shiftMs);
+  const shiftMs = Math.max(0, -Math.min(...[...timings.values()].map(({ delayMs }) => delayMs)));
+  for (const timing of timings.values()) timing.delayMs = round(timing.delayMs + shiftMs);
 
   return {
-    groups: groups.map(({ group }, i) => ({
-      id: group.id,
-      ...after[i],
-      previousDelayMs: before[i].delayMs,
-      previousInvertPolarity: before[i].invertPolarity,
-    })),
+    groups: [...timings].map(([id, timing]) => {
+      const previous = timingOf(findGroup(project.scene, id));
+      return {
+        id,
+        ...timing,
+        previousDelayMs: previous.delayMs,
+        previousInvertPolarity: previous.invertPolarity,
+      };
+    }),
     pairs: crossovers.flatMap((frequencyHz, i) => {
       if (frequencyHz === null) return [];
       const [low, high] = [groups[i], groups[i + 1]];
@@ -136,7 +148,42 @@ export function alignGroups(
       };
     }),
     leftOut,
+    facingAway: [
+      ...leftOut.map(({ id, sameBandAs }) => ({ id, from: sameBandAs })),
+      ...groups.slice(1).map(({ group }, i) => ({ id: group.id, from: groups[i].group.id })),
+    ].filter(({ id, from }) => {
+      const [a, b] = [id, from].map((wanted) => selected.find(({ group }) => group.id === wanted));
+      return a !== undefined && b !== undefined && isTurnedAway(a, b);
+    }),
   };
+}
+
+function timingOf({ dsp }: DspGroup): Timing {
+  return { delayMs: dsp.delayMs, invertPolarity: dsp.invertPolarity };
+}
+
+function findGroup(scene: ProjectScene, id: string): DspGroup {
+  const group = scene.dspGroups.find((candidate) => candidate.id === id);
+  if (!group) throw new ToolError(`No group "${id}".`);
+  return group;
+}
+
+/** Gives each group that was set aside the same change as the one it goes with. */
+function moveAlong(
+  timings: Map<string, Timing>,
+  leftOut: Alignment['leftOut'],
+  scene: ProjectScene,
+): void {
+  // The last one set aside goes with an aligned group; those before it may go with the last one.
+  for (const { id, sameBandAs } of [...leftOut].reverse()) {
+    const own = timingOf(findGroup(scene, id));
+    const previous = timingOf(findGroup(scene, sameBandAs));
+    const next = timings.get(sameBandAs) ?? previous;
+    timings.set(id, {
+      delayMs: own.delayMs + next.delayMs - previous.delayMs,
+      invertPolarity: own.invertPolarity !== (next.invertPolarity !== previous.invertPolarity),
+    });
+  }
 }
 
 function selectGroups(scene: ProjectScene, ids: readonly string[] | undefined): DspGroup[] {
@@ -162,6 +209,12 @@ function observeGroup(project: Project, group: DspGroup, point: PlacedPoint): Gr
   const neutral = { ...group, dsp: { ...group.dsp, delayMs: 0, invertPolarity: false } };
   const alone = onlyGroup({ ...scene, dspGroups: [neutral] }, group.id);
   const radiators = expandSceneRadiators(alone, speakers);
+  if (radiators.length === 0) {
+    const missing = [...alone.pointSources, ...alone.subArrays].map(({ speakerId }) => speakerId);
+    throw new ToolError(
+      `The group ${group.id} makes no sound: ${listForMessage(new Set(missing))} is neither built in nor stored in the file.`,
+    );
+  }
   const speedMpS = computeSpeedOfSoundMpS(scene.atmosphere);
   const passbands = radiators.map(({ speaker }) => speaker.passbandHz);
   const { highPass, lowPass } = group.dsp;
@@ -182,6 +235,10 @@ function observeGroup(project: Project, group: DspGroup, point: PlacedPoint): Gr
           (distanceVec3(position, point) / speedMpS + dspChain.delaySeconds) * 1000,
       ),
     ),
+    aim: {
+      x: average(radiators.map(({ basis }) => basis[0])),
+      y: average(radiators.map(({ basis }) => basis[3])),
+    },
     pressure(frequenciesHz) {
       const mic = { id: 'at', name: 'at', color: '#ffffff', position: point, enabled: true };
       const response = evaluateVirtualMicFromRadiators(mic, alone, radiators, frequenciesHz);
@@ -200,7 +257,10 @@ function observeGroup(project: Project, group: DspGroup, point: PlacedPoint): Gr
   };
 }
 
-/** Keeps the louder of two neighbours that play the same band, a front fill and the mains for example. */
+/**
+ * Keeps the louder of two neighbours that play the same band: the mains and not a front fill, the
+ * subwoofers that face the audience and not those turned backwards.
+ */
 function setAsideSameBand(all: readonly GroupAtPoint[]): {
   readonly groups: readonly GroupAtPoint[];
   readonly leftOut: Alignment['leftOut'];
@@ -213,7 +273,10 @@ function setAsideSameBand(all: readonly GroupAtPoint[]): {
     );
     if (i < 0) break;
     const [low, high] = [groups[i], groups[i + 1]];
-    const common = spread(high.lowEdgeHz, Math.min(low.highEdgeHz, high.highEdgeHz));
+    const common = spread(
+      Math.max(low.lowEdgeHz, high.lowEdgeHz),
+      Math.min(low.highEdgeHz, high.highEdgeHz),
+    );
     const isLowQuieter = computeLevelGap(low, high, common) < 0;
     const [quiet, loud] = isLowQuieter ? [low, high] : [high, low];
     leftOut.push({ id: quiet.group.id, sameBandAs: loud.group.id });
@@ -222,8 +285,17 @@ function setAsideSameBand(all: readonly GroupAtPoint[]): {
   return { groups, leftOut };
 }
 
-function isSameBand(low: GroupAtPoint, high: GroupAtPoint): boolean {
-  return low.highEdgeHz / high.lowEdgeHz > MAX_OVERLAP_RATIO;
+function isSameBand(a: GroupAtPoint, b: GroupAtPoint): boolean {
+  const widest = Math.max(...[a, b].map((g) => Math.log2(g.highEdgeHz / g.lowEdgeHz)));
+  const common = Math.log2(
+    Math.min(a.highEdgeHz, b.highEdgeHz) / Math.max(a.lowEdgeHz, b.lowEdgeHz),
+  );
+  return common > MAX_OVERLAP_OCTAVES || common > widest * MAX_OVERLAP_SHARE;
+}
+
+/** True for two groups of the same band that aim in opposite directions, more or less. */
+function isTurnedAway(a: GroupAtPoint, b: GroupAtPoint): boolean {
+  return isSameBand(a, b) && a.aim.x * b.aim.x + a.aim.y * b.aim.y < -0.5;
 }
 
 function findCrossover(low: GroupAtPoint, high: GroupAtPoint): number | null {
@@ -236,10 +308,12 @@ function findCrossover(low: GroupAtPoint, high: GroupAtPoint): number | null {
 
 function noCrossover(low: GroupAtPoint, high: GroupAtPoint): ToolError {
   const [a, b] = [low.group.id, high.group.id];
+  const advice = isTurnedAway(low, high)
+    ? `They are turned away from each other: ${CARDIOID_ADVICE}. `
+    : `If they play the same band, align their first sounds: "groups": ["${a}", "${b}"], "method": "arrival". `;
   return new ToolError(
-    `${a} and ${b} have no crossover in common: ${a} goes up to ${formatHertz(low.highEdgeHz)}, ${b} starts at ${formatHertz(high.lowEdgeHz)}. ` +
-      `If they play the same band, align their first sounds: "groups": ["${a}", "${b}"], "method": "arrival". ` +
-      `If they follow each other in frequency, give "crossoverHz" with these two "groups".`,
+    `${a} and ${b} have no crossover in common: ${a} goes up to ${formatHertz(low.highEdgeHz)}, ${b} starts at ${formatHertz(high.lowEdgeHz)}. ${advice}` +
+      'If they follow each other in frequency, give "crossoverHz" with these two "groups".',
   );
 }
 
@@ -372,6 +446,10 @@ function spread(lowHz: number, highHz: number): Float32Array {
     { length: FREQUENCY_COUNT },
     (_, i) => lowHz * (highHz / lowHz) ** (i / (FREQUENCY_COUNT - 1)),
   );
+}
+
+function average(values: readonly number[]): number {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
 /** Hundredths of a millisecond, the step of most processors. */

@@ -8,6 +8,7 @@
 
 import { DEFAULT_SOURCE_DSP_CONFIG } from 'stagebus/dsp';
 import * as z from 'zod/v4';
+import { GROUP_PALETTE } from '../../src/model/project-store.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
 import type { CollectionName } from './naming.js';
 
@@ -32,15 +33,18 @@ const FILTERS = [
   'linkwitz-riley-48',
 ] as const;
 const SUB_ARRAY_MODES = ['broadside', 'cardioid-csa', 'end-fire', 'delay-arc'] as const;
-const GROUP_COLORS = ['#38bdf8', '#10b981', '#f59e0b', '#a855f7', '#ec4899', '#eab308'];
+const MAX_COORDINATE_M = 2000;
 
 const number = z.number();
+/** In meters: a venue drawn in millimeters or centimeters ends here. */
+const meters = number.min(-MAX_COORDINATE_M).max(MAX_COORDINATE_M);
 const text = z.string().min(1).max(200);
 const color = z.string().regex(/^#[0-9a-f]{6}$/i, 'expected a colour such as "#38bdf8"');
 const gainDb = number.min(-100).max(40);
 const delayMs = number.min(0).max(2000);
 const filterHz = number.min(10).max(24000);
-const xyz = { x: number, y: number, z: number };
+const audibleHz = number.min(20).max(20000);
+const xyz = { x: meters, y: meters, z: meters };
 
 const filter = { topology: z.enum(FILTERS), frequencyHz: filterHz };
 const eqBand = {
@@ -56,13 +60,13 @@ const surface = {
   name: text,
   role: z.enum(['audience', 'stage']),
   enabled: z.boolean(),
-  xStart: number,
-  xEnd: number,
-  yCenter: number,
-  widthStart: number.min(0),
-  widthEnd: number.min(0),
-  zStart: number,
-  zEnd: number,
+  xStart: meters,
+  xEnd: meters,
+  yCenter: meters,
+  widthStart: meters.min(0),
+  widthEnd: meters.min(0),
+  zStart: meters,
+  zEnd: meters,
   earHeightM: number.min(0).max(5),
 };
 const dsp = {
@@ -72,7 +76,8 @@ const dsp = {
   muted: z.boolean(),
   highPass: z.looseObject(filter),
   lowPass: z.looseObject(filter),
-  eqBands: z.array(z.looseObject(eqBand)),
+  // A new list replaces the old one as it is, so that a misspelt field would go unnoticed.
+  eqBands: z.array(z.strictObject(eqBand)),
 };
 const group = { name: text, color, dsp: z.looseObject(dsp) };
 const orientation = { azimuthDeg: number, tiltDeg: number, rollDeg: number };
@@ -119,6 +124,22 @@ export const OBJECT_RULES: Readonly<Record<CollectionName, z.ZodType>> = {
   reflectors: z.looseObject(reflector),
 };
 
+const bandSelection = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('single'),
+    frequencyHz: audibleHz,
+    bandwidthOctaves: number.min(0).max(3).optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('band-average'),
+    label: text,
+    minHz: audibleHz,
+    maxHz: audibleHz,
+    weighting: z.enum(['A', 'B', 'C', 'Z']),
+    spectrumShape: z.enum(['pink', 'music']),
+  }),
+]);
+
 /** Limits of the values of the scene itself. */
 export const SCENE_RULES = z.looseObject({
   name: text,
@@ -129,6 +150,7 @@ export const SCENE_RULES = z.looseObject({
     pressureKpa: number.min(50).max(120),
   }),
   defaultListenerHeightM: number.min(0).max(5),
+  bandSelection,
 });
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,60}$/, 'letters, digits, "-" and "_" only');
@@ -266,13 +288,13 @@ export const additionsSchema = z
       .array(
         z.strictObject({
           id,
-          xStart: number,
-          xEnd: number,
+          xStart: meters,
+          xEnd: meters,
           widthStart: surface.widthStart.describe('Full width along y, at xStart'),
           widthEnd: surface.widthEnd.optional(),
-          yCenter: number.optional(),
-          zStart: number.optional().describe('Height of the floor at xStart (0)'),
-          zEnd: number.optional(),
+          yCenter: meters.optional(),
+          zStart: meters.optional().describe('Height of the floor at xStart (0)'),
+          zEnd: meters.optional(),
           earHeightM: surface.earHeightM.optional(),
           role: surface.role.optional().describe('audience (when absent) or stage'),
           name: text.optional(),
@@ -285,7 +307,7 @@ export const additionsSchema = z
       .array(
         z.strictObject({
           id,
-          position: z.strictObject({ ...xyz, z: number.optional() }),
+          position: z.strictObject({ ...xyz, z: meters.optional() }),
           name: text.optional(),
           color: color.optional(),
           enabled: z.boolean().optional(),
@@ -309,7 +331,7 @@ export function completeGroup(input: New<'groups'>, index: number): ProjectScene
   return {
     id: input.id,
     name: input.name ?? input.id,
-    color: input.color ?? GROUP_COLORS[index % GROUP_COLORS.length],
+    color: input.color ?? GROUP_PALETTE[index % GROUP_PALETTE.length],
     dsp: {
       ...DEFAULT_SOURCE_DSP_CONFIG,
       ...rest,
@@ -392,7 +414,7 @@ export function completeMic(
   const { x, y, z } = input.position;
   return {
     name: input.id,
-    color: GROUP_COLORS[index % GROUP_COLORS.length],
+    color: GROUP_PALETTE[index % GROUP_PALETTE.length],
     enabled: true,
     ...input,
     position: { x, y, z: z ?? earHeightAt(x, y) },
