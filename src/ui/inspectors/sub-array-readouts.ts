@@ -3,10 +3,11 @@
 
 /**
  * Texts of the subwoofer array inspector: number of boxes, clearance, usable frequency,
- * and what the placement table refers to.
+ * and how to read the enclosure schedule.
  */
 
 import type { CrossoverFilterConfig, SourceDspConfig } from 'stagebus/dsp';
+import type { CabinetDimensionsMeters } from '../../library/speaker-schema.js';
 import type { SubArrayInstance } from '../../model/project-types.js';
 import {
   computeSubArrayFrequencyLimit,
@@ -121,18 +122,31 @@ function describeSubArrayLimitTooltip(subArray: SubArrayInstance, speedOfSoundMp
   return `${meaning} EASE Focus 3 shows half a wavelength of the spacing: ${halfWaveHz.toFixed(0)} Hz.`;
 }
 
-/** Says from where the placement table counts, and what the DSP group adds to every box. */
+/** Says from where the enclosure schedule counts, and what the DSP group adds to every box. */
 export function describeSubArrayReference(
   subArray: SubArrayInstance,
   groupDsp: SourceDspConfig,
 ): string {
   const { origin, azimuthDeg } = subArray;
-  const reference = `Reference X ${formatFixed(origin.x, 2)}, Y ${formatFixed(origin.y, 2)} m`;
-  const direction = `direction ${Number(azimuthDeg.toFixed(1))}°`;
+  const x = formatFixed(origin.x, 2);
+  const y = formatFixed(origin.y, 2);
+  const azimuth = Number(formatFixed(azimuthDeg, 1));
   const delay = `${formatFixed(groupDsp.delayMs, 2)} ms`;
   const gain = `${formatFixed(groupDsp.gainDb, 1)} dB`;
   const polarity = `polarity ${formatPolarity(groupDsp.invertPolarity)}`;
-  return `${reference} · ${direction} · the DSP group adds ${delay}, ${gain}, ${polarity} to every box`;
+  return (
+    `Reference point: origin X ${x} m, Y ${y} m, azimuth ${azimuth}°. ` +
+    `The DSP group adds ${delay}, ${gain}, ${polarity} to every box.`
+  );
+}
+
+/** Says how the front and rear boxes of a cardioid array have to stand on site. */
+export function describeSubArrayGrilles(box: CabinetDimensionsMeters): string {
+  return (
+    'Fwd is the place of the sound source. On site, set this distance between the grilles. ' +
+    `Back to back, grilles are at least ${formatFixed(2 * box.depth, 2)} m apart; ` +
+    `stacked, ${formatFixed(box.depth, 2)} m.`
+  );
 }
 
 /** `Ø` for inverted, `+` for normal. */
