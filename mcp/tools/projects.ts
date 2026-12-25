@@ -23,7 +23,7 @@ import {
   pathExists,
   resolveProjectPath,
 } from '../lib/files.js';
-import { cleanName, level, position, short, table } from '../lib/format.js';
+import { cleanName, position, short, signed, table } from '../lib/format.js';
 import { additionsSchema } from '../lib/objects.js';
 import {
   copyProject,
@@ -386,7 +386,7 @@ function describeSpeakerInDetail(info: SpeakerInfo): string {
         String(entry.frequencyHz),
         short(entry.horizontalDeg, 0),
         short(entry.verticalDeg, 0),
-        level(info.response?.[i]?.levelDb),
+        signed(info.response?.[i]?.levelDb),
       ]),
     ),
     'Degrees: total angle within 6 dB of the axis.',

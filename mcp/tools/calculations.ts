@@ -210,7 +210,7 @@ export function createCalculationTools(root: string): ToolDefinition[] {
                   ...[row.band, row.zone ?? 'audience'],
                   ...(isComparison ? [who] : []),
                   ...describeRow(row),
-                  ...(hasStage ? [level(row.stageMeanDb), level(row.audienceMinusStageDb)] : []),
+                  ...(hasStage ? [level(row.stageMeanDb), signed(row.audienceMinusStageDb)] : []),
                 ],
                 ...(before ? [['', CHANGE, ...describeChange(before, row, hasStage)]] : []),
               ];
@@ -379,7 +379,7 @@ export function createCalculationTools(root: string): ToolDefinition[] {
           },
           context,
         );
-        return { text: describeSweep(opened, result, args.rankBy), data: result };
+        return { text: describeSweep(opened, file, result, args.rankBy), data: result };
       },
     }),
   ];
@@ -398,7 +398,7 @@ function describeRow(row: CoverageRow): string[] {
     level(row.meanDb),
     level(row.minDb),
     level(row.maxDb),
-    level(row.stdDevDb),
+    row.stdDevDb === null ? '–' : row.stdDevDb.toFixed(1),
     percent(row.within3DbPercent),
     percent(row.within6DbPercent),
   ];
@@ -470,7 +470,12 @@ function describeArrivals({ name, arrivals }: PointResult): string[] {
   ];
 }
 
-function describeSweep(project: Project, result: SweepResult, rankBy: SweepRanking): string {
+function describeSweep(
+  project: Project,
+  file: Project,
+  result: SweepResult,
+  rankBy: SweepRanking,
+): string {
   const { combinations, evaluated, complete, current, saved, best } = result;
   const progress = complete
     ? `${combinations} combinations tried.`
@@ -484,10 +489,11 @@ function describeSweep(project: Project, result: SweepResult, rankBy: SweepRanki
     new Set(best.map(({ set }) => JSON.stringify(set[name]))).size === 1;
   const shown = names.filter((name) => !isFixed(name));
   const fixed = names.filter(isFixed);
-  const draft = createDraft(project);
-  const describeEntry = (rank: string, entry: SweepEntry): string[] => [
+  const describeEntry = (rank: string, entry: SweepEntry, from = project): string[] => [
     rank,
-    ...shown.map((name) => describeValue(entry.set[name] ?? readValue(draft, name).value)),
+    ...shown.map((name) =>
+      describeValue(entry.set[name] ?? readValue(createDraft(from), name).value),
+    ),
     entry.score === null ? '–' : short(entry.score, 1),
     ...entry.rows.map((row) => `${level(row.meanDb)} / ${percent(row.within3DbPercent)}`),
     ...Object.values(entry.quietDb ?? {}).map(level),
@@ -509,7 +515,7 @@ function describeSweep(project: Project, result: SweepResult, rankBy: SweepRanki
       [
         ...best.map((entry, i) => describeEntry(String(i + 1), entry)),
         ...(saved ? [describeEntry('set', current)] : []),
-        describeEntry('now', saved ?? current),
+        describeEntry('now', saved ?? current, file),
       ],
     ),
     ...(fixed.length > 0

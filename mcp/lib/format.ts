@@ -3,8 +3,8 @@
 
 /** Plain text tables and numbers for the answers of the tools. */
 
-/** Levels at or below this value mean that no source reaches the point. */
-const SILENCE_DB = -110;
+/** Threshold of hearing: below it, a figure would only be a remainder of the calculation. */
+const SILENCE_DB = 0;
 
 /** Rounds to `digits` decimals and drops trailing zeros: `3.50` becomes `3.5`. */
 export function short(value: number, digits: number = 2): string {
@@ -13,15 +13,15 @@ export function short(value: number, digits: number = 2): string {
   return String(Object.is(rounded, -0) ? 0 : rounded);
 }
 
-/** A level in dB with one decimal, `–` when there is none, `silent` when nothing reaches the point. */
+/** A level in dB SPL with one decimal, `–` when there is none, `silent` when nobody hears it. */
 export function level(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '–';
   return value <= SILENCE_DB ? 'silent' : value.toFixed(1);
 }
 
 /** A difference with its sign: `+3.5`, `-0.9`, `0.0`. */
-export function signed(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return '–';
+export function signed(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '–';
   const text = value.toFixed(1);
   if (Number(text) === 0) return '0.0';
   return value > 0 ? `+${text}` : text;

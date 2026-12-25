@@ -47,8 +47,12 @@ list or a range of values.
 ### Bands
 
 `63`, `"1k"`, `"1.25 kHz"`; `"A"`, `"C"`, `"Z"` (pink noise 31.5 Hz to 16 kHz); `"music-A"`,
-`"music-C"`; `"sub"` (31.5 to 100 Hz, C); `"40-100"` (average of the 1/3-octave centres in the range).
-Single frequencies are read as 1/3-octave bands (F01) unless `bandwidth` says otherwise.
+`"music-C"`; `"sub"` (31.5 to 100 Hz, C). Single frequencies are read as 1/3-octave bands (F01) unless
+`bandwidth` says otherwise.
+
+A range such as `"40-100"` or `"2000-8000"` is one band. Up to three octaves, it is the band of F01 with
+these edges: centre at the geometric mean, width `log2(high / low)` octaves. A wider one is the unweighted
+average of the 1/3-octave centres it contains.
 
 ### Alignment
 
@@ -57,19 +61,33 @@ frequency by their filters. The group whose sound arrives last keeps its delay. 
 each group is set against its neighbour at their common crossover frequency:
 
 - `arrival`: same first arrival, polarity from the phase of the filters. Same result as the
-  "Auto-Align" button of the app for two groups.
+  "Auto-Align" button of the app for two groups. Two neighbours without a crossover, such as the mains
+  and a front fill, keep their polarity against each other.
 - `phase` (default): starting from `arrival`, the delay within half a period and the polarity that
-  give the highest level of the sum, over one octave around the crossover.
+  give the highest level of the sum, over one octave around the crossover. It needs a crossover between
+  neighbours. When the call names no group, the quieter of two neighbours that play the same band is
+  left out, as long as two groups remain, and the answer says so.
 
 Delays are never negative: when one would be, all the groups listed are delayed by the same amount.
-The answer gives, for each pair, how far the sum is below a perfect in-phase sum, before and after.
+The answer gives, for each pair, how far the sum is below a perfect in-phase sum, before and after, and
+the level of one group minus the other around the crossover.
+
+### Answers that cannot be misread
+
+A wrong answer that looks right costs more than an error. So:
+
+- With `set`, the calculations also show the file as it is, and the change.
+- `sweep` says when a varied field changes nothing, when the best value is the last one tried, when the
+  best setting is quieter than the project, and when it brings a new mistake, such as a box among the
+  listeners. `maxDropDb` leaves out the settings that lose level.
+- The list of likely mistakes always appears after an edit, also when it is empty.
 
 ### Safety of files
 
 - Only `.wss-project.json` files are written, plus `.png` or `.svg` for pictures. An existing file is
   replaced only by the tool that edits it, or with `overwrite: true`.
 - A write goes to a temporary file, then replaces the old one. If anything in a call is wrong,
-  nothing is written.
+  nothing is written. Edits of the same file sent together are all kept.
 - Fields unknown to this version, and loudspeakers stored in the file, are kept.
 - Error messages say what is wrong and what is possible; they never quote the content of a file that
   is not a project.
@@ -126,11 +144,12 @@ type SpeakerInfo = {
   response?: { frequencyHz: number; levelDb: number }[]; // on axis, relative
 };
 
-// create_project: `from` is "empty" (when absent), a demo venue ID, or the path of a project
+// create_project: `from` is "empty" (when absent), a demo venue ID, or a project
 type A2 = { project: string; name?: string; from?: string; overwrite?: boolean };
 type ProjectInfo = {
   project: string; // absolute path
   scene: ProjectScene; colormap: ColormapConfig; storedSpeakers: string[]; warnings: string[];
+  boxes: GeneratedSubCabinet[]; // every box of the sub arrays, as the app places and drives it
 };
 
 // describe_project: data is a ProjectInfo
@@ -139,6 +158,7 @@ type A3 = { project: string; set?: Changes };
 // edit_project: removes, then adds, then sets. Objects use the field names of the project file.
 type A4 = {
   project: string; set?: Changes; remove?: string[]; saveAs?: string; overwrite?: boolean;
+  name?: string; // new `scene.name`
   add?: {
     speakers?: ({ file: string; id?: string; name?: string } | { spec: DatasheetSpecInput })[];
     groups?: { id: string; name?; color?; dsp?: /* any part of SourceDspConfig */ }[];
@@ -164,14 +184,23 @@ type A5 = {
 };
 type D5 = {
   set: Changes;
-  pairs: { low: string; high: string; crossoverHz: number; lossBeforeDb: number; lossAfterDb: number }[];
+  pairs: { // neighbours that share a crossover
+    low: string; high: string; crossoverHz: number; levelGapDb: number; // low minus high
+    lossBeforeDb: number; lossAfterDb: number;
+  }[];
+  leftOut: { id: string; sameBandAs: string }[];
 };
 
 // evaluate_coverage
 type A6 = {
   project: string | string[]; bands?: Band[]; bandwidth?: Bandwidth; zones?: string[]; set?: Changes;
 };
-type D6 = { results: { project: string; name: string; rows: CoverageRow[] }[] };
+type D6 = {
+  results: {
+    project: string; name: string; rows: CoverageRow[];
+    savedRows?: CoverageRow[]; // the file as it is: one project, with a `set` that changes something
+  }[];
+};
 type CoverageRow = {
   band: string;
   zone: string | null; // null: all audience zones together, the figures of the app
@@ -190,7 +219,9 @@ type D7 = {
   points: {
     name: string; x: number; y: number; z: number;
     levels: Record<string /* band */, number | null>;
+    savedLevels?: Record<string, number | null>; // the file as it is, with a `set` that changes something
     groups?: Record<string /* group ID */, Record<string, number | null>>; // each group alone
+    inPhase?: Record<string, number | null>; // with `groups`: their sum if all arrived in phase
     arrivals?: { source: string; group: string; reflected: boolean; timeMs: number; levelDb: number;
       distanceM: number }[];
   }[];
@@ -204,24 +235,28 @@ type A8 = {
   align?: { at: Place; groups?: string[]; method?: 'phase' | 'arrival'; crossoverHz?: number };
   bands?: Band[]; bandwidth?: Bandwidth; zones?: string[]; quietAt?: Place[]; set?: Changes;
   rankBy?: 'within3' | 'within6' | 'evenness' | 'level' | 'stage' | 'quiet'; // 'within3' when absent
-  top?: number; timeLimitS?: number;
+  maxDropDb?: number; top?: number; timeLimitS?: number;
 };
 type D8 = {
   combinations: number; evaluated: number; complete: boolean;
   current: SweepEntry; // the project with `set` alone
+  saved?: SweepEntry; // the file as it is, with a `set` that changes something
   best: SweepEntry[]; // best first
+  withoutEffect: string[]; atEnd: string[]; // full names of fields
 };
 type SweepEntry = {
   set: Changes; // full names of `set`, of the values tried and of the alignment, for `edit_project`
   score: number | null; // the figure used for the ranking, averaged over the bands; null: no level
   rows: CoverageRow[]; // zone null, or one row per zone and band when `zones` is given
   quietDb?: Record<string /* band */, number | null>; // average level at the quiet points
+  warnings: string[]; // those of `describe_project` that the project does not have without this result
 };
 
 // render_view: also returns the picture
 type A9 = {
   project: string; view?: 'plan' | 'section'; band?: Band; bandwidth?: Bandwidth; sliceY?: number;
   range?: { min: number; max: number }; heatmap?: boolean; width?: number; set?: Changes;
+  mics?: boolean; // false: without the microphones and their labels
   saveAs?: string; overwrite?: boolean;
 };
 type D9 = {
@@ -239,8 +274,12 @@ type D9 = {
   library of the app keeps one project per ID.
 - An "empty" project has one group, `main`, the ground, a venue of 25 by 16 m, and nothing else.
 - `evaluate_coverage` uses the fine grid of the app, so its rows with `zone: null` are the figures of
-  the app. In `evaluate_points`, `dBA`, `dBC` and `dBZ` are the readings of the app's microphones
-  (241 frequencies), the other bands are the value of the map at that point.
+  the app. The row of a zone is what the app would show if this zone were alone: a place in two zones
+  counts in both rows, and once, at the highest one, in the row with `zone: null`. A zone asked for in
+  `zones` that contains no point of the grid is an error.
+- In `evaluate_points`, `dBA`, `dBC` and `dBZ` are the readings of the app's microphones (241
+  frequencies), the other bands are the value of the map at that point. `inPhase` is
+  `20·log10(Σ 10^(L/20))` over the groups.
 - `scene.bandSelection` accepts a band name, for example `"A"` or `63`: the band shown when the project
   is opened. Items of `eqBands` need `type` and `frequencyHz`; `id`, `enabled`, `gainDb` (0) and `q`
   (1) are filled in. A list replaces the previous list.
@@ -250,13 +289,23 @@ type D9 = {
   `venue`. A group or a loudspeaker in use cannot be removed, nor the last group.
 - `align_groups` orders the groups by the band their filters leave. Two neighbours have a crossover
   when at least one of the two filters facing each other is on and the bands overlap by less than two
-  octaves; its frequency is the geometric mean of the filters that are on. Otherwise the call fails
-  and explains what to pass. `lossDb = 10·log10(Σ|A+B|² / Σ(|A|+|B|)²)` with the complex pressures of
-  the two groups at the point, ground included, on frequencies spaced regularly on a logarithmic
-  scale over the octave centred on the crossover.
+  octaves; its frequency is the geometric mean of the filters that are on. Otherwise `phase` fails and
+  explains what to pass, unless the bands overlap by more and the call names no group: then the quieter
+  one in the common band, at the point, is left out.
+- `lossDb = 10·log10(Σ|A+B|² / Σ(|A|+|B|)²)` and `levelGapDb = 10·log10(Σ|A|² / Σ|B|²)`, with the complex
+  pressures of the two groups at the point, ground included, on frequencies spaced regularly on a
+  logarithmic scale over the octave centred on the crossover.
 - Scores of `sweep`: `within3` and `within6` share of the audience, `evenness` standard deviation
   (lowest first), `level` mean level, `stage` audience minus stage, `quiet` audience minus the average
   level at `quietAt`. With `zones`, the average over these zones.
+- `maxDropDb` leaves out the results in which the mean level of a row is lower than in `current` by more
+  than this; `best` can then be empty.
+- `withoutEffect`: fields of `vary`, with those that follow them, that give the same figures whatever
+  their value, when all the combinations were tried. `best` then holds each result once, without these
+  names. `atEnd`: fields of `vary` with at least three numbers, whose value in the first result is the
+  smallest or the largest.
+- `warnings` include: an audience zone where a box stands, lower than the ears and more than 0.5 m
+  behind the front edge; a zone that contains no point of the map.
 
 ## Reference method
 
