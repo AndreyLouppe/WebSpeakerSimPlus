@@ -1,16 +1,19 @@
 # Status
 
-Written on 25 December 2026, 15:15 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 16:55 UTC, and again at every merge and every stop.
 
-**Next step:** F27 Stack, space and mirror boxes (spec ready), then F12, F13.
+**Next step:** finish F27 on `work/f27` (worktree `wss-b`): calculations first, then interface, review, merge. Then F12, F13.
 
 ## Open
 
-Nothing.
+### F27 Stack, space and mirror boxes
+
+Short cycle. Branch `wip/F27-stack-and-space`.
+
+- Not verified: everything.
 
 ## Paused
 
-- **F27 Stack, space and mirror boxes.** Spec ready, cut from the draft of F06.
 - **F12, F13 Report, layout picture.** Specs ready, merged.
 
 ## Merged

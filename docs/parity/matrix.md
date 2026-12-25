@@ -10,34 +10,34 @@ wanted here). [STATUS.md](STATUS.md) says where the open ones stand.
 
 ## Gaps, in the planned order
 
-| ID  | EASE Focus 3 feature                                                                   | §          | Before the fork                                             | Status  |
-| --- | -------------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------------- | ------- |
-| F01 | Map bandwidth of 1/3, 1 or 3 octaves around any 1/3-octave centre                      | 4.1        | Single frequencies are pure tones, octave centres only      | done    |
-| F02 | Hybrid summation: complex between sources below a limit, power above                   | 4.2, 4.3   | Always complex, at every frequency                          | done    |
-| F03 | Distribution graph with class width, standard deviation, share within a range, count   | 4.5        | Fixed 2 dB classes, no figures                              | done    |
-| F04 | Levels against distance along the section, on each audience area                       | 4.4        | Missing                                                     | planned |
-| F05 | Sub arrays: stacked boxes, one-sided arrays, width or spacing, usable frequency limit  | 3.1        | One layer, centred, spacing only                            | done    |
-| F06 | Move, rotate, flip, copy and delete several objects together                           | 2.2, 2.16  | One source at a time, no copy                               | done    |
-| F27 | Stack box on box, beside, on the ground; space evenly; copy to the other side          | 2.17       | Missing                                                     | planned |
-| F07 | Named sets of active sources and of visible audience areas                             | 4.8, 4.9   | One switch per object, no sets                              | planned |
-| F08 | Relative map: highlights what is outside a tolerance around the average                | 4.1        | Automatic colour windows around the average only            | planned |
-| F09 | Section plane at any angle, side view along the axis of an object, lock                | 2.3, 6.2   | Section parallel to the throw axis only                     | planned |
-| F10 | Audience zones with an orientation, sector and ring shapes, several slopes, copy areas | 2.4–2.6    | One trapezoid along the throw axis, one slope               | planned |
-| F11 | Picture export and copy to the clipboard for every view                                | 4.10       | Missing                                                     | done    |
-| F12 | Printable report of the whole project                                                  | 4.11       | Missing                                                     | planned |
-| F13 | Layout picture behind the plan and the section, scaled with two points                 | 6.1        | Missing                                                     | planned |
-| F14 | Line arrays: flown or ground-stacked, splay angles, presets, limits, gain grouping     | 2.10–2.14  | Missing                                                     | planned |
-| F15 | Auto-splay (conventional, arcuate, spiral) and overlap regions                         | 2.12, 2.13 | Missing                                                     | planned |
-| F16 | Standard input signals, band levels as an analyser reads them                          | 4.3        | Pink and a "music" contour, levels as if all power is there | planned |
-| F17 | Receivers tied to an audience area; response in bands, relative to a chosen receiver   | 4.6, 4.7   | Free microphones, absolute response                         | planned |
-| F18 | Background noise per band, signal-to-noise map                                         | 6.11       | Missing                                                     | planned |
-| F19 | Global filter, bypass and solo, filter file import and export                          | 6.4        | One EQ per group, no global filter                          | planned |
-| F20 | Height limits, position from the lowest or highest point, snap to the ground           | 2.11, 6.3  | Position of the reference point only                        | planned |
-| F21 | Move the origin; enter areas as distance and angle, for a laser rangefinder            | 2.5, 6.10  | Missing                                                     | planned |
-| F22 | Grid and snap options, metres or feet                                                  | 5.1–5.3    | Fixed 5 cm snap, metres                                     | planned |
-| F23 | Project title, company, author, notes; ear height presets                              | 2.1        | Name only, one ear height per zone                          | planned |
-| F24 | Interface in French                                                                    | 5.3        | English                                                     | planned |
-| F25 | System definition exported as text                                                     | history    | Missing                                                     | planned |
+| ID  | EASE Focus 3 feature                                                                   | §          | Before the fork                                             | Status      |
+| --- | -------------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------------- | ----------- |
+| F01 | Map bandwidth of 1/3, 1 or 3 octaves around any 1/3-octave centre                      | 4.1        | Single frequencies are pure tones, octave centres only      | done        |
+| F02 | Hybrid summation: complex between sources below a limit, power above                   | 4.2, 4.3   | Always complex, at every frequency                          | done        |
+| F03 | Distribution graph with class width, standard deviation, share within a range, count   | 4.5        | Fixed 2 dB classes, no figures                              | done        |
+| F04 | Levels against distance along the section, on each audience area                       | 4.4        | Missing                                                     | planned     |
+| F05 | Sub arrays: stacked boxes, one-sided arrays, width or spacing, usable frequency limit  | 3.1        | One layer, centred, spacing only                            | done        |
+| F06 | Move, rotate, flip, copy and delete several objects together                           | 2.2, 2.16  | One source at a time, no copy                               | done        |
+| F27 | Stack box on box, beside, on the ground; space evenly; copy to the other side          | 2.17       | Missing                                                     | in progress |
+| F07 | Named sets of active sources and of visible audience areas                             | 4.8, 4.9   | One switch per object, no sets                              | planned     |
+| F08 | Relative map: highlights what is outside a tolerance around the average                | 4.1        | Automatic colour windows around the average only            | planned     |
+| F09 | Section plane at any angle, side view along the axis of an object, lock                | 2.3, 6.2   | Section parallel to the throw axis only                     | planned     |
+| F10 | Audience zones with an orientation, sector and ring shapes, several slopes, copy areas | 2.4–2.6    | One trapezoid along the throw axis, one slope               | planned     |
+| F11 | Picture export and copy to the clipboard for every view                                | 4.10       | Missing                                                     | done        |
+| F12 | Printable report of the whole project                                                  | 4.11       | Missing                                                     | planned     |
+| F13 | Layout picture behind the plan and the section, scaled with two points                 | 6.1        | Missing                                                     | planned     |
+| F14 | Line arrays: flown or ground-stacked, splay angles, presets, limits, gain grouping     | 2.10–2.14  | Missing                                                     | planned     |
+| F15 | Auto-splay (conventional, arcuate, spiral) and overlap regions                         | 2.12, 2.13 | Missing                                                     | planned     |
+| F16 | Standard input signals, band levels as an analyser reads them                          | 4.3        | Pink and a "music" contour, levels as if all power is there | planned     |
+| F17 | Receivers tied to an audience area; response in bands, relative to a chosen receiver   | 4.6, 4.7   | Free microphones, absolute response                         | planned     |
+| F18 | Background noise per band, signal-to-noise map                                         | 6.11       | Missing                                                     | planned     |
+| F19 | Global filter, bypass and solo, filter file import and export                          | 6.4        | One EQ per group, no global filter                          | planned     |
+| F20 | Height limits, position from the lowest or highest point, snap to the ground           | 2.11, 6.3  | Position of the reference point only                        | planned     |
+| F21 | Move the origin; enter areas as distance and angle, for a laser rangefinder            | 2.5, 6.10  | Missing                                                     | planned     |
+| F22 | Grid and snap options, metres or feet                                                  | 5.1–5.3    | Fixed 5 cm snap, metres                                     | planned     |
+| F23 | Project title, company, author, notes; ear height presets                              | 2.1        | Name only, one ear height per zone                          | planned     |
+| F24 | Interface in French                                                                    | 5.3        | English                                                     | planned     |
+| F25 | System definition exported as text                                                     | history    | Missing                                                     | planned     |
 
 ## Beyond EASE Focus 3
 
