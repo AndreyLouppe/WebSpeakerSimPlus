@@ -34,14 +34,8 @@ import {
   describeSubArrayReference,
   formatFixed,
   formatPolarity,
+  SUB_ARRAY_MODES,
 } from './sub-array-readouts.js';
-
-const SUB_ARRAY_MODES: readonly { readonly value: SubArrayMode; readonly label: string }[] = [
-  { value: 'broadside', label: 'Broadside Line' },
-  { value: 'cardioid-csa', label: 'Cardioid Stack (CSA)' },
-  { value: 'end-fire', label: 'End-Fire Gradient' },
-  { value: 'delay-arc', label: 'Electronic Delay Arc' },
-];
 
 const ROW_PLACEMENTS: readonly { readonly value: SubArrayRowPlacement; readonly label: string }[] =
   [

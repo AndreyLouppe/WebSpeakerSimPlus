@@ -1,23 +1,17 @@
 # Status
 
-Written on 25 December 2026, 18:20 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 18:35 UTC, and again at every merge and every stop.
 
-**Next step:** finish F12 on `work/f12` (worktree `wss-d`): corrections after the review, merge. Then F13.
+**Next step:** F13, the layout picture (spec ready). Then F04, F07 to F10, F14 to F25, by the matrix.
 
 ## Open
 
-### F12 Printable report
-
-Branch `wip/F12-report`. Built, full gate passed.
-
-- Not verified: the review is running. A real print dialog, Firefox, Safari.
-
-## Paused
-
-- **F13 Layout picture.** Spec ready, merged.
+Nothing.
 
 ## Merged
 
+- **F12 Printable report.** Full gate and review. Not tried: a real print dialog, Firefox, Safari,
+  imported loudspeakers.
 - **F28 Auto Time-Alignment in phase.** Full gate and review. Not tried: imported loudspeakers with a
   measured phase, Firefox, Safari, touch.
 - **F27 Stack, space and mirror boxes.** Full gate and review. Not tried: imported loudspeakers, Firefox,

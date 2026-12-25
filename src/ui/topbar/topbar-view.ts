@@ -57,6 +57,7 @@ export interface TopbarRenderCallbacks {
   readonly popoverRoot?: PopoverParentRootLike;
   readonly onSelectPreset: (presetId: string) => void;
   readonly onOpenProjectsModal: () => void;
+  readonly onOpenReport: () => void;
   readonly onSaveSnapshot?: () => void;
   readonly onSaveProjectFile?: () => void;
   readonly onExportProjectJson: () => void;
@@ -142,6 +143,7 @@ export function renderTopbar(
             popoverRoot: cb.popoverRoot,
             onSelectPreset: cb.onSelectPreset,
             onOpenProjectsModal: cb.onOpenProjectsModal,
+            onOpenReport: cb.onOpenReport,
             onSaveSnapshot: cb.onSaveSnapshot,
             onSaveProjectFile: cb.onSaveProjectFile,
             onTriggerImportProjectJson: cb.onTriggerImportProjectJson,

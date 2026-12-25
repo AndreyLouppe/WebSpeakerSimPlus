@@ -1,7 +1,7 @@
 ---
 id: F12
 title: Printable report
-status: specified
+status: done
 guide: '§4.11'
 ---
 
@@ -23,8 +23,9 @@ does not list the fields. The contents and the roundings below are our choice.
 - The **Scene** popover gains `Report…`. It opens a dialog: check boxes at the left, at the right a
   preview of the very document that is printed. All boxes are ticked at first; the choice lasts until
   the page is reloaded.
-- The report describes the project as it is when the dialog opens, once the fine map is there. Until
-  then the preview says `Preparing…` and both buttons are disabled. They are also disabled when no box
+- The report describes the project as it is once the fine map is there, so that texts and map agree. Until
+  then the preview says `Preparing…` and both buttons are disabled. **Print** also waits for the preview to
+  be complete after each change of the boxes. They are also disabled when no box
   is ticked.
 - **Print / Save as PDF** prints the preview only. During printing, the title of the page is the title
   of the report: browsers propose it as the name of the PDF.
@@ -33,7 +34,9 @@ does not list the fields. The contents and the roundings below are our choice.
 - If printing fails: `Printing is not available here. Download the .html and print it from there.`
 
 The document is black on white, in landscape, on the paper chosen in the print dialog. A table that
-continues on the next page repeats its header; a row or a picture is never cut in two.
+continues on the next page repeats its header, title and note included; a row, a picture or a table of up
+to 14 rows is never cut in two. A box at the top says how to read places and angles: origin, stage left, and
+the sign of azimuth, tilt and roll. Escape closes the dialog, also from inside the preview.
 
 ## Data model
 
@@ -69,6 +72,7 @@ export interface ReportSection {
 }
 export interface ReportModel {
   readonly title: string; // `<project name> - report 2026-12-24`
+  readonly legend: readonly string[]; // how to read places; empty without a section that has any
   readonly sections: readonly ReportSection[];
 }
 export interface ReportSource {
@@ -134,12 +138,13 @@ Sections with their title and the columns of their tables, in order:
   (m), Width at end (m), Z start (m), Z end (m), Ear height (m).
 - `sources` **Point sources**: Name, Loudspeaker, DSP group, X (m), Y (m), Z (m), Azimuth (°),
   Tilt (°), Roll (°), Lowest point (m), Highest point (m), Gain (dB), Delay (ms), Polarity, Total gain
-  (dB), Total delay (ms), Total polarity. Note: `Gain, delay and polarity are those of the loudspeaker
-alone. The totals include its DSP group.`
+  (dB), Total delay (ms), Total polarity. Note: `X, Y and Z are those of the centre of the box.
+Gain, delay and polarity are those of the box alone. The totals include its DSP group.`
 - `sub-arrays` **Subwoofer arrays**: one table per array, its name as title: Box, X (m), Y (m), Z (m),
   Azimuth (°), then the same eight columns from Lowest point on. Note:
   `Touring 18" Bass-Reflex Subwoofer · Cardioid Stack (CSA) · 4 boxes · Cardioid Sub Array`.
-- `dsp-groups` **DSP groups**: Name, Gain (dB), Delay (ms), Polarity, High-pass, Low-pass. A second
+  The note of the point sources follows.
+- `dsp-groups` **DSP groups** (note: these values are already in the totals): Name, Gain (dB), Delay (ms), Polarity, High-pass, Low-pass. A second
   table, `Equaliser`, when there is a band: DSP group, Band, Type, Frequency (Hz), Gain (dB), Q, State.
 - `microphones` **Microphones**: Name, X (m), Y (m), Z (m), Level (dBA), Level (dBC), First arrival (ms).
 
@@ -154,7 +159,8 @@ Rules:
 - Nothing is left out. A mirrored source has a second line, with its own name, position and angles
   (`formatMirroredSourceLabel`). Every box of `expandSubwooferArray` has a line, also beyond the 12 of
   the inspector. What is muted, disabled, or in a muted group is marked `(off)` after its name. A
-  loudspeaker missing from the library reads `Unknown model (<id>)`, without heights.
+  loudspeaker missing from the library reads `Unknown model (<id>)`, without heights, and a note says that it
+  is not in the simulation. The gain of an equaliser band whose type has none is `—`.
 
 ## Reference method
 
@@ -174,24 +180,24 @@ The heights of the sub boxes, 0.005 and 0.695 m, fall on a rounding tie: check t
 
 ## Acceptance criteria
 
-- [ ] AC1: the lines above, exactly (unit; coverage from a stubbed snapshot).
-- [ ] AC2: `computeBoxHeightRangeM` within 1 mm of the eight rotated corners, 200 random orientations
+- [x] AC1: the lines above, exactly (unit; coverage from a stubbed snapshot).
+- [x] AC2: `computeBoxHeightRangeM` within 1 mm of the eight rotated corners, 200 random orientations
       (unit).
-- [ ] AC3: completeness: an array of 24 boxes, eight equaliser bands with two off, a muted source, a
+- [x] AC3: completeness: an array of 24 boxes, eight equaliser bands with two off, a muted source, a
       muted group, a disabled zone and microphone, an unknown model, an inverted box in an inverted
       group (unit).
-- [ ] AC4: `include` decides alone which sections appear, always in the same order (unit).
-- [ ] AC5: names that contain `<script>`, `"` and `<img onerror>` appear as plain text; the document
+- [x] AC4: `include` decides alone which sections appear, always in the same order (unit).
+- [x] AC5: names that contain `<script>`, `"` and `<img onerror>` appear as plain text; the document
       runs nothing and requests nothing (unit and browser).
-- [ ] AC6: the downloaded file, opened alone and offline, shows three pictures 1800 px wide, and no
+- [x] AC6: the downloaded file, opened alone and offline, shows three pictures 1800 px wide, and no
       table is wider than a landscape A4 or Letter page (browser).
-- [ ] AC7: the print button calls `print` once, on the preview, under the title of the report, and the
+- [x] AC7: the print button calls `print` once, on the preview, under the title of the report, and the
       title of the page comes back afterwards, also after a failure (browser, `print` stubbed).
-- [ ] AC8: a PDF made by Chromium from the downloaded file has landscape pages; table headers are header
+- [x] AC8: a PDF made by Chromium from the downloaded file has landscape pages; table headers are header
       groups, and neither rows nor figures may break (browser, computed styles).
-- [ ] AC9: mean level, share within ±3 dB, microphone levels and box delays equal those shown by the
+- [x] AC9: mean level, share within ±3 dB, microphone levels and box delays equal those shown by the
       top bar and the inspectors (browser).
-- [ ] AC10: club demo: ready in less than 2 s, less than 10 MB (browser; 0.4 s and 4 MB when tried).
+- [x] AC10: club demo: ready in less than 2 s, less than 10 MB (browser; 0.4 s and 4 MB when tried).
 
 ## Out of scope
 
@@ -201,10 +207,21 @@ tried here; the downloaded file is the way out.
 
 ## Cycle log
 
-| Step | Result                                                                                |
-| ---- | ------------------------------------------------------------------------------------- |
-| Spec | Preview, printing and width of the 17 columns tried in Chromium, COOP and COEP active |
+| Step   | Result                                                                                                                                           |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Spec   | Preview, printing and width of the 17 columns tried in Chromium, COOP and COEP active                                                            |
+| Build  | By a cheaper model, gate passed at the first run                                                                                                 |
+| Review | 1,912 lines of 153 scenes: totals equal to those of the solver. 2 major and 7 minor defects, all fixed but the cut height label of the side view |
+| Cost   | About 0.8 units                                                                                                                                  |
 
 ## Retrospective
 
-To be written at the end of the cycle.
+- Every number was right, and the paper was still not safe to use alone: it did not say that Z is the centre
+  of the box, nor which way an angle turns. The spec listed columns and not what a reader has to know. For
+  a document, the spec should name its reader and what they already know.
+- Reading the pages as pictures found what no test looks at: half empty pages. Five pages became four.
+- The focus after a dialog can only move once the dialog is closed: nothing outside an open one can take it.
+
+Accepted: the top height label of the side view is cut in some pictures (F11).
+
+Not verified: a real print dialog, Firefox, Safari, imported loudspeakers.

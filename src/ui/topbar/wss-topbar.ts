@@ -227,6 +227,7 @@ export class WssTopbar extends LitElement {
 
   @property({ attribute: false }) public onSelectPreset: (presetId: string) => void = () => {};
   @property({ attribute: false }) public onOpenProjectsModal: () => void = () => {};
+  @property({ attribute: false }) public onOpenReport: () => void = () => {};
   @property({ attribute: false }) public onSaveSnapshot?: () => void;
   @property({ attribute: false }) public onSaveProjectFile?: () => void;
   @property({ attribute: false }) public onExportProjectJson: () => void = () => {};
@@ -275,6 +276,7 @@ export class WssTopbar extends LitElement {
         popoverRoot: this.renderRoot,
         onSelectPreset: this.onSelectPreset,
         onOpenProjectsModal: this.onOpenProjectsModal,
+        onOpenReport: this.onOpenReport,
         onSaveSnapshot: this.onSaveSnapshot,
         onSaveProjectFile: this.onSaveProjectFile,
         onExportProjectJson: this.onExportProjectJson,
