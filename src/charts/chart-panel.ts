@@ -20,7 +20,9 @@ import { customElement, property, state } from 'lit/decorators.js';
 import type { ProjectStore } from '../model/project-store.js';
 import type { DspGroup, ProjectScene } from '../model/project-types.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
+import { resolveSummationSettings } from '../physics/summation-mode.js';
 import { CELL_MASK_AUDIENCE, type PlanGridResult } from '../physics/summation-solver.js';
+import { nameUnusualSummation } from '../ui/topbar/summation-options.js';
 import {
   DEFAULT_DISTRIBUTION_CLASS_WIDTH_DB,
   DISTRIBUTION_CLASS_WIDTHS_DB,
@@ -138,6 +140,20 @@ export class WssChartPanel extends SbusChartPanelBase {
         color: var(--sbus-text-muted, #94a3b8);
         font-size: 10px;
         margin-left: 6px;
+      }
+
+      /* In the empty strip between the header and the top of the graph */
+      .summation-note {
+        position: absolute;
+        grid-area: 2 / 1;
+        top: 0;
+        right: 18px;
+        z-index: 1;
+        color: var(--sbus-text-muted, #94a3b8);
+        font-size: 10px;
+        line-height: 12px;
+        white-space: nowrap;
+        pointer-events: none;
       }
 
       .legend-bar {
@@ -422,6 +438,19 @@ export class WssChartPanel extends SbusChartPanelBase {
     `;
   }
 
+  /** Outside the default mode, this tab and the next ones do not show the same sum. */
+  private renderSummationNote(): TemplateResult | typeof nothing {
+    const name = this.store
+      ? nameUnusualSummation(resolveSummationSettings(this.store.scene).mode)
+      : null;
+    if (!name) return nothing;
+    return html`
+      <div class="summation-note" data-testid="chart-summation-note">
+        ${name} between sources. Phase, group delay, arrivals and .frd export: always with phase.
+      </div>
+    `;
+  }
+
   private renderClassWidthSelect(): TemplateResult {
     return html`
       <label class="span-label" for="wss-hist-class-select">Class:</label>
@@ -448,7 +477,8 @@ export class WssChartPanel extends SbusChartPanelBase {
   }
 
   public render(): TemplateResult<1> {
-    return html`${super.render()}${this.plotType === 'histogram' ? this.renderFigures() : nothing}`;
+    return html`${super.render()}${this.plotType === 'histogram' ? this.renderFigures() : nothing}
+    ${this.plotType === 'magnitude' ? this.renderSummationNote() : nothing}`;
   }
 
   private renderFigures(): TemplateResult {

@@ -45,6 +45,15 @@ export class WssTopbar extends LitElement {
         box-sizing: border-box;
       }
 
+      /* Room that the band selector gives to the Analysis button when that one has a long text */
+      header {
+        --_wss-band-cut: 0px;
+      }
+
+      header:has(.wss-analysis-btn[data-long]) {
+        --_wss-band-cut: 20px;
+      }
+
       .wss-scene-pill {
         flex: 0 1 auto;
         min-inline-size: 76px;
@@ -59,11 +68,21 @@ export class WssTopbar extends LitElement {
       .wss-band-select {
         flex: 0 1 auto;
         min-inline-size: 84px;
-        inline-size: 164px;
+        inline-size: calc(164px - var(--_wss-band-cut));
       }
 
       .wss-analysis-btn {
         inline-size: 70px;
+      }
+
+      /* The width, then the summation between sources */
+      .wss-analysis-btn[data-long] {
+        inline-size: 95px;
+        padding: 0 6px;
+      }
+
+      .wss-analysis-btn[data-long] svg {
+        display: none;
       }
 
       .wss-bounce-btn {
@@ -113,7 +132,7 @@ export class WssTopbar extends LitElement {
           display: none;
         }
         .wss-band-select {
-          inline-size: 150px;
+          inline-size: calc(150px - var(--_wss-band-cut));
         }
       }
 
@@ -122,7 +141,7 @@ export class WssTopbar extends LitElement {
           max-inline-size: 106px;
         }
         .wss-band-select {
-          inline-size: 142px;
+          inline-size: calc(142px - var(--_wss-band-cut));
         }
       }
 
@@ -131,7 +150,7 @@ export class WssTopbar extends LitElement {
           max-inline-size: 90px;
         }
         .wss-band-select {
-          inline-size: 128px;
+          inline-size: calc(128px - var(--_wss-band-cut));
         }
       }
 
@@ -144,9 +163,9 @@ export class WssTopbar extends LitElement {
 
       @container topbar (max-width: 1059px) {
         .wss-band-select {
-          inline-size: 108px;
+          inline-size: calc(108px - var(--_wss-band-cut));
         }
-        .wss-analysis-btn {
+        .wss-analysis-btn:not([data-long]) {
           inline-size: 54px;
           padding: 0 4px;
         }
@@ -157,7 +176,7 @@ export class WssTopbar extends LitElement {
 
       @container topbar (max-width: 1019px) {
         .wss-band-select {
-          inline-size: 98px;
+          inline-size: calc(98px - var(--_wss-band-cut));
         }
         .wss-bounce-btn {
           inline-size: 30px;
@@ -167,12 +186,26 @@ export class WssTopbar extends LitElement {
         }
       }
 
+      /* No room left for a long text on one line: it takes two inside the button */
+      @container topbar (max-width: 819px) {
+        .wss-analysis-btn[data-long] {
+          inline-size: 58px;
+          padding: 0 2px;
+        }
+        .wss-analysis-btn[data-long] .sbus-pill-val {
+          font-size: 9.5px;
+          line-height: 10px;
+          text-align: center;
+          white-space: normal;
+        }
+      }
+
       @container topbar (max-width: 779px) {
         .wss-scene-pill {
           max-inline-size: 80px;
         }
         .wss-band-select {
-          inline-size: 90px;
+          inline-size: calc(90px - var(--_wss-band-cut));
         }
       }
     `,
