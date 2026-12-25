@@ -30,6 +30,12 @@ import {
   type CopyResult,
   type SceneObjectRef,
 } from './group-edit.js';
+import type { LayoutImage } from './layout-images.js';
+import {
+  resolveLayoutPicture,
+  type LayoutPicture,
+  type LayoutPictureView,
+} from './layout-pictures.js';
 import { isInScene, isSameEntity, isSceneObject } from './object-selection.js';
 import type {
   AnalysisBandSelection,
@@ -58,10 +64,11 @@ export type SelectedEntity =
   | { readonly kind: 'sub-array'; readonly id: string }
   | { readonly kind: 'dsp-group'; readonly id: string }
   | { readonly kind: 'virtual-mic'; readonly id: string }
+  | { readonly kind: 'layout-picture'; readonly id: LayoutPictureView }
   | { readonly kind: 'environment' };
 
 /** Category of state mutation emitted by `ProjectStore`. */
-export type StoreChangeKind = 'scene' | 'selection' | 'colormap' | 'speakers';
+export type StoreChangeKind = 'scene' | 'selection' | 'colormap' | 'speakers' | 'layout-images';
 
 /** Subscriber callback invoked whenever scene, selection, colormap, or speaker library state changes. */
 export type ProjectStoreListener = (changeKind: StoreChangeKind, isInteractive: boolean) => void;
@@ -82,6 +89,8 @@ export class ProjectStore {
   private pasteCount = 0;
   private colormapState: ColormapConfig = { ...DEFAULT_COLORMAP_CONFIG };
   private readonly customSpeakers = new Map<string, SpeakerDefinition>();
+  /** Kept until the page closes: an undo can bring any of them back. */
+  private readonly layoutImages = new Map<string, LayoutImage>();
   private readonly listeners = new Set<ProjectStoreListener>();
   private idCounter = 1;
   private lastBandwidthOctaves = 0;
@@ -211,6 +220,18 @@ export class ProjectStore {
     if (this.customSpeakers.delete(speakerId)) {
       this.emit('speakers', false);
     }
+  }
+
+  /** Null while the bytes are not there. */
+  public getLayoutImage(id: string): LayoutImage | null {
+    return this.layoutImages.get(id) ?? null;
+  }
+
+  /** An image never changes: one that is already there stays. */
+  public addLayoutImage(image: LayoutImage): void {
+    if (this.layoutImages.has(image.id)) return;
+    this.layoutImages.set(image.id, image);
+    this.emit('layout-images', false);
   }
 
   public setSelection(selection: SelectedEntity | null): void {
@@ -692,5 +713,38 @@ export class ProjectStore {
       virtualMics: s.virtualMics.filter((m) => m.id !== id),
     }));
     if (wasSelected) this.emit('selection', false);
+  }
+
+  /** Puts a picture behind a view, and selects it when the view had none. Null takes it away. */
+  public setLayoutPicture(view: LayoutPictureView, picture: LayoutPicture | null): void {
+    const entity = { kind: 'layout-picture', id: view } as const;
+    const isNew = !isInScene(this.scene, entity);
+    const wasSelected = this.isSelected(entity);
+    if (!picture && isNew) return;
+    this.updateScene((s) => {
+      const { layoutPictures: _replaced, ...scene } = s;
+      const other = view === 'plan' ? 'section' : 'plan';
+      const kept = resolveLayoutPicture(s, other);
+      const next = { ...(kept && { [other]: kept }), ...(picture && { [view]: picture }) };
+      // Without any picture, the scene is as if there had never been one
+      return Object.keys(next).length > 0 ? { ...scene, layoutPictures: next } : scene;
+    });
+    if (!picture && wasSelected) this.emit('selection', false);
+    if (picture && isNew) this.setSelection(entity);
+  }
+
+  public updateLayoutPicture(
+    view: LayoutPictureView,
+    patch: Partial<LayoutPicture>,
+    txKey?: string,
+  ): void {
+    this.updateScene((s) => {
+      const picture = resolveLayoutPicture(s, view);
+      if (!picture) return s;
+      return {
+        ...s,
+        layoutPictures: { ...s.layoutPictures, [view]: { ...picture, ...patch } },
+      };
+    }, txKey);
   }
 }

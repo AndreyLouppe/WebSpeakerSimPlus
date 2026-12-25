@@ -47,6 +47,13 @@ uniform vec2 u_gridDims;      // cols, rows
 uniform vec4 u_colorCfg;      // minSplDb, maxSplDb, isolineStepDb, showOutsideSurfaces
 uniform float u_hasMask;
 uniform float u_stepped;
+uniform float u_mapOpacity;    // negative: opaque, on the background
+
+const vec3 BACKGROUND = vec3(0.024, 0.035, 0.067);
+
+vec4 emptyColor() {
+  return u_mapOpacity < 0.0 ? vec4(BACKGROUND, 1.0) : vec4(0.0);
+}
 
 float sampleSplBilinear(vec2 uv) {
   vec2 maxIdx = u_gridDims - vec2(1.0);
@@ -83,7 +90,7 @@ void main() {
 
   if (worldUV.x < u_gridBounds.x || worldUV.x > u_gridBounds.y ||
       worldUV.y < u_gridBounds.z || worldUV.y > u_gridBounds.w) {
-    outColor = vec4(0.024, 0.035, 0.067, 1.0);
+    outColor = emptyColor();
     return;
   }
 
@@ -94,7 +101,7 @@ void main() {
 
   float spl = sampleSplBilinear(gridUv);
   if (spl <= -110.0) {
-    outColor = vec4(0.024, 0.035, 0.067, 1.0);
+    outColor = emptyColor();
     return;
   }
 
@@ -132,16 +139,22 @@ void main() {
     contourMix = 1.0 - smoothstep(0.0, fw * 1.45, distToLine);
   }
 
-  vec3 bg = vec3(0.024, 0.035, 0.067);
-  vec3 baseColor = mix(bg, lutRgb, maskVal);
+  vec3 baseColor = mix(BACKGROUND, lutRgb, maskVal);
 
   // Adaptive dark/light contour ink so lines stay crisp on both dark indigo and bright yellow
   float luma = dot(baseColor, vec3(0.299, 0.587, 0.114));
   vec3 inkColor = luma > 0.34 ? vec3(0.03, 0.05, 0.09) : vec3(0.86, 0.91, 0.97);
   float inkStrength = luma > 0.34 ? 0.78 : 0.62;
 
-  vec3 finalRgb = mix(baseColor, inkColor, contourMix * inkStrength * clamp(maskVal * 1.2, 0.0, 1.0));
-  outColor = vec4(finalRgb, 1.0);
+  float ink = contourMix * inkStrength * clamp(maskVal * 1.2, 0.0, 1.0);
+  if (u_mapOpacity < 0.0) {
+    outColor = vec4(mix(baseColor, inkColor, ink), 1.0);
+    return;
+  }
+  // Over a layout picture: the map without the background, then the ink, premultiplied
+  float line = ink * u_mapOpacity;
+  float base = maskVal * u_mapOpacity * (1.0 - line);
+  outColor = vec4(lutRgb * base + inkColor * line, base + line);
 }
 `;
 
@@ -164,12 +177,14 @@ export class GlHeatmapRenderer {
     colorCfg: WebGLUniformLocation | null;
     hasMask: WebGLUniformLocation | null;
     stepped: WebGLUniformLocation | null;
+    mapOpacity: WebGLUniformLocation | null;
   } | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     try {
       const gl = canvas.getContext('webgl2', {
-        alpha: false,
+        // The map is translucent over a layout picture
+        alpha: true,
         antialias: false,
         preserveDrawingBuffer: true,
       });
@@ -224,9 +239,11 @@ export class GlHeatmapRenderer {
       colorCfg: gl.getUniformLocation(prog, 'u_colorCfg'),
       hasMask: gl.getUniformLocation(prog, 'u_hasMask'),
       stepped: gl.getUniformLocation(prog, 'u_stepped'),
+      mapOpacity: gl.getUniformLocation(prog, 'u_mapOpacity'),
     };
   }
 
+  /** With `mapOpacity`, 0 to 1, the map is translucent, and nothing hides what is under the canvas around it. */
   public render(
     grid: HeatmapGridInput | null,
     camera: ViewportCamera2D,
@@ -234,6 +251,7 @@ export class GlHeatmapRenderer {
     effectiveRange: { readonly minSplDb: number; readonly maxSplDb: number },
     cssWidth: number,
     cssHeight: number,
+    mapOpacity?: number,
   ): void {
     if (cssWidth <= 0 || cssHeight <= 0) return;
 
@@ -244,7 +262,8 @@ export class GlHeatmapRenderer {
     const gl = this.gl;
     if (gl && this.program && this.uniforms) {
       gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-      gl.clearColor(0.024, 0.035, 0.067, 1.0);
+      if (mapOpacity === undefined) gl.clearColor(0.024, 0.035, 0.067, 1.0);
+      else gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
 
       if (!grid || grid.cols < 2 || grid.rows < 2) {
@@ -315,6 +334,7 @@ export class GlHeatmapRenderer {
       );
       gl.uniform1f(this.uniforms.hasMask, grid.surfaceMask ? 1.0 : 0.0);
       gl.uniform1f(this.uniforms.stepped, colormap.stepped ? 1.0 : 0.0);
+      gl.uniform1f(this.uniforms.mapOpacity, mapOpacity ?? -1);
 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       return;
@@ -331,6 +351,7 @@ export class GlHeatmapRenderer {
       cssWidth,
       cssHeight,
       this.canvas.width / cssWidth,
+      mapOpacity,
     );
     ctx.putImageData(new ImageData(pixels.data, pixels.width, pixels.height), 0, 0);
   }

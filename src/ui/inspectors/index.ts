@@ -64,6 +64,8 @@ export function renderEntityInspector(
         ? renderVirtualMicInspector(store, snapshot, mic, alignUi, arrange)
         : renderEnvironmentInspector(store);
     }
+    // The picture has no inspector yet
+    case 'layout-picture':
     case 'environment':
       return renderEnvironmentInspector(store);
   }

@@ -50,7 +50,7 @@ export function selectHeatmapGrid(
   return null;
 }
 
-/** Opaque RGBA pixels, row by row from the top left. */
+/** RGBA pixels, row by row from the top left. Opaque, except those of a map drawn over a picture. */
 export interface HeatmapPixels {
   readonly width: number;
   readonly height: number;
@@ -66,7 +66,11 @@ interface AxisLookup {
   readonly nearest: Uint32Array;
 }
 
-/** Draws `grid` as seen by `camera` in a view of `cssWidth` × `cssHeight`, at `pixelRatio` device pixels per CSS pixel. */
+/**
+ * Draws `grid` as seen by `camera` in a view of `cssWidth` × `cssHeight`, at `pixelRatio` device pixels
+ * per CSS pixel. With `mapOpacity`, 0 to 1, the pixels carry their opacity instead of the background, to
+ * be laid over a layout picture; at 1 over the bare background, they give the same colours as without.
+ */
 export function renderHeatmapPixels(
   grid: HeatmapGridInput | null,
   camera: ViewportCamera2D,
@@ -75,6 +79,7 @@ export function renderHeatmapPixels(
   cssWidth: number,
   cssHeight: number,
   pixelRatio: number = 1,
+  mapOpacity?: number,
 ): HeatmapPixels {
   const width = Math.max(1, Math.round(cssWidth * pixelRatio));
   const height = Math.max(1, Math.round(cssHeight * pixelRatio));
@@ -83,7 +88,7 @@ export function renderHeatmapPixels(
     data[i] = BACKGROUND_RGB[0] * 255;
     data[i + 1] = BACKGROUND_RGB[1] * 255;
     data[i + 2] = BACKGROUND_RGB[2] * 255;
-    data[i + 3] = 255;
+    data[i + 3] = mapOpacity === undefined ? 255 : 0;
   }
   if (!grid || grid.cols < 2 || grid.rows < 2) return { width, height, data };
 
@@ -126,17 +131,31 @@ export function renderHeatmapPixels(
       let r = BACKGROUND_RGB[0] + (lutChannel(0) - BACKGROUND_RGB[0]) * opacity;
       let g = BACKGROUND_RGB[1] + (lutChannel(1) - BACKGROUND_RGB[1]) * opacity;
       let b = BACKGROUND_RGB[2] + (lutChannel(2) - BACKGROUND_RGB[2]) * opacity;
+      let ink: readonly number[] = DARK_INK_RGB;
+      let inkOpacity = 0;
 
       if (isoStep > 0.5) {
         const line = contourCoverage(levels, x, y, width, height, isoStep);
         if (line > 0) {
           const isBright = r * 0.299 + g * 0.587 + b * 0.114 > 0.34;
-          const ink = isBright ? DARK_INK_RGB : LIGHT_INK_RGB;
-          const mix = line * (isBright ? 0.78 : 0.62) * Math.min(1, opacity * 1.2);
-          r += (ink[0] - r) * mix;
-          g += (ink[1] - g) * mix;
-          b += (ink[2] - b) * mix;
+          ink = isBright ? DARK_INK_RGB : LIGHT_INK_RGB;
+          inkOpacity = line * (isBright ? 0.78 : 0.62) * Math.min(1, opacity * 1.2);
+          r += (ink[0] - r) * inkOpacity;
+          g += (ink[1] - g) * inkOpacity;
+          b += (ink[2] - b) * inkOpacity;
         }
+      }
+
+      if (mapOpacity !== undefined) {
+        // The colour of the map alone, with the ink over it, each as strong as `mapOpacity` leaves it
+        const base = opacity * mapOpacity * (1 - inkOpacity * mapOpacity);
+        const line = inkOpacity * mapOpacity;
+        const alpha = base + line;
+        if (alpha <= 0) continue;
+        r = (lutChannel(0) * base + ink[0] * line) / alpha;
+        g = (lutChannel(1) * base + ink[1] * line) / alpha;
+        b = (lutChannel(2) * base + ink[2] * line) / alpha;
+        data[at * 4 + 3] = alpha * 255;
       }
 
       data[at * 4] = r * 255;

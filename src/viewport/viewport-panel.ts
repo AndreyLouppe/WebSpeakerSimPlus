@@ -10,14 +10,16 @@ import { DualCanvasController } from 'stagebus/canvas';
 import { sbusTokensCss } from 'stagebus/ui';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
+import { visibleLayoutPicture } from '../model/layout-pictures.js';
 import { resolveEffectiveSplRange, type ProjectStore } from '../model/project-store.js';
 import { pictureBandText, pictureFileName } from '../export/picture-caption.js';
 import '../export/picture-button.js';
-import type { FineMapProvider, PictureDrawer } from '../export/picture-button.js';
+import type { DrawnPicture, FineMapProvider, PictureDrawer } from '../export/picture-button.js';
 import { renderViewPicture } from '../export/view-picture.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
 import { paintViewportCadOverlay, type ViewportMode } from './canvas-cad-painter.js';
 import { GlHeatmapRenderer } from './gl-heatmap-renderer.js';
+import { decodeLayoutImage, LayoutPictureLayer } from './layout-picture-layer.js';
 import { selectHeatmapGrid, type HeatmapGridInput } from './software-heatmap.js';
 import {
   fitCameraToWorldBox,
@@ -145,6 +147,26 @@ export class WssViewportPanel extends LitElement {
       .cad-canvas {
         z-index: 2;
       }
+
+      .picture-layer {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        background: #060911;
+        pointer-events: none;
+      }
+
+      .picture-layer img {
+        position: absolute;
+        inset: 0 auto auto 0;
+        max-width: none;
+        transform-origin: 0 0;
+      }
+
+      .picture-layer[hidden],
+      .picture-layer img[hidden] {
+        display: none;
+      }
     `,
   ];
 
@@ -174,6 +196,7 @@ export class WssViewportPanel extends LitElement {
   private rulerActive = false;
 
   private glRenderer: GlHeatmapRenderer | null = null;
+  private pictureLayer: LayoutPictureLayer | null = null;
   private gestures: ViewportGestureController | null = null;
   private subscribedStore: ProjectStore | null = null;
   private unsubscribeStore: (() => void) | null = null;
@@ -217,6 +240,7 @@ export class WssViewportPanel extends LitElement {
     const glCanvas = this.renderRoot.querySelector('.gl-canvas') as HTMLCanvasElement | null;
     const cadCanvas = this.renderRoot.querySelector('.cad-canvas') as HTMLCanvasElement | null;
     const stage = this.renderRoot.querySelector('.canvas-stage') as HTMLElement | null;
+    const pictureHost = this.renderRoot.querySelector<HTMLElement>('.picture-layer');
 
     if (glCanvas) {
       this.glRenderer = new GlHeatmapRenderer(glCanvas);
@@ -234,6 +258,12 @@ export class WssViewportPanel extends LitElement {
       );
     }
 
+    if (pictureHost) {
+      this.pictureLayer = new LayoutPictureLayer(pictureHost, () =>
+        this.stageController.requestRepaint(),
+      );
+    }
+
     if (stage && glCanvas && cadCanvas) {
       this.stageController.attach(stage, glCanvas, cadCanvas);
     }
@@ -248,6 +278,7 @@ export class WssViewportPanel extends LitElement {
     }
     this.stageController.detach();
     this.glRenderer?.dispose();
+    this.pictureLayer?.dispose();
   }
 
   protected updated(): void {
@@ -309,19 +340,30 @@ export class WssViewportPanel extends LitElement {
     if (!camera) throw new Error('The view is not ready.');
     return (snapshot) => {
       const { scene, colormap } = store;
-      const canvas = renderViewPicture({
-        mode,
-        scene,
-        snapshot,
-        colormap,
-        now: new Date(),
-        speakerMap: store.getSpeakerMap(),
-        camera,
-        cssWidth,
-        cssHeight,
-        ruler,
-      });
-      return { canvas, fileName: pictureFileName(scene.name, mode, pictureBandText(scene, mode)) };
+      const speakerMap = store.getSpeakerMap();
+      const picture = visibleLayoutPicture(scene, mode);
+      const image = picture && store.getLayoutImage(picture.imageId);
+      const draw = (layoutImage: ImageBitmap | null): DrawnPicture => {
+        const canvas = renderViewPicture({
+          mode,
+          scene,
+          snapshot,
+          colormap,
+          now: new Date(),
+          speakerMap,
+          camera,
+          cssWidth,
+          cssHeight,
+          ruler,
+          layoutImage,
+        });
+        layoutImage?.close();
+        return {
+          canvas,
+          fileName: pictureFileName(scene.name, mode, pictureBandText(scene, mode)),
+        };
+      };
+      return image ? decodeLayoutImage(image).then(draw) : draw(null);
     };
   };
 
@@ -334,6 +376,10 @@ export class WssViewportPanel extends LitElement {
       this.store.colormap,
       this.snapshot?.planGrid?.stats,
     );
+    const picture = visibleLayoutPicture(this.store.scene, this.mode);
+    const image = picture && this.store.getLayoutImage(picture.imageId);
+    const isShown =
+      this.pictureLayer?.show(picture, image, this.camera, cssWidth, cssHeight) ?? true;
     if (!this.stageController.isContextLost) {
       this.glRenderer?.render(
         gridInput,
@@ -342,6 +388,7 @@ export class WssViewportPanel extends LitElement {
         effectiveRange,
         cssWidth,
         cssHeight,
+        picture?.mapOpacity,
       );
     }
 
@@ -364,6 +411,7 @@ export class WssViewportPanel extends LitElement {
           ruler: this.gestures?.rulerOverlay ?? null,
           colormap: this.store.colormap,
           effectiveSplRange: effectiveRange,
+          missingLayoutPicture: isShown ? null : picture,
         });
         ctx.restore();
       }
@@ -512,6 +560,7 @@ export class WssViewportPanel extends LitElement {
         @dblclick=${this.fitView}
         @wheel=${this.handleWheel}
       >
+        <div class="picture-layer" hidden></div>
         <canvas class="gl-canvas"></canvas>
         <canvas class="cad-canvas"></canvas>
       </div>

@@ -6,6 +6,9 @@
 import { renderChartPicture, renderViewPicture } from '../export/view-picture.js';
 import { SIM_PLOT_METADATA } from '../charts/wss-chart-adapter.js';
 import type { ColormapConfig } from '../model/colormap-config.js';
+import type { LayoutImage } from '../model/layout-images.js';
+import { visibleLayoutPicture } from '../model/layout-pictures.js';
+import { decodeLayoutImage } from '../viewport/layout-picture-layer.js';
 import { fitCameraToWorldBox } from '../viewport/viewport-coords.js';
 import type { ReportPicture } from './report-html.js';
 import type { ReportSource } from './report-model.js';
@@ -16,9 +19,13 @@ const MAX_VIEW_HEIGHT = 520;
 const CHART_HEIGHT = 300;
 
 /** Plan, section, and the magnitude chart when a microphone is on. */
-export function renderReportPictures(
-  source: ReportSource & { readonly colormap: ColormapConfig },
-): ReportPicture[] {
+export async function renderReportPictures(
+  source: ReportSource & {
+    readonly colormap: ColormapConfig;
+    /** Images of the layout pictures of the scene. */
+    readonly layoutImages: readonly LayoutImage[];
+  },
+): Promise<ReportPicture[]> {
   const { planBounds: plan, sectionBounds: side, virtualMics } = source.scene;
   const views = [
     {
@@ -32,16 +39,21 @@ export function renderReportPictures(
       box: [side.xMin, side.xMax, side.zMin, side.zMax] as const,
     },
   ];
-  const pictures = views.map(({ mode, title, box }) => {
+  const pictures: ReportPicture[] = [];
+  for (const { mode, title, box } of views) {
     const [uMin, uMax, vMin, vMax] = box;
     const ratio = Math.max(1, vMax - vMin) / Math.max(1, uMax - uMin);
     const cssHeight = Math.round(
       Math.min(MAX_VIEW_HEIGHT, Math.max(MIN_VIEW_HEIGHT, WIDTH * ratio)),
     );
     const camera = fitCameraToWorldBox(uMin, uMax, vMin, vMax, WIDTH, cssHeight);
-    const canvas = renderViewPicture({ ...source, mode, camera, cssWidth: WIDTH, cssHeight });
-    return { title, dataUrl: canvas.toDataURL('image/png') };
-  });
+    const imageId = visibleLayoutPicture(source.scene, mode)?.imageId;
+    const image = source.layoutImages.find(({ id }) => id === imageId);
+    const layoutImage = image ? await decodeLayoutImage(image) : null;
+    const view = { ...source, mode, camera, cssWidth: WIDTH, cssHeight, layoutImage };
+    pictures.push({ title, dataUrl: renderViewPicture(view).toDataURL('image/png') });
+    layoutImage?.close();
+  }
 
   if (virtualMics.some((mic) => mic.enabled)) {
     const canvas = renderChartPicture({

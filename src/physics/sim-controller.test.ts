@@ -3,7 +3,9 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { getDemoPresetById } from '../library/demo-presets.js';
+import { createLayoutPicture } from '../model/layout-pictures.js';
 import { ProjectStore } from '../model/project-store.js';
+import { SimulationWorkerEngine } from './sim-worker-core.js';
 import { SimulationController } from './sim-controller.js';
 
 describe('SimulationController.whenIdle', () => {
@@ -37,5 +39,48 @@ describe('SimulationController.whenIdle', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('SimulationController and layout pictures', () => {
+  it('computes nothing for a picture, and never sends it to the solver', () => {
+    const store = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
+    const messages = vi.spyOn(SimulationWorkerEngine.prototype, 'handleMessage');
+    const controller = new SimulationController(store, false);
+    const snapshots = vi.fn();
+    controller.subscribe(snapshots);
+    const [sent, published] = [messages.mock.calls.length, snapshots.mock.calls.length];
+    const { snapshot } = controller;
+
+    const image = { id: `img-${'0'.repeat(32)}`, mimeType: 'image/png', widthPx: 800 } as const;
+    const picture = createLayoutPicture(
+      'plan.png',
+      { ...image, heightPx: 600, bytes: new Uint8Array() },
+      store.scene,
+      'plan',
+    );
+    store.setLayoutPicture('plan', picture);
+    for (let u = 0; u < 20; u++) {
+      store.updateLayoutPicture('plan', { anchorWorldM: { u, v: 0 } }, 'lp-drag');
+    }
+    store.undo();
+    store.undo();
+    store.redo();
+    expect(controller.snapshot).toBe(snapshot);
+    expect(snapshots).toHaveBeenCalledTimes(published);
+    expect(messages).toHaveBeenCalledTimes(sent);
+
+    const { id } = store.scene.pointSources[0];
+    store.updatePointSource(id, { position: { x: 1, y: 3, z: 4 } });
+    expect(messages).toHaveBeenCalledTimes(sent + 1);
+    const message = messages.mock.lastCall?.[0];
+    if (message?.type !== 'EVALUATE_SCENE') throw new Error('No evaluation');
+    const { layoutPictures, ...sound } = store.scene;
+    expect(layoutPictures?.plan).toBeDefined();
+    expect(message.scene).toEqual(sound);
+    expect(message.scene).not.toHaveProperty('layoutPictures');
+    expect(controller.snapshot).not.toBe(snapshot);
+    controller.dispose();
+    messages.mockRestore();
   });
 });

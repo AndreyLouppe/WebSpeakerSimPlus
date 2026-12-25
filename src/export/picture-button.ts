@@ -24,7 +24,7 @@ export interface DrawnPicture {
 }
 
 /** Draws what the view showed at the time of the click, once the fine map is there. */
-export type PictureDrawer = (snapshot: SimulationSnapshot) => DrawnPicture;
+export type PictureDrawer = (snapshot: SimulationSnapshot) => DrawnPicture | Promise<DrawnPicture>;
 
 /** Resolves with the fine map of the scene as it is, once it is computed. */
 export type FineMapProvider = () => Promise<SimulationSnapshot>;
@@ -94,7 +94,7 @@ export class WssPictureButton extends LitElement {
 
   private async makePicture(): Promise<{ readonly png: Blob; readonly fileName: string }> {
     const draw = this.preparePicture();
-    const { canvas, fileName } = draw(await this.whenFineMap());
+    const { canvas, fileName } = await draw(await this.whenFineMap());
     return { png: await encodePicture(canvas), fileName };
   }
 

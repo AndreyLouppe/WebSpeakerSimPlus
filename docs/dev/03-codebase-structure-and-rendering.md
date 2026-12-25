@@ -75,7 +75,7 @@ apps/WebSpeakerSim/
 │   │   ├── project-io.ts                      # .wss-project.json bundle import/export & IndexedDB scene snapshots
 │   │   ├── url-state.ts                       # Tier 1 URL query parser & serializer
 │   │   ├── workspace-session.ts               # Tier 2 localStorage ('wss.workspace.v1')
-│   │   └── session-storage.ts                 # Tier 3 IndexedDB v1 ('web-speaker-sim-db') & .wss-project.json
+│   │   └── session-storage.ts                 # Tier 3 IndexedDB ('web-speaker-sim-db', 'web-speaker-sim-pictures') & .wss-project.json
 │   ├── viewport/                              # Synchronized 2D Plan & Side Section Viewports
 │   │   ├── viewport-panel.ts                  # <wss-viewport-panel> using stagebus/canvas DualCanvasController
 │   │   ├── viewport-coords.ts                 # World (m) <-> CSS pixel camera transforms

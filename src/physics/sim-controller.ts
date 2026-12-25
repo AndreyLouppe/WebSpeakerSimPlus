@@ -7,6 +7,7 @@
  */
 
 import type { ProjectStore } from '../model/project-store.js';
+import type { ProjectScene } from '../model/project-types.js';
 import { resolveGridSteps, type GridQuality } from './grid-steps.js';
 import {
   SimulationWorkerEngine,
@@ -34,6 +35,14 @@ export interface SimulationSnapshot {
 /** Callback invoked whenever `SimulationController` publishes a new `SimulationSnapshot`. */
 export type SimulationSnapshotListener = (snapshot: SimulationSnapshot) => void;
 
+/** Whether only the layout pictures differ, which the solver does not know. */
+function differsOnlyInPictures(a: ProjectScene, b: ProjectScene): boolean {
+  if (a.layoutPictures === b.layoutPictures) return false;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof ProjectScene)[]);
+  keys.delete('layoutPictures');
+  return [...keys].every((key) => a[key] === b[key]);
+}
+
 /** Coordinates coarse-to-fine simulation worker evaluation with request coalescing for `ProjectStore`. */
 export class SimulationController {
   private readonly store: ProjectStore;
@@ -47,6 +56,7 @@ export class SimulationController {
   private pendingQuality: GridQuality | null = null;
   private refineTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly idleWaiters = new Set<() => void>();
+  private lastScene: ProjectScene;
 
   private latestSnapshot: SimulationSnapshot = {
     planGrid: null,
@@ -58,6 +68,7 @@ export class SimulationController {
 
   constructor(store: ProjectStore, preferWebWorker: boolean = true) {
     this.store = store;
+    this.lastScene = store.scene;
 
     if (preferWebWorker && typeof Worker !== 'undefined') {
       try {
@@ -83,7 +94,10 @@ export class SimulationController {
         this.syncCustomSpeakers();
         this.scheduleEvaluation(false);
       } else if (changeKind === 'scene') {
-        this.scheduleEvaluation(isInteractive);
+        const { scene } = this.store;
+        const isSilent = differsOnlyInPictures(this.lastScene, scene);
+        this.lastScene = scene;
+        if (!isSilent) this.scheduleEvaluation(isInteractive);
       }
     });
 
@@ -202,7 +216,7 @@ export class SimulationController {
   }
 
   private dispatchNow(quality: GridQuality): void {
-    const scene = this.store.scene;
+    const { layoutPictures: _notForTheSolver, ...scene } = this.store.scene;
     const { planStepM, sectionStepM } = resolveGridSteps(scene, quality);
 
     this.inFlight = true;

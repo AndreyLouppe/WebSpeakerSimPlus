@@ -85,4 +85,54 @@ describe('renderHeatmapPixels', () => {
     const image = renderHeatmapPixels(grid, camera, FLAT, RANGE, 400, 200);
     expect(pixelAt(image, 200, 100)).toEqual([6, 9, 17, 255]);
   });
+
+  it.each([
+    ['audience', 1, true, 0.95],
+    ['stage', 2, true, 0.8],
+    ['outside', 0, true, 0.48],
+    ['hidden outside', 0, false, 0.07],
+    ['section', null, true, 0.9],
+  ] as const)('lets a picture through the map: %s', (_name, mask, showOutsideSurfaces, c) => {
+    const grid = ramp(mask === null ? undefined : new Uint8Array(66).fill(mask));
+    const colormap = { ...FLAT, showOutsideSurfaces };
+    const draw = (mapOpacity?: number) =>
+      renderHeatmapPixels(grid, camera, colormap, RANGE, 400, 200, 1, mapOpacity);
+    const today = pixelAt(draw(), 200, 100);
+    for (const o of [0, 0.3, 0.6, 1]) {
+      const [r, g, b, alpha] = pixelAt(draw(o), 200, 100);
+      expect(Math.abs(alpha / 255 - c * o)).toBeLessThanOrEqual(1 / 255);
+      // Over a white picture at half opacity
+      [r, g, b].forEach((value, i) => {
+        const under = 0.5 * 255 + 0.5 * [6, 9, 17][i];
+        const expected = (today[i] - (1 - c) * [6, 9, 17][i]) * o + under * (1 - c * o);
+        expect(Math.abs((value * alpha + under * (255 - alpha)) / 255 - expected)).toBeLessThan(3);
+      });
+    }
+    expect(pixelAt(draw(1), 2, 2)[3]).toBe(0);
+    expect(pixelAt(renderHeatmapPixels(null, camera, FLAT, RANGE, 40, 20, 1, 1), 2, 2)[3]).toBe(0);
+  });
+
+  it('keeps the contours at the strength of the map', () => {
+    const colormap = { ...DEFAULT_COLORMAP_CONFIG, isolineStepDb: 6 as const };
+    const draw = (mapOpacity?: number) =>
+      renderHeatmapPixels(ramp(), camera, colormap, RANGE, 400, 200, 1, mapOpacity);
+    const today = draw();
+    const full = draw(1);
+    const half = draw(0.5);
+    let strongest = 0;
+    for (let x = 0; x < 400; x++) {
+      const [r, g, b, alpha] = pixelAt(full, x, 100);
+      const ink = alpha > 0 ? 1 - (1 - alpha / 255) / (1 - 0.9) : 0;
+      strongest = Math.max(strongest, ink);
+      [r, g, b].forEach((value, i) => {
+        const shown = (value * alpha + [6, 9, 17][i] * (255 - alpha)) / 255;
+        expect(Math.abs(shown - pixelAt(today, x, 100)[i])).toBeLessThan(2);
+      });
+      if (alpha > 0) {
+        const expected = 1 - (1 - 0.9 * 0.5) * (1 - ink * 0.5);
+        expect(Math.abs(pixelAt(half, x, 100)[3] / 255 - expected)).toBeLessThan(0.015);
+      }
+    }
+    expect(strongest).toBeGreaterThan(0.5);
+  });
 });

@@ -20,12 +20,16 @@ import { DEMO_VENUE_PRESETS, getDemoPresetById } from '../library/demo-presets.j
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import {
   importProjectBundleFile,
+  LAYOUT_PICTURE_NOT_KEPT,
+  layoutImagesInUse,
+  loadLayoutImages,
   openProjectViaFilePicker,
   saveProjectAsViaPicker,
   saveProjectToHandle,
   saveSceneSnapshotToDb,
   type ProjectFileHandleLike,
 } from '../model/project-io.js';
+import { layoutImageIdsInUse } from '../model/layout-pictures.js';
 import { ProjectStore } from '../model/project-store.js';
 import { SessionStorageRepository, type SavedProjectRecord } from '../model/session-storage.js';
 import {
@@ -104,6 +108,9 @@ export class WebSpeakerSimApp extends LitElement {
 
   private isSceneModified = false;
   private isLoadingPreset = false;
+  /** Images already looked for in the browser, found or not. */
+  private readonly requestedImageIds = new Set<string>();
+  private imagesLoading: Promise<void> = Promise.resolve();
   private unsubStore: (() => void) | null = null;
   private unsubSim: (() => void) | null = null;
 
@@ -190,6 +197,7 @@ export class WebSpeakerSimApp extends LitElement {
         this.scheduleAutosave();
       }
       if (changeKind === 'scene') {
+        this.requestLayoutImages();
         this.syncUrlBar();
       }
     });
@@ -198,6 +206,7 @@ export class WebSpeakerSimApp extends LitElement {
       this.snapshot = snap;
     });
 
+    this.requestLayoutImages();
     void this.hydrateIndexedDb();
   }
 
@@ -271,6 +280,22 @@ export class WebSpeakerSimApp extends LitElement {
     }
   }
 
+  /**
+   * Looks once in the browser for each image that the scene mentions and the store lacks, however the
+   * scene came: reload, saved project, project file without the bytes, undo.
+   */
+  private requestLayoutImages(): void {
+    const ids = layoutImageIdsInUse(this.store.scene).filter(
+      (id) => !this.store.getLayoutImage(id) && !this.requestedImageIds.has(id),
+    );
+    if (ids.length === 0) return;
+    for (const id of ids) this.requestedImageIds.add(id);
+    this.imagesLoading = Promise.all([
+      this.imagesLoading,
+      loadLayoutImages(this.store, this.repository),
+    ]).then(() => {});
+  }
+
   private scheduleAutosave(): void {
     this.autosave.schedule();
   }
@@ -317,12 +342,14 @@ export class WebSpeakerSimApp extends LitElement {
   }
 
   private readonly prepareReport = async (): Promise<ReportData> => {
+    await this.imagesLoading;
     const snapshot = await this.whenFineMap();
     return {
       scene: this.store.scene,
       speakerMap: this.store.getSpeakerMap(),
       colormap: this.store.colormap,
       snapshot,
+      layoutImages: layoutImagesInUse(this.store),
       now: new Date(),
     };
   };
@@ -352,6 +379,8 @@ export class WebSpeakerSimApp extends LitElement {
   }
 
   private async handleSaveProjectFile(): Promise<void> {
+    // Saved right after a reload, the file would lose its pictures
+    await this.imagesLoading;
     if (this.activeFileHandle) {
       const res = await saveProjectToHandle(this.activeFileHandle, this.store);
       if (res.ok) {
@@ -369,6 +398,7 @@ export class WebSpeakerSimApp extends LitElement {
   }
 
   private async handleSaveProjectAs(): Promise<void> {
+    await this.imagesLoading;
     try {
       const res = await saveProjectAsViaPicker(this.store, this.repository);
       if (res.kind === 'cancelled') return;
@@ -423,9 +453,14 @@ export class WebSpeakerSimApp extends LitElement {
   }
 
   private async saveCurrentProjectToDb(): Promise<void> {
-    const { record, projects } = await saveSceneSnapshotToDb(this.store, this.repository);
+    const { record, projects, arePicturesKept } = await saveSceneSnapshotToDb(
+      this.store,
+      this.repository,
+    );
     this.savedProjects = projects;
-    this.showToast(`Saved "${record.name}" to browser library.`);
+    this.showToast(
+      arePicturesKept ? `Saved "${record.name}" to browser library.` : LAYOUT_PICTURE_NOT_KEPT,
+    );
   }
 
   protected render() {

@@ -17,6 +17,13 @@ import {
   serializeSpeakerToJson,
 } from '../library/importers/frd-importer.js';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import {
+  isLayoutImage,
+  layoutImageToJson,
+  readLayoutImages,
+  type LayoutImage,
+} from './layout-images.js';
+import { layoutImageIdsInUse } from './layout-pictures.js';
 import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from './project-store.js';
 import type { ProjectScene } from './project-types.js';
 
@@ -30,6 +37,13 @@ export const IDB_STORE_PROJECTS = 'projects';
 export const IDB_STORE_SPEAKERS = 'speakers';
 /** Object store name for persisted `FileSystemFileHandle` references. */
 export const IDB_STORE_FILE_HANDLES = 'file-handles';
+
+/** Second database, with the bytes of the layout pictures: the version of the first one is frozen. */
+export const IDB_PICTURES_DATABASE_NAME = 'web-speaker-sim-pictures';
+/** IndexedDB schema version for `web-speaker-sim-pictures`. */
+export const IDB_PICTURES_DATABASE_VERSION = 1;
+/** Object store name for the images of layout pictures, by ID. */
+export const IDB_STORE_IMAGES = 'images';
 
 const ACTIVE_FILE_HANDLE_RECORD_ID = 'active-project-handle';
 
@@ -64,6 +78,8 @@ export interface ProjectFileBundle {
   readonly scene: ProjectScene;
   readonly colormap: ColormapConfig;
   readonly customSpeakers: readonly SpeakerDefinition[];
+  /** Images of the layout pictures of `scene`; those that are damaged or unused are left out. */
+  readonly layoutImages: readonly LayoutImage[];
 }
 
 /** Serializes a `ProjectScene`, `ColormapConfig`, and custom speaker list into formatted `.wss-project.json` text. */
@@ -71,16 +87,20 @@ export function serializeProjectBundle(
   scene: ProjectScene,
   colormap: ColormapConfig,
   customSpeakers: readonly SpeakerDefinition[],
+  layoutImages: readonly LayoutImage[] = [],
 ): string {
   const speakerJsonObjects: WssSpeakerJson[] = customSpeakers.map(
     (s) => JSON.parse(serializeSpeakerToJson(s)) as WssSpeakerJson,
   );
-  const bundle: WssProjectBundle = {
+  const idsInUse = layoutImageIdsInUse(scene);
+  const imagesInUse = layoutImages.filter(({ id }) => idsInUse.includes(id));
+  const bundle: WssProjectBundle & { readonly layoutImages?: readonly unknown[] } = {
     format: 'wss-project-v1',
     exportedAtIso: new Date().toISOString(),
     scene,
     colormap,
     customSpeakers: speakerJsonObjects,
+    ...(imagesInUse.length > 0 && { layoutImages: imagesInUse.map(layoutImageToJson) }),
   };
   return JSON.stringify(bundle, null, 2);
 }
@@ -113,10 +133,11 @@ export function deserializeProjectBundle(jsonText: string): ProjectFileBundle {
     scene,
     colormap,
     customSpeakers,
+    layoutImages: readLayoutImages(raw.layoutImages, layoutImageIdsInUse(scene)),
   };
 }
 
-/** IndexedDB repository managing saved projects, custom speaker definitions, and the active file handle. */
+/** IndexedDB repository managing saved projects, custom speakers, layout images, and the active file handle. */
 export class SessionStorageRepository {
   private readonly repo = new IdbRepository({
     dbName: IDB_DATABASE_NAME,
@@ -124,6 +145,28 @@ export class SessionStorageRepository {
     storeNames: [IDB_STORE_PROJECTS, IDB_STORE_SPEAKERS, IDB_STORE_FILE_HANDLES],
     fallbackMode: 'memory',
   });
+  /** Without a fallback in memory: `saveLayoutImage` would say that the bytes are safe. */
+  private readonly pictures = new IdbRepository({
+    dbName: IDB_PICTURES_DATABASE_NAME,
+    dbVersion: IDB_PICTURES_DATABASE_VERSION,
+    storeNames: [IDB_STORE_IMAGES],
+    fallbackMode: 'noop',
+  });
+
+  /** True once the bytes have been read back: `IdbRepository` hides failed writes. */
+  public async saveLayoutImage(image: LayoutImage): Promise<boolean> {
+    if (await this.loadLayoutImage(image.id)) return true;
+    // Not awaited: it never ends when the disk is full. The reading waits for the end of the writing.
+    void this.pictures.put(IDB_STORE_IMAGES, image);
+    const stored = await this.loadLayoutImage(image.id);
+    return stored?.bytes.length === image.bytes.length;
+  }
+
+  /** Null when it is not there, or damaged. */
+  public async loadLayoutImage(id: string): Promise<LayoutImage | null> {
+    const found = await this.pictures.get<unknown>(IDB_STORE_IMAGES, id);
+    return isLayoutImage(found) ? found : null;
+  }
 
   public async saveSpeaker(speaker: SpeakerDefinition): Promise<void> {
     const json = serializeSpeakerToJson(speaker);

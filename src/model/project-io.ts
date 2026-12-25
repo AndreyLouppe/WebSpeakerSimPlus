@@ -8,6 +8,8 @@
 
 import { downloadTextFile, slugifyFilename } from 'stagebus/ui';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import type { LayoutImage } from './layout-images.js';
+import { layoutImageIdsInUse } from './layout-pictures.js';
 import type { ProjectStore } from './project-store.js';
 import type { ProjectScene } from './project-types.js';
 import {
@@ -27,6 +29,9 @@ export interface ProjectPersistenceRepositoryLike {
   deleteProject(projectId: string): Promise<void>;
   saveActiveFileHandle?(handle: ProjectFileHandleLike): Promise<void>;
   clearActiveFileHandle?(): Promise<void>;
+  /** True once the bytes are safe in the browser. */
+  saveLayoutImage?(image: LayoutImage): Promise<boolean>;
+  loadLayoutImage?(id: string): Promise<LayoutImage | null>;
 }
 
 /** Minimal `window` subset exposing the File System Access API open/save file pickers. */
@@ -68,12 +73,50 @@ function isAbortError(err: unknown): boolean {
   );
 }
 
+/** Shown when `saveLayoutImage` answers false: the picture is there until the page closes. */
+export const LAYOUT_PICTURE_NOT_KEPT =
+  'The browser could not keep this picture. Save the project file to keep it.';
+
+/** The images of the layout pictures of the project, without those whose bytes are missing. */
+export function layoutImagesInUse(store: ProjectStore): LayoutImage[] {
+  return layoutImageIdsInUse(store.scene).flatMap((id) => store.getLayoutImage(id) ?? []);
+}
+
+/** Brings the images that the project uses from the browser into `store`, when they are not there. */
+export async function loadLayoutImages(
+  store: ProjectStore,
+  repository: Pick<ProjectPersistenceRepositoryLike, 'loadLayoutImage'>,
+): Promise<void> {
+  const missing = layoutImageIdsInUse(store.scene).filter((id) => !store.getLayoutImage(id));
+  for (const id of missing) {
+    const image = await repository.loadLayoutImage?.(id);
+    if (image) store.addLayoutImage(image);
+  }
+}
+
+/** Keeps the images of the project in the browser. False when one could not be kept. */
+async function saveLayoutImages(
+  images: readonly LayoutImage[],
+  repository: Pick<ProjectPersistenceRepositoryLike, 'saveLayoutImage'>,
+): Promise<boolean> {
+  let areKept = true;
+  for (const image of images) {
+    if (!(await repository.saveLayoutImage?.(image))) areKept = false;
+  }
+  return areKept;
+}
+
 /**
  * Serializes the active project scene, colormap, and custom speaker definitions
  * into a downloadable `.wss-project.json` payload.
  */
 export function buildProjectBundleDownload(store: ProjectStore): SerializedProjectDownload {
-  const json = serializeProjectBundle(store.scene, store.colormap, store.getCustomSpeakers());
+  const json = serializeProjectBundle(
+    store.scene,
+    store.colormap,
+    store.getCustomSpeakers(),
+    layoutImagesInUse(store),
+  );
   const slug = slugifyFilename(store.scene.name, 'project');
   return {
     filename: `${slug}.wss-project.json`,
@@ -92,18 +135,21 @@ export function exportProjectBundleToFile(store: ProjectStore): SerializedProjec
 
 /**
  * Parses a `.wss-project.json` text payload, upserts embedded custom speakers into
- * both `ProjectStore` and IndexedDB, and replaces the active scene + colormap.
+ * both `ProjectStore` and IndexedDB, and replaces the active scene + colormap. The images of the layout
+ * pictures are kept first.
  */
 export async function importProjectBundleText(
   jsonText: string,
   store: ProjectStore,
-  repository: Pick<ProjectPersistenceRepositoryLike, 'saveSpeaker'>,
+  repository: Pick<ProjectPersistenceRepositoryLike, 'saveSpeaker' | 'saveLayoutImage'>,
 ): Promise<ProjectScene> {
   const bundle = deserializeProjectBundle(jsonText);
   for (const spk of bundle.customSpeakers) {
     store.upsertCustomSpeaker(spk);
     await repository.saveSpeaker(spk);
   }
+  await saveLayoutImages(bundle.layoutImages, repository);
+  for (const image of bundle.layoutImages) store.addLayoutImage(image);
   store.setColormap(bundle.colormap);
   store.replaceProject(bundle.scene, true);
   return bundle.scene;
@@ -115,7 +161,10 @@ export async function importProjectBundleText(
 export async function importProjectBundleFile(
   file: File,
   store: ProjectStore,
-  repository: Pick<ProjectPersistenceRepositoryLike, 'saveSpeaker' | 'clearActiveFileHandle'>,
+  repository: Pick<
+    ProjectPersistenceRepositoryLike,
+    'saveSpeaker' | 'saveLayoutImage' | 'clearActiveFileHandle'
+  >,
 ): Promise<ProjectScene> {
   const text = await file.text();
   const scene = await importProjectBundleText(text, store, repository);
@@ -140,7 +189,10 @@ export type OpenProjectPickerOutcome =
  */
 export async function openProjectViaFilePicker(
   store: ProjectStore,
-  repository: Pick<ProjectPersistenceRepositoryLike, 'saveSpeaker' | 'saveActiveFileHandle'>,
+  repository: Pick<
+    ProjectPersistenceRepositoryLike,
+    'saveSpeaker' | 'saveLayoutImage' | 'saveActiveFileHandle'
+  >,
   win?: FilePickerWindowLike,
 ): Promise<OpenProjectPickerOutcome> {
   const target =
@@ -258,13 +310,21 @@ export async function saveProjectAsViaPicker(
 
 /**
  * Saves the current `store.scene` and `store.colormap` into IndexedDB (`projects` store)
- * and returns both the saved record and the refreshed project list.
+ * and returns both the saved record and the refreshed project list. `arePicturesKept` is false when the
+ * browser could not keep the image of a layout picture.
  */
 export async function saveSceneSnapshotToDb(
   store: ProjectStore,
-  repository: Pick<ProjectPersistenceRepositoryLike, 'saveProject' | 'listProjects'>,
+  repository: Pick<
+    ProjectPersistenceRepositoryLike,
+    'saveProject' | 'listProjects' | 'saveLayoutImage'
+  >,
   now: Date = new Date(),
-): Promise<{ readonly record: SavedProjectRecord; readonly projects: SavedProjectRecord[] }> {
+): Promise<{
+  readonly record: SavedProjectRecord;
+  readonly projects: SavedProjectRecord[];
+  readonly arePicturesKept: boolean;
+}> {
   const scene = store.scene;
   const projectId = scene.id.startsWith('proj-') ? scene.id : `proj-${now.getTime().toString(36)}`;
   const record: SavedProjectRecord = {
@@ -277,7 +337,8 @@ export async function saveSceneSnapshotToDb(
     },
     colormap: store.colormap,
   };
+  const arePicturesKept = await saveLayoutImages(layoutImagesInUse(store), repository);
   await repository.saveProject(record);
   const projects = await repository.listProjects();
-  return { record, projects };
+  return { record, projects, arePicturesKept };
 }

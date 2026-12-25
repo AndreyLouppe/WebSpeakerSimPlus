@@ -4,12 +4,15 @@
 /** Questions about what is selected, shared by the store, the painters and the scene tree. */
 
 import type { SceneObjectRef } from './group-edit.js';
+import { resolveLayoutPicture } from './layout-pictures.js';
 import type { SelectedEntity } from './project-store.js';
 import type { ProjectScene } from './project-types.js';
 
-/** Whether several of its kind can be selected: not a DSP group, nor the venue. */
+/** Whether several of its kind can be selected: not a DSP group, a layout picture, nor the venue. */
 export function isSceneObject(entity: SelectedEntity): entity is SceneObjectRef {
-  return entity.kind !== 'dsp-group' && entity.kind !== 'environment';
+  return (
+    entity.kind !== 'dsp-group' && entity.kind !== 'layout-picture' && entity.kind !== 'environment'
+  );
 }
 
 /** Whether both name the same object, or both the venue. */
@@ -20,6 +23,7 @@ export function isSameEntity(a: SelectedEntity, b: SelectedEntity): boolean {
 /** False for what an undo has taken away. */
 export function isInScene(scene: ProjectScene, entity: SelectedEntity): boolean {
   if (entity.kind === 'environment') return true;
+  if (entity.kind === 'layout-picture') return resolveLayoutPicture(scene, entity.id) !== null;
   const lists = {
     'point-source': scene.pointSources,
     'sub-array': scene.subArrays,
