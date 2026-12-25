@@ -196,7 +196,7 @@ async function importProjectBundle(
   }
   const arePicturesKept = await saveLayoutImages(bundle.layoutImages, repository);
   for (const image of bundle.layoutImages) store.addLayoutImage(image);
-  store.setColormap(bundle.colormap);
+  store.setColormap({ relativeToleranceDb: undefined, ...bundle.colormap });
   store.replaceProject(bundle.scene, true);
   return { scene: bundle.scene, arePicturesKept };
 }

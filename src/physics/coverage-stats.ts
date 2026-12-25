@@ -142,3 +142,36 @@ export function computeCoverageStatistics(
     audienceToStageRejectionDb: meanStage !== null ? meanAud - meanStage : null,
   };
 }
+
+/**
+ * Shares of the audience cells, those of `computeCoverageStatistics()`, within `toleranceDb` of
+ * `averageDb`, above and below. A level on the border is within, compared as for
+ * `homogeneityPlusMinus3DbPercent`.
+ */
+export function computeToleranceShares(
+  splDb: Float32Array,
+  surfaceMask: Uint8Array,
+  averageDb: number,
+  toleranceDb: number,
+): {
+  readonly withinPercent: number;
+  readonly louderPercent: number;
+  readonly quieterPercent: number;
+} {
+  let count = 0;
+  let louder = 0;
+  let quieter = 0;
+  for (let i = 0; i < splDb.length; i++) {
+    if (surfaceMask[i] !== CELL_MASK_AUDIENCE || splDb[i] <= SILENCE_SPL_DB) continue;
+    const diff = splDb[i] - averageDb;
+    count++;
+    if (diff > toleranceDb) louder++;
+    else if (diff < -toleranceDb) quieter++;
+  }
+  const percent = (part: number): number => (count > 0 ? (part / count) * 100 : 0);
+  return {
+    withinPercent: percent(count - louder - quieter),
+    louderPercent: percent(louder),
+    quieterPercent: percent(quieter),
+  };
+}

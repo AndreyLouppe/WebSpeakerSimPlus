@@ -5,7 +5,12 @@
 
 import { Resvg, initWasm } from '@resvg/resvg-wasm';
 import type { ColormapConfig } from '../../src/model/colormap-config.js';
-import { resolveEffectiveSplRange } from '../../src/model/colormap-config.js';
+import {
+  resolveEffectiveSplRange,
+  resolveRelativeToleranceDb,
+} from '../../src/model/colormap-config.js';
+import { levelUnit } from '../../src/export/picture-caption.js';
+import { formatRelativeReading, readRelativeMap } from '../../src/model/relative-reading.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
 import { resolveGridSteps } from '../../src/physics/grid-steps.js';
 import {
@@ -44,6 +49,8 @@ export interface Picture {
   readonly heightPx: number;
   readonly minDb: number;
   readonly maxDb: number;
+  /** Figures of the relative map, when it is drawn. */
+  readonly reading?: string;
 }
 
 interface DrawingTools {
@@ -74,6 +81,8 @@ export async function drawPicture(project: Project, request: PictureRequest): Pr
   const colormap: ColormapConfig = request.range
     ? {
         ...project.colormap,
+        // A range that was asked for takes the place of the relative map
+        relativeToleranceDb: undefined,
         rangeMode: 'manual',
         minSplDb: request.range.minDb,
         maxSplDb: request.range.maxDb,
@@ -94,7 +103,8 @@ export async function drawPicture(project: Project, request: PictureRequest): Pr
 
   const { planStepM, sectionStepM } = resolveGridSteps(scene, 'fine');
   // As in the app, the colours of both views follow the levels of the plan.
-  const needsPlan = heatmap && (isPlan || colormap.rangeMode !== 'manual');
+  const isRelative = resolveRelativeToleranceDb(colormap) !== null;
+  const needsPlan = heatmap && (isPlan || isRelative || colormap.rangeMode !== 'manual');
   const planGrid = needsPlan ? evaluatePlanGrid(scene, speakers, planStepM) : null;
   const range = resolveEffectiveSplRange(colormap, planGrid?.stats);
   const sectionGrid =
@@ -129,6 +139,12 @@ export async function drawPicture(project: Project, request: PictureRequest): Pr
     cssHeight,
     pixelRatio,
   );
+  const figures = isRelative && heatmap ? readRelativeMap(colormap, planGrid) : null;
+  const reading = figures
+    ? formatRelativeReading(figures, levelUnit(band.selection))
+    : isRelative && heatmap
+      ? 'No audience area with sound: nothing to compare with'
+      : undefined;
   const background = `data:image/png;base64,${encodePng(pixels).toString('base64')}`;
   return {
     svg:
@@ -141,6 +157,7 @@ export async function drawPicture(project: Project, request: PictureRequest): Pr
     heightPx,
     minDb: range.minSplDb,
     maxDb: range.maxSplDb,
+    ...(reading && { reading }),
   };
 }
 

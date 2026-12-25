@@ -38,7 +38,7 @@ export function renderEntityInspector(
   const scene = store.scene;
 
   if (!sel) {
-    return renderEnvironmentInspector(store);
+    return renderEnvironmentInspector(store, snapshot);
   }
   if (store.selectedObjects.length > 1) return renderGroupInspector(store, arrangeUi);
   const arrange = renderArrangeSection(store, arrangeUi);
@@ -48,35 +48,39 @@ export function renderEntityInspector(
       const ps = scene.pointSources.find((p) => p.id === sel.id);
       return ps
         ? renderPointSourceInspector(store, ps, arrange)
-        : renderEnvironmentInspector(store);
+        : renderEnvironmentInspector(store, snapshot);
     }
     case 'sub-array': {
       const sa = scene.subArrays.find((s) => s.id === sel.id);
-      return sa ? renderSubArrayInspector(store, sa, arrange) : renderEnvironmentInspector(store);
+      return sa
+        ? renderSubArrayInspector(store, sa, arrange)
+        : renderEnvironmentInspector(store, snapshot);
     }
     case 'dsp-group': {
       const grp = scene.dspGroups.find((g) => g.id === sel.id);
-      return grp ? renderDspGroupInspector(store, grp) : renderEnvironmentInspector(store);
+      return grp
+        ? renderDspGroupInspector(store, grp)
+        : renderEnvironmentInspector(store, snapshot);
     }
     case 'surface': {
       const surf = scene.surfaces.find((s) => s.id === sel.id);
       return surf
         ? renderSurfaceInspector(store, surf, arrange)
-        : renderEnvironmentInspector(store);
+        : renderEnvironmentInspector(store, snapshot);
     }
     case 'virtual-mic': {
       const mic = scene.virtualMics.find((m) => m.id === sel.id);
       return mic
         ? renderVirtualMicInspector(store, snapshot, mic, alignUi, arrange)
-        : renderEnvironmentInspector(store);
+        : renderEnvironmentInspector(store, snapshot);
     }
     case 'layout-picture': {
       const picture = resolveLayoutPicture(scene, sel.id);
       return picture
         ? renderLayoutPictureInspector(store, sel.id, picture, layoutPictureUi)
-        : renderEnvironmentInspector(store);
+        : renderEnvironmentInspector(store, snapshot);
     }
     case 'environment':
-      return renderEnvironmentInspector(store);
+      return renderEnvironmentInspector(store, snapshot);
   }
 }

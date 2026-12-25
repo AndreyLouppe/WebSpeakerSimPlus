@@ -6,7 +6,24 @@
 import { evaluateColorStopsRgb, type ColorStopRgb } from 'stagebus/canvas';
 import type { ColormapPaletteId } from '../model/colormap-config.js';
 
-const PALETTE_STOPS: Readonly<Record<ColormapPaletteId, readonly ColorStopRgb[]>> = {
+/** A palette of the menu, or the colours of the relative map. */
+export type ColorTableId = ColormapPaletteId | 'relative';
+
+const CALM = { r: 112, g: 140, b: 120 }; // Grey-green: within the tolerance
+
+const PALETTE_STOPS: Readonly<Record<ColorTableId, readonly ColorStopRgb[]>> = {
+  // Over twice the tolerance on each side of the average: blue and orange stay apart without colour
+  // vision, and the two borders, at one and at three quarters, are steps
+  relative: [
+    { t: 0.0, r: 16, g: 42, b: 122 }, // Dark blue
+    { t: 0.125, r: 52, g: 108, b: 208 },
+    { t: 0.25, r: 156, g: 202, b: 246 }, // Light blue
+    { t: 0.25, ...CALM },
+    { t: 0.75, ...CALM },
+    { t: 0.75, r: 253, g: 196, b: 120 }, // Light orange
+    { t: 0.875, r: 232, g: 112, b: 32 },
+    { t: 1.0, r: 150, g: 44, b: 8 }, // Dark red-orange
+  ],
   // High-discrimination multi-hue spectrum (ideal for spotting 1-2 dB differences)
   turbo: [
     { t: 0.0, r: 24, g: 28, b: 84 }, // Deep indigo
@@ -42,12 +59,12 @@ const PALETTE_STOPS: Readonly<Record<ColormapPaletteId, readonly ColorStopRgb[]>
 /** Evaluates RGB [0..255] for normalized SPL t in [0, 1] on the chosen palette. */
 export function evaluateSplLutRgb(
   t: number,
-  palette: ColormapPaletteId = 'turbo',
+  palette: ColorTableId = 'turbo',
 ): [number, number, number] {
   return evaluateColorStopsRgb(getPaletteStops(palette), t);
 }
 
 /** Colour stops of `palette`, or those of `turbo` when it is unknown. */
-export function getPaletteStops(palette: ColormapPaletteId): readonly ColorStopRgb[] {
+export function getPaletteStops(palette: ColorTableId): readonly ColorStopRgb[] {
   return PALETTE_STOPS[palette] ?? PALETTE_STOPS.turbo;
 }

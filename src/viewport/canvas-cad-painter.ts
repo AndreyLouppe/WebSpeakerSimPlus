@@ -10,6 +10,7 @@ import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { SceneObjectRef } from '../model/group-edit.js';
 import type { LayoutPicture } from '../model/layout-pictures.js';
 import type { ColormapConfig, SelectedEntity } from '../model/project-store.js';
+import type { SplRange } from '../model/colormap-config.js';
 import type { ProjectScene } from '../model/project-types.js';
 import type { VirtualMicResponse } from '../physics/virtual-mic-solver.js';
 import {
@@ -20,6 +21,7 @@ import {
 } from './cad-entity-painter.js';
 import {
   drawColormapLegendBar,
+  legendBarCorner,
   drawDatumOrSliceLine,
   drawMetricGrid,
   drawRulerOverlay,
@@ -47,7 +49,7 @@ export interface CadPaintOptions {
   readonly cssHeight: number;
   readonly ruler: RulerOverlayState | null;
   readonly colormap?: ColormapConfig;
-  readonly effectiveSplRange?: { readonly minSplDb: number; readonly maxSplDb: number };
+  readonly effectiveSplRange?: SplRange;
   /** The layout picture of the view, when its image cannot be shown: drawn as an outline. */
   readonly missingLayoutPicture?: LayoutPicture | null;
 }
@@ -88,11 +90,12 @@ export function paintViewportCadOverlay(
 
   const occupiedPills: OccupiedPillRect[] = [];
   if (opts.colormap && opts.effectiveSplRange) {
+    const { width, height } = legendBarCorner(opts.effectiveSplRange.relative !== undefined);
     occupiedPills.push({
-      x: Math.max(0, cssWidth - 206),
-      y: Math.max(0, cssHeight - 42),
-      w: 204,
-      h: 40,
+      x: Math.max(0, cssWidth - width),
+      y: Math.max(0, cssHeight - height),
+      w: width - 2,
+      h: height - 2,
     });
   }
   drawDatumOrSliceLine(ctx, scene, camera, cssWidth, cssHeight, mode, occupiedPills);

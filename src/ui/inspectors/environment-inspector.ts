@@ -16,11 +16,21 @@ import type {
   ProjectStore,
 } from '../../model/project-store.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../../physics/transform3d.js';
+import { resolveEffectiveSplRange } from '../../model/colormap-config.js';
+import type { SimulationSnapshot } from '../../physics/sim-controller.js';
+import { renderToleranceOptions, SET_BY_HIGHLIGHT_TITLE } from '../topbar/heatmap-popover.js';
 
 /** Renders the atmosphere, ground reflection, colormap, and venue bounds inspector. */
-export function renderEnvironmentInspector(store: ProjectStore): TemplateResult {
+export function renderEnvironmentInspector(
+  store: ProjectStore,
+  snapshot: SimulationSnapshot | null,
+): TemplateResult {
   const scene = store.scene;
   const cmap = store.colormap;
+  // Without an average the map keeps its usual colours, and their controls stay on
+  const isRelative =
+    resolveEffectiveSplRange(cmap, snapshot?.planGrid?.stats).relative !== undefined;
+  const tolerance = renderToleranceOptions(store);
   const speedOfSound = computeSpeedOfSoundMpS(scene.atmosphere);
   const ground = scene.reflectors.find((r) => r.id === DEFAULT_GROUND_REFLECTOR.id);
 
@@ -149,10 +159,23 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
       <div class="sbus-form-section">
         <div class="sbus-form-section-title">SPL Colormap & Contours</div>
         <div class="field-row">
+          <label class="field-label" for="env-cmap-relative">Highlight Outside</label>
+          <select
+            id="env-cmap-relative"
+            name="env-cmap-relative"
+            .value=${tolerance.value}
+            @change=${tolerance.onChange}
+          >
+            ${tolerance.options}
+          </select>
+        </div>
+        <div class="field-row">
           <label class="field-label" for="env-cmap-range">Range Mode</label>
           <select
             id="env-cmap-range"
             name="env-cmap-range"
+            ?disabled=${isRelative}
+            title=${isRelative ? SET_BY_HIGHLIGHT_TITLE : ''}
             .value=${cmap.rangeMode}
             @change=${(ev: Event) =>
               store.setColormap({
@@ -181,6 +204,8 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
           <select
             id="env-cmap-palette"
             name="env-cmap-palette"
+            ?disabled=${isRelative}
+            title=${isRelative ? SET_BY_HIGHLIGHT_TITLE : ''}
             .value=${cmap.palette}
             @change=${(ev: Event) =>
               store.setColormap({
@@ -224,6 +249,8 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               name="env-cmap-min"
               step="3"
               .value=${String(cmap.minSplDb)}
+              ?disabled=${isRelative}
+              title=${isRelative ? SET_BY_HIGHLIGHT_TITLE : ''}
               @input=${(ev: Event) => store.setColormap({ minSplDb: numVal(ev, cmap.minSplDb) })}
             />
           </label>
@@ -234,6 +261,8 @@ export function renderEnvironmentInspector(store: ProjectStore): TemplateResult 
               name="env-cmap-max"
               step="3"
               .value=${String(cmap.maxSplDb)}
+              ?disabled=${isRelative}
+              title=${isRelative ? SET_BY_HIGHLIGHT_TITLE : ''}
               @input=${(ev: Event) => store.setColormap({ maxSplDb: numVal(ev, cmap.maxSplDb) })}
             />
           </label>

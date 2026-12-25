@@ -35,3 +35,7 @@ Rules:
 Report in at most 40 lines: what changed by file, decisions the spec left open, what you verified
 and how, what you did not verify, the last lines of the gate, and what surprised you (this feeds the
 learnings).
+
+Before you report, plant four defects in what you built (a sign, a swapped pair, a state that is not reset, a
+rule that one of two drawings ignores) and run your tests on each. Add the test for what passes (L14: in F08,
+six of eight passed). Report the count.

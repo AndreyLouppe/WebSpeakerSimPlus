@@ -22,9 +22,15 @@ import {
   type MicLegendEntry,
   type SimPlotType,
 } from '../charts/wss-chart-adapter.js';
-import { resolveEffectiveSplRange, type ColormapConfig } from '../model/colormap-config.js';
+import {
+  resolveEffectiveSplRange,
+  resolveMapColors,
+  type ColormapConfig,
+  type SplRange,
+} from '../model/colormap-config.js';
 import { listActiveTexts } from '../model/object-sets.js';
 import type { AnalysisBandSelection, ProjectScene } from '../model/project-types.js';
+import { formatRelativeReading, readRelativeMap } from '../model/relative-reading.js';
 import { resolveBandwidthOctaves } from '../physics/analysis-bands.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
 import { resolveSummationSettings } from '../physics/summation-mode.js';
@@ -33,6 +39,7 @@ import { nameUnusualSummation } from '../ui/topbar/summation-options.js';
 import {
   drawColormapSlices,
   formatScaleDb,
+  formatScaleOffsetDb,
   type ViewportMode,
 } from '../viewport/cad-grid-ruler.js';
 
@@ -63,7 +70,11 @@ export interface PictureCaption {
     readonly unit: 'dBA' | 'dBC' | 'dBZ' | 'dB';
     readonly ticksDb: readonly number[];
     readonly colormap: ColormapConfig;
+    /** On the relative map, the levels are numbered from the average. */
+    readonly relative?: SplRange['relative'];
   } | null;
+  /** Figures of the relative map, absent without it. */
+  readonly reading?: string;
   /** Microphones of a chart, or lines of the levels against distance; empty on maps and on the histogram. */
   readonly legend: readonly MicLegendEntry[];
   /** What a reader who does not know the application needs: axes, colours, lines, labels. */
@@ -77,6 +88,7 @@ const LEGEND_ROW_HEIGHT = 15;
 const HEIGHT_WITH_SCALE = 91;
 const HEIGHT_WITHOUT_SCALE = 63;
 const ACTIVE_LINE_HEIGHT = 16;
+const READING_HEIGHT = 15;
 const PADDING_X = 10;
 const GAP = 12;
 const MAX_TICKS = 10;
@@ -99,6 +111,7 @@ export function buildPictureCaption(content: PictureContent, view: PictureViewId
     activeTexts: listActiveTexts(scene),
     scale: isMap(view) ? buildScale(scene.bandSelection, snapshot, colormap) : null,
     legend: buildLegend(content, view),
+    ...(isMap(view) && buildReading(scene.bandSelection, snapshot, colormap)),
     note: describeReading(content, view),
   };
 }
@@ -141,14 +154,28 @@ function buildScale(
   snapshot: SimulationSnapshot,
   colormap: ColormapConfig,
 ): PictureCaption['scale'] {
-  const { minSplDb, maxSplDb } = resolveEffectiveSplRange(colormap, snapshot.planGrid?.stats);
+  const range = resolveEffectiveSplRange(colormap, snapshot.planGrid?.stats);
+  const { minSplDb, maxSplDb, relative } = range;
   return {
     minDb: minSplDb,
     maxDb: maxSplDb,
     unit: levelUnit(band),
-    ticksDb: scaleTicksDb(minSplDb, maxSplDb, colormap.isolineStepDb),
+    // The borders of the calm band and its middle
+    ticksDb: relative
+      ? [-1, 0, 1].map((side) => relative.averageDb + side * relative.toleranceDb)
+      : scaleTicksDb(minSplDb, maxSplDb, colormap.isolineStepDb),
     colormap,
+    ...(relative && { relative }),
   };
+}
+
+function buildReading(
+  band: AnalysisBandSelection,
+  snapshot: SimulationSnapshot,
+  colormap: ColormapConfig,
+): { readonly reading: string } | null {
+  const figures = readRelativeMap(colormap, snapshot.planGrid);
+  return figures && { reading: formatRelativeReading(figures, levelUnit(band)) };
 }
 
 /** The analysed band, with its width, and the summation between sources when it is not the default. */
@@ -261,10 +288,10 @@ export function scaleTicksDb(minDb: number, maxDb: number, isolineStepDb: number
 /** Height of the caption in CSS pixels, under a view of `cssWidth`. */
 export function pictureCaptionHeight(caption: PictureCaption, cssWidth: number): number {
   const { width, scale } = resolveLayout(cssWidth);
-  const activeHeight = activeLineHeight(caption);
-  if (caption.scale) return (HEIGHT_WITH_SCALE + activeHeight) * scale;
+  const extraHeight = activeLineHeight(caption) + (caption.reading ? READING_HEIGHT : 0);
+  if (caption.scale) return (HEIGHT_WITH_SCALE + extraHeight) * scale;
   const rows = Math.ceil(caption.legend.length / countLegendColumns(width));
-  return (HEIGHT_WITHOUT_SCALE + activeHeight + LEGEND_ROW_HEIGHT * rows) * scale;
+  return (HEIGHT_WITHOUT_SCALE + extraHeight + LEGEND_ROW_HEIGHT * rows) * scale;
 }
 
 function activeLineHeight({ activeTexts }: PictureCaption): number {
@@ -329,6 +356,10 @@ export function paintPictureCaption(
 
   ctx.fillStyle = TEXT_SECONDARY;
   ctx.textAlign = 'left';
+  if (caption.reading) {
+    const y = height - 10 - READING_HEIGHT;
+    ctx.fillText(cutText(ctx, caption.reading, right - PADDING_X), PADDING_X, y);
+  }
   ctx.fillText(cutText(ctx, caption.note, right - PADDING_X), PADDING_X, height - 10);
   ctx.restore();
 }
@@ -373,11 +404,14 @@ function joinActiveTexts(
 
 function paintScale(
   ctx: CanvasRenderingContext2D,
-  { minDb, maxDb, unit, ticksDb, colormap }: NonNullable<PictureCaption['scale']>,
+  { minDb, maxDb, unit, ticksDb, colormap, relative }: NonNullable<PictureCaption['scale']>,
   right: number,
 ): void {
-  const minText = formatScaleDb(minDb);
-  const maxText = `${formatScaleDb(maxDb)} ${unit}`;
+  const label = (db: number): string =>
+    relative ? formatScaleOffsetDb(db - relative.averageDb) : formatScaleDb(db);
+  // On the relative map the end colours hold everything beyond, and differences are in plain dB
+  const minText = `${relative ? '≤ ' : ''}${label(minDb)}`;
+  const maxText = `${relative ? '≥ ' : ''}${label(maxDb)} ${relative ? 'dB' : unit}`;
   const middle = 52;
   const barHeight = 10;
   const barY = middle - barHeight / 2;
@@ -391,14 +425,15 @@ function paintScale(
   ctx.fillText(maxText, right, middle);
 
   const slices = Math.round(barWidth);
-  drawColormapSlices(ctx, colormap, minDb, maxDb, barX, barY, barWidth, barHeight, slices);
+  const colors = resolveMapColors(colormap, { minSplDb: minDb, maxSplDb: maxDb, relative });
+  drawColormapSlices(ctx, colors, minDb, maxDb, barX, barY, barWidth, barHeight, slices);
 
   ctx.fillStyle = TEXT_SECONDARY;
   ctx.textAlign = 'center';
   for (const db of ticksDb) {
     const x = barX + ((db - minDb) / (maxDb - minDb)) * barWidth;
     ctx.fillRect(x - 0.5, barY + barHeight, 1, 3);
-    ctx.fillText(formatScaleDb(db), x, 67);
+    ctx.fillText(label(db), x, 67);
   }
 }
 

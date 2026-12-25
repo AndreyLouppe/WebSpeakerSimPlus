@@ -94,7 +94,7 @@ export function createPictureTools(root: string): ToolDefinition[] {
         const png = await convertToPng(picture);
         if (target !== null) writeFileAtomically(target, extension === '.svg' ? picture.svg : png);
 
-        const { minDb, maxDb, widthPx, heightPx } = picture;
+        const { minDb, maxDb, widthPx, heightPx, reading } = picture;
         const slice = short(opened.scene.sectionBounds.sliceYM);
         const hasLabels = heatmap && mics && opened.scene.virtualMics.some((mic) => mic.enabled);
         const summation = describeSummation(opened.scene);
@@ -105,6 +105,7 @@ export function createPictureTools(root: string): ToolDefinition[] {
           heatmap
             ? `${band.label}, colours from ${short(minDb)} to ${short(maxDb)} dB`
             : 'geometry',
+          ...(reading ? [reading] : []),
           ...(heatmap && summation ? [summation] : []),
           ...(heatmap && on ? [on] : []),
           ...(hasLabels && band.label !== 'dBA' ? ['labels of the microphones in dBA'] : []),
@@ -112,7 +113,16 @@ export function createPictureTools(root: string): ToolDefinition[] {
         ].join('; ');
         return {
           text,
-          data: { view, band: band.label, widthPx, heightPx, minDb, maxDb, file: target },
+          data: {
+            view,
+            band: band.label,
+            widthPx,
+            heightPx,
+            minDb,
+            maxDb,
+            file: target,
+            ...(reading && { reading }),
+          },
           image: { mimeType: 'image/png', bytes: png },
         };
       },

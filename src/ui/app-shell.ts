@@ -832,7 +832,7 @@ export class WebSpeakerSimApp extends LitElement {
         .onLoadProject=${(proj: SavedProjectRecord) => {
           this.activeFileHandle = null;
           void this.repository.clearActiveFileHandle().catch(() => {});
-          this.store.setColormap(proj.colormap);
+          this.store.setColormap({ relativeToleranceDb: undefined, ...proj.colormap });
           this.store.replaceProject(proj.scene, true);
           this.alignment = DEFAULT_ALIGNMENT_CHOICE;
           this.hasUnsavedFileChanges = false;

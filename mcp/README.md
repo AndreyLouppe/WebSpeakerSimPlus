@@ -56,6 +56,10 @@ you replace the assistant's changes.
 When a part of the sources or areas is off, every calculation and picture begins with what is on:
 `Sources on: Subs only (2 of 5) / Areas on: 1 of 2`, `sourcesOn` and `areasOn` in the data.
 
+The relative map of the app is `colormap.relativeToleranceDb` in `edit_project` (2, 3, 4 or 6, `null` for
+off); `evaluate_coverage` takes `toleranceDb` for the shares within, above and below the average of all
+audience zones, which the answer names (`rows[].tolerance.averageDb`), with their changes under `set`.
+
 Only `create_project`, `edit_project` and `render_view` with `saveAs` write files. A file is replaced
 only by the edit you ask for, or with `overwrite: true`.
 

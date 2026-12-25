@@ -8,7 +8,7 @@
  */
 
 import { buildRgbaLutBytes } from 'stagebus/canvas';
-import type { ColormapConfig } from '../model/colormap-config.js';
+import { resolveMapColors, type ColormapConfig, type SplRange } from '../model/colormap-config.js';
 import { CELL_MASK_AUDIENCE, CELL_MASK_BACKGROUND } from '../physics/coverage-stats.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
 import type { ViewportMode } from './cad-grid-ruler.js';
@@ -75,7 +75,7 @@ export function renderHeatmapPixels(
   grid: HeatmapGridInput | null,
   camera: ViewportCamera2D,
   colormap: ColormapConfig,
-  effectiveRange: { readonly minSplDb: number; readonly maxSplDb: number },
+  effectiveRange: SplRange,
   cssWidth: number,
   cssHeight: number,
   pixelRatio: number = 1,
@@ -102,9 +102,9 @@ export function renderHeatmapPixels(
 
   const minDb = effectiveRange.minSplDb;
   const spanDb = Math.max(0.5, effectiveRange.maxSplDb - minDb);
-  const isoStep = colormap.isolineStepDb;
+  const { palette, stepped, isolineStepDb: isoStep } = resolveMapColors(colormap, effectiveRange);
   const bandStep = isoStep > 0.5 ? isoStep : 1.5;
-  const lut = buildRgbaLutBytes(getPaletteStops(colormap.palette), LUT_SIZE);
+  const lut = buildRgbaLutBytes(getPaletteStops(palette), LUT_SIZE);
 
   for (let y = 0; y < height; y++) {
     const maskRow = rows.nearest[y] * grid.cols;
@@ -116,9 +116,7 @@ export function renderHeatmapPixels(
       const opacity = grid.surfaceMask
         ? zoneOpacity(grid.surfaceMask[maskRow + columns.nearest[x]], colormap.showOutsideSurfaces)
         : 0.9;
-      const colorSpl = colormap.stepped
-        ? Math.floor(spl / bandStep) * bandStep + 0.5 * bandStep
-        : spl;
+      const colorSpl = stepped ? Math.floor(spl / bandStep) * bandStep + 0.5 * bandStep : spl;
       const t = Math.max(0, Math.min(1, (colorSpl - minDb) / spanDb));
 
       // Same lookup as a linearly filtered, edge-clamped 256-texel texture.

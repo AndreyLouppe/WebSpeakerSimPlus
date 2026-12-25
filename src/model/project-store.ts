@@ -333,6 +333,11 @@ export class ProjectStore {
       ...(switchToManual ? { rangeMode: 'manual' as const } : {}),
       ...patch,
     };
+    // Turned off, the relative map leaves no field behind
+    if (this.colormapState.relativeToleranceDb === undefined) {
+      const { relativeToleranceDb: _off, ...rest } = this.colormapState;
+      this.colormapState = rest;
+    }
     this.emit('colormap', false);
   }
 

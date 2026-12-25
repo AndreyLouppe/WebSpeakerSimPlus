@@ -7,7 +7,12 @@
  * to sweep them.
  */
 
-import type { ColormapConfig } from '../../src/model/colormap-config.js';
+import {
+  RELATIVE_TOLERANCES_DB,
+  resolveRelativeToleranceDb,
+  type ColormapConfig,
+  type RelativeToleranceDb,
+} from '../../src/model/colormap-config.js';
 import { ProjectStore } from '../../src/model/project-store.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
 import { resolveSummationSettings } from '../../src/physics/summation-mode.js';
@@ -76,6 +81,9 @@ const ROOTS = ['scene', 'colormap', 'venue'] as const;
 /** What the app understands when a sub array lacks these fields. A width of 0: the spacing counts. */
 const SUB_ARRAY_DEFAULTS = { boxesPerColumn: 1, rowPlacement: 'centered', arrayWidthM: 0 } as const;
 
+/** Absent from a file when off, and `null` here. */
+const TOLERANCE = 'colormap.relativeToleranceDb';
+
 /** Words that cannot be the ID of a new object. */
 export const RESERVED_IDS: ReadonlySet<string> = new Set([...ROOTS, 'all-sources', 'all-areas']);
 
@@ -91,6 +99,8 @@ export function applyChanges(
 ): AppliedChange[] {
   const source = draft.scene;
   draft.scene = withOptionalFields(source);
+  const colormapBefore = draft.colormap;
+  draft.colormap = withToleranceField(colormapBefore);
   const applied: AppliedChange[] = [];
   const edges: Partial<Record<VenueEdge, number>> = {};
 
@@ -117,6 +127,7 @@ export function applyChanges(
   }
 
   draft.scene = withoutUnnamedFields(draft.scene, source, applied);
+  draft.colormap = withoutToleranceNull(draft.colormap, colormapBefore, applied);
   if (Object.keys(edges).length > 0) draft.scene = withVenueBounds(draft.scene, edges);
   const venue = describeVenue(draft.scene);
   return applied.map((change) =>
@@ -131,8 +142,35 @@ export function readValue(
   draft: Readonly<Draft>,
   name: string,
 ): { readonly name: string; readonly value: unknown } {
-  const { target, keys } = findField({ ...draft, scene: withOptionalFields(draft.scene) }, name);
+  const { target, keys } = findField(
+    {
+      scene: withOptionalFields(draft.scene),
+      colormap: withToleranceField(draft.colormap),
+    },
+    name,
+  );
   return { name: fullName(draft, target, keys), value: readKeys(target.object, keys) };
+}
+
+/** The colormap with its tolerance, which `null` turns off, so that every form can name it. */
+function withToleranceField(colormap: ColormapConfig): ColormapConfig {
+  const relativeToleranceDb = resolveRelativeToleranceDb(colormap);
+  return { ...colormap, relativeToleranceDb } as ColormapConfig;
+}
+
+/** A tolerance that no change named stays as the file has it; off leaves no field. */
+function withoutToleranceNull(
+  colormap: ColormapConfig,
+  before: ColormapConfig,
+  applied: readonly AppliedChange[],
+): ColormapConfig {
+  const { relativeToleranceDb, ...rest } = colormap;
+  if (!applied.some(({ name }) => name === TOLERANCE)) {
+    return 'relativeToleranceDb' in before
+      ? { ...rest, relativeToleranceDb: before.relativeToleranceDb }
+      : rest;
+  }
+  return relativeToleranceDb ? { ...rest, relativeToleranceDb } : rest;
 }
 
 /** The scene with the fields that a file can leave out, so that they can be named like the others. */
@@ -342,6 +380,15 @@ function assign(
   const name = label.join('.');
   const current = readKeys(target.object, keys);
 
+  if (name === TOLERANCE) {
+    if (value !== null && !RELATIVE_TOLERANCES_DB.includes(value as RelativeToleranceDb)) {
+      throw new ToolError(
+        `${TOLERANCE} must be ${RELATIVE_TOLERANCES_DB.join(', ')} or null (off), not ${JSON.stringify(value)?.slice(0, 60)}.`,
+      );
+    }
+    replace(value);
+    return;
+  }
   if (name === 'scene.bandSelection') {
     const selection = isRecord(value) ? value : parseBand(asBandName(value), 'third').selection;
     replace(selection);

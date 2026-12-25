@@ -34,7 +34,13 @@ import {
   type SingleBandHz,
 } from './analysis-band-options.js';
 import { formatAnalysisButtonLabel, renderAnalysisPopover } from './analysis-popover.js';
-import { PALETTE_SWATCH_CSS, SHORT_RANGE_LABELS, renderHeatmapPopover } from './heatmap-popover.js';
+import { resolveEffectiveSplRange } from '../../model/colormap-config.js';
+import {
+  PALETTE_SWATCH_CSS,
+  RELATIVE_SWATCH_CSS,
+  SHORT_RANGE_LABELS,
+  renderHeatmapPopover,
+} from './heatmap-popover.js';
 import { renderScenePopover } from './scene-popover.js';
 
 export {
@@ -88,7 +94,8 @@ export function renderTopbar(
   const singleBandOptions = listSingleBandOptions(scene.bandSelection);
   const analysisLabel = formatAnalysisButtonLabel(store);
 
-  const rangeShort = SHORT_RANGE_LABELS[cmap.rangeMode];
+  const { relative } = resolveEffectiveSplRange(cmap, snapshot?.planGrid?.stats);
+  const rangeShort = relative ? `±${relative.toleranceDb} rel` : SHORT_RANGE_LABELS[cmap.rangeMode];
   const contourShort = cmap.isolineStepDb > 0 ? `${cmap.isolineStepDb}dB` : 'Off';
 
   const wcoStyle =
@@ -263,7 +270,7 @@ export function renderTopbar(
             >
               <span
                 class="wss-palette-swatch"
-                style="background:${PALETTE_SWATCH_CSS[cmap.palette]}"
+                style="background:${relative ? RELATIVE_SWATCH_CSS : PALETTE_SWATCH_CSS[cmap.palette]}"
                 aria-hidden="true"
               ></span>
               <span class="sbus-hide-below-medium">${rangeShort} · ${contourShort}</span>
@@ -274,6 +281,7 @@ export function renderTopbar(
           ${renderHeatmapPopover({
             store,
             computeTimeMs: snapshot?.computeTimeMs ?? 0,
+            planGrid: snapshot?.planGrid ?? null,
             popoverRoot: cb.popoverRoot,
           })}
 

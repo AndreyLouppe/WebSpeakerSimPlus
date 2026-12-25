@@ -7,8 +7,8 @@
  */
 
 import { buildRgbaLutBytes, createClampedTexture2D, createGlProgram } from 'stagebus/canvas';
-import type { ColormapConfig, ColormapPaletteId } from '../model/project-store.js';
-import { getPaletteStops } from './heatmap-palettes.js';
+import { resolveMapColors, type ColormapConfig, type SplRange } from '../model/colormap-config.js';
+import { getPaletteStops, type ColorTableId } from './heatmap-palettes.js';
 import { renderHeatmapPixels, type HeatmapGridInput } from './software-heatmap.js';
 import type { ViewportCamera2D } from './viewport-coords.js';
 
@@ -167,7 +167,7 @@ export class GlHeatmapRenderer {
   private splTex: WebGLTexture | null = null;
   private maskTex: WebGLTexture | null = null;
   private lutTex: WebGLTexture | null = null;
-  private uploadedPalette: ColormapPaletteId | null = null;
+  private uploadedPalette: ColorTableId | null = null;
 
   private uniforms: {
     viewportPx: WebGLUniformLocation | null;
@@ -204,7 +204,7 @@ export class GlHeatmapRenderer {
     }
   }
 
-  private uploadLutPalette(gl: WebGL2RenderingContext, palette: ColormapPaletteId): void {
+  private uploadLutPalette(gl: WebGL2RenderingContext, palette: ColorTableId): void {
     if (!this.lutTex || this.uploadedPalette === palette) return;
     const lutBytes = buildRgbaLutBytes(getPaletteStops(palette), 256);
     gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
@@ -248,7 +248,7 @@ export class GlHeatmapRenderer {
     grid: HeatmapGridInput | null,
     camera: ViewportCamera2D,
     colormap: ColormapConfig,
-    effectiveRange: { readonly minSplDb: number; readonly maxSplDb: number },
+    effectiveRange: SplRange,
     cssWidth: number,
     cssHeight: number,
     mapOpacity?: number,
@@ -257,7 +257,7 @@ export class GlHeatmapRenderer {
 
     const minDb = effectiveRange.minSplDb;
     const maxDb = Math.max(minDb + 0.5, effectiveRange.maxSplDb);
-    const palette = colormap.palette ?? 'turbo';
+    const { palette, stepped } = resolveMapColors(colormap, effectiveRange);
 
     const gl = this.gl;
     if (gl && this.program && this.uniforms) {
@@ -333,7 +333,7 @@ export class GlHeatmapRenderer {
         colormap.showOutsideSurfaces ? 1.0 : 0.0,
       );
       gl.uniform1f(this.uniforms.hasMask, grid.surfaceMask ? 1.0 : 0.0);
-      gl.uniform1f(this.uniforms.stepped, colormap.stepped ? 1.0 : 0.0);
+      gl.uniform1f(this.uniforms.stepped, stepped ? 1.0 : 0.0);
       gl.uniform1f(this.uniforms.mapOpacity, mapOpacity ?? -1);
 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

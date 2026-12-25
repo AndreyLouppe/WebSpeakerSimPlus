@@ -62,6 +62,8 @@ file, or "reading this file").
   do with it, and try the case where a right number leads to the wrong choice. **Why:** the levels against
   distance were exact, and the band that the guide advised hid the missing highs of the first rows.
   **Enforced by:** the spec role asks for the decision, the brief of the reviewer for the trial.
+  An advice shown to the reader names the whole setting, and the review follows it: "look at 4 kHz" opened a
+  pure tone, whose interference hid the coverage (F08).
 
 ## Tools
 

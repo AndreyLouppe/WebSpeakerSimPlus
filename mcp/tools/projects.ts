@@ -7,7 +7,10 @@ import { DEFAULT_ATMOSPHERE, computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import * as z from 'zod/v4';
 import { getBuiltinSpeakerMap } from '../../src/library/builtin-speakers.js';
 import { DEMO_VENUE_PRESETS } from '../../src/library/demo-presets.js';
-import { DEFAULT_COLORMAP_CONFIG } from '../../src/model/colormap-config.js';
+import {
+  DEFAULT_COLORMAP_CONFIG,
+  resolveRelativeToleranceDb,
+} from '../../src/model/colormap-config.js';
 import {
   findCurrentSet,
   listMemberIds,
@@ -181,6 +184,8 @@ export function createProjectTools(root: string): ToolDefinition[] {
         '"activate" switches on what a set holds and the rest of its kind off, to judge a part alone: ' +
         'the ID of a set of sources or areas, "all-sources" or "all-areas". It also unmutes the ' +
         'groups of the sources of the set. Afterwards the figures are those of that part only.\n' +
+        '"colormap.relativeToleranceDb" (2, 3, 4 or 6; null: off) colours the map by the distance ' +
+        'from the average of the audience: louder orange, quieter blue.\n' +
         '"saveAs" writes a variant to another file and leaves the first one as it is.',
       inputSchema: z.strictObject({
         project: projectPath,
@@ -246,13 +251,16 @@ export function describeProject(project: Project): string {
   const { planBounds: plan, sectionBounds: section, atmosphere } = scene;
   const ground = scene.reflectors.find((r) => r.id === DEFAULT_GROUND_REFLECTOR.id);
   const summation = describeSummation(scene);
+  const toleranceDb = resolveRelativeToleranceDb(colormap);
+  const highlight =
+    toleranceDb === null ? '' : `, highlighted outside ±${toleranceDb} dB of the average`;
   const boxes = listBoxes(project);
   const blocks = [
     [
       `${cleanName(scene.name)} (${project.path})`,
       `Venue: x ${short(plan.xMin)} to ${short(plan.xMax)}, y ${short(plan.yMin)} to ${short(plan.yMax)}, z up to ${short(section.zMax)} m; section at y ${short(section.sliceYM)}`,
       `Drive ${short(scene.driveOffsetDb)} dB, ${short(atmosphere.temperatureCelsius)} °C, ${short(atmosphere.relativeHumidityPercent)} % humidity, ground reflection ${ground?.enabled ? short(ground.reflectionFactor) : 'off'}, ear height ${short(scene.defaultListenerHeightM)} m`,
-      `Shown in the app: ${describeSelection(scene.bandSelection)}, colours ${colormap.rangeMode}, isolines ${colormap.isolineStepDb || 'off'}${summation ? `, ${summation}` : ''}`,
+      `Shown in the app: ${describeSelection(scene.bandSelection)}, colours ${colormap.rangeMode}, isolines ${colormap.isolineStepDb || 'off'}${highlight}${summation ? `, ${summation}` : ''}`,
     ].join('\n'),
     titled(
       'Groups',

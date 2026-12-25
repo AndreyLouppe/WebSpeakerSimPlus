@@ -6,7 +6,7 @@
  * and SPL colorbar legend painters for the 2D CAD viewport.
  */
 
-import type { ColormapConfig } from '../model/project-store.js';
+import { resolveMapColors, type ColormapConfig, type SplRange } from '../model/colormap-config.js';
 import type { ProjectScene } from '../model/project-types.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
 import { evaluateSplLutRgb } from './gl-heatmap-renderer.js';
@@ -166,7 +166,7 @@ export function drawDatumOrSliceLine(
 /** Fills a bar with the colours of the map from `minDb` to `maxDb`, in steps when the map is. */
 export function drawColormapSlices(
   ctx: CanvasRenderingContext2D,
-  colormap: ColormapConfig,
+  colors: ReturnType<typeof resolveMapColors>,
   minDb: number,
   maxDb: number,
   x: number,
@@ -180,12 +180,12 @@ export function drawColormapSlices(
   for (let i = 0; i < slices; i++) {
     const f = (i + 0.5) / slices;
     let spl = minDb + f * spanDb;
-    if (colormap.stepped) {
-      const bStep = colormap.isolineStepDb > 0 ? colormap.isolineStepDb : 1.5;
+    if (colors.stepped) {
+      const bStep = colors.isolineStepDb > 0 ? colors.isolineStepDb : 1.5;
       spl = Math.floor(spl / bStep) * bStep + 0.5 * bStep;
     }
     const normT = Math.max(0, Math.min(1, (spl - minDb) / spanDb));
-    const [r, g, b] = evaluateSplLutRgb(normT, colormap.palette);
+    const [r, g, b] = evaluateSplLutRgb(normT, colors.palette);
     ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
     // Each slice reaches under the next one, so that no gap shows between them
     const left = i * sliceW;
@@ -198,22 +198,41 @@ export function formatScaleDb(levelDb: number): string {
   return Number.isInteger(levelDb) ? String(levelDb) : levelDb.toFixed(1);
 }
 
+/** A level of the relative map, seen from the average: `−3`, `0`, `+3`. */
+export function formatScaleOffsetDb(offsetDb: number): string {
+  const text = formatScaleDb(Math.abs(Math.round(offsetDb * 10) / 10));
+  if (text === '0') return text;
+  return `${offsetDb > 0 ? '+' : '−'}${text}`;
+}
+
+/** Corner of the view that the legend bar keeps for itself, from its bottom right. */
+export function legendBarCorner(isRelative: boolean): {
+  readonly width: number;
+  readonly height: number;
+} {
+  // The relative map has a title, and wider labels at the ends of its bar
+  return isRelative ? { width: 242, height: 64 } : { width: 206, height: 42 };
+}
+
 /** Draws the floating SPL colormap legend bar and isoline tick markers. */
 export function drawColormapLegendBar(
   ctx: CanvasRenderingContext2D,
   colormap: ColormapConfig,
-  effectiveRange: { readonly minSplDb: number; readonly maxSplDb: number },
+  effectiveRange: SplRange,
   cssWidth: number,
   cssHeight: number,
 ): void {
   if (cssWidth < 240 || cssHeight < 95) return;
+  const { relative } = effectiveRange;
+  // The relative map needs a title over its bar
+  const titleH = relative ? 12 : 0;
 
-  const pillW = 200;
-  const pillH = 34;
+  const pillW = relative ? 236 : 200;
+  const pillH = 34 + titleH;
   const x = cssWidth - pillW - 10;
   const y = cssHeight - pillH - 18;
   const barX = x + 9;
-  const barY = y + 6;
+  const barY = y + 6 + titleH;
   const barW = pillW - 18;
   const barH = 9;
 
@@ -231,7 +250,8 @@ export function drawColormapLegendBar(
   ctx.fill();
   ctx.stroke();
 
-  drawColormapSlices(ctx, colormap, minDb, maxDb, barX, barY, barW, barH, 76);
+  const colors = resolveMapColors(colormap, effectiveRange);
+  drawColormapSlices(ctx, colors, minDb, maxDb, barX, barY, barW, barH, 76);
 
   if (iso > 0 && spanDb / iso <= 40) {
     const firstIso = Math.ceil((minDb + 1e-4) / iso) * iso;
@@ -254,6 +274,21 @@ export function drawColormapLegendBar(
   ctx.font = '9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.fillStyle = '#cbd5e1';
   ctx.textBaseline = 'bottom';
+
+  if (relative) {
+    ctx.textAlign = 'center';
+    ctx.fillText(`0 = average, ${relative.averageDb.toFixed(1)} dB`, x + pillW / 2, barY - 2);
+    // At the ends and at the three borders between them; the unit goes with the last one
+    for (let i = 0; i <= 4; i++) {
+      const label = formatScaleOffsetDb((i - 2) * relative.toleranceDb);
+      ctx.textAlign = i === 0 ? 'left' : i === 4 ? 'right' : 'center';
+      // The end colours hold everything beyond
+      const text = i === 0 ? `≤ ${label}` : i === 4 ? `≥ ${label} dB` : label;
+      ctx.fillText(text, barX + (barW * i) / 4, y + pillH - 4);
+    }
+    ctx.restore();
+    return;
+  }
 
   ctx.textAlign = 'left';
   ctx.fillText(`${formatScaleDb(minDb)}`, barX, y + pillH - 4);

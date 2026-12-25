@@ -193,20 +193,26 @@ export function createCalculationTools(root: string): ToolDefinition[] {
         bands: bandList,
         bandwidth,
         zones: zoneList,
+        toleranceDb: z
+          .literal([2, 3, 4, 6])
+          .optional()
+          .describe(
+            'Also the shares within this many dB of the mean of all audience zones, louder and quieter',
+          ),
         set: trialSet,
       }),
       annotations: { readOnlyHint: true },
-      async handler({ project, bands, bandwidth: width, zones, set }, context) {
+      async handler({ project, bands, bandwidth: width, zones, toleranceDb, set }, context) {
         const list = parseBands(bands ?? DEFAULT_BANDS, width);
         const opened = [project].flat().map((path) => open(path, set));
         const isComparison = opened.length > 1;
         const pause = createPause(context, (opened.length + 1) * list.length);
         const results: CoverageResult[] = [];
         for (const { project: tried, saved } of opened) {
-          const rows = await evaluateCoverage(tried, list, zones, pause);
+          const rows = await evaluateCoverage(tried, list, zones, pause, toleranceDb);
           const savedRows =
             saved && !isComparison
-              ? await unlessRefused(() => evaluateCoverage(saved, list, zones, pause))
+              ? await unlessRefused(() => evaluateCoverage(saved, list, zones, pause, toleranceDb))
               : undefined;
           const name = cleanName(tried.scene.name);
           const summation = describeSummation(tried.scene);
@@ -243,6 +249,7 @@ export function createCalculationTools(root: string): ToolDefinition[] {
               ...(isComparison ? ['project'] : []),
               ...['mean dB', 'min', 'max', 'std dev', '±3 dB %', '±6 dB %'],
               ...(hasStage ? ['stage dB', 'audience - stage'] : []),
+              ...(toleranceDb ? ['within %', 'louder %', 'quieter %'] : []),
             ],
             rows.flatMap(({ row, who }) => {
               const before = savedRowOf(row);
@@ -252,12 +259,22 @@ export function createCalculationTools(root: string): ToolDefinition[] {
                   ...(isComparison ? [who] : []),
                   ...describeRow(row),
                   ...(hasStage ? [level(row.stageMeanDb), signed(row.audienceMinusStageDb)] : []),
+                  ...(toleranceDb ? describeShares(row) : []),
                 ],
-                ...(before ? [['', CHANGE, ...describeChange(before, row, hasStage)]] : []),
+                ...(before
+                  ? [
+                      [
+                        '',
+                        CHANGE,
+                        ...describeChange(before, row, hasStage, toleranceDb !== undefined),
+                      ],
+                    ]
+                  : []),
               ];
             }),
           ),
           '±3 dB %: share of the surface within 3 dB of the mean.',
+          ...(toleranceDb ? [describeAverages(results, toleranceDb)] : []),
           ...describeBands(list, width),
         ].join('\n');
         return { text, data: { results } };
@@ -518,14 +535,54 @@ function describeRow(row: CoverageRow): string[] {
   ];
 }
 
+/** The shares around the average of the map, for the columns of `toleranceDb`. */
+function describeShares({ tolerance }: CoverageRow): string[] {
+  if (!tolerance) return ['–', '–', '–'];
+  const { withinPercent, louderPercent, quieterPercent } = tolerance;
+  return [withinPercent, louderPercent, quieterPercent].map(String);
+}
+
+/** What the shares of `toleranceDb` are around, for each project and band. */
+function describeAverages(results: readonly CoverageResult[], toleranceDb: number): string {
+  const list = (rows: readonly CoverageRow[]): string =>
+    [...new Set(rows.map((row) => row.band))]
+      .map((band) => {
+        const found = rows.find((row) => row.band === band && row.tolerance)?.tolerance;
+        return `${band} ${found ? `${level(found.averageDb)} dB` : '–'}`;
+      })
+      .join(', ');
+  const averages = results.map(({ rows, savedRows }, i) => {
+    const who = results.length > 1 ? `${String.fromCharCode(65 + i)}: ` : '';
+    const saved = savedRows ? `; before the change: ${list(savedRows)}` : '';
+    return `${who}${list(rows)}${saved}`;
+  });
+  return (
+    `within, louder, quieter: shares within ±${toleranceDb} dB of, above and below the average of ` +
+    `all audience zones. That average: ${averages.join('; ')}.`
+  );
+}
+
 /** Differences between two rows, in the order of `describeRow`. */
-function describeChange(before: CoverageRow, after: CoverageRow, hasStage: boolean): string[] {
+function describeChange(
+  before: CoverageRow,
+  after: CoverageRow,
+  hasStage: boolean,
+  hasShares: boolean,
+): string[] {
   const keys = [
     ...(['meanDb', 'minDb', 'maxDb', 'stdDevDb'] as const),
     ...(['within3DbPercent', 'within6DbPercent'] as const),
     ...(hasStage ? (['stageMeanDb', 'audienceMinusStageDb'] as const) : []),
   ];
-  return keys.map((key) => signed(subtractLevels(after[key], before[key])));
+  const shareKeys = ['withinPercent', 'louderPercent', 'quieterPercent'] as const;
+  return [
+    ...keys.map((key) => signed(subtractLevels(after[key], before[key]))),
+    ...(hasShares
+      ? shareKeys.map((key) =>
+          signed(subtractLevels(after.tolerance?.[key] ?? null, before.tolerance?.[key] ?? null)),
+        )
+      : []),
+  ];
 }
 
 function describeLevels(

@@ -8,12 +8,25 @@
 
 import { syncAnchoredPopoverToggle, type PopoverParentRootLike } from 'stagebus/ui';
 import { html, nothing, type TemplateResult } from 'lit';
+import {
+  RELATIVE_TOLERANCES_DB,
+  resolveEffectiveSplRange,
+  resolveRelativeToleranceDb,
+  type RelativeToleranceDb,
+} from '../../model/colormap-config.js';
 import type {
   ColormapPaletteId,
   ColormapRangeMode,
   IsolineStepDb,
   ProjectStore,
 } from '../../model/project-store.js';
+import {
+  adviseRelativeBand,
+  formatRelativeReading,
+  readRelativeMap,
+} from '../../model/relative-reading.js';
+import { levelUnit } from '../../export/picture-caption.js';
+import type { PlanGridResult } from '../../physics/summation-solver.js';
 
 /** Compact toolbar pill labels for each `ColormapRangeMode`. */
 export const SHORT_RANGE_LABELS: Record<ColormapRangeMode, string> = {
@@ -31,17 +44,77 @@ export const PALETTE_SWATCH_CSS: Record<ColormapPaletteId, string> = {
   viridis: 'linear-gradient(90deg, #440154 0%, #21918c 50%, #fde725 100%)',
 };
 
+/** Swatch of the relative map: blue, the calm band, orange. */
+export const RELATIVE_SWATCH_CSS =
+  'linear-gradient(90deg, #102a7a 0%, #9ccaf6 25%, #708c78 25%, #708c78 75%, #fdc478 75%, #962c08 100%)';
+
+/** Why the other colour controls are off while the relative map is on. */
+export const SET_BY_HIGHLIGHT_TITLE =
+  'Highlight Outside sets the colours: choose Off to change this';
+
+/** The control of the relative map, in the menu and in the inspector of the venue. */
+export function renderToleranceOptions(store: ProjectStore): {
+  readonly value: string;
+  readonly options: TemplateResult;
+  readonly onChange: (ev: Event) => void;
+} {
+  const toleranceDb = resolveRelativeToleranceDb(store.colormap);
+  return {
+    value: String(toleranceDb ?? ''),
+    options: html`
+      <option value="" ?selected=${toleranceDb === null}>Off</option>
+      ${RELATIVE_TOLERANCES_DB.map(
+        (db) =>
+          html`<option value=${db} ?selected=${toleranceDb === db}>
+            ±${db} dB around the average
+          </option>`,
+      )}
+    `,
+    onChange: (ev: Event) => {
+      const value = Number((ev.target as HTMLSelectElement).value);
+      store.setColormap({
+        relativeToleranceDb: value ? (value as RelativeToleranceDb) : undefined,
+      });
+    },
+  };
+}
+
+/** The figures of the relative map under its control, or why there are none. */
+function renderRelativeReading(
+  store: ProjectStore,
+  planGrid: PlanGridResult | null,
+): TemplateResult | typeof nothing {
+  if (resolveRelativeToleranceDb(store.colormap) === null || !planGrid) return nothing;
+  const { bandSelection } = store.scene;
+  const reading = readRelativeMap(store.colormap, planGrid);
+  const advice = reading && adviseRelativeBand(bandSelection);
+  return html`<div class="wss-popover-hint" data-testid="relative-reading">
+    ${
+      reading
+        ? // A share and its sign stay on one line
+          formatRelativeReading(reading, levelUnit(bandSelection)).replaceAll(' %', '\u00a0%')
+        : 'No audience area with sound: nothing to compare with.'
+    }
+    ${advice ? html`<br />${advice}` : nothing}
+  </div>`;
+}
+
 /** Props passed to `renderHeatmapPopover`. */
 export interface HeatmapPopoverProps {
   readonly store: ProjectStore;
   readonly computeTimeMs: number;
+  readonly planGrid: PlanGridResult | null;
   readonly popoverRoot?: PopoverParentRootLike;
 }
 
 /** Renders the anchored SPL heatmap and isoline configuration popover. */
 export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult {
-  const { store, computeTimeMs, popoverRoot } = props;
+  const { store, computeTimeMs, planGrid, popoverRoot } = props;
   const cmap = store.colormap;
+  // Without an average the map keeps its usual colours, and their controls stay on
+  const isRelative = resolveEffectiveSplRange(cmap, planGrid?.stats).relative !== undefined;
+  const tolerance = renderToleranceOptions(store);
+  const offTitle = isRelative ? SET_BY_HIGHLIGHT_TITLE : undefined;
 
   return html`
     <div
@@ -56,12 +129,28 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
       <div class="sbus-popover-title">SPL Heatmap &amp; Contours</div>
       <div class="sbus-popover-grid">
         <div class="sbus-popover-row">
+          <label for="relative-tolerance-select">Highlight Outside</label>
+          <select
+            id="relative-tolerance-select"
+            name="colormap-relative-tolerance"
+            data-testid="relative-tolerance-select"
+            title="Show what is louder or quieter than the average of the audience by more than this"
+            .value=${tolerance.value}
+            @change=${tolerance.onChange}
+          >
+            ${tolerance.options}
+          </select>
+        </div>
+        ${renderRelativeReading(store, planGrid)}
+
+        <div class="sbus-popover-row">
           <label for="colormap-range-select">SPL Color Window</label>
           <select
             id="colormap-range-select"
             name="colormap-range-mode"
             data-testid="colormap-range-select"
-            title="SPL color window — choose Auto ±3 dB or ±6 dB to highlight small coverage differences"
+            title=${offTitle ?? 'SPL color window — choose Auto ±3 dB or ±6 dB to highlight small coverage differences'}
+            ?disabled=${isRelative}
             .value=${cmap.rangeMode}
             @change=${(ev: Event) => {
               const rangeMode = (ev.target as HTMLSelectElement).value as ColormapRangeMode;
@@ -94,6 +183,8 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
                       name="topbar-min-spl"
                       aria-label="Manual Min SPL (dB)"
                       step="3"
+                      ?disabled=${isRelative}
+                      title=${offTitle ?? ''}
                       data-testid="topbar-min-spl"
                       .value=${String(cmap.minSplDb)}
                       @input=${(ev: Event) => {
@@ -112,6 +203,8 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
                       name="topbar-max-spl"
                       aria-label="Manual Max SPL (dB)"
                       step="3"
+                      ?disabled=${isRelative}
+                      title=${offTitle ?? ''}
                       data-testid="topbar-max-spl"
                       .value=${String(cmap.maxSplDb)}
                       @input=${(ev: Event) => {
@@ -134,6 +227,8 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
               id="colormap-palette-select"
               name="colormap-palette"
               data-testid="colormap-palette-select"
+              ?disabled=${isRelative}
+              title=${offTitle ?? ''}
               .value=${cmap.palette}
               @change=${(ev: Event) => {
                 const palette = (ev.target as HTMLSelectElement).value as ColormapPaletteId;
@@ -173,7 +268,8 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
             class="sbus-tb-pill"
             data-testid="btn-colormap-stepped"
             aria-pressed=${String(cmap.stepped)}
-            title="Toggle discrete dB isobar color bands vs. smooth gradient"
+            title=${offTitle ?? 'Toggle discrete dB isobar color bands vs. smooth gradient'}
+            ?disabled=${isRelative}
             @click=${() => store.setColormap({ stepped: !cmap.stepped })}
           >
             Stepped Isobars: ${cmap.stepped ? 'ON' : 'OFF'}

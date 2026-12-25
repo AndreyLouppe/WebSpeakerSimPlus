@@ -10,8 +10,10 @@ import {
   CELL_MASK_STAGE,
   SILENCE_SPL_DB,
   computeCoverageStatistics,
+  computeToleranceShares,
   resolvePlanPointSurface,
 } from '../../src/physics/coverage-stats.js';
+import { roundShares } from '../../src/model/relative-reading.js';
 import { layOutAxis, resolveGridSteps } from '../../src/physics/grid-steps.js';
 import { evaluatePointLevels } from '../../src/physics/summation-solver.js';
 import type { Vec3 } from '../../src/physics/transform3d.js';
@@ -34,6 +36,13 @@ export interface CoverageRow {
   readonly within6DbPercent: number | null;
   readonly stageMeanDb: number | null;
   readonly audienceMinusStageDb: number | null;
+  /** With a tolerance: shares around the mean of all audience zones, in whole percent. */
+  readonly tolerance?: {
+    readonly averageDb: number;
+    readonly withinPercent: number;
+    readonly louderPercent: number;
+    readonly quieterPercent: number;
+  } | null;
 }
 
 /** Points where the zones are judged. The lists hold positions in `points`. */
@@ -76,12 +85,13 @@ export async function evaluateCoverage(
   bands: readonly Band[],
   zoneIds: readonly string[] | undefined,
   pause: Pause,
+  toleranceDb?: number,
 ): Promise<CoverageRow[]> {
   const cells = listZoneCells(project.scene, resolveZones(project.scene, zoneIds));
   if (zoneIds) assertHavePoints(project.scene, cells);
   const rows: CoverageRow[] = [];
   for (const band of bands) {
-    const { all, zones } = evaluateCells(project, band, cells);
+    const { all, zones } = evaluateCells(project, band, cells, toleranceDb);
     rows.push(...(zoneIds ? [] : [all]), ...zones);
     await pause();
   }
@@ -156,6 +166,7 @@ export function evaluateCells(
   project: Project,
   band: Band,
   cells: ZoneCells,
+  toleranceDb?: number,
 ): { readonly all: CoverageRow; readonly zones: readonly CoverageRow[] } {
   const { scene, speakers } = project;
   const levels = evaluatePointLevels(
@@ -163,10 +174,34 @@ export function evaluateCells(
     speakers,
     cells.points,
   );
+  const all = computeRow(band.label, null, levels, cells.audience, cells.stage);
+  const zones = [...cells.zones].map(([id, list]) => computeRow(band.label, id, levels, list, []));
+  if (toleranceDb === undefined) return { all, zones };
+  // Every row is judged against the average of the map
+  const average = all.meanDb;
+  const judge = (row: CoverageRow, list: readonly number[]): CoverageRow => ({
+    ...row,
+    tolerance:
+      average === null || row.meanDb === null
+        ? null
+        : computeShares(levels, list, average, toleranceDb),
+  });
   return {
-    all: computeRow(band.label, null, levels, cells.audience, cells.stage),
-    zones: [...cells.zones].map(([id, list]) => computeRow(band.label, id, levels, list, [])),
+    all: judge(all, cells.audience),
+    zones: [...cells.zones.values()].map((list, i) => judge(zones[i], list)),
   };
+}
+
+function computeShares(
+  levels: Float32Array,
+  list: readonly number[],
+  averageDb: number,
+  toleranceDb: number,
+): NonNullable<CoverageRow['tolerance']> {
+  const picked = Float32Array.from(list, (i) => levels[i]);
+  const mask = new Uint8Array(picked.length).fill(CELL_MASK_AUDIENCE);
+  const shares = computeToleranceShares(picked, mask, averageDb, toleranceDb);
+  return { averageDb, ...roundShares(shares) };
 }
 
 function computeRow(

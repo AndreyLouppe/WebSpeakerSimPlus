@@ -1,8 +1,8 @@
 # Status
 
-Written on 25 December 2026, 23:45 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 23:52 UTC, and again at every merge and every stop.
 
-**Next step:** F08, relative map: fix what the review finds, then merge (`work/f08`, `/home/user/wss-d`). Then F09, F10, F14 to F25, by the matrix.
+**Next step:** F09, section at any angle (`work/f09`, `/home/user/wss-c`): review, fix, merge. Then F10, F14 to F25, by the matrix.
 
 ## Open
 
@@ -10,6 +10,7 @@ Nothing in this branch.
 
 ## Merged
 
+- **F08 Relative map.** Full gate and review. Not tried: paper print, Firefox, Safari, a real phone.
 - **F07 Sets of sources and audience areas.** Full gate and review. Not tried: Firefox, Safari, a real phone,
   imported loudspeakers.
 - **F04 Levels against distance.** Full gate and review. Not tried: imported loudspeakers in the browser,

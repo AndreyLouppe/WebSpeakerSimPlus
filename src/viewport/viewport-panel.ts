@@ -19,6 +19,7 @@ import {
   type LayoutPixel,
 } from '../model/layout-pictures.js';
 import { listActiveTexts } from '../model/object-sets.js';
+import { legendBarCorner } from './cad-grid-ruler.js';
 import { resolveEffectiveSplRange, type ProjectStore } from '../model/project-store.js';
 import { pictureBandText, pictureFileName } from '../export/picture-caption.js';
 import '../export/picture-button.js';
@@ -260,13 +261,18 @@ export class WssViewportPanel extends LitElement {
 
   private isInsideLegendBar(px: number, py: number): boolean {
     const { cssWidth, cssHeight } = this.stageController.dimensions;
+    const { relative } = resolveEffectiveSplRange(
+      this.store.colormap,
+      this.snapshot?.planGrid?.stats,
+    );
+    const corner = legendBarCorner(relative !== undefined);
     return (
       !this.rulerActive &&
       !this.scalePoints &&
       cssWidth > 220 &&
       cssHeight > 60 &&
-      px >= cssWidth - 206 &&
-      py >= cssHeight - 42
+      px >= cssWidth - corner.width &&
+      py >= cssHeight - corner.height
     );
   }
 

@@ -108,6 +108,10 @@ export class WssTopbar extends LitElement {
         color: var(--_sbus-text-muted, #94a3b8);
       }
 
+      #wss-heatmap-popover :disabled {
+        opacity: 0.45;
+      }
+
       .wss-popover-footer {
         display: flex;
         align-items: center;
