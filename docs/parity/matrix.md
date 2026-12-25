@@ -19,6 +19,7 @@ wanted here). [STATUS.md](STATUS.md) says where the open ones stand.
 | F05 | Sub arrays: stacked boxes, one-sided arrays, width or spacing, usable frequency limit  | 3.1        | One layer, centred, spacing only                            | done        |
 | F06 | Move, rotate, flip, copy and delete several objects together                           | 2.2, 2.16  | One source at a time, no copy                               | done        |
 | F27 | Stack box on box, beside, on the ground; space evenly; copy to the other side          | 2.17       | Missing                                                     | in progress |
+| F28 | Auto Time-Alignment in phase at the crossover, with the setting before and after       | none       | First arrivals only; inverted reference ignored             | planned     |
 | F07 | Named sets of active sources and of visible audience areas                             | 4.8, 4.9   | One switch per object, no sets                              | planned     |
 | F08 | Relative map: highlights what is outside a tolerance around the average                | 4.1        | Automatic colour windows around the average only            | planned     |
 | F09 | Section plane at any angle, side view along the axis of an object, lock                | 2.3, 6.2   | Section parallel to the throw axis only                     | planned     |
