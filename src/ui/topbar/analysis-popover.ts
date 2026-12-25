@@ -3,13 +3,20 @@
 
 /**
  * Analysis popover (`#wss-analysis-popover`) rendered inside `<wss-topbar>`: how the maps compute
- * the band selected in the frequency list.
+ * the band selected in the frequency list, and how separate sources add up.
  */
 
 import { syncAnchoredPopoverToggle, type PopoverParentRootLike } from 'stagebus/ui';
 import { html, nothing, type TemplateResult } from 'lit';
 import type { ProjectStore } from '../../model/project-store.js';
+import type { SummationMode } from '../../model/project-types.js';
+import {
+  MAX_TRANSITION_HZ,
+  MIN_TRANSITION_HZ,
+  resolveSummationSettings,
+} from '../../physics/summation-mode.js';
 import { BANDWIDTH_OPTIONS, resolveBandwidthOption } from './analysis-band-options.js';
+import { SUMMATION_OPTIONS, nameUnusualSummation } from './summation-options.js';
 
 /** Props passed to `renderAnalysisPopover`. */
 export interface AnalysisPopoverProps {
@@ -17,19 +24,26 @@ export interface AnalysisPopoverProps {
   readonly popoverRoot?: PopoverParentRootLike;
 }
 
-/** Returns the text of the Analysis button: the width in force, or `Wide` for a broadband selection. */
+/**
+ * Returns the text of the Analysis button: the width in force, or `Wide` for a broadband selection,
+ * then the summation between sources when it is not the default.
+ */
 export function formatAnalysisButtonLabel(store: ProjectStore): string {
-  return store.scene.bandSelection.kind === 'single'
-    ? resolveBandwidthOption(store.analysisBandwidthOctaves).shortLabel
-    : 'Wide';
+  const width =
+    store.scene.bandSelection.kind === 'single'
+      ? resolveBandwidthOption(store.analysisBandwidthOctaves).shortLabel
+      : 'Wide';
+  const summation = nameUnusualSummation(resolveSummationSettings(store.scene).mode);
+  return summation ? `${width} · ${summation}` : width;
 }
 
-/** Renders the anchored popover with the width of a single band. */
+/** Renders the anchored popover: width of a single band, summation between sources. */
 export function renderAnalysisPopover(props: AnalysisPopoverProps): TemplateResult {
   const { store, popoverRoot } = props;
   const isBroadband = store.scene.bandSelection.kind !== 'single';
   const active = resolveBandwidthOption(store.analysisBandwidthOctaves);
   const options = active.key === 'other' ? [...BANDWIDTH_OPTIONS, active] : BANDWIDTH_OPTIONS;
+  const summation = resolveSummationSettings(store.scene);
 
   return html`
     <div
@@ -73,6 +87,51 @@ export function renderAnalysisPopover(props: AnalysisPopoverProps): TemplateResu
               </div>`
             : nothing
         }
+        <div class="sbus-popover-row">
+          <label for="analysis-summation-select">Between sources</label>
+          <select
+            id="analysis-summation-select"
+            name="analysis-summation"
+            data-testid="analysis-summation-select"
+            title="How separate sources add up on the maps and at the microphones"
+            .value=${summation.mode}
+            @change=${(ev: Event) => {
+              store.setSummation({ mode: (ev.target as HTMLSelectElement).value as SummationMode });
+            }}
+          >
+            ${SUMMATION_OPTIONS.map(
+              ({ mode, label }) =>
+                html`<option value=${mode} ?selected=${mode === summation.mode}>${label}</option>`,
+            )}
+          </select>
+        </div>
+        <div class="sbus-popover-row">
+          <label for="analysis-transition-hz">Phase up to (Hz)</label>
+          <input
+            type="number"
+            id="analysis-transition-hz"
+            name="analysis-transition-hz"
+            data-testid="analysis-transition-hz"
+            title="Hybrid only: sources add with phase below this frequency and as power above it, with a change over one octave"
+            min=${MIN_TRANSITION_HZ}
+            max=${MAX_TRANSITION_HZ}
+            step="any"
+            ?disabled=${summation.mode !== 'hybrid'}
+            .value=${String(summation.transitionHz)}
+            @change=${(ev: Event) => {
+              const input = ev.target as HTMLInputElement;
+              if (input.value !== '') {
+                store.setSummation({ transitionHz: Number(input.value) });
+              }
+              // The store limits the value, and may keep the one it had: show what it holds
+              input.value = String(resolveSummationSettings(store.scene).transitionHz);
+            }}
+          />
+        </div>
+        <div class="wss-popover-hint">
+          Boxes of the same array, and the ground reflection of a source, always add with their
+          phase.
+        </div>
       </div>
     </div>
   `;

@@ -7,6 +7,16 @@ import { ProjectStore } from './project-store.js';
 import { SimulationController } from '../physics/sim-controller.js';
 
 describe('ProjectStore & SimulationController', () => {
+  it('makes no undo step when the summation stays as it is', () => {
+    const store = new ProjectStore();
+    store.setSummation({ mode: 'coherent' });
+    expect(store.canUndo).toBe(false);
+    store.setSummation({ mode: 'hybrid', transitionHz: 99_999 });
+    store.setSummation({ transitionHz: 99_999 });
+    store.undo();
+    expect(store.canUndo).toBe(false);
+  });
+
   it('supports CRUD on sources, sub arrays, surfaces, DSP groups, and virtual mics', () => {
     const store = new ProjectStore();
     const initialSources = store.scene.pointSources.length;

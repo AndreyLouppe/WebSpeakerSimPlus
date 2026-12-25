@@ -10,6 +10,11 @@ import { DEFAULT_SOURCE_DSP_CONFIG } from 'stagebus/dsp';
 import * as z from 'zod/v4';
 import { GROUP_PALETTE } from '../../src/model/project-store.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
+import {
+  MAX_TRANSITION_HZ,
+  MIN_TRANSITION_HZ,
+  SUMMATION_MODES,
+} from '../../src/physics/summation-mode.js';
 import type { CollectionName } from './naming.js';
 
 const EQ_TYPES = [
@@ -158,6 +163,12 @@ export const SCENE_RULES = z.looseObject({
   }),
   defaultListenerHeightM: number.min(0).max(5),
   bandSelection,
+  summation: z
+    .looseObject({
+      mode: z.enum(SUMMATION_MODES),
+      transitionHz: number.min(MIN_TRANSITION_HZ).max(MAX_TRANSITION_HZ),
+    })
+    .optional(),
   planBounds: z.looseObject({ xMin: meters, xMax: meters, yMin: meters, yMax: meters }),
   sectionBounds: z.looseObject({ xMin: meters, xMax: meters, zMin: meters, zMax: meters }),
 });

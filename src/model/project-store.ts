@@ -13,6 +13,7 @@ import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
 import { getDemoPresetById } from '../library/demo-presets.js';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import { applyBandwidth, resolveBandwidthOctaves } from '../physics/analysis-bands.js';
+import { resolveSummationSettings } from '../physics/summation-mode.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
 import {
   DEFAULT_COLORMAP_CONFIG,
@@ -29,6 +30,7 @@ import type {
   PointSourceInstance,
   ProjectScene,
   SubArrayInstance,
+  SummationSettings,
   VirtualMicInstance,
 } from './project-types.js';
 
@@ -244,6 +246,14 @@ export class ProjectStore {
         ? { ...s, bandSelection: applyBandwidth(s.bandSelection, octaves) }
         : s,
     );
+  }
+
+  /** Changes how separate sources add up; what `patch` leaves out keeps its value. */
+  public setSummation(patch: Partial<SummationSettings>): void {
+    const before = resolveSummationSettings(this.scene);
+    const after = resolveSummationSettings({ summation: { ...before, ...patch } });
+    if (after.mode === before.mode && after.transitionHz === before.transitionHz) return;
+    this.updateScene((s) => ({ ...s, summation: after }));
   }
 
   public setAtmosphere(patch: Partial<AtmosphericConditions>, txKey?: string): void {

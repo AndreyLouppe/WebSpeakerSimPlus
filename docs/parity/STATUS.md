@@ -1,17 +1,12 @@
 # Status
 
-Written on 25 December 2026, 13:44 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 13:48 UTC, and again at every merge and every stop.
 
-**Next step:** read the review of F02, correct, merge. Then F11, whose spec is ready.
+**Next step:** F11 picture export: the spec is ready and `mcp/render` already draws pictures. Then F06.
 
 ## Open
 
-### F02 Hybrid summation
-
-Built, full gate passed, being reviewed. Branch `wip/F02-hybrid-summation`.
-
-- Not verified: Firefox and Safari.
-- Next: correct what the review finds, merge.
+Nothing.
 
 ## Paused
 
@@ -20,6 +15,7 @@ Built, full gate passed, being reviewed. Branch `wip/F02-hybrid-summation`.
 
 ## Merged
 
+- **F02 Hybrid summation.** Full gate and review. Not tried: Firefox, Safari, a real GLL file.
 - **F05 Sub arrays.** Full gate and review. Known: older number fields still correct a small number at each
   key.
 - **F26 MCP server.** Full gate, review and blind trial. Not tried: real GLL and CLF files, Windows, macOS.
@@ -35,3 +31,5 @@ GitHub runs every check at each push of `ease-focus-parity`.
 ## Cost
 
 Used until 25 December, 07:00 UTC: 48.5 units, three allowances ([review](process-review.md)).
+From 12:40 to 14:40 UTC: about 8 units for the end of F26, F05 and F02. Half of it is the conversation
+that coordinates.

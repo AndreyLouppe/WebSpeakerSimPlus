@@ -76,6 +76,16 @@ export class WssTopbar extends LitElement {
         inline-size: 70px;
       }
 
+      /* The width, then the summation between sources: the band selector gives up the room */
+      .wss-analysis-btn[data-long] {
+        inline-size: max-content;
+        padding: 0 6px;
+      }
+
+      .wss-analysis-btn[data-long] svg {
+        display: none;
+      }
+
       .wss-bounce-btn {
         inline-size: 68px;
       }
@@ -156,7 +166,7 @@ export class WssTopbar extends LitElement {
         .wss-band-select {
           inline-size: 108px;
         }
-        .wss-analysis-btn {
+        .wss-analysis-btn:not([data-long]) {
           inline-size: 54px;
           padding: 0 4px;
         }
@@ -174,6 +184,20 @@ export class WssTopbar extends LitElement {
         }
         .wss-heatmap-btn {
           inline-size: 40px;
+        }
+      }
+
+      /* No room left for a long text on one line: it takes two inside the button */
+      @container topbar (max-width: 819px) {
+        .wss-analysis-btn[data-long] {
+          inline-size: 58px;
+          padding: 0 2px;
+        }
+        .wss-analysis-btn[data-long] .sbus-pill-val {
+          font-size: 9.5px;
+          line-height: 10px;
+          text-align: center;
+          white-space: normal;
         }
       }
 

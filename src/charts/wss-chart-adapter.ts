@@ -313,7 +313,7 @@ export function computeAdaptivePlotBounds(
   if (plotType === 'group-delay') {
     return computeAdaptiveGroupDelayBounds(
       responses.map((r) => ({
-        magnitudeDb: r.magnitudeDbSpl,
+        magnitudeDb: r.complexMagnitudeDbSpl,
         groupDelayMs: r.groupDelayMs,
       })),
       meta.defaultXMin,

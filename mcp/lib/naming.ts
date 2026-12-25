@@ -10,6 +10,7 @@
 import type { ColormapConfig } from '../../src/model/colormap-config.js';
 import { ProjectStore } from '../../src/model/project-store.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
+import { resolveSummationSettings } from '../../src/physics/summation-mode.js';
 import { parseBand } from './bands.js';
 import { ToolError, listForMessage } from './errors.js';
 import { completeEqBands } from './objects.js';
@@ -135,7 +136,7 @@ export function readValue(
 /** The scene with the fields that a file can leave out, so that they can be named like the others. */
 function withOptionalFields(scene: ProjectScene): ProjectScene {
   const subArrays = scene.subArrays.map((subArray) => ({ ...SUB_ARRAY_DEFAULTS, ...subArray }));
-  return { ...scene, subArrays };
+  return { ...scene, subArrays, summation: resolveSummationSettings(scene) };
 }
 
 /**
@@ -162,7 +163,11 @@ function withoutUnnamedFields(
     });
     return Object.fromEntries(entries) as unknown as typeof subArray;
   });
-  return { ...scene, subArrays };
+  if ([...names].some((name) => name.startsWith('scene.summation'))) return { ...scene, subArrays };
+  const { summation: _default, ...rest } = scene;
+  return Object.hasOwn(source, 'summation')
+    ? { ...rest, subArrays, summation: source.summation }
+    : { ...rest, subArrays };
 }
 
 /** The scene with new edges for the plan and the section, limited as in the app. */

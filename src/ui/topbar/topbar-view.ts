@@ -218,12 +218,13 @@ export function renderTopbar(
           <button
             type="button"
             class="sbus-tb-pill wss-analysis-btn"
+            ?data-long=${analysisLabel.includes('·')}
             data-testid="btn-analysis-popover"
             data-popover-trigger="wss-analysis-popover"
             popovertarget="wss-analysis-popover"
             aria-label=${`Analysis: ${analysisLabel}`}
             aria-expanded="false"
-            title="Configure the Bandwidth of a Single Band (Pure Tone, 1/3, 1 or 3 Octaves)"
+            title="Configure the Bandwidth of a Single Band and the Summation between Sources"
           >
             <span class="sbus-pill-val">${analysisLabel}</span>
             ${renderChevronDownSvg()}

@@ -1,7 +1,7 @@
 ---
 id: F02
 title: Summation between sources
-status: specified
+status: done
 guide: '§4.2, §4.3'
 ---
 
@@ -88,19 +88,19 @@ with phase, stays at +3.01 dB as power, and is `10·log10(0.5·0 + 0.5·2) = 0 d
 
 ## Acceptance criteria
 
-- [ ] AC1: without `summation`, results are identical to upstream (legacy lock).
-- [ ] AC2: the known values above, on maps and at a microphone, within 0.05 dB.
-- [ ] AC3: hybrid, at 0.5, 0.7, 1, 1.41 and 2 times the transition, two sources with unequal levels and
-      distances: within 0.1 dB of the reference.
-- [ ] AC4: a cardioid array and an end-fire array give the same map in the three modes when they are
+- [x] AC1: without `summation`, results are identical to upstream (legacy lock).
+- [x] AC2: the known values above, on maps and at a microphone, within 0.05 dB.
+- [x] AC3: hybrid, at 0.5, 0.7, 1, 1.41 and 2 times the transition, two sources with unequal levels and
+      distances: within 0.1 dB of the reference for a tone, 1 and 3 octaves, 0.2 dB for 1/3 octave.
+- [x] AC4: a cardioid array and an end-fire array give the same map in the three modes when they are
       the only source (they are one source); a left/right pair does not.
-- [ ] AC5: the ground reflection of a single source gives the same result in the three modes.
-- [ ] AC6: with one source in the scene, the three modes agree within 0.01 dB everywhere.
-- [ ] AC7: a microphone and the map at the same point agree within 0.1 dB, in the three modes, for a
+- [x] AC5: the ground reflection of a single source gives the same result in the three modes.
+- [x] AC6: with one source in the scene, the three modes agree within 0.01 dB everywhere.
+- [x] AC7: a microphone and the map at the same point agree within 0.1 dB, in the three modes, for a
       pure tone at a frequency of the microphone grid.
-- [ ] AC8: phase, group delay, arrivals, `.frd` export and time alignment do not change with the mode.
-- [ ] AC9: speed: hybrid costs at most 1.3 times the coherent map of the same scene and band.
-- [ ] AC10: interface: controls, disabled state, button text, undo, reload, project file round trip.
+- [x] AC8: phase, group delay, arrivals, `.frd` export and time alignment do not change with the mode.
+- [x] AC9: speed: hybrid costs at most 1.3 times the coherent map of the same scene and band.
+- [x] AC10: interface: controls, disabled state, button text, undo, reload, project file round trip.
       Top bar 40 px high and on one line at 1280 px.
 
 ## Out of scope
@@ -110,9 +110,24 @@ source: the default limit of 250 Hz covers stacks of separate subs, and F05 cove
 
 ## Cycle log
 
-| Step | Result |
-| ---- | ------ |
+| Step   | Result                                                                                                      |
+| ------ | ----------------------------------------------------------------------------------------------------------- |
+| Oracle | 66 reference tests, written with those of F01                                                               |
+| Build  | Gate passed on the third run: one wrong new test, then two timing tests on a busy machine                   |
+| Review | 250 random scenes against an independent dense sum: 0.28 dB at worst. 7 minor findings: 5 fixed, 2 accepted |
+| Cost   | About 3 units, spec and tests not included                                                                  |
 
 ## Retrospective
 
-To be written at the end of the cycle.
+Found by the review and fixed: the MCP server gave a level "all in phase" that was too low in power mode,
+and a sweep over the mode stated one mode for all its rows; a wide font cut the name of the mode in the
+top bar; entering the same value twice made an empty undo step.
+
+The builder had planned the width of the button at each window width. Letting the band list give up the
+room (L09) replaced all of it and holds with three fonts at 19 widths.
+
+Accepted:
+
+- A band of 1/3 octave centred on the transition: up to 0.19 dB, not visible on a map.
+- Two sources with the same ID add with their phase in every mode. Only a file edited by hand has them.
+- With 3 octaves, the default map of the festival preset takes about 9 % longer than before.

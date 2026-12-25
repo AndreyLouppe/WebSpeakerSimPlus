@@ -99,6 +99,16 @@ Two arrivals $\Delta t$ apart interfere with a period of $1 / \Delta t$ in frequ
 
 `maxBandSamples` limits the number of nodes; the coarse map during a drag uses `8`. `evaluatePointLevels` gives the same levels as the maps at any point.
 
+### 3.5 Summation between Sources (`summation-mode.ts`)
+
+With $P_s$ the complex pressure of source $s$ (all radiators with the same `sourceId`, and their ground images) and $w$ the coherent share, `scene.summation` replaces $\left| p_{\text{total}} \right|^2$ at each frequency by:
+
+$$E(f) = w(f) \left| \sum_s P_s(f) \right|^2 + \left(1 - w(f)\right) \sum_s \left| P_s(f) \right|^2$$
+
+$w$ is $1$ in `coherent` mode and $0$ in `power` mode. In `hybrid` mode, with $u = \log_2(f / f_{\text{transition}})$, it is $1$ for $u \le -0.5$, $0$ for $u \ge 0.5$, and $\tfrac{1}{2}\left(1 - \sin(\pi u)\right)$ in between. For a band, both sums are integrated between two nodes and mixed with the mean of $w$ there. A sum without a share is not computed, and a scene with a single source takes the coherent path.
+
+`VirtualMicResponse.complexMagnitudeDbSpl`, the phase, the group delay, the arrivals, the `.frd` export, and both time alignments (application and MCP server) always use the complex sum.
+
 ---
 
 ## 4. Subwoofer Array & Alignment Mathematics (`sub-array-designer.ts`)

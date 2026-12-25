@@ -127,6 +127,19 @@ export type AnalysisBandSelection =
       readonly spectrumShape: 'pink' | 'music';
     };
 
+/**
+ * How separate sources add up: with their phase, as power, or with their phase in the low end only.
+ * A mirrored twin is a source of its own; the boxes of one sub array are a single source.
+ */
+export type SummationMode = 'coherent' | 'hybrid' | 'power';
+
+/** Summation between sources; read it through `resolveSummationSettings`. */
+export interface SummationSettings {
+  readonly mode: SummationMode;
+  /** Centre of the one-octave change from complex to power summation, in hertz. */
+  readonly transitionHz: number;
+}
+
 /** Horizontal X/Y extent of the Plan view grid in world meters. */
 export interface ViewportBounds2D {
   readonly xMin: number;
@@ -154,6 +167,8 @@ export interface ProjectScene {
   readonly atmosphere: AtmosphericConditions;
   readonly reflectors: readonly PlanarReflector[];
   readonly bandSelection: AnalysisBandSelection;
+  /** Summation between sources; with their phase when absent. */
+  readonly summation?: SummationSettings;
   readonly planBounds: ViewportBounds2D;
   readonly sectionBounds: SectionBounds2D;
   readonly defaultListenerHeightM: number;

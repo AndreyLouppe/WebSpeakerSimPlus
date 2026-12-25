@@ -6,7 +6,7 @@
  * cost at most 1.15 times 24 × 1, at the coarse and at the fine step of the application.
  *
  * Only times of the same run are compared, so the speed of the machine does not matter. The arrays
- * take turns, and the shortest time of each counts: other programs can only add time.
+ * take turns, and the median of the ratios of all rounds counts.
  */
 
 import { expect, it } from 'vitest';
@@ -46,16 +46,19 @@ it.each([
     const boxes = scenes.map((scene) => expandSceneRadiators(scene, speakers).length);
     expect(boxes).toEqual([24, 24, 32]);
 
-    const shortest = scenes.map(() => Infinity);
-    const ratio = (i: number): number => shortest[i] / shortest[0];
-    // On a busy machine, more rounds bring each time closer to the real one.
+    // Compared inside each round: the machine can change its speed by a fifth from one to the next.
+    const times: number[][] = scenes.map(() => []);
+    const ratio = (i: number): number => {
+      const ratios = times[i].map((time, round) => time / times[0][round]).sort((a, b) => a - b);
+      return ratios[ratios.length >> 1];
+    };
     for (let i = 0; i < rounds || (i < 3 * rounds && ratio(1) > HIGHEST_RATIO); i++) {
       for (let turn = 0; turn < scenes.length; turn++) {
         const side = (i + turn) % scenes.length;
         const start = performance.now();
         evaluatePlanGrid(scenes[side], speakers, planStep);
         evaluateSectionGrid(scenes[side], speakers, sectionStep);
-        shortest[side] = Math.min(shortest[side], performance.now() - start);
+        times[side].push(performance.now() - start);
       }
     }
     expect(ratio(2), '8 × 4 against 24 × 1').toBeGreaterThan(HIGHEST_RATIO);

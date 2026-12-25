@@ -19,6 +19,7 @@ import { computeGroupDelayFromPhasorsMs, evaluateCompiledDspAtFrequency } from '
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { ProjectScene, VirtualMicInstance } from '../model/project-types.js';
 import { sampleDirectivityBalloon } from './directivity-balloon.js';
+import { computeCoherentShare, resolveSummationSettings } from './summation-mode.js';
 import { expandSceneRadiators, type ActiveRadiator } from './summation-solver.js';
 import { RAD_TO_DEG, computeLocalDirection } from './transform3d.js';
 
@@ -40,8 +41,10 @@ export interface VirtualMicResponse {
   readonly micId: string;
   readonly micName: string;
   readonly frequenciesHz: Float32Array;
-  /** Predicted SPL per bin in dB. */
+  /** Predicted SPL per bin in dB, with the summation between sources of the scene. */
   readonly magnitudeDbSpl: Float32Array;
+  /** Magnitude in dB of the complex sum, to which the phase and the group delay belong. */
+  readonly complexMagnitudeDbSpl: Float32Array;
   /** Phase in [-180, 180] degrees compensated for `referenceDelayMs` (first arrival time) so curves are readable without steep flight-time wrap! */
   readonly phaseDeg: Float32Array;
   /** Group delay in ms relative to `referenceDelayMs`. */
@@ -51,6 +54,8 @@ export interface VirtualMicResponse {
   readonly broadbandSplZDb: number;
   readonly broadbandSplADb: number;
   readonly broadbandSplCDb: number;
+  /** A-weighted level of the complex sum, quoted next to its curve in the `.frd` export. */
+  readonly complexBroadbandSplADb: number;
   readonly arrivals: readonly DiscreteArrivalImpulse[];
 }
 
@@ -77,22 +82,26 @@ export function evaluateVirtualMicFromRadiators(
 ): VirtualMicResponse {
   const F = frequenciesHz.length;
   const magnitudeDbSpl = new Float32Array(F);
+  const complexMagnitudeDbSpl = new Float32Array(F);
   const phaseDeg = new Float32Array(F);
   const groupDelayMs = new Float32Array(F);
 
   if (radiators.length === 0) {
     magnitudeDbSpl.fill(-120);
+    complexMagnitudeDbSpl.fill(-120);
     return {
       micId: mic.id,
       micName: mic.name,
       frequenciesHz,
       magnitudeDbSpl,
+      complexMagnitudeDbSpl,
       phaseDeg,
       groupDelayMs,
       referenceDelayMs: 0,
       broadbandSplZDb: -120,
       broadbandSplADb: -120,
       broadbandSplCDb: -120,
+      complexBroadbandSplADb: -120,
       arrivals: [],
     };
   }
@@ -214,10 +223,19 @@ export function evaluateVirtualMicFromRadiators(
 
   const totalRe = new Float64Array(F);
   const totalIm = new Float64Array(F);
+  const settings = resolveSummationSettings(scene);
+  /** Complex sum of each source alone, needed when the sources do not simply add with phase. */
+  const sourceSums = new Map<string, { readonly re: Float64Array; readonly im: Float64Array }>();
 
   for (let pIdx = 0; pIdx < paths.length; pIdx++) {
     const path = paths[pIdx];
     const driveLin = Math.pow(10, path.rad.drive1mDbSpl / 20) * path.scaleFactor;
+    const { sourceId } = path.rad;
+    let source = sourceSums.get(sourceId);
+    if (!source && settings.mode !== 'coherent') {
+      source = { re: new Float64Array(F), im: new Float64Array(F) };
+      sourceSums.set(sourceId, source);
+    }
 
     for (let k = 0; k < F; k++) {
       const freq = frequenciesHz[k];
@@ -239,21 +257,37 @@ export function evaluateVirtualMicFromRadiators(
       const dRe = bSample.linearComplex.re * hDsp.re - bSample.linearComplex.im * hDsp.im;
       const dIm = bSample.linearComplex.re * hDsp.im + bSample.linearComplex.im * hDsp.re;
 
-      totalRe[k] += dRe * pRe - dIm * pIm;
-      totalIm[k] += dRe * pIm + dIm * pRe;
+      const re = dRe * pRe - dIm * pIm;
+      const im = dRe * pIm + dIm * pRe;
+      totalRe[k] += re;
+      totalIm[k] += im;
+      if (source) {
+        source.re[k] += re;
+        source.im[k] += im;
+      }
     }
   }
 
   let sumZ = 0;
   let sumA = 0;
   let sumC = 0;
+  let sumComplexA = 0;
   const invBinNorm = 1 / F;
 
   for (let k = 0; k < F; k++) {
     const re = totalRe[k];
     const im = totalIm[k];
-    const magSq = re * re + im * im;
-    magnitudeDbSpl[k] = magSq > 1e-18 ? 10 * Math.log10(magSq) : -120;
+    const complexMagSq = re * re + im * im;
+    complexMagnitudeDbSpl[k] = energyToSplDb(complexMagSq);
+
+    const share = computeCoherentShare(frequenciesHz[k], settings);
+    let magSq = share * complexMagSq;
+    if (share < 1) {
+      for (const source of sourceSums.values()) {
+        magSq += (1 - share) * (source.re[k] * source.re[k] + source.im[k] * source.im[k]);
+      }
+    }
+    magnitudeDbSpl[k] = energyToSplDb(magSq);
     phaseDeg[k] = Math.atan2(im, re) * RAD_TO_DEG;
 
     const wA = Math.pow(10, computeAWeightingDb(frequenciesHz[k]) / 10);
@@ -261,6 +295,7 @@ export function evaluateVirtualMicFromRadiators(
     sumZ += magSq * invBinNorm;
     sumA += magSq * wA * invBinNorm;
     sumC += magSq * wC * invBinNorm;
+    sumComplexA += complexMagSq * wA * invBinNorm;
   }
 
   computeGroupDelayFromPhasorsMs(frequenciesHz, totalRe, totalIm, groupDelayMs);
@@ -270,25 +305,32 @@ export function evaluateVirtualMicFromRadiators(
     micName: mic.name,
     frequenciesHz,
     magnitudeDbSpl,
+    complexMagnitudeDbSpl,
     phaseDeg,
     groupDelayMs,
     referenceDelayMs: refSec * 1000,
-    broadbandSplZDb: sumZ > 1e-18 ? 10 * Math.log10(sumZ) : -120,
-    broadbandSplADb: sumA > 1e-18 ? 10 * Math.log10(sumA) : -120,
-    broadbandSplCDb: sumC > 1e-18 ? 10 * Math.log10(sumC) : -120,
+    broadbandSplZDb: energyToSplDb(sumZ),
+    broadbandSplADb: energyToSplDb(sumA),
+    broadbandSplCDb: energyToSplDb(sumC),
+    complexBroadbandSplADb: energyToSplDb(sumComplexA),
     arrivals,
   };
 }
 
+function energyToSplDb(energy: number): number {
+  return energy > 1e-18 ? 10 * Math.log10(energy) : -120;
+}
+
 /**
  * Exports a `VirtualMicResponse` as standard 3-column `.frd` text (`FreqHz\tMagDb\tPhaseDeg`)
- * so predicted responses can be imported directly into WebSoundMeter as Stored Traces.
+ * so predicted responses can be imported directly into WebSoundMeter as Stored Traces. Always the
+ * complex sum, whatever the summation between sources: it is compared with measurements.
  */
 export function exportVirtualMicToFrd(micResponse: VirtualMicResponse): string {
   return serializeFrdText(
     micResponse.frequenciesHz,
-    micResponse.magnitudeDbSpl,
+    micResponse.complexMagnitudeDbSpl,
     micResponse.phaseDeg,
-    `WebSpeakerSim Predicted Response — ${micResponse.micName} (ref arrival ${micResponse.referenceDelayMs.toFixed(2)} ms, ${micResponse.broadbandSplADb.toFixed(1)} dBA)`,
+    `WebSpeakerSim Predicted Response — ${micResponse.micName} (ref arrival ${micResponse.referenceDelayMs.toFixed(2)} ms, ${micResponse.complexBroadbandSplADb.toFixed(1)} dBA)`,
   );
 }

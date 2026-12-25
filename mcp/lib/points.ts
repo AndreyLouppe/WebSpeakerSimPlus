@@ -12,6 +12,7 @@ import { earHeightAt } from './edit.js';
 import { ToolError, listForMessage } from './errors.js';
 import { cleanName, short } from './format.js';
 import type { Project } from './project-file.js';
+import { describeSummation } from './summation.js';
 
 /** A point as given by the caller; without z, at ear height. */
 export interface PointInput {
@@ -105,21 +106,28 @@ export function evaluatePoints(
 ): PointResult[] {
   const { scene } = project;
   const all = evaluateLevels(project, scene, points, bands);
-  const byGroup = options.perGroup
-    ? listActiveGroups(scene).map(
-        (id) => [id, evaluateLevels(project, onlyGroup(scene, id), points, bands)] as const,
-      )
-    : null;
+  const evaluateGroups = (from: ProjectScene): (readonly [string, BandLevels[]])[] =>
+    listActiveGroups(from).map((id) => [
+      id,
+      evaluateLevels(project, onlyGroup(from, id), points, bands),
+    ]);
+  const byGroup = options.perGroup ? evaluateGroups(scene) : null;
+  // "In phase" is a question about phase: added as power, a left/right pair would already be too low.
+  const withPhase =
+    byGroup && describeSummation(scene)
+      ? evaluateGroups({ ...scene, summation: undefined })
+      : byGroup;
   return points.map((point, i) => ({
     ...point,
     levels: all[i],
-    ...(byGroup && {
-      groups: Object.fromEntries(byGroup.map(([id, levels]) => [id, levels[i]])),
-      inPhase: addInPhase(
-        bands,
-        byGroup.map(([, levels]) => levels[i]),
-      ),
-    }),
+    ...(byGroup &&
+      withPhase && {
+        groups: Object.fromEntries(byGroup.map(([id, levels]) => [id, levels[i]])),
+        inPhase: addInPhase(
+          bands,
+          withPhase.map(([, levels]) => levels[i]),
+        ),
+      }),
     ...(options.arrivals && { arrivals: listArrivals(project, point) }),
   }));
 }

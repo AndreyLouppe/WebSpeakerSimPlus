@@ -23,7 +23,7 @@ import type {
   ColormapRangeMode,
   IsolineStepDb,
 } from '../../src/model/project-store.js';
-import type { SubArrayMode } from '../../src/model/project-types.js';
+import type { SubArrayMode, SummationMode } from '../../src/model/project-types.js';
 import type { ViewportLayoutMode } from '../../src/model/url-state.js';
 import type { BandwidthKey } from '../../src/physics/analysis-bands.js';
 import { WSS_DYNAMIC_TEST_IDS, WSS_TEST_IDS, type WssTestId } from '../../src/ui/test-ids.ts';
@@ -112,6 +112,19 @@ export class WssPageDriver extends SbusPageDriverBase<WssTestId> {
     const id = WSS_TEST_IDS.analysisBandwidthSelect;
     await this.withPopover(WSS_TEST_IDS.analysisPopoverBtn, id, async () => {
       await this.byTestId(id).selectOption(bandwidth);
+    });
+  }
+
+  /** Chooses how separate sources add up and, for hybrid, the transition frequency in hertz. */
+  async setSummation(mode: SummationMode, transitionHz?: number): Promise<void> {
+    const id = WSS_TEST_IDS.analysisSummationSelect;
+    await this.withPopover(WSS_TEST_IDS.analysisPopoverBtn, id, async () => {
+      await this.byTestId(id).selectOption(mode);
+      if (transitionHz !== undefined) {
+        const input = this.byTestId(WSS_TEST_IDS.analysisTransitionHz);
+        await input.fill(String(transitionHz));
+        await input.press('Enter');
+      }
     });
   }
 
