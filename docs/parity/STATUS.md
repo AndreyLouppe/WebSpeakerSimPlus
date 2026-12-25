@@ -2,7 +2,7 @@
 
 Written on 25 December 2026, 16:55 UTC, and again at every merge and every stop.
 
-**Next step:** finish F27 on `work/f27` (worktree `wss-b`): calculations first, then interface, review, merge. Then F12, F13.
+**Next step:** finish F27 on `work/f27` (worktree `wss-b`): calculations first, then interface, review, merge. Then F28, the correction of Auto Time-Alignment, then F12, F13.
 
 ## Open
 
@@ -28,12 +28,13 @@ Short cycle. Branch `wip/F27-stack-and-space`.
   fixed.
 - **F03 Distribution graph.** Full gate and review.
 
-## Found, to be decided by the user
+## Decided by the user
 
-"Auto Time-Alignment" of the application (code of upstream) replaces the delay of the target group, as
-meant. But it brings first arrivals together and leaves out the delay of the filters: on a system in
-three ways, 3.9 dB lost at 175 Hz, where the phase method of the MCP server loses nothing. It also
-ignores an inverted polarity of the reference group, which is a defect.
+On 25 December, the user asked to correct "Auto Time-Alignment" right after F27, as F28 (full cycle: it
+changes a computed number). It replaces the delay of the target group, as meant. But it brings first
+arrivals together and leaves out the delay of the filters: on a system in three ways, 3.9 dB lost at
+175 Hz, where the phase method of the MCP server loses nothing. It also ignores an inverted polarity of
+the reference group.
 
 ## Watched
 
