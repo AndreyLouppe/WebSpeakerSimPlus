@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
 import { DEMO_VENUE_PRESETS } from '../library/demo-presets.js';
+import type { SummationMode } from '../model/project-types.js';
 import {
   CELL_MASK_AUDIENCE,
   computeCoverageStatistics,
@@ -39,6 +40,23 @@ describe('wss-chart-adapter & SPL histogram', () => {
     const hist = computeAudienceSplHistogram(grid, 60, 130, 2);
     const sumPct = hist.reduce((acc, b) => acc + b.percentage, 0);
     expect(sumPct).toBeCloseTo(100, 3);
+  });
+
+  it('scales the group delay by the complex sum, whatever the summation between sources', () => {
+    const scene = DEMO_VENUE_PRESETS[0].createScene();
+    const respond = (mode: SummationMode) =>
+      scene.virtualMics.map((mic) =>
+        evaluateVirtualMic(
+          mic,
+          { ...scene, summation: { mode, transitionHz: 250 } },
+          getBuiltinSpeakerMap(),
+        ),
+      );
+    const [coherent, power] = [respond('coherent'), respond('power')];
+    expect(power[0].magnitudeDbSpl).not.toEqual(coherent[0].magnitudeDbSpl);
+    expect(computeAdaptivePlotBounds('group-delay', power, null)).toEqual(
+      computeAdaptivePlotBounds('group-delay', coherent, null),
+    );
   });
 
   it('auto-scales Magnitude, Group Delay, Arrivals, and Histogram bounds and builds interactive EQ scene', () => {

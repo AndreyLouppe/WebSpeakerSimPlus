@@ -20,7 +20,11 @@ function createRays(count: number, spreadS: number): TestRay[] {
   }));
 }
 
-function integrateLevelDb(rays: readonly TestRay[], lowHz: number, highHz: number): number {
+function fillIntegrator(
+  rays: readonly TestRay[],
+  lowHz: number,
+  highHz: number,
+): { readonly nodes: Float32Array; readonly integrator: RayBandIntegrator } {
   const nodes = placeBandNodes(lowHz, highHz, [], [flat]);
   const integrator = new RayBandIntegrator(nodes, rays.length);
   rays.forEach(({ level, arrivalS }, r) => {
@@ -32,7 +36,11 @@ function integrateLevelDb(rays: readonly TestRay[], lowHz: number, highHz: numbe
       integrator.phaseStepRad[at] = -2 * Math.PI * (nextHz - hz) * arrivalS;
     });
   });
-  return 10 * Math.log10(integrator.computeMeanEnergy());
+  return { nodes, integrator };
+}
+
+function integrateLevelDb(rays: readonly TestRay[], lowHz: number, highHz: number): number {
+  return 10 * Math.log10(fillIntegrator(rays, lowHz, highHz).integrator.computeMeanEnergy());
 }
 
 /** The same level from the sum of the rays at a great number of frequencies. */
@@ -99,5 +107,26 @@ describe('band-integral', () => {
       const expectedDb = sampleLevelDb(rays, lowHz, highHz);
       expect(Math.abs(integrateLevelDb(rays, lowHz, highHz) - expectedDb)).toBeLessThan(0.06);
     }
+  });
+
+  it('mixes the sum of all rays with the sum of the energies of each source', () => {
+    const rays = createRays(24, 0.05);
+    const sourceEnds = [1, 9, 24];
+    const { nodes, integrator } = fillIntegrator(rays, 200, 800);
+    const mix = (share: number): number =>
+      integrator.computeMeanEnergy({
+        sourceEnds,
+        coherentShares: new Float64Array(nodes.length - 1).fill(share),
+      });
+
+    const together = integrator.computeMeanEnergy();
+    const apart = [rays.slice(0, 1), rays.slice(1, 9), rays.slice(9)].reduce(
+      (sum, source) => sum + Math.pow(10, sampleLevelDb(source, 200, 800) / 10),
+      0,
+    );
+    expect(Math.abs(10 * Math.log10(apart / together))).toBeGreaterThan(0.2);
+    expect(mix(1)).toBe(together);
+    expect(Math.abs(10 * Math.log10(mix(0) / apart))).toBeLessThan(0.1);
+    expect(mix(0.3)).toBeCloseTo(0.3 * together + 0.7 * mix(0), 9);
   });
 });
