@@ -107,6 +107,28 @@ export const SIM_PLOT_METADATA: Record<SimPlotType, SimPlotMeta> = {
   },
 };
 
+/** One microphone in the legend of a chart. */
+export interface MicLegendEntry {
+  readonly color: string;
+  /** `FOH Mix Position` */
+  readonly name: string;
+  /** `(108.0 dBA · t₀ 36.8 ms)` */
+  readonly detail: string;
+}
+
+/** Legend of the charts that draw one trace per microphone. */
+export function buildMicLegend(
+  mics: readonly VirtualMicInstance[],
+  responses: readonly VirtualMicResponse[],
+): MicLegendEntry[] {
+  const colorMap = new Map(mics.map((m) => [m.id, m.color]));
+  return responses.map((r) => ({
+    color: colorMap.get(r.micId) ?? '#38bdf8',
+    name: r.micName,
+    detail: `(${r.broadbandSplADb.toFixed(1)} dBA · t₀ ${r.referenceDelayMs.toFixed(1)} ms)`,
+  }));
+}
+
 /** Single SPL histogram bin holding the dB range and audience cell percentage. */
 export interface SplHistogramBin {
   readonly binCenterDb: number;

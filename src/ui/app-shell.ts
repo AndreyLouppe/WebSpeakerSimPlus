@@ -15,6 +15,7 @@ import { ShellWindowController, hasOpenPopover } from 'stagebus/ui';
 import { LitElement, html } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import '../charts/chart-panel.js';
+import type { PictureNotice } from '../export/picture-button.js';
 import { DEMO_VENUE_PRESETS, getDemoPresetById } from '../library/demo-presets.js';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import {
@@ -270,6 +271,11 @@ export class WebSpeakerSimApp extends LitElement {
     this.toastSeq++;
   }
 
+  private readonly whenFineMap = async (): Promise<SimulationSnapshot> => {
+    await this.simController.whenIdle();
+    return this.simController.snapshot;
+  };
+
   private setLayoutMode(mode: ViewportLayoutMode): void {
     this.layoutMode = mode;
     this.scheduleAutosave();
@@ -430,7 +436,10 @@ export class WebSpeakerSimApp extends LitElement {
       />
 
       <main class="workspace">
-        <div class="center-column">
+        <div
+          class="center-column"
+          @picture-notice=${(ev: CustomEvent<PictureNotice>) => this.showToast(ev.detail.message)}
+        >
           <div
             class="viewports-grid"
             data-layout=${this.layoutMode}
@@ -450,6 +459,7 @@ export class WebSpeakerSimApp extends LitElement {
                       .store=${this.store}
                       .snapshot=${this.snapshot}
                       .revision=${this.storeRevision}
+                      .whenFineMap=${this.whenFineMap}
                     ></wss-viewport-panel>
                   `
                 : ''
@@ -464,6 +474,7 @@ export class WebSpeakerSimApp extends LitElement {
                       .store=${this.store}
                       .snapshot=${this.snapshot}
                       .revision=${this.storeRevision}
+                      .whenFineMap=${this.whenFineMap}
                     ></wss-viewport-panel>
                   `
                 : ''
@@ -482,6 +493,7 @@ export class WebSpeakerSimApp extends LitElement {
                       .store=${this.store}
                       .snapshot=${this.snapshot}
                       .revision=${this.storeRevision}
+                      .whenFineMap=${this.whenFineMap}
                     ></wss-chart-panel>
                   </div>
                 `

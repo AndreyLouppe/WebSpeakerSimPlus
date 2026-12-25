@@ -1,0 +1,309 @@
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Caption under an exported picture: project, date, view, analysed band, then the colour scale of a
+ * map or the microphones of a chart. No DOM: it draws on any object with the canvas methods.
+ */
+
+import { slugify } from 'stagebus/utils';
+import {
+  SIM_PLOT_METADATA,
+  buildMicLegend,
+  type MicLegendEntry,
+  type SimPlotType,
+} from '../charts/wss-chart-adapter.js';
+import { resolveEffectiveSplRange, type ColormapConfig } from '../model/colormap-config.js';
+import type { AnalysisBandSelection, ProjectScene } from '../model/project-types.js';
+import { resolveBandwidthOctaves } from '../physics/analysis-bands.js';
+import type { SimulationSnapshot } from '../physics/sim-controller.js';
+import { resolveSummationSettings } from '../physics/summation-mode.js';
+import { formatBandFrequency, resolveBandwidthOption } from '../ui/topbar/analysis-band-options.js';
+import { nameUnusualSummation } from '../ui/topbar/summation-options.js';
+import {
+  drawColormapSlices,
+  formatScaleDb,
+  type ViewportMode,
+} from '../viewport/cad-grid-ruler.js';
+
+/** A view that can be saved as a picture. */
+export type PictureViewId = ViewportMode | SimPlotType;
+
+/** What the views show, whatever the picture. */
+export interface PictureContent {
+  readonly scene: ProjectScene;
+  readonly snapshot: SimulationSnapshot;
+  readonly colormap: ColormapConfig;
+  readonly now: Date;
+}
+
+/** Texts and colour scale of a caption. */
+export interface PictureCaption {
+  readonly projectName: string;
+  readonly viewTitle: string;
+  readonly bandText: string | null;
+  readonly dateText: string;
+  /** Null on charts. */
+  readonly scale: {
+    readonly minDb: number;
+    readonly maxDb: number;
+    /** `dB` for a single band. */
+    readonly unit: 'dBA' | 'dBC' | 'dBZ' | 'dB';
+    readonly ticksDb: readonly number[];
+    readonly colormap: ColormapConfig;
+  } | null;
+  /** Microphones of a chart, empty on maps and on the histogram. */
+  readonly legend: readonly MicLegendEntry[];
+}
+
+/** Under this width, the whole caption is scaled down. */
+const MIN_LAYOUT_WIDTH = 480;
+const LEGEND_COLUMN_WIDTH = 300;
+const LEGEND_ROW_HEIGHT = 15;
+const HEIGHT_WITH_SCALE = 76;
+const HEIGHT_WITHOUT_SCALE = 48;
+const PADDING_X = 10;
+const GAP = 12;
+const MAX_TICKS = 10;
+
+const FONT_FAMILY = "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const BACKGROUND = '#15181d';
+const BORDER = '#444b59';
+const TEXT_PRIMARY = '#eef0f3';
+const TEXT_SECONDARY = '#c8cdd6';
+
+/** Gathers the texts of the caption of `view`. */
+export function buildPictureCaption(content: PictureContent, view: PictureViewId): PictureCaption {
+  const { scene, snapshot, colormap, now } = content;
+  const bandText = pictureBandText(scene, view);
+  return {
+    projectName: scene.name,
+    viewTitle: describeView(scene, view),
+    bandText,
+    dateText: formatPictureDate(now),
+    scale: isMap(view) ? buildScale(scene.bandSelection, snapshot, colormap) : null,
+    legend: bandText !== null ? [] : buildMicLegend(scene.virtualMics, snapshot.virtualMics),
+  };
+}
+
+function isMap(view: PictureViewId): view is ViewportMode {
+  return view === 'plan' || view === 'section';
+}
+
+/** The band of the maps and of the histogram; the other charts show every frequency. */
+export function pictureBandText(scene: ProjectScene, view: PictureViewId): string | null {
+  return isMap(view) || view === 'histogram' ? formatBandText(scene) : null;
+}
+
+function describeView(scene: ProjectScene, view: PictureViewId): string {
+  if (view === 'plan') return 'Plan view';
+  if (view === 'section') return `Side section at Y = ${scene.sectionBounds.sliceYM.toFixed(1)} m`;
+  return SIM_PLOT_METADATA[view].label;
+}
+
+function buildScale(
+  band: AnalysisBandSelection,
+  snapshot: SimulationSnapshot,
+  colormap: ColormapConfig,
+): PictureCaption['scale'] {
+  const { minSplDb, maxSplDb } = resolveEffectiveSplRange(colormap, snapshot.planGrid?.stats);
+  return {
+    minDb: minSplDb,
+    maxDb: maxSplDb,
+    unit: band.kind === 'single' ? 'dB' : `dB${band.weighting}`,
+    ticksDb: scaleTicksDb(minSplDb, maxSplDb, colormap.isolineStepDb),
+    colormap,
+  };
+}
+
+/** The analysed band, with its width, and the summation between sources when it is not the default. */
+export function formatBandText(scene: ProjectScene): string {
+  const { bandSelection } = scene;
+  const parts =
+    bandSelection.kind === 'single'
+      ? [
+          formatBandFrequency(bandSelection.frequencyHz),
+          resolveBandwidthOption(resolveBandwidthOctaves(bandSelection)).label.toLowerCase(),
+        ]
+      : [bandSelection.label];
+
+  const { mode, transitionHz } = resolveSummationSettings(scene);
+  if (mode === 'hybrid') parts.push(`phase up to ${formatBandFrequency(transitionHz)}`);
+  if (mode === 'power') parts.push(`${nameUnusualSummation(mode)?.toLowerCase()} sum`);
+  return parts.join(', ');
+}
+
+/** Local date and time, `2026-12-24 15:04`. */
+export function formatPictureDate(now: Date): string {
+  const two = (value: number): string => String(value).padStart(2, '0');
+  const date = [now.getFullYear(), two(now.getMonth() + 1), two(now.getDate())].join('-');
+  return `${date} ${two(now.getHours())}:${two(now.getMinutes())}`;
+}
+
+/** Name of the PNG file: project, view, then the band when the view has one. */
+export function pictureFileName(
+  projectName: string,
+  view: PictureViewId,
+  bandText: string | null,
+): string {
+  const band = bandText === null ? '' : slugify(bandText);
+  return `${[slugify(projectName, 'project'), view, ...(band ? [band] : [])].join('-')}.png`;
+}
+
+/** Numbered levels between the ends of a colour scale: multiples of the contour step, 10 at most. */
+export function scaleTicksDb(minDb: number, maxDb: number, isolineStepDb: number): number[] {
+  if (!(maxDb > minDb)) return [];
+  let step = isolineStepDb > 0 ? isolineStepDb : 3;
+  for (;;) {
+    // Half a step from both ends, so that a number never touches the next one
+    const first = Math.ceil((minDb + step / 2) / step - 1e-6);
+    const last = Math.floor((maxDb - step / 2) / step + 1e-6);
+    const count = Math.max(0, last - first + 1);
+    if (count <= MAX_TICKS) return Array.from({ length: count }, (_, i) => (first + i) * step);
+    step *= 2;
+  }
+}
+
+/** Height of the caption in CSS pixels, under a view of `cssWidth`. */
+export function pictureCaptionHeight(caption: PictureCaption, cssWidth: number): number {
+  const { width, scale } = resolveLayout(cssWidth);
+  if (caption.scale) return HEIGHT_WITH_SCALE * scale;
+  const rows = Math.ceil(caption.legend.length / countLegendColumns(width));
+  return (HEIGHT_WITHOUT_SCALE + LEGEND_ROW_HEIGHT * rows) * scale;
+}
+
+function resolveLayout(cssWidth: number): { readonly width: number; readonly scale: number } {
+  return {
+    width: Math.max(MIN_LAYOUT_WIDTH, cssWidth),
+    scale: Math.min(1, cssWidth / MIN_LAYOUT_WIDTH),
+  };
+}
+
+function countLegendColumns(layoutWidth: number): number {
+  return Math.floor(layoutWidth / LEGEND_COLUMN_WIDTH);
+}
+
+/** Paints the caption from the origin of `ctx`, over `cssWidth` × `pictureCaptionHeight`. */
+export function paintPictureCaption(
+  ctx: CanvasRenderingContext2D,
+  caption: PictureCaption,
+  cssWidth: number,
+): void {
+  const { width, scale } = resolveLayout(cssWidth);
+  const height = pictureCaptionHeight(caption, cssWidth) / scale;
+  const right = width - PADDING_X;
+
+  ctx.save();
+  ctx.scale(scale, scale);
+  ctx.fillStyle = BACKGROUND;
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = BORDER;
+  ctx.fillRect(0, 0, width, 1);
+  ctx.textBaseline = 'middle';
+
+  ctx.font = `11px ${FONT_FAMILY}`;
+  ctx.fillStyle = TEXT_SECONDARY;
+  ctx.textAlign = 'right';
+  ctx.fillText(caption.dateText, right, 16);
+  const dateWidth = ctx.measureText(caption.dateText).width;
+
+  ctx.font = `bold 13px ${FONT_FAMILY}`;
+  ctx.fillStyle = TEXT_PRIMARY;
+  ctx.textAlign = 'left';
+  const nameRoom = right - dateWidth - GAP - PADDING_X;
+  ctx.fillText(cutText(ctx, caption.projectName, nameRoom), PADDING_X, 16);
+
+  ctx.font = `11px ${FONT_FAMILY}`;
+  ctx.fillStyle = TEXT_SECONDARY;
+  ctx.fillText(joinViewAndBand(ctx, caption, right - PADDING_X), PADDING_X, 34);
+
+  if (caption.scale) paintScale(ctx, caption.scale, right);
+  else paintLegend(ctx, caption.legend, width);
+  ctx.restore();
+}
+
+/** When the band is too long, its name is cut, not the figures after the last comma. */
+function joinViewAndBand(
+  ctx: CanvasRenderingContext2D,
+  { viewTitle, bandText }: PictureCaption,
+  room: number,
+): string {
+  if (bandText === null) return viewTitle;
+  const start = `${viewTitle} · `;
+  const bandRoom = room - ctx.measureText(start).width;
+  if (ctx.measureText(bandText).width <= bandRoom) return start + bandText;
+  const comma = bandText.lastIndexOf(', ');
+  const end = comma < 0 ? '' : bandText.slice(comma);
+  const nameRoom = bandRoom - ctx.measureText(end).width;
+  return start + cutText(ctx, bandText.slice(0, bandText.length - end.length), nameRoom) + end;
+}
+
+function paintScale(
+  ctx: CanvasRenderingContext2D,
+  { minDb, maxDb, unit, ticksDb, colormap }: NonNullable<PictureCaption['scale']>,
+  right: number,
+): void {
+  const minText = formatScaleDb(minDb);
+  const maxText = `${formatScaleDb(maxDb)} ${unit}`;
+  const middle = 52;
+  const barHeight = 10;
+  const barY = middle - barHeight / 2;
+  const barX = PADDING_X + ctx.measureText(minText).width + 6;
+  const barWidth = right - ctx.measureText(maxText).width - 6 - barX;
+
+  ctx.fillStyle = TEXT_PRIMARY;
+  ctx.textAlign = 'left';
+  ctx.fillText(minText, PADDING_X, middle);
+  ctx.textAlign = 'right';
+  ctx.fillText(maxText, right, middle);
+
+  const slices = Math.round(barWidth);
+  drawColormapSlices(ctx, colormap, minDb, maxDb, barX, barY, barWidth, barHeight, slices);
+
+  ctx.fillStyle = TEXT_SECONDARY;
+  ctx.textAlign = 'center';
+  for (const db of ticksDb) {
+    const x = barX + ((db - minDb) / (maxDb - minDb)) * barWidth;
+    ctx.fillRect(x - 0.5, barY + barHeight, 1, 3);
+    ctx.fillText(formatScaleDb(db), x, 67);
+  }
+}
+
+function paintLegend(
+  ctx: CanvasRenderingContext2D,
+  legend: PictureCaption['legend'],
+  layoutWidth: number,
+): void {
+  const columns = countLegendColumns(layoutWidth);
+  const columnWidth = (layoutWidth - 2 * PADDING_X) / columns;
+  const dotWidth = 13;
+  ctx.textAlign = 'left';
+  legend.forEach(({ color, name, detail }, i) => {
+    const x = PADDING_X + (i % columns) * columnWidth;
+    const y = 51 + Math.floor(i / columns) * LEGEND_ROW_HEIGHT;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x + 4, y, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    const reading = ` ${detail}`;
+    const nameRoom = columnWidth - dotWidth - GAP - ctx.measureText(reading).width;
+    ctx.fillStyle = TEXT_SECONDARY;
+    ctx.fillText(cutText(ctx, name, nameRoom) + reading, x + dotWidth, y);
+  });
+}
+
+/** `text`, or its longest beginning that fits in `room` with `…` after it. */
+function cutText(ctx: CanvasRenderingContext2D, text: string, room: number): string {
+  if (ctx.measureText(text).width <= room) return text;
+  const characters = Array.from(text);
+  const cutAt = (length: number): string => `${characters.slice(0, length).join('').trimEnd()}…`;
+  let fits = 0;
+  let tooLong = characters.length;
+  while (tooLong - fits > 1) {
+    const middle = (fits + tooLong) >> 1;
+    if (ctx.measureText(cutAt(middle)).width <= room) fits = middle;
+    else tooLong = middle;
+  }
+  return cutAt(fits);
+}

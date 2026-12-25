@@ -163,6 +163,41 @@ export function drawDatumOrSliceLine(
   ctx.restore();
 }
 
+/** Fills a bar with the colours of the map from `minDb` to `maxDb`, in steps when the map is. */
+export function drawColormapSlices(
+  ctx: CanvasRenderingContext2D,
+  colormap: ColormapConfig,
+  minDb: number,
+  maxDb: number,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  slices: number,
+): void {
+  const spanDb = maxDb - minDb;
+  const sliceW = width / slices;
+  for (let i = 0; i < slices; i++) {
+    const f = (i + 0.5) / slices;
+    let spl = minDb + f * spanDb;
+    if (colormap.stepped) {
+      const bStep = colormap.isolineStepDb > 0 ? colormap.isolineStepDb : 1.5;
+      spl = Math.floor(spl / bStep) * bStep + 0.5 * bStep;
+    }
+    const normT = Math.max(0, Math.min(1, (spl - minDb) / spanDb));
+    const [r, g, b] = evaluateSplLutRgb(normT, colormap.palette);
+    ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+    // Each slice reaches under the next one, so that no gap shows between them
+    const left = i * sliceW;
+    ctx.fillRect(x + left, y, Math.min(Math.ceil(sliceW + 0.5), width - left), height);
+  }
+}
+
+/** Level at a tick of the colour scale, without decimals when it has none. */
+export function formatScaleDb(levelDb: number): string {
+  return Number.isInteger(levelDb) ? String(levelDb) : levelDb.toFixed(1);
+}
+
 /** Draws the floating SPL colormap legend bar and isoline tick markers. */
 export function drawColormapLegendBar(
   ctx: CanvasRenderingContext2D,
@@ -196,20 +231,7 @@ export function drawColormapLegendBar(
   ctx.fill();
   ctx.stroke();
 
-  const slices = 76;
-  const sliceW = barW / slices;
-  for (let i = 0; i < slices; i++) {
-    const f = (i + 0.5) / slices;
-    let spl = minDb + f * spanDb;
-    if (colormap.stepped) {
-      const bStep = iso > 0 ? iso : 1.5;
-      spl = Math.floor(spl / bStep) * bStep + 0.5 * bStep;
-    }
-    const normT = Math.max(0, Math.min(1, (spl - minDb) / spanDb));
-    const [r, g, b] = evaluateSplLutRgb(normT, colormap.palette);
-    ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-    ctx.fillRect(barX + i * sliceW, barY, Math.ceil(sliceW + 0.5), barH);
-  }
+  drawColormapSlices(ctx, colormap, minDb, maxDb, barX, barY, barW, barH, 76);
 
   if (iso > 0 && spanDb / iso <= 40) {
     const firstIso = Math.ceil((minDb + 1e-4) / iso) * iso;
@@ -229,25 +251,24 @@ export function drawColormapLegendBar(
   ctx.strokeRect(barX, barY, barW, barH);
 
   const midDb = 0.5 * (minDb + maxDb);
-  const fmtDb = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
   ctx.font = '9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.fillStyle = '#cbd5e1';
   ctx.textBaseline = 'bottom';
 
   ctx.textAlign = 'left';
-  ctx.fillText(`${fmtDb(minDb)}`, barX, y + pillH - 4);
+  ctx.fillText(`${formatScaleDb(minDb)}`, barX, y + pillH - 4);
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#94a3b8';
   ctx.fillText(
-    iso > 0 ? `${fmtDb(midDb)} (${iso}dB)` : `${fmtDb(midDb)}`,
+    iso > 0 ? `${formatScaleDb(midDb)} (${iso}dB)` : `${formatScaleDb(midDb)}`,
     barX + barW * 0.5,
     y + pillH - 4,
   );
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#f8fafc';
-  ctx.fillText(`${fmtDb(maxDb)} dB`, barX + barW, y + pillH - 4);
+  ctx.fillText(`${formatScaleDb(maxDb)} dB`, barX + barW, y + pillH - 4);
 
   ctx.restore();
 }

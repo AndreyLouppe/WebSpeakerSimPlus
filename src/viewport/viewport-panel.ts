@@ -11,9 +11,14 @@ import { sbusTokensCss } from 'stagebus/ui';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { resolveEffectiveSplRange, type ProjectStore } from '../model/project-store.js';
+import { pictureBandText, pictureFileName } from '../export/picture-caption.js';
+import '../export/picture-button.js';
+import type { DrawnPicture, FineMapProvider } from '../export/picture-button.js';
+import { renderViewPicture } from '../export/view-picture.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
 import { paintViewportCadOverlay, type ViewportMode } from './canvas-cad-painter.js';
-import { GlHeatmapRenderer, type HeatmapGridInput } from './gl-heatmap-renderer.js';
+import { GlHeatmapRenderer } from './gl-heatmap-renderer.js';
+import { selectHeatmapGrid, type HeatmapGridInput } from './software-heatmap.js';
 import {
   fitCameraToWorldBox,
   sampleScalarGridBilinear,
@@ -56,7 +61,10 @@ export class WssViewportPanel extends LitElement {
         z-index: 3;
       }
 
+      /* Always one line high: a second one would move the map under the pointer */
       .vp-title {
+        flex: 1;
+        min-width: 0;
         font-weight: 600;
         color: var(--sbus-text-primary);
         display: flex;
@@ -64,7 +72,20 @@ export class WssViewportPanel extends LitElement {
         gap: 8px;
       }
 
+      .vp-title > span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /* The reading keeps its room as long as it can */
+      .vp-title > .vp-name {
+        flex-shrink: 1000;
+      }
+
       .vp-controls {
+        flex-shrink: 0;
         display: flex;
         align-items: center;
         gap: 6px;
@@ -135,6 +156,10 @@ export class WssViewportPanel extends LitElement {
 
   @property({ type: Number })
   public revision = 0;
+
+  /** Gives the fine map of the scene as it is, for a picture. */
+  @property({ attribute: false })
+  public whenFineMap!: FineMapProvider;
 
   @state()
   private hoverText = '';
@@ -269,34 +294,30 @@ export class WssViewportPanel extends LitElement {
   }
 
   private getActiveHeatmapInput(): HeatmapGridInput | null {
-    if (!this.snapshot) return null;
-    if (this.mode === 'plan' && this.snapshot.planGrid) {
-      const g = this.snapshot.planGrid;
-      return {
-        cols: g.cols,
-        rows: g.rows,
-        uMin: g.bounds.xMin,
-        uMax: g.bounds.xMax,
-        vMin: g.bounds.yMin,
-        vMax: g.bounds.yMax,
-        splDb: g.splDb,
-        surfaceMask: g.surfaceMask,
-      };
-    }
-    if (this.mode === 'section' && this.snapshot.sectionGrid) {
-      const g = this.snapshot.sectionGrid;
-      return {
-        cols: g.cols,
-        rows: g.rows,
-        uMin: g.bounds.xMin,
-        uMax: g.bounds.xMax,
-        vMin: g.bounds.zMin,
-        vMax: g.bounds.zMax,
-        splDb: g.splDb,
-      };
-    }
-    return null;
+    return selectHeatmapGrid(this.snapshot, this.mode);
   }
+
+  private readonly drawPicture = (snapshot: SimulationSnapshot): DrawnPicture => {
+    const { cssWidth, cssHeight } = this.stageController.dimensions;
+    if (!this.camera || cssWidth <= 0 || cssHeight <= 0) throw new Error('The view is closed.');
+    const { scene, colormap } = this.store;
+    const canvas = renderViewPicture({
+      mode: this.mode,
+      scene,
+      snapshot,
+      colormap,
+      now: new Date(),
+      speakerMap: this.store.getSpeakerMap(),
+      camera: this.camera,
+      cssWidth,
+      cssHeight,
+      ruler: this.gestures?.rulerOverlay,
+    });
+    return {
+      canvas,
+      fileName: pictureFileName(scene.name, this.mode, pictureBandText(scene, this.mode)),
+    };
+  };
 
   private paintNow(): void {
     const { cssWidth, cssHeight, dpr } = this.stageController.dimensions;
@@ -433,7 +454,7 @@ export class WssViewportPanel extends LitElement {
     return html`
       <div class="vp-header">
         <div class="vp-title">
-          <span>${title}</span>
+          <span class="vp-name" title=${title}>${title}</span>
           ${
             this.hoverText
               ? html`<span class="cursor-readout"
@@ -459,6 +480,11 @@ export class WssViewportPanel extends LitElement {
           <button class="vp-btn" title="Reset zoom to venue bounds" @click=${this.fitView}>
             Fit
           </button>
+          <wss-picture-button
+            .available=${Boolean(this.snapshot?.planGrid)}
+            .whenFineMap=${this.whenFineMap}
+            .drawPicture=${this.drawPicture}
+          ></wss-picture-button>
         </div>
       </div>
       <div

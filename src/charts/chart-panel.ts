@@ -17,6 +17,10 @@ import {
 } from 'stagebus/charts';
 import { css, html, nothing, type TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
+import '../export/picture-button.js';
+import type { DrawnPicture, FineMapProvider } from '../export/picture-button.js';
+import { pictureBandText, pictureFileName } from '../export/picture-caption.js';
+import { renderChartPicture } from '../export/view-picture.js';
 import type { ProjectStore } from '../model/project-store.js';
 import type { DspGroup, ProjectScene } from '../model/project-types.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
@@ -26,6 +30,7 @@ import { nameUnusualSummation } from '../ui/topbar/summation-options.js';
 import {
   DEFAULT_DISTRIBUTION_CLASS_WIDTH_DB,
   DISTRIBUTION_CLASS_WIDTHS_DB,
+  buildMicLegend,
   buildWssChartScene,
   buildWssCursorReadoutModel,
   computeAudienceDistribution,
@@ -156,6 +161,14 @@ export class WssChartPanel extends SbusChartPanelBase {
         pointer-events: none;
       }
 
+      /* Stays in view when the tabs are wider than the panel */
+      wss-picture-button {
+        position: sticky;
+        right: 0;
+        z-index: 1;
+        margin-left: auto;
+      }
+
       .legend-bar {
         display: flex;
         align-items: center;
@@ -229,6 +242,10 @@ export class WssChartPanel extends SbusChartPanelBase {
 
   @property({ type: Number })
   public revision = 0;
+
+  /** Gives the fine map of the scene as it is, for a picture. */
+  @property({ attribute: false })
+  public whenFineMap!: FineMapProvider;
 
   @state()
   public plotType: SimPlotType = 'magnitude';
@@ -355,7 +372,6 @@ export class WssChartPanel extends SbusChartPanelBase {
     // The histogram shows no microphone, and its bars have colors of the microphones
     const responses = this.plotType === 'histogram' ? [] : (this.snapshot?.virtualMics ?? []);
     const mics = this.store?.scene.virtualMics ?? [];
-    const colorMap = new Map(mics.map((m) => [m.id, m.color]));
 
     return html`
       <div class="chart-header">
@@ -420,23 +436,44 @@ export class WssChartPanel extends SbusChartPanelBase {
           ${this.plotType === 'histogram' ? this.renderClassWidthSelect() : nothing}
         </div>
         <div class="legend-bar">
-          ${responses.map(
-            (r) => html`
+          ${buildMicLegend(mics, responses).map(
+            ({ color, name, detail }) => html`
               <span class="legend-item">
-                <span
-                  class="dot"
-                  aria-hidden="true"
-                  style="background:${colorMap.get(r.micId) ?? '#38bdf8'}"
-                ></span>
-                ${r.micName} (${r.broadbandSplADb.toFixed(1)} dBA · t₀
-                ${r.referenceDelayMs.toFixed(1)} ms)
+                <span class="dot" aria-hidden="true" style="background:${color}"></span>
+                ${name} ${detail}
               </span>
             `,
           )}
         </div>
+        <wss-picture-button
+          .available=${Boolean(this.snapshot?.planGrid)}
+          .whenFineMap=${this.whenFineMap}
+          .drawPicture=${this.drawPicture}
+        ></wss-picture-button>
       </div>
     `;
   }
+
+  private readonly drawPicture = (snapshot: SimulationSnapshot): DrawnPicture => {
+    const { cssWidth, cssHeight } = this.canvasController.dimensions;
+    if (cssWidth <= 0 || cssHeight <= 0) throw new Error('The view is closed.');
+    const { plotType } = this;
+    const { scene, colormap } = this.store;
+    const canvas = renderChartPicture({
+      plotType,
+      magSpanMode: this.magSpanMode,
+      classWidthDb: this.classWidthDb,
+      scene,
+      snapshot,
+      colormap,
+      now: new Date(),
+      speakerMap: this.store.getSpeakerMap(),
+      cssWidth,
+      cssHeight,
+    });
+    const band = pictureBandText(scene, plotType);
+    return { canvas, fileName: pictureFileName(scene.name, plotType, band) };
+  };
 
   /** Outside the default mode, this tab and the next ones do not show the same sum. */
   private renderSummationNote(): TemplateResult | typeof nothing {
