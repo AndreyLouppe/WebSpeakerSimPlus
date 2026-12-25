@@ -135,7 +135,7 @@ const bandSelection = z.discriminatedUnion('kind', [
     label: text,
     minHz: audibleHz,
     maxHz: audibleHz,
-    weighting: z.enum(['A', 'B', 'C', 'Z']),
+    weighting: z.enum(['A', 'C', 'Z']),
     spectrumShape: z.enum(['pink', 'music']),
   }),
 ]);

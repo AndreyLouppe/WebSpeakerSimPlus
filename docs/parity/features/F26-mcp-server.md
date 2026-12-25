@@ -56,21 +56,27 @@ average of the 1/3-octave centres it contains.
 
 ### Alignment
 
-For the groups listed, or for all groups that have a source: groups are ordered from low to high
-frequency by their filters. The group whose sound arrives last keeps its delay. From that one outwards,
-each group is set against its neighbour at their common crossover frequency:
+For the groups listed, or for all groups that have a source, ordered from low to high frequency by
+their filters. The group whose sound arrives last keeps its delay. From that one outwards, each group
+is set against its neighbour at their common crossover frequency:
 
 - `arrival`: same first arrival, polarity from the phase of the filters. Same result as the
   "Auto-Align" button of the app for two groups. Two neighbours without a crossover, such as the mains
   and a front fill, keep their polarity against each other.
 - `phase` (default): starting from `arrival`, the delay within half a period and the polarity that
   give the highest level of the sum, over one octave around the crossover. It needs a crossover between
-  neighbours. When the call names no group, the quieter of two neighbours that play the same band is
-  left out, as long as two groups remain, and the answer says so.
+  neighbours.
 
-Delays are never negative: when one would be, all the groups listed are delayed by the same amount.
-The answer gives, for each pair, how far the sum is below a perfect in-phase sum, before and after, and
-the level of one group minus the other around the crossover.
+Two neighbours can play the same band: mains and front fill, or subwoofers of which some are turned
+backwards. When the call names no group, the quieter of the two is not aligned, as long as two groups
+remain. It moves with the louder one instead (same change of delay and polarity), so that what they do
+together stays the same. When the call names the groups, nobody is left out. The answer says which
+groups moved this way, and warns about two groups of the same band turned away from each other: a
+cardioid pair needs another delay than the one that brings both sounds together.
+
+Delays are never negative: when one would be, all the groups wait by the same amount. The answer gives,
+for each pair, how far the sum is below a perfect in-phase sum, before and after, and the level of one
+group minus the other around the crossover.
 
 ### Answers that cannot be misread
 
@@ -81,6 +87,9 @@ A wrong answer that looks right costs more than an error. So:
   best setting is quieter than the project, and when it brings a new mistake, such as a box among the
   listeners. `maxDropDb` leaves out the settings that lose level.
 - The list of likely mistakes always appears after an edit, also when it is empty.
+- What the call did not ask for in so many words is said: a venue made larger, a loudspeaker replaced,
+  a colour scale switched to manual.
+- An answer of more than 40,000 characters is cut at the end of a line, and says what to ask instead.
 
 ### Safety of files
 
@@ -88,7 +97,11 @@ A wrong answer that looks right costs more than an error. So:
   replaced only by the tool that edits it, or with `overwrite: true`.
 - A write goes to a temporary file, then replaces the old one. If anything in a call is wrong,
   nothing is written. Edits of the same file sent together are all kept.
-- Fields unknown to this version, and loudspeakers stored in the file, are kept.
+- A file that its owner made read-only is not replaced; the others keep their permissions.
+- Files of more than 64 MB are neither read nor written. A byte order mark is accepted.
+- Fields unknown to this version, and loudspeakers stored in the file, are kept. A project with a type
+  of filter or equaliser that the engine does not know, or with a line break or an invisible character
+  in an ID, is refused with the reason: its figures or its tables would be wrong.
 - Error messages say what is wrong and what is possible; they never quote the content of a file that
   is not a project.
 - Relative paths start from `WSS_MCP_ROOT`, otherwise from the project folder given by the client
@@ -160,6 +173,7 @@ type A4 = {
   project: string; set?: Changes; remove?: string[]; saveAs?: string; overwrite?: boolean;
   name?: string; // new `scene.name`
   add?: {
+    // `spec` needs its `id` too; an ID already stored in the file is replaced
     speakers?: ({ file: string; id?: string; name?: string } | { spec: DatasheetSpecInput })[];
     groups?: { id: string; name?; color?; dsp?: /* any part of SourceDspConfig */ }[];
     sources?: { id: string; speakerId: string; position: Point; dspGroupId?; name?; orientation?;
@@ -176,7 +190,8 @@ type D4 = ProjectInfo & {
   added: string[]; removed: string[];
 };
 
-// align_groups: `set` holds the full names `<group>.dsp.delayMs` and `<group>.dsp.invertPolarity`
+// align_groups: `set` holds the full names `<group>.dsp.delayMs` and `<group>.dsp.invertPolarity` of
+// the groups aligned and of those left out
 type A5 = {
   project: string; at: Place; groups?: string[]; method?: 'phase' | 'arrival';
   crossoverHz?: number; // two groups only, when their filters do not tell
@@ -188,7 +203,8 @@ type D5 = {
     low: string; high: string; crossoverHz: number; levelGapDb: number; // low minus high
     lossBeforeDb: number; lossAfterDb: number;
   }[];
-  leftOut: { id: string; sameBandAs: string }[];
+  leftOut: { id: string; sameBandAs: string }[]; // not aligned, moved with the other one
+  facingAway: { id: string; from: string }[]; // same band, turned away from each other
 };
 
 // evaluate_coverage
@@ -238,7 +254,8 @@ type A8 = {
   maxDropDb?: number; top?: number; timeLimitS?: number;
 };
 type D8 = {
-  combinations: number; evaluated: number; complete: boolean;
+  combinations: number; evaluated: number;
+  complete: boolean; // false: the time limit stopped the search, or the exact figures of the best ones
   current: SweepEntry; // the project with `set` alone
   saved?: SweepEntry; // the file as it is, with a `set` that changes something
   best: SweepEntry[]; // best first
@@ -273,25 +290,33 @@ type D9 = {
 - `create_project` and `saveAs` give the new file a `scene.id` of its own, that starts with `proj-`: the
   library of the app keeps one project per ID.
 - An "empty" project has one group, `main`, the ground, a venue of 25 by 16 m, and nothing else.
+- Coordinates and sizes in the venue stay within 2,000 m: a value given in millimetres is refused.
 - `evaluate_coverage` uses the fine grid of the app, so its rows with `zone: null` are the figures of
   the app. The row of a zone is what the app would show if this zone were alone: a place in two zones
   counts in both rows, and once, at the highest one, in the row with `zone: null`. A zone asked for in
   `zones` that contains no point of the grid is an error.
 - In `evaluate_points`, `dBA`, `dBC` and `dBZ` are the readings of the app's microphones (241
   frequencies), the other bands are the value of the map at that point. `inPhase` is
-  `20·log10(Σ 10^(L/20))` over the groups.
+  `20·log10(Σ 10^(L/20))` over the groups. `arrivals` is for 20 points at most.
+- The points of a `line` go evenly from one end to the other. Without any height, each is at ear
+  height; when one end has a height, the other one is at its ear height. The first and the last point
+  take the names of the ends.
 - `scene.bandSelection` accepts a band name, for example `"A"` or `63`: the band shown when the project
   is opened. Items of `eqBands` need `type` and `frequencyHz`; `id`, `enabled`, `gainDb` (0) and `q`
-  (1) are filled in. A list replaces the previous list.
+  (1) are filled in, any other field is refused. A list replaces the previous list.
+- As in the app, `colormap.minSplDb` or `colormap.maxSplDb` without `colormap.rangeMode` also sets the
+  latter to `manual`, and `changes` shows it.
 - A new or moved zone that leaves the venue extends the venue, and the answer says so: the app ignores
   the part of a zone outside the venue.
 - IDs of new objects: letters, digits, `-` and `_`, unique in the project, not `scene`, `colormap` or
-  `venue`. A group or a loudspeaker in use cannot be removed, nor the last group.
-- `align_groups` orders the groups by the band their filters leave. Two neighbours have a crossover
-  when at least one of the two filters facing each other is on and the bands overlap by less than two
-  octaves; its frequency is the geometric mean of the filters that are on. Otherwise `phase` fails and
-  explains what to pass, unless the bands overlap by more and the call names no group: then the quieter
-  one in the common band, at the point, is left out.
+  `venue`. A group or a loudspeaker in use cannot be removed, nor the last group, nor the ground: it can
+  be disabled.
+- `align_groups` orders the groups by the band their filters leave, or the loudspeaker where a filter is
+  off. Two neighbours play the same band when they have more than two octaves in common, or more than
+  half of the wider band. Otherwise they have a crossover when at least one of the two filters facing
+  each other is on; its frequency is the geometric mean of the filters that are on. Without a
+  crossover, `phase` fails and explains what to pass. The quieter of two groups is the one with the
+  lower level in the common band, at the point. A group whose loudspeaker is unknown is an error.
 - `lossDb = 10·log10(Σ|A+B|² / Σ(|A|+|B|)²)` and `levelGapDb = 10·log10(Σ|A|² / Σ|B|²)`, with the complex
   pressures of the two groups at the point, ground included, on frequencies spaced regularly on a
   logarithmic scale over the octave centred on the crossover.
@@ -300,12 +325,13 @@ type D9 = {
   level at `quietAt`. With `zones`, the average over these zones.
 - `maxDropDb` leaves out the results in which the mean level of a row is lower than in `current` by more
   than this; `best` can then be empty.
-- `withoutEffect`: fields of `vary`, with those that follow them, that give the same figures whatever
-  their value, when all the combinations were tried. `best` then holds each result once, without these
-  names. `atEnd`: fields of `vary` with at least three numbers, whose value in the first result is the
-  smallest or the largest.
+- `withoutEffect`: fields of `vary`, with those that follow them, that change none of the figures
+  (levels, evenness, shares, stage, quiet points), when all the combinations were tried. `best` then
+  holds each result once, without these names, except those that the alignment sets. `atEnd`: fields of
+  `vary` with at least three numbers, whose value in the first result is the smallest or the largest.
 - `warnings` include: an audience zone where a box stands, lower than the ears and more than 0.5 m
-  behind the front edge; a zone that contains no point of the map.
+  behind the front edge; a zone that contains no point of the map; two sources with a box in the same
+  place, twins and the boxes of sub arrays included.
 
 ## Reference method
 

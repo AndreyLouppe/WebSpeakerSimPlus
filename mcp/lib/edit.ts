@@ -92,12 +92,15 @@ export function editProject(project: Project, request: EditRequest): EditOutcome
   };
 }
 
-/** The project with `set` applied, for a calculation that writes nothing. */
+/** The project with `set` applied, for a calculation that writes nothing; itself if nothing changes. */
 export function tryChanges(
   project: Project,
   set: Readonly<Record<string, unknown>> | undefined,
 ): Project {
-  return set && Object.keys(set).length > 0 ? editProject(project, { set }).project : project;
+  if (!set) return project;
+  const { project: changed, changes } = editProject(project, { set });
+  const isSame = changes.every(({ before, after }) => isDeepStrictEqual(before, after));
+  return isSame ? project : changed;
 }
 
 /** Ear height at a place: that of the zone there, otherwise that of the project. */

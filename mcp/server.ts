@@ -65,7 +65,7 @@ export function describeFailure(error: unknown): string {
 }
 
 /** Longer answers would fill the memory of the assistant with figures. */
-const MAX_TEXT_LENGTH = 50_000;
+const MAX_TEXT_LENGTH = 40_000;
 
 function toContent({
   text,
