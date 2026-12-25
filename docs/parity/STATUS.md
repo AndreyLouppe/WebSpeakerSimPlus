@@ -1,25 +1,24 @@
 # Status
 
-Written on 25 December 2026, 13:14 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 13:35 UTC, and again at every merge and every stop.
 
-**Next step:** finish F05 (controls, browser tests, review, merge) and F02 (build, review, merge).
+**Next step:** read both reviews, correct, merge F05, then F02. Then F11, whose spec is ready.
 
 ## Open
 
 ### F05 Sub arrays
 
-The calculation and the drawing are built and pass their reference tests; the controls are being built.
-Branch `wip/F05-sub-arrays`.
+Built, full gate passed, being reviewed. Branch `wip/F05-sub-arrays`.
 
-- Not verified: the interface, and everything by someone other than the builder.
-- Next: browser tests, review, merge.
+- Known and accepted: in other fields, typing a small number is still corrected at each key.
+- Next: correct what the review finds, merge.
 
 ### F02 Hybrid summation
 
-Spec and reference tests ready, being built.
+Built, full gate passed, being reviewed. Branch `wip/F02-hybrid-summation`.
 
-- Not verified: everything.
-- Next: build, review, merge.
+- Not verified: Firefox and Safari.
+- Next: correct what the review finds, merge after F05 (both change `mcp/tools/projects.ts`).
 
 ## Paused
 
