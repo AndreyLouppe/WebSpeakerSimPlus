@@ -127,6 +127,15 @@ A strip under the view makes the picture clear to someone who does not have the 
 
 The other figures beside the `SPL Histogram` (`Within ±3 dB`, `Points`…) are not in the picture.
 
+### Print a Report
+
+**`Scene ▾` → `Report…`** opens a document with what is needed to set up the system on site: the conditions of the calculation, the plan, the section and the magnitude chart, the coverage figures, the zones, every box with its position, angles, lowest and highest point, gain, delay and polarity, the settings of the DSP groups, and the microphones. A mirrored source has its own line, and `(off)` marks what is muted or disabled. The totals of a box include its DSP group.
+
+Tick the sections at the left; the preview at the right is the document that is printed. The choice lasts until the page is reloaded. The report describes the project as it was when the dialog opened.
+
+- **`Print / Save as PDF`:** Opens the print dialog of the browser. Pages are in landscape, on the paper chosen there.
+- **`Download .html`:** Saves `<project>-report.html`, one file with its pictures inside. It opens without a network and prints from any browser. Use it when printing from the dialog does not work.
+
 ---
 
 ## 4. Scene Tree & Property Inspectors

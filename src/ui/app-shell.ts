@@ -56,6 +56,9 @@ import type { PlacementTarget } from './inspectors/placement-rows.js';
 import './inspectors/speaker-library-modal.js';
 import { dispatchAppShortcut, worksBehindDialog } from './keyboard-shortcuts.js';
 import './modals/wss-projects-modal.js';
+import './modals/wss-report-modal.js';
+import type { ReportData } from './modals/wss-report-modal.js';
+import { REPORT_SECTIONS, type ReportSectionId } from '../report/report-model.js';
 import { renderSceneSidebar } from './sidebar/sidebar-view.js';
 import { closeOpenPopovers, hasOpenOverlay, OPEN_DIALOG } from './open-popovers.js';
 import './topbar/wss-topbar.js';
@@ -76,6 +79,11 @@ export class WebSpeakerSimApp extends LitElement {
   @state() private chartDrawerExpanded = true;
   @state() private speakerLibraryOpen = false;
   @state() private projectsModalOpen = false;
+  @state() private reportModalOpen = false;
+  /** Sections of the report that are ticked, until the page is reloaded. */
+  @state() private reportSections: ReadonlySet<ReportSectionId> = new Set(
+    REPORT_SECTIONS.map((s) => s.id),
+  );
   @state() private helpModalOpen = false;
   @state() private savedProjects: SavedProjectRecord[] = [];
   @state() private activeFileHandle: ProjectFileHandleLike | null = null;
@@ -238,6 +246,8 @@ export class WebSpeakerSimApp extends LitElement {
           this.helpModalOpen = false;
         } else if (this.speakerLibraryOpen) {
           this.speakerLibraryOpen = false;
+        } else if (this.reportModalOpen) {
+          this.reportModalOpen = false;
         } else if (this.projectsModalOpen) {
           this.projectsModalOpen = false;
         } else {
@@ -293,6 +303,17 @@ export class WebSpeakerSimApp extends LitElement {
   private readonly whenFineMap = async (): Promise<SimulationSnapshot> => {
     await this.simController.whenIdle();
     return this.simController.snapshot;
+  };
+
+  private readonly prepareReport = async (): Promise<ReportData> => {
+    const snapshot = await this.whenFineMap();
+    return {
+      scene: this.store.scene,
+      speakerMap: this.store.getSpeakerMap(),
+      colormap: this.store.colormap,
+      snapshot,
+      now: new Date(),
+    };
   };
 
   private setLayoutMode(mode: ViewportLayoutMode): void {
@@ -412,6 +433,9 @@ export class WebSpeakerSimApp extends LitElement {
         .onSelectPreset=${(id: string) => this.handleSelectPreset(id)}
         .onOpenProjectsModal=${() => {
           this.projectsModalOpen = true;
+        }}
+        .onOpenReport=${() => {
+          this.reportModalOpen = true;
         }}
         .onSaveSnapshot=${() => {
           void this.saveCurrentProjectToDb();
@@ -563,6 +587,18 @@ export class WebSpeakerSimApp extends LitElement {
           this.speakerLibraryOpen = false;
         }}
       ></wss-speaker-library-modal>
+
+      <wss-report-modal
+        .open=${this.reportModalOpen}
+        .include=${this.reportSections}
+        .prepare=${this.prepareReport}
+        .onIncludeChange=${(include: ReadonlySet<ReportSectionId>) => {
+          this.reportSections = include;
+        }}
+        @close-modal=${() => {
+          this.reportModalOpen = false;
+        }}
+      ></wss-report-modal>
 
       <wss-projects-modal
         .open=${this.projectsModalOpen}

@@ -8,13 +8,22 @@
 
 import type { CrossoverFilterConfig, SourceDspConfig } from 'stagebus/dsp';
 import type { CabinetDimensionsMeters } from '../../library/speaker-schema.js';
-import type { SubArrayInstance } from '../../model/project-types.js';
+import type { SubArrayInstance, SubArrayMode } from '../../model/project-types.js';
 import {
   computeSubArrayFrequencyLimit,
   isOverlap,
   resolveSubArrayLayout,
   type SubArrayFit,
 } from '../../physics/sub-array-designer.js';
+
+/** Array modes and their names on the screen. */
+export const SUB_ARRAY_MODES: readonly { readonly value: SubArrayMode; readonly label: string }[] =
+  [
+    { value: 'broadside', label: 'Broadside Line' },
+    { value: 'cardioid-csa', label: 'Cardioid Stack (CSA)' },
+    { value: 'end-fire', label: 'End-Fire Gradient' },
+    { value: 'delay-arc', label: 'Electronic Delay Arc' },
+  ];
 
 /** One line of the inspector, with its state. */
 export interface SubArrayReadout {

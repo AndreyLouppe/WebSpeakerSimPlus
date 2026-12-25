@@ -22,6 +22,7 @@ export interface ScenePopoverProps {
   readonly popoverRoot?: PopoverParentRootLike;
   readonly onSelectPreset: (presetId: string) => void;
   readonly onOpenProjectsModal: () => void;
+  readonly onOpenReport: () => void;
   readonly onSaveSnapshot?: () => void;
   readonly onSaveProjectFile?: () => void;
   readonly onTriggerImportProjectJson: () => void;
@@ -37,6 +38,7 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
     popoverRoot,
     onSelectPreset,
     onOpenProjectsModal,
+    onOpenReport,
     onSaveSnapshot,
     onSaveProjectFile,
     onTriggerImportProjectJson,
@@ -148,6 +150,18 @@ export function renderScenePopover(props: ScenePopoverProps): TemplateResult {
             }}
           >
             Save Snapshot
+          </button>
+          <button
+            type="button"
+            class="sbus-tb-pill"
+            data-testid="btn-open-report"
+            title="Print or save the project as a document"
+            @click=${() => {
+              closePopoverById(popoverRoot, 'wss-scene-popover');
+              onOpenReport();
+            }}
+          >
+            Report…
           </button>
         </div>
       </div>

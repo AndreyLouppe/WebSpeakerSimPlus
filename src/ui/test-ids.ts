@@ -12,6 +12,11 @@ export const WSS_TEST_IDS = {
   scenePopoverBtn: 'btn-scene-popover',
   presetSelect: 'preset-select',
   projectsBtn: 'btn-projects',
+  openReportBtn: 'btn-open-report',
+  reportModal: 'report-modal',
+  reportPreview: 'report-preview',
+  printReportBtn: 'btn-print-report',
+  downloadReportBtn: 'btn-download-report',
   saveSnapshotBtn: 'btn-save-snapshot',
   saveProjectFileBtn: 'btn-save-project-file',
   exportProjectBtn: 'btn-export-project',
@@ -195,4 +200,5 @@ export const WSS_DYNAMIC_TEST_IDS = {
   treeRow: (prefix: 'ps' | 'sa' | 'grp' | 'surf' | 'mic', id: string) =>
     `tree-${prefix}-${id}` as const,
   eqBand: (idx: number) => `eq-band-${idx}` as const,
+  reportInclude: (section: string) => `report-include-${section}` as const,
 } as const;

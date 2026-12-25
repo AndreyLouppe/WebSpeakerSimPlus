@@ -196,7 +196,8 @@ export class WssPictureButton extends LitElement {
   }
 }
 
-function downloadBlob(blob: Blob, fileName: string): void {
+/** Saves `blob` as a file of the given name. */
+export function downloadBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

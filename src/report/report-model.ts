@@ -1,0 +1,104 @@
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * What the printable report says, as sections of tables of texts. No DOM.
+ */
+
+import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import type { ProjectScene } from '../model/project-types.js';
+import type { SimulationSnapshot } from '../physics/sim-controller.js';
+import {
+  buildDspGroupTables,
+  buildPointSourceTables,
+  buildSubArrayTables,
+} from './report-loudspeakers.js';
+import { formatReportDate } from './report-format.js';
+import {
+  buildConditionTables,
+  buildCoverageTables,
+  buildMicrophoneTables,
+  buildProjectTables,
+  buildZoneTables,
+} from './report-venue.js';
+
+export { computeBoxHeightRangeM } from './report-loudspeakers.js';
+
+/** Names one of the nine sections. */
+export type ReportSectionId =
+  | 'project'
+  | 'conditions'
+  | 'pictures'
+  | 'coverage'
+  | 'zones'
+  | 'sources'
+  | 'sub-arrays'
+  | 'dsp-groups'
+  | 'microphones';
+
+/** One table of texts. */
+export interface ReportTable {
+  readonly title: string | null;
+  readonly note: string | null;
+  readonly columns: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+}
+
+/** One headed part of the report. */
+export interface ReportSection {
+  readonly id: ReportSectionId;
+  readonly title: string;
+  readonly tables: readonly ReportTable[];
+}
+
+/** The whole report as texts. */
+export interface ReportModel {
+  /** `<project name> - report 2026-12-24` */
+  readonly title: string;
+  readonly sections: readonly ReportSection[];
+}
+
+/** What the report is made from. */
+export interface ReportSource {
+  readonly scene: ProjectScene;
+  readonly speakerMap: ReadonlyMap<string, SpeakerDefinition>;
+  readonly snapshot: SimulationSnapshot;
+  readonly now: Date;
+}
+
+type TableBuilder = (source: ReportSource) => ReportTable[];
+
+const SECTIONS: readonly {
+  readonly id: ReportSectionId;
+  readonly title: string;
+  readonly build: TableBuilder;
+}[] = [
+  { id: 'project', title: 'Project', build: buildProjectTables },
+  { id: 'conditions', title: 'Conditions', build: buildConditionTables },
+  { id: 'pictures', title: 'Views', build: () => [] },
+  { id: 'coverage', title: 'Coverage', build: buildCoverageTables },
+  { id: 'zones', title: 'Audience and stage zones', build: buildZoneTables },
+  { id: 'sources', title: 'Point sources', build: buildPointSourceTables },
+  { id: 'sub-arrays', title: 'Subwoofer arrays', build: buildSubArrayTables },
+  { id: 'dsp-groups', title: 'DSP groups', build: buildDspGroupTables },
+  { id: 'microphones', title: 'Microphones', build: buildMicrophoneTables },
+];
+
+/** The nine sections in their order, with the titles used by the check boxes and the headings. */
+export const REPORT_SECTIONS: readonly { readonly id: ReportSectionId; readonly title: string }[] =
+  SECTIONS.map(({ id, title }) => ({ id, title }));
+
+/** Builds the ticked sections, in the order of the report. */
+export function buildReportModel(
+  source: ReportSource,
+  include: ReadonlySet<ReportSectionId>,
+): ReportModel {
+  return {
+    title: `${source.scene.name} - report ${formatReportDate(source.now)}`,
+    sections: SECTIONS.filter(({ id }) => include.has(id)).map(({ id, title, build }) => ({
+      id,
+      title,
+      tables: build(source),
+    })),
+  };
+}

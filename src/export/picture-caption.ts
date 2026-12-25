@@ -173,7 +173,8 @@ function describeMapReading(
   return [...lines, ...labels].join(' · ');
 }
 
-function levelUnit(band: AnalysisBandSelection): 'dBA' | 'dBC' | 'dBZ' | 'dB' {
+/** `dB` for a single band, else the unit of its weighting. */
+export function levelUnit(band: AnalysisBandSelection): 'dBA' | 'dBC' | 'dBZ' | 'dB' {
   return band.kind === 'single' ? 'dB' : `dB${band.weighting}`;
 }
 
