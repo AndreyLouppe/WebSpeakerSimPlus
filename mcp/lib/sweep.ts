@@ -2,18 +2,20 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Tries combinations of values and ranks them: a quick pass on the coarse grid of the app for all of
- * them, then the exact figures for the best ones.
+ * Tries combinations of values and ranks them: a quick pass on a part of the points for all of them,
+ * then the exact figures for the best ones.
  */
 
 import type { ProjectScene } from '../../src/model/project-types.js';
 import { alignGroups, type Alignment, type AlignmentMethod } from './alignment.js';
 import type { Band } from './bands.js';
 import {
+  assertHavePoints,
   evaluateCells,
   evaluateCoverage,
   listZoneCells,
   resolveZones,
+  thinOut,
   type CoverageRow,
   type ZoneCells,
 } from './coverage.js';
@@ -98,8 +100,10 @@ type Figures = Pick<SweepEntry, 'rows' | 'quietDb'> & {
 };
 
 const MAX_COMBINATIONS = 100_000;
-/** The coarse grid can swap close neighbours: at least this many candidates are computed again. */
-const MIN_SHORTLIST = 20;
+/** The quick pass can swap close neighbours: at least this many of the best are computed again. */
+const MIN_CHECKED = 20;
+/** Most candidates computed again. */
+const MAX_CHECKED = 200;
 /** Share of the time limit after which no new combination is tried. */
 const FIRST_PASS_SHARE = 0.8;
 const PROGRESS_INTERVAL_MS = 500;
@@ -118,28 +122,34 @@ export async function runSweep(
   const combinations = axes.reduce((product, axis) => product * axis.settings.length, 1);
   if (combinations > MAX_COMBINATIONS) throw tooMany(combinations);
 
-  const shortlistSize = Math.max(MIN_SHORTLIST, top);
   const shortlist: Candidate[] = [];
-  const cellsOf = createCellCache();
-  const pause = createPause(context, combinations + Math.min(combinations, shortlistSize));
+  const cellsOf = createCellCache(request);
+  const pause = createPause(context, combinations + Math.min(combinations, MIN_CHECKED));
   let evaluated = 0;
   for (const index of spreadOut(combinations)) {
     if (evaluated > 0 && elapsedMs() > timeLimitMs * FIRST_PASS_SHARE) break;
     const variant = buildVariant(project, pickSettings(axes, index), request);
     const figures = estimate(variant.project, request, cellsOf(variant.project));
-    insertCandidate(shortlist, { variant, merit: toMerit(scoreOf(figures, request), rankBy) });
-    if (shortlist.length > shortlistSize) shortlist.pop();
+    const candidate = { variant, merit: meritOf(scoreOf(figures, request), figures.rows, rankBy) };
+    insertByMerit(shortlist, candidate, ({ merit }) => merit);
+    if (shortlist.length > MAX_CHECKED) shortlist.pop();
     evaluated++;
     await pause(evaluated, `${evaluated} of ${combinations} tried`);
   }
 
   const best: SweepEntry[] = [];
-  for (const { variant } of shortlist) {
+  const meritOfEntry = ({ score, rows }: SweepEntry): number => meritOf(score, rows, rankBy);
+  let worstError = 0;
+  for (const { variant, merit } of shortlist) {
     if (best.length >= top && elapsedMs() > timeLimitMs) break;
-    best.push(measure(variant, request));
-    await pause(combinations + best.length, 'Checking the best ones');
+    // The next ones cannot enter the results, unless the quick pass was more wrong than seen so far.
+    const isBeaten = best.length >= top && merit + worstError < meritOfEntry(best[top - 1]);
+    if (best.length >= MIN_CHECKED && isBeaten) break;
+    const entry = measure(variant, request);
+    worstError = Math.max(worstError, meritOfEntry(entry) - merit || 0);
+    insertByMerit(best, entry, meritOfEntry);
+    await pause(combinations + Math.min(best.length, MIN_CHECKED), 'Checking the best ones');
   }
-  best.sort((a, b) => toMerit(b.score, rankBy) - toMerit(a.score, rankBy) || 0);
   return {
     combinations,
     evaluated,
@@ -258,10 +268,10 @@ function buildVariant(
   };
 }
 
-/** Quick figures on the coarse grid. */
+/** Quick figures on a part of the points. */
 function estimate(project: Project, request: SweepRequest, cells: ZoneCells): Figures {
   const { bands, zoneIds } = request;
-  const results = bands.map((band) => evaluateCells(project, band, cells, zoneIds ?? []));
+  const results = bands.map((band) => evaluateCells(project, band, cells));
   return {
     rows: zoneIds ? results.flatMap(({ zones }) => zones) : results.map(({ all }) => all),
     stageMeans: results.map(({ all }) => all.stageMeanDb),
@@ -315,9 +325,11 @@ function scoreOf(figures: Figures, { bands, rankBy }: SweepRequest): number | nu
   return rows.length > 0 ? sum / rows.length : null;
 }
 
-function toMerit(score: number | null, rankBy: SweepRanking): number {
+/** The higher, the better. Of two equal scores, often 100 %, the more even coverage wins. */
+function meritOf(score: number | null, rows: readonly CoverageRow[], rankBy: SweepRanking): number {
   if (score === null) return Number.NEGATIVE_INFINITY;
-  return rankBy === 'evenness' ? -score : score;
+  const unevenness = average(rows.map(({ stdDevDb }) => stdDevDb ?? 0));
+  return (rankBy === 'evenness' ? -score : score) - unevenness * 1e-6;
 }
 
 function assertCanRank(scene: ProjectScene, request: SweepRequest): void {
@@ -340,15 +352,17 @@ function assertCanRank(scene: ProjectScene, request: SweepRequest): void {
   }
 }
 
-/** Keeps the cells of the last venue seen: most sweeps do not touch the zones. */
-function createCellCache(): (project: Project) => ZoneCells {
+/** Keeps the points of the last venue seen: most sweeps do not touch the zones. */
+function createCellCache({ zoneIds, rankBy }: SweepRequest): (project: Project) => ZoneCells {
   let key = '';
   let cells: ZoneCells | null = null;
   return ({ scene }) => {
     const next = JSON.stringify([scene.surfaces, scene.planBounds, scene.defaultListenerHeightM]);
     if (!cells || next !== key) {
+      const all = listZoneCells(scene, zoneIds ?? []);
+      if (zoneIds) assertHavePoints(scene, all);
       key = next;
-      cells = listZoneCells(scene, 'coarse');
+      cells = thinOut(all, rankBy === 'stage');
     }
     return cells;
   };
@@ -368,10 +382,11 @@ function greatestCommonDivisor(a: number, b: number): number {
   return b === 0 ? a : greatestCommonDivisor(b, a % b);
 }
 
-/** Inserts `candidate` in `list`, best first; equal ones stay in the order they came. */
-function insertCandidate(list: Candidate[], candidate: Candidate): void {
-  const position = list.findIndex(({ merit }) => merit < candidate.merit);
-  list.splice(position < 0 ? list.length : position, 0, candidate);
+/** Inserts `item` in `list`, best first; equal ones stay in the order they came. */
+function insertByMerit<T>(list: T[], item: T, meritOf: (item: T) => number): void {
+  const merit = meritOf(item);
+  const position = list.findIndex((other) => meritOf(other) < merit);
+  list.splice(position < 0 ? list.length : position, 0, item);
 }
 
 function subtract(a: number | null, b: number | null | undefined): number | null {

@@ -167,11 +167,12 @@ export function createProjectTools(root: string): ToolDefinition[] {
       }),
       annotations: { readOnlyHint: false, destructiveHint: true },
       async handler({ project, remove, add = {}, set, saveAs, overwrite = false }) {
+        const { speakers: speakerRequests = [], ...objects } = add;
+        const speakers = await loadSpeakers(root, speakerRequests);
+        // No "await" from here to the write: of two edits sent together, one would be lost.
         const source = readProject(resolveProjectPath(root, project));
         const target = saveAs === undefined ? source.path : resolveProjectPath(root, saveAs);
         if (target !== source.path) assertCanCreate(target, overwrite);
-        const { speakers: speakerRequests = [], ...objects } = add;
-        const speakers = await loadSpeakers(root, speakerRequests);
         const { changes, added, removed, notes, ...outcome } = editProject(source, {
           remove,
           add: objects,
