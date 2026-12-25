@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { getDemoPresetById } from '../library/demo-presets.js';
-import { resolveGridSteps } from './grid-steps.js';
+import { layOutAxis, resolveGridSteps } from './grid-steps.js';
 
 const club = getDemoPresetById('club-cardioid-pa').createScene();
 
@@ -22,5 +22,13 @@ describe('resolveGridSteps', () => {
     };
     expect(resolveGridSteps(small, 'fine')).toEqual({ planStepM: 0.22, sectionStepM: 0.2 });
     expect(resolveGridSteps(small, 'coarse')).toEqual({ planStepM: 0.45, sectionStepM: 0.4 });
+  });
+});
+
+describe('layOutAxis', () => {
+  it('spreads the points from one edge to the other, never further apart than twice the step', () => {
+    expect([...layOutAxis(-1, 1, 0.5)]).toEqual([-1, -0.5, 0, 0.5, 1]);
+    expect([...layOutAxis(0, 1.1, 0.5)]).toEqual([0, 0.55, 1.1]);
+    expect([...layOutAxis(3, 3.1, 0.5)]).toEqual([3, 3.1]);
   });
 });

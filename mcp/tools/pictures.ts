@@ -58,7 +58,7 @@ export function createPictureTools(root: string): ToolDefinition[] {
         saveAs: z.string().optional().describe('Also writes the picture: name.png or name.svg'),
         overwrite: z.boolean().optional().describe('Allows saveAs to replace a file'),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: true },
       async handler(args) {
         const { view, sliceY, range, heatmap, mics, width, saveAs, overwrite = false } = args;
         const opened = tryChanges(readProject(resolveProjectPath(root, args.project)), {

@@ -12,7 +12,6 @@ import type { Band } from './bands.js';
 import {
   assertHavePoints,
   evaluateCells,
-  evaluateCoverage,
   listZoneCells,
   resolveZones,
   thinOut,
@@ -24,7 +23,7 @@ import { ToolError, listForMessage, unlessRefused } from './errors.js';
 import { createDraft, readValue } from './naming.js';
 import { evaluatePoints, type PlacedPoint } from './points.js';
 import type { Project } from './project-file.js';
-import type { ToolContext } from './tool.js';
+import { createPause, type ToolContext } from './tool.js';
 import { findWarnings } from './warnings.js';
 
 /** Figure used to rank the combinations. */
@@ -80,6 +79,7 @@ export interface SweepEntry {
 export interface SweepResult {
   readonly combinations: number;
   readonly evaluated: number;
+  /** False when the time limit stopped the search, or the exact figures of the best ones. */
   readonly complete: boolean;
   /** The project before the sweep, for comparison. */
   readonly current: SweepEntry;
@@ -98,8 +98,10 @@ interface Axis {
   readonly settings: readonly Readonly<Record<string, SweepValue>>[];
 }
 
+/** The project with one combination of values. */
 interface Variant {
-  readonly set: Readonly<Record<string, unknown>>;
+  readonly settings: Readonly<Record<string, SweepValue>>;
+  readonly alignment: Readonly<Record<string, unknown>>;
   readonly project: Project;
 }
 
@@ -116,6 +118,13 @@ type Figures = Pick<SweepEntry, 'rows' | 'quietDb'> & {
 /** An entry before its warnings. */
 type Measurement = Omit<SweepEntry, 'warnings'>;
 
+/** One of the best combinations, with its exact figures. */
+interface Result {
+  readonly index: number;
+  readonly entry: Measurement;
+  readonly project: Project;
+}
+
 const MAX_COMBINATIONS = 100_000;
 /** The quick pass can swap close neighbours: at least this many of the best are computed again. */
 const MIN_CHECKED = 20;
@@ -129,7 +138,6 @@ const QUICK_LEVEL_ERROR_DB = 0.1;
 const SAME_FINGERPRINT = 1e-6;
 /** With fewer values, the best one is often at an end. */
 const MIN_VALUES_FOR_END = 3;
-const PROGRESS_INTERVAL_MS = 500;
 
 /** Tries every combination of `request.vary` on `project`, within the time limit. */
 export async function runSweep(
@@ -148,52 +156,56 @@ export async function runSweep(
   const shortlist: Candidate[] = [];
   const fingerprints = new Float64Array(combinations).fill(Number.NaN);
   const cellsOf = createCellCache(request);
-  const quickCurrent = estimate(project, request, cellsOf(project));
+  const quickCurrent = computeFigures(project, request, cellsOf(project));
   const pause = createPause(context, combinations + Math.min(combinations, MIN_CHECKED));
   let evaluated = 0;
   for (const index of spreadOut(combinations)) {
     if (evaluated > 0 && elapsedMs() > timeLimitMs * FIRST_PASS_SHARE) break;
     const variant = buildVariant(project, pickSettings(axes, index), request);
-    const figures = estimate(variant.project, request, cellsOf(variant.project));
-    const isTooQuiet = findDrop(quickCurrent.rows, figures.rows) > maxDropDb + QUICK_LEVEL_ERROR_DB;
-    const score = isTooQuiet ? null : scoreOf(figures, request);
-    const candidate = { index, variant, merit: meritOf(score, figures.rows, rankBy) };
-    insertByMerit(shortlist, candidate, ({ merit }) => merit);
+    const figures = computeFigures(variant.project, request, cellsOf(variant.project));
     fingerprints[index] = fingerprintOf(figures);
-    if (shortlist.length > MAX_CHECKED) shortlist.pop();
+    if (findDrop(quickCurrent.rows, figures.rows) <= maxDropDb + QUICK_LEVEL_ERROR_DB) {
+      const merit = meritOf(scoreOf(figures, request), figures.rows, rankBy);
+      insertByMerit(shortlist, { index, variant, merit }, (candidate) => candidate.merit);
+      if (shortlist.length > MAX_CHECKED) shortlist.pop();
+    }
     evaluated++;
-    await pause(evaluated, `${evaluated} of ${combinations} tried`);
+    await pause(`${evaluated} of ${combinations} tried`);
   }
 
   const idle = findIdleAxes(axes, fingerprints);
   const idleNames = new Set(idle.flatMap(({ settings }) => Object.keys(settings[0])));
-  const current = measure({ set: trial, project }, request);
-  const best: { readonly entry: Measurement; readonly project: Project }[] = [];
-  const meritOfBest = ({ entry }: (typeof best)[0]): number =>
-    meritOf(entry.score, entry.rows, rankBy);
+  const current = measure(project, trial, request);
+  const best: Result[] = [];
+  const meritOfBest = ({ entry }: Result): number => meritOf(entry.score, entry.rows, rankBy);
+  let checked = 0;
   let worstError = 0;
+  let isCut = false;
   for (const { index, variant, merit } of shortlist) {
-    if (best.length >= top && elapsedMs() > timeLimitMs) break;
     // The next ones cannot enter the results, unless the quick pass was more wrong than seen so far.
     const isBeaten = best.length >= top && merit + worstError < meritOfBest(best[top - 1]);
     if (best.length >= MIN_CHECKED && isBeaten) break;
+    isCut = checked > 0 && elapsedMs() > timeLimitMs;
+    if (isCut) break;
     if (idle.some((axis) => positionOn(axes, axis, index) > 0)) continue;
-    const set = Object.fromEntries(
-      Object.entries(variant.set).filter(([name]) => !idleNames.has(name)),
-    );
-    const result = { entry: measure({ ...variant, set }, request), project: variant.project };
+    const { settings, alignment, project: changed } = variant;
+    const active = Object.entries(settings).filter(([name]) => !idleNames.has(name));
+    const set = { ...trial, ...Object.fromEntries(active), ...alignment };
+    const result = { index, entry: measure(changed, set, request), project: changed };
+    checked++;
+    await pause('Checking the best ones');
     if (findDrop(current.rows, result.entry.rows) > maxDropDb) continue;
     worstError = Math.max(worstError, meritOfBest(result) - merit || 0);
     insertByMerit(best, result, meritOfBest);
-    await pause(combinations + Math.min(best.length, MIN_CHECKED), 'Checking the best ones');
   }
 
   const known = new Set(findWarnings(project));
-  const before = saved && unlessRefused(() => measure({ set: {}, project: saved }, request));
+  const before = saved && (await unlessRefused(() => measure(saved, {}, request)));
+  const ends = best.length > 0 ? findAxesAtEnd(axes, best[0].index) : [];
   return {
     combinations,
     evaluated,
-    complete: evaluated === combinations,
+    complete: evaluated === combinations && !isCut,
     current: { ...current, warnings: [] },
     ...(before && { saved: { ...before, warnings: [] } }),
     best: best.slice(0, top).map(({ entry, project: changed }) => ({
@@ -201,7 +213,7 @@ export async function runSweep(
       warnings: findWarnings(changed).filter((warning) => !known.has(warning)),
     })),
     withoutEffect: [...idleNames],
-    atEnd: best.length > 0 ? findAxesAtEnd(axes, best[0].entry) : [],
+    atEnd: ends.filter((name) => !idleNames.has(name)),
   };
 }
 
@@ -244,30 +256,17 @@ function fingerprintOf({ rows, stageMeans, quietDb }: Figures): number {
   return figures.reduce<number>((sum, figure, i) => sum + (figure ?? 0) * Math.sqrt(i + 1), 0);
 }
 
-function findAxesAtEnd(axes: readonly Axis[], { set }: Measurement): string[] {
+/** Fields whose value in combination number `index` is the smallest or the largest tried. */
+function findAxesAtEnd(axes: readonly Axis[], index: number): string[] {
   return axes
-    .filter(({ name, settings }) => {
-      const values = settings.map((setting) => setting[name]).filter((v) => typeof v === 'number');
-      const chosen = set[name];
-      if (values.length < MIN_VALUES_FOR_END || typeof chosen !== 'number') return false;
-      return chosen === Math.min(...values) || chosen === Math.max(...values);
+    .filter((axis) => {
+      const values = axis.settings.map((setting) => setting[axis.name]);
+      if (values.length < MIN_VALUES_FOR_END) return false;
+      if (!values.every((value) => typeof value === 'number')) return false;
+      const chosen = values[positionOn(axes, axis, index)];
+      return values.every((value) => value >= chosen) || values.every((value) => value <= chosen);
     })
     .map(({ name }) => name);
-}
-
-/** Lets the server receive a cancellation, and reports the progress now and then. */
-function createPause(
-  context: ToolContext,
-  total: number,
-): (done: number, message: string) => Promise<void> {
-  let lastReportAt = performance.now();
-  return async (done, message) => {
-    await new Promise((resolve) => setImmediate(resolve));
-    if (context.signal?.aborted) throw new ToolError('Cancelled.');
-    if (performance.now() - lastReportAt < PROGRESS_INTERVAL_MS) return;
-    lastReportAt = performance.now();
-    context.onProgress?.(done, total, message);
-  };
 }
 
 /** The settings of an alignment, as names and values for `editProject`. */
@@ -359,19 +358,16 @@ function strideOf(axes: readonly Axis[], axis: Axis): number {
 function buildVariant(
   project: Project,
   settings: Readonly<Record<string, SweepValue>>,
-  { align, trial }: SweepRequest,
+  { align }: SweepRequest,
 ): Variant {
   const changed = editProject(project, { set: settings }).project;
-  if (!align) return { set: { ...trial, ...settings }, project: changed };
+  if (!align) return { settings, alignment: {}, project: changed };
   const alignment = alignmentChanges(changed, alignGroups(changed, align.at, align));
-  return {
-    set: { ...trial, ...settings, ...alignment },
-    project: editProject(changed, { set: alignment }).project,
-  };
+  return { settings, alignment, project: editProject(changed, { set: alignment }).project };
 }
 
-/** Quick figures on a part of the points. */
-function estimate(project: Project, request: SweepRequest, cells: ZoneCells): Figures {
+/** The figures on `cells`: exact on all of them, quick on a part. */
+function computeFigures(project: Project, request: SweepRequest, cells: ZoneCells): Figures {
   const { bands, zoneIds } = request;
   const results = bands.map((band) => evaluateCells(project, band, cells));
   return {
@@ -381,15 +377,13 @@ function estimate(project: Project, request: SweepRequest, cells: ZoneCells): Fi
   };
 }
 
-/** Exact figures, the same as those of `evaluate_coverage`. */
-function measure(variant: Variant, request: SweepRequest): Measurement {
-  const { project, set } = variant;
-  const { bands, zoneIds } = request;
-  const all = evaluateCoverage(project, bands).filter(({ zone }) => zone === null);
-  const rows = zoneIds ? evaluateCoverage(project, bands, zoneIds) : all;
-  const quiet = measureQuiet(project, request);
-  const stageMeans = all.map(({ stageMeanDb }) => stageMeanDb);
-  return { set, score: scoreOf({ rows, stageMeans, ...quiet }, request), rows, ...quiet };
+/** The entry of a project, with the figures that `evaluate_coverage` gives. */
+function measure(project: Project, set: SweepEntry['set'], request: SweepRequest): Measurement {
+  const { scene } = project;
+  const zoneIds = request.zoneIds ? resolveZones(scene, request.zoneIds) : [];
+  const figures = computeFigures(project, request, listZoneCells(scene, zoneIds));
+  const { rows, quietDb } = figures;
+  return { set, score: scoreOf(figures, request), rows, ...(quietDb && { quietDb }) };
 }
 
 /** Average level at the quiet points, in dB, for each band. */

@@ -72,7 +72,7 @@ export function assertCanCreate(absolutePath: string, overwrite: boolean): void 
 
 /** Writes next to the target, then replaces it at once, so a reader never sees half a file. */
 export function writeFileAtomically(absolutePath: string, content: string | Uint8Array): void {
-  if (content.length > MAX_FILE_BYTES) {
+  if (Buffer.byteLength(content) > MAX_FILE_BYTES) {
     throw new ToolError(
       `Nothing written: the file would be larger than ${MAX_FILE_BYTES / 1024 / 1024} MB.`,
     );
@@ -89,10 +89,7 @@ export function writeFileAtomically(absolutePath: string, content: string | Uint
   if (!fs.existsSync(folder)) throw new ToolError(`The folder ${folder} does not exist.`);
   if (mode !== undefined) assertCanWrite(target);
 
-  const temporary = path.join(
-    folder,
-    `.${path.basename(target)}.${process.pid}-${++temporaryFileCounter}.tmp`,
-  );
+  const temporary = path.join(folder, `.wss-mcp-${process.pid}-${++temporaryFileCounter}.tmp`);
   try {
     fs.writeFileSync(temporary, content, { flag: 'wx' });
     if (mode !== undefined) fs.chmodSync(temporary, mode);

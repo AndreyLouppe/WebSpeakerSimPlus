@@ -36,8 +36,8 @@ const SUB_ARRAY_MODES = ['broadside', 'cardioid-csa', 'end-fire', 'delay-arc'] a
 const MAX_COORDINATE_M = 2000;
 
 const number = z.number();
-/** In meters: a venue drawn in millimeters or centimeters ends here. */
-const meters = number.min(-MAX_COORDINATE_M).max(MAX_COORDINATE_M);
+/** A coordinate, limited so that one given in millimeters is refused. */
+export const meters = number.min(-MAX_COORDINATE_M).max(MAX_COORDINATE_M);
 const text = z.string().min(1).max(200);
 const color = z.string().regex(/^#[0-9a-f]{6}$/i, 'expected a colour such as "#38bdf8"');
 const gainDb = number.min(-100).max(40);
@@ -164,7 +164,7 @@ const newFilter = z
 
 const speakerSpec = z
   .strictObject({
-    id: id.optional(),
+    id,
     name: text,
     manufacturer: text.optional(),
     category: z.enum(['point-source', 'subwoofer']),

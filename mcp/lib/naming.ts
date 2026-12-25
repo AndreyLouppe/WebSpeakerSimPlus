@@ -95,6 +95,12 @@ export function applyChanges(
     });
   }
 
+  const isSet = (...names: string[]): boolean => applied.some(({ name }) => names.includes(name));
+  if (isSet('colormap.minSplDb', 'colormap.maxSplDb') && !isSet('colormap.rangeMode')) {
+    // As in the app: limits given by hand replace those that follow the levels.
+    applied.push(...applyChanges(draft, { 'colormap.rangeMode': 'manual' }));
+  }
+
   if (Object.keys(edges).length > 0) draft.scene = withVenueBounds(draft.scene, edges);
   const venue = describeVenue(draft.scene);
   return applied.map((change) =>

@@ -7,9 +7,9 @@ export class ToolError extends Error {
 }
 
 /** Result of `compute`, or `undefined` when it fails with a message for the assistant. */
-export function unlessRefused<T>(compute: () => T): T | undefined {
+export async function unlessRefused<T>(compute: () => T | Promise<T>): Promise<T | undefined> {
   try {
-    return compute();
+    return await compute();
   } catch (error) {
     if (error instanceof ToolError) return undefined;
     throw error;

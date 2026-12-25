@@ -11,7 +11,7 @@ import type { SpeakerDefinition } from '../../src/library/speaker-schema.js';
 import { sampleDirectivityBalloon } from '../../src/physics/directivity-balloon.js';
 import { ToolError, listForMessage } from './errors.js';
 import { readFile, resolvePath } from './files.js';
-import { cleanName } from './format.js';
+import { cleanName, isPlain } from './format.js';
 import { RESERVED_IDS } from './naming.js';
 import type { Additions } from './objects.js';
 
@@ -62,6 +62,7 @@ export async function loadSpeakers(
   for (const { id } of speakers) {
     if (builtIn.has(id)) throw new ToolError(`"${id}" is the ID of a built-in loudspeaker.`);
     if (RESERVED_IDS.has(id)) throw new ToolError(`"${id}" cannot be an ID: it has a meaning.`);
+    if (!isPlain(id)) throw new ToolError(`The ID "${cleanName(id)}" has invisible characters.`);
     if (seen.has(id)) throw new ToolError(`Two of the new loudspeakers have the ID "${id}".`);
     seen.add(id);
   }

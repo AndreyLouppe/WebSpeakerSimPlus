@@ -4,8 +4,7 @@
 /** Arguments that several tools share. */
 
 import * as z from 'zod/v4';
-
-const number = z.number();
+import { meters } from '../lib/objects.js';
 
 /** Path of a project file. */
 export const projectPath = z
@@ -24,7 +23,7 @@ export const trialSet = z
 
 /** Bands to compute. */
 export const bandList = z
-  .array(z.union([z.string(), number]))
+  .array(z.union([z.string(), z.number()]))
   .min(1)
   .max(40)
   .optional()
@@ -49,9 +48,9 @@ export const zoneList = z
 
 /** Coordinates in meters. */
 export const point = z.strictObject({
-  x: number,
-  y: number,
-  z: number.optional(),
+  x: meters,
+  y: meters,
+  z: meters.optional(),
   name: z.string().max(80).optional(),
 });
 

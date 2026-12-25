@@ -19,6 +19,25 @@ export interface ToolContext {
   readonly onProgress?: (done: number, total: number, message: string) => void;
 }
 
+/** Called after each step of a long calculation; fails when the caller has given up. */
+export type Pause = (message?: string) => Promise<void>;
+
+const PROGRESS_INTERVAL_MS = 500;
+
+/** Lets the server receive a cancellation and answer other calls; reports the progress now and then. */
+export function createPause({ signal, onProgress }: ToolContext, total: number): Pause {
+  let done = 0;
+  let lastReportAt = performance.now();
+  return async (message = '') => {
+    await new Promise((resolve) => setImmediate(resolve));
+    if (signal?.aborted) throw new ToolError('Cancelled.');
+    done++;
+    if (done > total || performance.now() - lastReportAt < PROGRESS_INTERVAL_MS) return;
+    lastReportAt = performance.now();
+    onProgress?.(done, total, message);
+  };
+}
+
 /** One tool, with its documentation and its checked arguments. */
 export interface ToolDefinition {
   readonly name: string;
@@ -48,11 +67,25 @@ export function defineTool<S extends z.ZodObject>(
 }
 
 /** One line per problem: `add.sources.0.position: expected object, received undefined`. */
-export function describeIssues(
-  issues: readonly { readonly path: readonly PropertyKey[]; readonly message: string }[],
-): string {
-  return issues
+export function describeIssues(issues: readonly z.core.$ZodIssue[]): string {
+  return listIssues(issues)
     .slice(0, 8)
     .map(({ path, message }) => (path.length ? `${path.join('.')}: ${message}` : message))
     .join('\n');
+}
+
+/** The problems, with those of the closest form where a value can have several. */
+export function listIssues(issues: readonly z.core.$ZodIssue[]): z.core.$ZodIssue[] {
+  const depthOf = (list: readonly z.core.$ZodIssue[]): number =>
+    Math.max(...list.map(({ path }) => path.length));
+  return issues.flatMap((issue) => {
+    if (issue.code !== 'invalid_union' || issue.errors.length === 0) return issue;
+    const [closest] = [...issue.errors].sort(
+      (a, b) => depthOf(b) - depthOf(a) || a.length - b.length,
+    );
+    return listIssues(closest).map((inner) => ({
+      ...inner,
+      path: [...issue.path, ...inner.path],
+    }));
+  });
 }

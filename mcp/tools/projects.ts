@@ -24,7 +24,7 @@ import {
   resolveProjectPath,
 } from '../lib/files.js';
 import { cleanName, position, short, signed, table } from '../lib/format.js';
-import { additionsSchema } from '../lib/objects.js';
+import { additionsSchema, completeGroup } from '../lib/objects.js';
 import {
   copyProject,
   createProject,
@@ -224,72 +224,72 @@ export function describeProject(project: Project): string {
       `Drive ${short(scene.driveOffsetDb)} dB, ${short(atmosphere.temperatureCelsius)} °C, ${short(atmosphere.relativeHumidityPercent)} % humidity, ground reflection ${ground?.enabled ? short(ground.reflectionFactor) : 'off'}, ear height ${short(scene.defaultListenerHeightM)} m`,
       `Shown in the app: ${describeSelection(scene.bandSelection)}, colours ${colormap.rangeMode}, isolines ${colormap.isolineStepDb || 'off'}`,
     ].join('\n'),
-    section_(
+    titled(
       'Groups',
-      table(
-        ['id', 'name', 'gain dB', 'delay ms', 'polarity', 'high pass', 'low pass', 'EQ'],
-        scene.dspGroups.map(({ id, name, dsp }) => [
-          id,
-          cleanName(name, 40),
-          short(dsp.gainDb) + (dsp.muted ? ' muted' : ''),
-          short(dsp.delayMs),
-          dsp.invertPolarity ? 'inverted' : 'normal',
-          describeFilter(dsp.highPass),
-          describeFilter(dsp.lowPass),
-          dsp.eqBands
-            .map(
-              (eq) =>
-                `${eq.type} ${formatHertz(eq.frequencyHz)} ${short(eq.gainDb)} dB Q ${short(eq.q)}${eq.enabled ? '' : ' (off)'}`,
-            )
-            .join('; ') || '–',
-        ]),
-      ),
-      scene.dspGroups.length,
+      ['id', 'name', 'gain dB', 'delay ms', 'polarity', 'high pass', 'low pass', 'EQ'],
+      scene.dspGroups.map(({ id, name, dsp }) => [
+        id,
+        cleanName(name, 40),
+        short(dsp.gainDb) + (dsp.muted ? ' muted' : ''),
+        short(dsp.delayMs),
+        dsp.invertPolarity ? 'inverted' : 'normal',
+        describeFilter(dsp.highPass),
+        describeFilter(dsp.lowPass),
+        dsp.eqBands
+          .map(
+            (eq) =>
+              `${eq.type} ${formatHertz(eq.frequencyHz)} ${short(eq.gainDb)} dB Q ${short(eq.q)}${eq.enabled ? '' : ' (off)'}`,
+          )
+          .join('; ') || '–',
+      ]),
     ),
-    section_(
+    titled(
       'Loudspeakers',
-      table(
-        ['id', 'speakerId', 'group', 'x, y, z', 'azimuth', 'tilt', 'roll', 'twin at -y', 'trim'],
-        scene.pointSources.map((s) => [
-          s.id,
-          s.speakerId,
-          s.dspGroupId,
-          position(s.position),
-          short(s.orientation.azimuthDeg),
-          short(s.orientation.tiltDeg),
-          short(s.orientation.rollDeg),
-          s.mirrorLeftRight && Math.abs(s.position.y) > 1e-3 ? 'yes' : 'no',
-          describeTrim(s),
-        ]),
-      ),
-      scene.pointSources.length,
+      [
+        ...['id', 'name', 'speakerId', 'group', 'x, y, z', 'azimuth', 'tilt', 'roll'],
+        ...['twin at -y', 'trim'],
+      ],
+      scene.pointSources.map((s) => [
+        s.id,
+        cleanName(s.name, 40),
+        s.speakerId,
+        s.dspGroupId,
+        position(s.position),
+        short(s.orientation.azimuthDeg),
+        short(s.orientation.tiltDeg),
+        short(s.orientation.rollDeg),
+        s.mirrorLeftRight && Math.abs(s.position.y) > 1e-3 ? 'yes' : 'no',
+        describeTrim(s),
+      ]),
     ),
-    section_(
+    titled(
       'Sub arrays',
-      table(
-        ['id', 'speakerId', 'group', 'mode', 'boxes', 'x, y, z', 'azimuth', 'spacing', 'other'],
-        scene.subArrays.map((s) => [
-          s.id,
-          s.speakerId,
-          s.dspGroupId,
-          s.mode,
-          String(s.boxCount),
-          position(s.origin),
-          short(s.azimuthDeg),
-          short(s.spacingM),
-          [
-            s.mode === 'cardioid-csa' ? `depth ${short(s.cardioidDepthOffsetM)} m` : '',
-            s.mode === 'delay-arc' ? `arc ${short(s.arcAngleDeg)}°` : '',
-            s.muted ? 'muted' : '',
-          ]
-            .filter(Boolean)
-            .join(', ') || '–',
-        ]),
-      ),
-      scene.subArrays.length,
+      [
+        ...['id', 'name', 'speakerId', 'group', 'mode', 'boxes', 'x, y, z', 'azimuth'],
+        ...['spacing', 'other'],
+      ],
+      scene.subArrays.map((s) => [
+        s.id,
+        cleanName(s.name, 40),
+        s.speakerId,
+        s.dspGroupId,
+        s.mode,
+        String(s.boxCount),
+        position(s.origin),
+        short(s.azimuthDeg),
+        short(s.spacingM),
+        [
+          s.mode === 'cardioid-csa' ? `depth ${short(s.cardioidDepthOffsetM)} m` : '',
+          s.mode === 'delay-arc' ? `arc ${short(s.arcAngleDeg)}°` : '',
+          s.muted ? 'muted' : '',
+        ]
+          .filter(Boolean)
+          .join(', ') || '–',
+      ]),
     ),
     boxes.length > 0
-      ? `Boxes of the sub arrays, with what each needs on top of its group\n${table(
+      ? titled(
+          'Boxes of the sub arrays, with what each needs on top of its group',
           ['box', 'x, y, z', 'azimuth', 'gain dB', 'delay ms', 'polarity'],
           boxes.map((box) => [
             box.id,
@@ -299,37 +299,32 @@ export function describeProject(project: Project): string {
             short(box.trimDelayMs),
             box.invertPolarity ? 'inverted' : 'normal',
           ]),
-        )}`
+        )
       : '',
-    section_(
+    titled(
       'Zones',
-      table(
-        ['id', 'role', 'x', 'width', 'y centre', 'floor z', 'ear height'],
-        scene.surfaces.map((s) => [
-          s.id,
-          s.enabled ? s.role : `${s.role}, disabled`,
-          `${short(s.xStart)} to ${short(s.xEnd)}`,
-          s.widthStart === s.widthEnd
-            ? short(s.widthStart)
-            : `${short(s.widthStart)} to ${short(s.widthEnd)}`,
-          short(s.yCenter),
-          s.zStart === s.zEnd ? short(s.zStart) : `${short(s.zStart)} to ${short(s.zEnd)}`,
-          short(s.earHeightM),
-        ]),
-      ),
-      scene.surfaces.length,
+      ['id', 'name', 'role', 'x', 'width', 'y centre', 'floor z', 'ear height'],
+      scene.surfaces.map((s) => [
+        s.id,
+        cleanName(s.name, 40),
+        s.enabled ? s.role : `${s.role}, disabled`,
+        `${short(s.xStart)} to ${short(s.xEnd)}`,
+        s.widthStart === s.widthEnd
+          ? short(s.widthStart)
+          : `${short(s.widthStart)} to ${short(s.widthEnd)}`,
+        short(s.yCenter),
+        s.zStart === s.zEnd ? short(s.zStart) : `${short(s.zStart)} to ${short(s.zEnd)}`,
+        short(s.earHeightM),
+      ]),
     ),
-    section_(
+    titled(
       'Microphones',
-      table(
-        ['id', 'name', 'x, y, z'],
-        scene.virtualMics.map((m) => [
-          m.id,
-          cleanName(m.name, 40) + (m.enabled ? '' : ' (off)'),
-          position(m.position),
-        ]),
-      ),
-      scene.virtualMics.length,
+      ['id', 'name', 'x, y, z'],
+      scene.virtualMics.map((m) => [
+        m.id,
+        cleanName(m.name, 40) + (m.enabled ? '' : ' (off)'),
+        position(m.position),
+      ]),
     ),
     storedSpeakerIds.size > 0
       ? `Loudspeakers stored in the file\n${[...storedSpeakerIds]
@@ -352,8 +347,9 @@ function listBoxes({ subArrays, atmosphere }: ProjectScene): GeneratedSubCabinet
   return subArrays.flatMap((subArray) => expandSubwooferArray(subArray, speedMpS));
 }
 
-function section_(title: string, content: string, count: number): string {
-  return count > 0 ? `${title}\n${content}` : `${title}: none`;
+/** A titled table, or a word when it is empty. */
+function titled(title: string, header: readonly string[], rows: readonly string[][]): string {
+  return rows.length > 0 ? `${title}\n${table(header, rows)}` : `${title}: none`;
 }
 
 function describeFilter(filter: {
@@ -417,29 +413,22 @@ function openTemplate(root: string, from: string): Project {
 }
 
 function emptyScene(): ProjectScene {
-  const base: Project = createProject(
-    '',
-    {},
-    {
-      id: EMPTY,
-      name: EMPTY,
-      driveOffsetDb: 0,
-      atmosphere: { ...DEFAULT_ATMOSPHERE },
-      reflectors: [{ ...DEFAULT_GROUND_REFLECTOR }],
-      bandSelection: parseBand('A', 'third').selection,
-      planBounds: { xMin: -5, xMax: 20, yMin: -8, yMax: 8 },
-      sectionBounds: { xMin: -5, xMax: 20, zMin: 0, zMax: 6, sliceYM: 0 },
-      defaultListenerHeightM: 1.65,
-      surfaces: [],
-      dspGroups: [],
-      pointSources: [],
-      subArrays: [],
-      virtualMics: [],
-    },
-    DEFAULT_COLORMAP_CONFIG,
-    [],
-  );
-  return editProject(base, { add: { groups: [{ id: 'main', name: 'Main' }] } }).project.scene;
+  return {
+    id: EMPTY,
+    name: EMPTY,
+    driveOffsetDb: 0,
+    atmosphere: { ...DEFAULT_ATMOSPHERE },
+    reflectors: [{ ...DEFAULT_GROUND_REFLECTOR }],
+    bandSelection: parseBand('A', 'third').selection,
+    planBounds: { xMin: -5, xMax: 20, yMin: -8, yMax: 8 },
+    sectionBounds: { xMin: -5, xMax: 20, zMin: 0, zMax: 6, sliceYM: 0 },
+    defaultListenerHeightM: 1.65,
+    surfaces: [],
+    dspGroups: [completeGroup({ id: 'main', name: 'Main' }, 0)],
+    pointSources: [],
+    subArrays: [],
+    virtualMics: [],
+  };
 }
 
 function titleFromPath(absolutePath: string): string {
@@ -449,6 +438,5 @@ function titleFromPath(absolutePath: string): string {
 
 function brief(value: unknown): string {
   if (typeof value === 'number') return short(value, 3);
-  const text = JSON.stringify(value) ?? 'nothing';
-  return text.length > 160 ? `${text.slice(0, 159)}…` : text;
+  return cleanName(JSON.stringify(value) ?? 'nothing', 160);
 }

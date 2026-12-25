@@ -8,16 +8,18 @@ import {
   CELL_MASK_AUDIENCE,
   CELL_MASK_BACKGROUND,
   CELL_MASK_STAGE,
+  SILENCE_SPL_DB,
   computeCoverageStatistics,
   resolvePlanPointSurface,
 } from '../../src/physics/coverage-stats.js';
-import { resolveGridSteps } from '../../src/physics/grid-steps.js';
+import { layOutAxis, resolveGridSteps } from '../../src/physics/grid-steps.js';
 import { evaluatePointLevels } from '../../src/physics/summation-solver.js';
 import type { Vec3 } from '../../src/physics/transform3d.js';
 import type { Band } from './bands.js';
 import { ToolError, listForMessage } from './errors.js';
 import { short } from './format.js';
 import type { Project } from './project-file.js';
+import type { Pause } from './tool.js';
 
 /** Statistics of one band on one zone, or on all audience zones together when `zone` is `null`. */
 export interface CoverageRow {
@@ -44,8 +46,6 @@ export interface ZoneCells {
   readonly zones: ReadonlyMap<string, readonly number[]>;
 }
 
-/** Levels at or below this value mean that no source reaches the point; the app leaves them out. */
-const SILENCE_DB = -115;
 /** `thinOut` keeps at least this many points of a zone, when it has them. */
 const MIN_POINTS_KEPT = 120;
 /** `thinOut` keeps at least one point out of this many. */
@@ -71,36 +71,37 @@ export function resolveZones(scene: ProjectScene, ids: readonly string[] | undef
  * Statistics of each band on the fine grid of the app. Without `zoneIds`, the rows of all audience
  * zones together come first, followed by one row per zone when there are several.
  */
-export function evaluateCoverage(
+export async function evaluateCoverage(
   project: Project,
   bands: readonly Band[],
-  zoneIds?: readonly string[],
-): CoverageRow[] {
+  zoneIds: readonly string[] | undefined,
+  pause: Pause,
+): Promise<CoverageRow[]> {
   const cells = listZoneCells(project.scene, resolveZones(project.scene, zoneIds));
   if (zoneIds) assertHavePoints(project.scene, cells);
-  return bands.flatMap((band) => {
+  const rows: CoverageRow[] = [];
+  for (const band of bands) {
     const { all, zones } = evaluateCells(project, band, cells);
-    return zoneIds ? zones : [all, ...zones];
-  });
+    rows.push(...(zoneIds ? [] : [all]), ...zones);
+    await pause();
+  }
+  return rows;
 }
 
 /** Points of the fine plan grid of the app that lie in a zone, sorted for the rows of `zoneIds`. */
 export function listZoneCells(scene: ProjectScene, zoneIds: readonly string[]): ZoneCells {
   const { surfaces, planBounds, defaultListenerHeightM } = scene;
-  const { xMin, xMax, yMin, yMax } = planBounds;
   const { planStepM } = resolveGridSteps(scene, 'fine');
-  const cols = Math.max(2, Math.floor((xMax - xMin) / planStepM) + 1);
-  const rows = Math.max(2, Math.floor((yMax - yMin) / planStepM) + 1);
+  const xs = layOutAxis(planBounds.xMin, planBounds.xMax, planStepM);
+  const ys = layOutAxis(planBounds.yMin, planBounds.yMax, planStepM);
 
   const points: Vec3[] = [];
   const audience: number[] = [];
   const stage: number[] = [];
   const zones = new Map(zoneIds.map((id) => [id, [] as number[]]));
   const judged = surfaces.filter((zone) => zones.has(zone.id));
-  for (let r = 0; r < rows; r++) {
-    const y = yMin + (r / (rows - 1)) * (yMax - yMin);
-    for (let c = 0; c < cols; c++) {
-      const x = xMin + (c / (cols - 1)) * (xMax - xMin);
+  for (const y of ys) {
+    for (const x of xs) {
       const top = resolvePlanPointSurface(surfaces, x, y, defaultListenerHeightM);
       if (top.mask === CELL_MASK_BACKGROUND) continue;
       const topIndex = points.push({ x, y, z: top.z }) - 1;
@@ -184,7 +185,7 @@ function computeRow(
   const hasLevel = stats.audienceSampleCount > 0;
   const within6 = picked
     .subarray(0, audience.length)
-    .filter((v) => v > SILENCE_DB && Math.abs(v - stats.meanAudienceSplDb) <= 6).length;
+    .filter((v) => v > SILENCE_SPL_DB && Math.abs(v - stats.meanAudienceSplDb) <= 6).length;
   return {
     band,
     zone,

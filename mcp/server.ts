@@ -64,6 +64,9 @@ export function describeFailure(error: unknown): string {
   return `Unexpected error in the server: ${message}`;
 }
 
+/** Longer answers would fill the memory of the assistant with figures. */
+const MAX_TEXT_LENGTH = 50_000;
+
 function toContent({
   text,
   image,
@@ -71,7 +74,7 @@ function toContent({
   { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }
 )[] {
   return [
-    { type: 'text', text },
+    { type: 'text', text: text.length > MAX_TEXT_LENGTH ? shorten(text) : text },
     ...(image
       ? [
           {
@@ -82,4 +85,11 @@ function toContent({
         ]
       : []),
   ];
+}
+
+/** Keeps whole lines from the start, and says that the rest is missing. */
+function shorten(text: string): string {
+  const kept = text.slice(0, text.lastIndexOf('\n', MAX_TEXT_LENGTH));
+  const missing = text.slice(kept.length).split('\n').length - 1;
+  return `${kept}\n\nCUT HERE: ${missing} more lines. Ask for fewer projects, zones, points or bands.`;
 }

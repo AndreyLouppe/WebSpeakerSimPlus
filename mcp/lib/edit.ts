@@ -29,6 +29,7 @@ import {
   type Additions,
 } from './objects.js';
 import { changeProject, type Project } from './project-file.js';
+import { listIssues } from './tool.js';
 
 /** What to change: removals first, then additions, then values. */
 export interface EditRequest {
@@ -45,7 +46,7 @@ export interface EditOutcome {
   readonly changes: readonly AppliedChange[];
   readonly added: readonly string[];
   readonly removed: readonly string[];
-  /** Changes made on top of the request, in words. */
+  /** What the request did not ask for in so many words. */
   readonly notes: readonly string[];
 }
 
@@ -72,7 +73,11 @@ export function editProject(project: Project, request: EditRequest): EditOutcome
     );
   }
   assertReferences(project.scene, draft.scene, speakerIds);
-  const notes = extendVenue(draft, project.scene.surfaces);
+  const replaced = speakers.filter(({ id }) => project.storedSpeakerIds.has(id));
+  const notes = [
+    ...replaced.map(({ id }) => `The loudspeaker ${id} of the file was replaced.`),
+    ...extendVenue(draft, project.scene.surfaces),
+  ];
   return {
     project: changeProject(project, {
       scene: draft.scene,
@@ -110,6 +115,9 @@ function removeObjects(draft: Draft, project: Project, names: readonly string[])
       const options = objects.map(({ collection, object }) => `${collection}:${object.id}`);
       throw new ToolError(`"${name}" is the ID of several objects: ${options.join(', ')}.`);
     }
+    if (objects[0]?.collection === 'reflectors') {
+      throw new ToolError(`"${name}" cannot be removed: set "${name}.enabled" to false.`);
+    }
     if (objects.length === 1) doomed.add(objects[0].object);
     else if (project.storedSpeakerIds.has(name)) storedSpeakers.push(name);
     else {
@@ -129,7 +137,6 @@ function removeObjects(draft: Draft, project: Project, names: readonly string[])
     subArrays: keep(scene.subArrays),
     surfaces: keep(scene.surfaces),
     virtualMics: keep(scene.virtualMics),
-    reflectors: keep(scene.reflectors),
   };
   const sources = [...draft.scene.pointSources, ...draft.scene.subArrays];
   for (const group of scene.dspGroups) {
@@ -201,14 +208,14 @@ function listProblems(scene: ProjectScene): { name: string; message: string }[] 
     const result = OBJECT_RULES[collection].safeParse(object);
     return result.success
       ? []
-      : result.error.issues.map(({ path, message }) => ({
+      : listIssues(result.error.issues).map(({ path, message }) => ({
           name: [object.id, ...path.map(String)].join('.'),
           message,
         }));
   });
   const result = SCENE_RULES.safeParse(scene);
   if (!result.success) {
-    for (const { path, message } of result.error.issues) {
+    for (const { path, message } of listIssues(result.error.issues)) {
       problems.push({ name: ['scene', ...path.map(String)].join('.'), message });
     }
   }

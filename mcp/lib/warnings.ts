@@ -10,6 +10,7 @@ import {
   type ProjectScene,
 } from '../../src/model/project-types.js';
 import { expandSceneRadiators } from '../../src/physics/radiator-expander.js';
+import type { Vec3 } from '../../src/physics/transform3d.js';
 import { listZoneCells } from './coverage.js';
 import { earHeightAt } from './edit.js';
 import { short } from './format.js';
@@ -18,14 +19,28 @@ import type { Project } from './project-file.js';
 /** A box this close to the front edge of a zone stands in front of the listeners, not among them. */
 const FRONT_EDGE_M = 0.5;
 
+/** A source, with the place of each of its boxes that make a sound: twin and sub array included. */
+interface SourceBoxes {
+  readonly id: string;
+  readonly places: readonly Vec3[];
+}
+
 /** Lists the likely mistakes of a project, the gravest first. */
 export function findWarnings(project: Project): string[] {
   const { scene, speakers } = project;
+  const boxes = expandSceneRadiators({ ...scene, reflectors: [] }, speakers);
+  const sources = [...scene.pointSources, ...scene.subArrays].map(({ id }) => ({
+    id,
+    places: boxes
+      .filter((box) => box.id === id || box.id.startsWith(`${id}:`))
+      .map(({ position }) => position),
+  }));
   return [
     ...findSilentSources(scene, speakers),
     ...findZoneProblems(scene),
     ...findPlacementProblems(scene, speakers),
-    ...findBoxesAmongListeners(scene, speakers),
+    ...findBoxesInOnePlace(sources),
+    ...findBoxesAmongListeners(scene, sources),
     ...findFilterProblems(scene, speakers),
   ];
 }
@@ -83,27 +98,37 @@ function findZoneProblems(scene: ProjectScene): string[] {
   return warnings;
 }
 
+/** Boxes of two sources in one place: a copy, or a left and a right that both have a twin. */
+function findBoxesInOnePlace(sources: readonly SourceBoxes[]): string[] {
+  const owners = new Map<string, string>();
+  const pairs = new Set<string>();
+  for (const { id, places } of sources) {
+    for (const { x, y, z } of places) {
+      const place = [x, y, z].map((value) => value.toFixed(2)).join(' ');
+      const owner = owners.get(place) ?? id;
+      if (owner !== id) pairs.add(`${owner} and ${id} have a box in the same place.`);
+      owners.set(place, owner);
+    }
+  }
+  return [...pairs];
+}
+
 /** Boxes on the floor of the audience, lower than the ears: a wrong origin or orientation, mostly. */
-function findBoxesAmongListeners(
-  scene: ProjectScene,
-  speakers: ReadonlyMap<string, SpeakerDefinition>,
-): string[] {
+function findBoxesAmongListeners(scene: ProjectScene, sources: readonly SourceBoxes[]): string[] {
   const zones = scene.surfaces.filter((zone) => zone.enabled && zone.role === 'audience');
-  const boxes = expandSceneRadiators({ ...scene, reflectors: [] }, speakers);
-  const isIn = (zone: (typeof zones)[0], { x, y, z }: (typeof boxes)[0]['position']): boolean => {
+  const isIn = (zone: (typeof zones)[0], { x, y, z }: Vec3): boolean => {
     const earHeight = evaluateSurfaceListenerZ(zone, x, y);
     const isAtEdge = evaluateSurfaceListenerZ(zone, x - FRONT_EDGE_M, y) === null;
     return earHeight !== null && z < earHeight && !isAtEdge;
   };
-  return [...scene.pointSources, ...scene.subArrays].flatMap(({ id }) => {
-    const own = boxes.filter((box) => box.id === id || box.id.startsWith(`${id}:`));
-    return zones.flatMap((zone) => {
-      const count = own.filter(({ position }) => isIn(zone, position)).length;
+  return sources.flatMap(({ id, places }) =>
+    zones.flatMap((zone) => {
+      const count = places.filter((place) => isIn(zone, place)).length;
       if (count === 0) return [];
-      const who = own.length > 1 ? `${count} of the ${own.length} boxes of ${id}` : id;
+      const who = places.length > 1 ? `${count} of the ${places.length} boxes of ${id}` : id;
       return `${who} ${count > 1 ? 'stand' : 'stands'} among the listeners of the zone ${zone.id}.`;
-    });
-  });
+    }),
+  );
 }
 
 function findPlacementProblems(
@@ -125,17 +150,6 @@ function findPlacementProblems(
       warnings.push(`${id} is higher than the venue (venue.zMax ${short(section.zMax)}).`);
     }
   }
-  const seen = new Map<string, string>();
-  for (const { id, position: p } of [...places].slice(
-    0,
-    scene.pointSources.length + scene.subArrays.length,
-  )) {
-    const key = [p.x, p.y, p.z].map((v) => v.toFixed(2)).join(' ');
-    const other = seen.get(key);
-    if (other) warnings.push(`${other} and ${id} are at the same place.`);
-    else seen.set(key, id);
-  }
-
   for (const source of scene.pointSources) {
     const { x, y, z } = source.position;
     const width = speakers.get(source.speakerId)?.dimensionsMeters.width ?? 0;

@@ -6,6 +6,7 @@
 import { evaluatePointLevels, expandSceneRadiators } from '../../src/physics/summation-solver.js';
 import { evaluateVirtualMicFromRadiators } from '../../src/physics/virtual-mic-solver.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
+import { SILENCE_SPL_DB } from '../../src/physics/coverage-stats.js';
 import type { Band } from './bands.js';
 import { earHeightAt } from './edit.js';
 import { ToolError, listForMessage } from './errors.js';
@@ -57,7 +58,6 @@ const MIC_READINGS = {
   dBC: 'broadbandSplCDb',
   dBZ: 'broadbandSplZDb',
 } as const;
-const SILENCE_DB = -110;
 
 /** Turns the ID of a microphone, or coordinates, into a point. */
 export function resolvePlace(scene: ProjectScene, place: string | PointInput): PlacedPoint {
@@ -75,18 +75,24 @@ export function resolvePlace(scene: ProjectScene, place: string | PointInput): P
   return { name: name ? cleanName(name) : `${short(x)}, ${short(y)}`, x, y, z };
 }
 
-/** Points spread evenly from one end of a line to the other. */
+/** Points spread evenly from one end of a line to the other; at ear height when no end has a height. */
 export function resolveLine(
   scene: ProjectScene,
   line: { readonly from: PointInput; readonly to: PointInput; readonly count: number },
 ): PlacedPoint[] {
   const { from, to, count } = line;
+  const [start, end] = [resolvePlace(scene, from), resolvePlace(scene, to)];
+  const hasHeight = from.z !== undefined || to.z !== undefined;
   return Array.from({ length: count }, (_, i) => {
-    const t = count > 1 ? i / (count - 1) : 0;
-    const x = from.x + (to.x - from.x) * t;
-    const y = from.y + (to.y - from.y) * t;
-    const z = from.z !== undefined && to.z !== undefined ? from.z + (to.z - from.z) * t : undefined;
-    return resolvePlace(scene, { x, y, z });
+    const t = i / (count - 1);
+    const between = (a: number, b: number): number => a + (b - a) * t;
+    const names = { 0: from.name, [count - 1]: to.name };
+    return resolvePlace(scene, {
+      x: between(from.x, to.x),
+      y: between(from.y, to.y),
+      z: hasHeight ? between(start.z, end.z) : undefined,
+      name: names[i],
+    });
   });
 }
 
@@ -155,7 +161,7 @@ function evaluateLevels(
 ): BandLevels[] {
   const results = points.map((): Record<string, number | null> => ({}));
   const record = (i: number, label: string, levelDb: number): void => {
-    results[i][label] = levelDb > SILENCE_DB ? levelDb : null;
+    results[i][label] = levelDb > SILENCE_SPL_DB ? levelDb : null;
   };
 
   if (bands.some(({ label }) => label in MIC_READINGS)) {

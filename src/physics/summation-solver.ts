@@ -31,6 +31,7 @@ import {
   type CoverageStatistics,
 } from './coverage-stats.js';
 import { sampleDirectivityBalloon } from './directivity-balloon.js';
+import { layOutAxis } from './grid-steps.js';
 import { expandSceneRadiators, type ActiveRadiator } from './radiator-expander.js';
 import { computeLocalDirection, type Mat3, type Vec3 } from './transform3d.js';
 
@@ -589,17 +590,18 @@ export function evaluatePlanGrid(
 ): PlanGridResult {
   const safeStep = Math.max(0.1, stepM);
   const { xMin, xMax, yMin, yMax } = scene.planBounds;
-  const cols = Math.max(2, Math.floor((xMax - xMin) / safeStep) + 1);
-  const rows = Math.max(2, Math.floor((yMax - yMin) / safeStep) + 1);
+  const xs = layOutAxis(xMin, xMax, safeStep);
+  const ys = layOutAxis(yMin, yMax, safeStep);
+  const [cols, rows] = [xs.length, ys.length];
 
   const evaluateLevel = createLevelEvaluator(scene, speakerMap, options);
   const splDb = new Float32Array(rows * cols);
   const surfaceMask = new Uint8Array(rows * cols);
 
   for (let r = 0; r < rows; r++) {
-    const y = yMin + (r / (rows - 1)) * (yMax - yMin);
+    const y = ys[r];
     for (let c = 0; c < cols; c++) {
-      const x = xMin + (c / (cols - 1)) * (xMax - xMin);
+      const x = xs[c];
       const { z, mask } = resolvePlanPointSurface(
         scene.surfaces,
         x,
@@ -632,17 +634,16 @@ export function evaluateSectionGrid(
 ): SectionGridResult {
   const safeStep = Math.max(0.1, stepM);
   const { xMin, xMax, zMin, zMax, sliceYM } = scene.sectionBounds;
-  const cols = Math.max(2, Math.floor((xMax - xMin) / safeStep) + 1);
-  const rows = Math.max(2, Math.floor((zMax - zMin) / safeStep) + 1);
+  const xs = layOutAxis(xMin, xMax, safeStep);
+  const zs = layOutAxis(zMin, zMax, safeStep);
+  const [cols, rows] = [xs.length, zs.length];
 
   const evaluateLevel = createLevelEvaluator(scene, speakerMap, options);
   const splDb = new Float32Array(rows * cols);
 
   for (let r = 0; r < rows; r++) {
-    const z = zMin + (r / (rows - 1)) * (zMax - zMin);
     for (let c = 0; c < cols; c++) {
-      const x = xMin + (c / (cols - 1)) * (xMax - xMin);
-      splDb[r * cols + c] = evaluateLevel({ x, y: sliceYM, z });
+      splDb[r * cols + c] = evaluateLevel({ x: xs[c], y: sliceYM, z: zs[r] });
     }
   }
 

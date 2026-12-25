@@ -6,7 +6,7 @@
 import * as z from 'zod/v4';
 import type { BandwidthKey } from '../../src/physics/analysis-bands.js';
 import { CARDIOID_ADVICE, alignGroups, type Alignment } from '../lib/alignment.js';
-import { describeBandwidth, parseBands } from '../lib/bands.js';
+import { describeBandwidth, parseBands, type Band } from '../lib/bands.js';
 import { evaluateCoverage, type CoverageRow } from '../lib/coverage.js';
 import { tryChanges } from '../lib/edit.js';
 import { ToolError, unlessRefused } from '../lib/errors.js';
@@ -30,7 +30,7 @@ import {
   type SweepRanking,
   type SweepResult,
 } from '../lib/sweep.js';
-import { defineTool, type ToolDefinition } from '../lib/tool.js';
+import { createPause, defineTool, type ToolDefinition } from '../lib/tool.js';
 import {
   DEFAULT_BANDS,
   alignmentMethod,
@@ -44,7 +44,9 @@ import {
 } from './arguments.js';
 
 const DEFAULT_LINE_COUNT = 11;
-const MAX_ARRIVALS_SHOWN = 12;
+/** With more sounds than this at a point, the reflections are left out. */
+const MAX_ARRIVALS_SHOWN = 40;
+const MAX_POINTS_WITH_ARRIVALS = 20;
 /** With more bands than this, each band gets a line instead of a column. */
 const MAX_BAND_COLUMNS = 12;
 /** A result of `sweep` that loses more than this gets a remark. */
@@ -52,6 +54,15 @@ const NOTABLE_DROP_DB = 1;
 /** Name of a line that compares a trial with the file. */
 const CHANGE = 'change';
 const sweepValue = z.union([z.number(), z.string(), z.boolean()]);
+
+/** Statistics of one project. */
+interface CoverageResult {
+  readonly project: string;
+  readonly name: string;
+  readonly rows: readonly CoverageRow[];
+  /** The file as it is, when the call tries other values on one project. */
+  readonly savedRows?: readonly CoverageRow[];
+}
 
 /** What each ranking looks for, with the unit of its score. */
 const RANKINGS: Readonly<Record<SweepRanking, string>> = {
@@ -164,23 +175,21 @@ export function createCalculationTools(root: string): ToolDefinition[] {
         set: trialSet,
       }),
       annotations: { readOnlyHint: true },
-      handler({ project, bands, bandwidth: width, zones, set }) {
+      async handler({ project, bands, bandwidth: width, zones, set }, context) {
         const list = parseBands(bands ?? DEFAULT_BANDS, width);
-        const paths = [project].flat();
-        const isComparison = paths.length > 1;
-        const results = paths.map((path) => {
-          const { project: opened, saved } = open(path, set);
+        const opened = [project].flat().map((path) => open(path, set));
+        const isComparison = opened.length > 1;
+        const pause = createPause(context, (opened.length + 1) * list.length);
+        const results: CoverageResult[] = [];
+        for (const { project: tried, saved } of opened) {
+          const rows = await evaluateCoverage(tried, list, zones, pause);
           const savedRows =
             saved && !isComparison
-              ? unlessRefused(() => evaluateCoverage(saved, list, zones))
+              ? await unlessRefused(() => evaluateCoverage(saved, list, zones, pause))
               : undefined;
-          return {
-            project: opened.path,
-            name: cleanName(opened.scene.name),
-            rows: evaluateCoverage(opened, list, zones),
-            ...(savedRows && { savedRows }),
-          };
-        });
+          const name = cleanName(tried.scene.name);
+          results.push({ project: tried.path, name, rows, ...(savedRows && { savedRows }) });
+        }
         const letter = (i: number): string => String.fromCharCode(65 + i);
         const rows = results
           .flatMap(({ rows: own }, i) => own.map((row, at) => ({ row, at, who: letter(i) })))
@@ -215,7 +224,7 @@ export function createCalculationTools(root: string): ToolDefinition[] {
             }),
           ),
           '±3 dB %: share of the surface within 3 dB of the mean.',
-          describeBands(width),
+          ...describeBands(list, width),
         ].join('\n');
         return { text, data: { results } };
       },
@@ -262,6 +271,9 @@ export function createCalculationTools(root: string): ToolDefinition[] {
         if (places.length === 0) {
           throw new ToolError('No enabled microphone in the project: give "points" or a "line".');
         }
+        if (options.arrivals && places.length > MAX_POINTS_WITH_ARRIVALS) {
+          throw new ToolError(`arrivals: for ${MAX_POINTS_WITH_ARRIVALS} points at most.`);
+        }
         const list = parseBands(bands ?? DEFAULT_BANDS, width);
         const labels = list.map(({ label }) => label);
         const before = saved && evaluatePoints(saved, places, list);
@@ -277,7 +289,7 @@ export function createCalculationTools(root: string): ToolDefinition[] {
         const [header, ...rows] = isWide ? transpose(cells) : cells;
         const text = [
           table(header, rows),
-          describeBands(width),
+          ...describeBands(list, width),
           ...results.flatMap(describeArrivals),
         ].join('\n');
         return { text, data: { points: results } };
@@ -377,7 +389,7 @@ export function createCalculationTools(root: string): ToolDefinition[] {
           },
           context,
         );
-        return { text: describeSweep(opened, file, result, args.rankBy), data: result };
+        return { text: describeSweep(opened, file, result, args), data: result };
       },
     }),
   ];
@@ -400,11 +412,12 @@ function describeSameBand({ leftOut, facingAway }: Alignment): string[] {
 }
 
 /** How to read the levels: the app gives each band all the power, so bands do not add up. */
-function describeBands(width: BandwidthKey): string {
-  return (
+function describeBands(bands: readonly Band[], width: BandwidthKey): string[] {
+  if (bands.every(({ selection }) => selection.kind !== 'single')) return [];
+  return [
     `Bands around one frequency are ${describeBandwidth(width)} wide, each computed as if it received ` +
-    'all the power: together they show the frequency response, but they do not compare with dBA.'
-  );
+      'all the power: together they show the frequency response, but they do not compare with dBA.',
+  ];
 }
 
 function describeRow(row: CoverageRow): string[] {
@@ -462,25 +475,27 @@ function transpose(rows: readonly (readonly string[])[]): string[][] {
 function describeArrivals({ name, arrivals }: PointResult): string[] {
   if (!arrivals) return [];
   const first = arrivals[0]?.timeMs ?? 0;
-  const hidden = arrivals.length - MAX_ARRIVALS_SHOWN;
+  const shown =
+    arrivals.length > MAX_ARRIVALS_SHOWN
+      ? arrivals.filter(({ reflected }) => !reflected)
+      : arrivals;
+  const hidden = arrivals.length - shown.length;
   return [
     '',
     `Arrivals at ${cleanName(name, 40)} (levels at 63 Hz for subwoofers, at 1 kHz for the others)`,
     table(
       ['source', 'group', 'path', 'ms', 'after first', 'dB', 'm'],
-      arrivals
-        .slice(0, MAX_ARRIVALS_SHOWN)
-        .map((a) => [
-          a.source,
-          a.group,
-          a.reflected ? 'ground' : 'direct',
-          a.timeMs.toFixed(2),
-          (a.timeMs - first).toFixed(2),
-          level(a.levelDb),
-          short(a.distanceM),
-        ]),
+      shown.map((a) => [
+        a.source,
+        a.group,
+        a.reflected ? 'ground' : 'direct',
+        a.timeMs.toFixed(2),
+        (a.timeMs - first).toFixed(2),
+        level(a.levelDb),
+        short(a.distanceM),
+      ]),
     ),
-    ...(hidden > 0 ? [`and ${hidden} more`] : []),
+    ...(hidden > 0 ? [`and ${hidden} reflections`] : []),
   ];
 }
 
@@ -488,22 +503,32 @@ function describeSweep(
   project: Project,
   file: Project,
   result: SweepResult,
-  rankBy: SweepRanking,
+  request: {
+    readonly vary: Readonly<Record<string, unknown>>;
+    readonly follow?: Readonly<Record<string, unknown>> | undefined;
+    readonly align?: unknown;
+    readonly rankBy: SweepRanking;
+  },
 ): string {
   const { combinations, evaluated, complete, current, saved, best } = result;
   const progress = complete
     ? `${combinations} combinations tried.`
-    : `Time limit reached: ${evaluated} of ${combinations} combinations tried, spread over the whole range. Raise timeLimitS, or use fewer values.`;
+    : `Time limit reached: ${evaluated} of ${combinations} combinations tried, spread over the whole range; exact figures for ${best.length} of them. Raise timeLimitS, or use fewer values.`;
   if (best.length === 0) {
-    return `${progress} All of them lower the mean level of a band by more than maxDropDb.`;
+    return `${progress} None of those checked keeps the mean level of every band within maxDropDb.`;
   }
-  const names = Object.keys(best[0].set);
-  if (names.every((name) => name in current.set)) {
+  const varied = Object.keys({ ...request.vary, ...request.follow });
+  if (result.withoutEffect.length === varied.length && !request.align) {
     return `${progress} None of them changes these figures: ${result.withoutEffect.join(', ')} has no effect here.`;
   }
+  const isAligned = (name: string): boolean =>
+    name in best[0].set && best[0].set[name] !== current.set[name];
+  const aligned = result.withoutEffect.filter(isAligned);
+  const idle = result.withoutEffect.filter((name) => !isAligned(name));
   // A value that is the same everywhere would only widen the table.
   const isFixed = (name: string): boolean =>
     new Set(best.map(({ set }) => JSON.stringify(set[name]))).size === 1;
+  const names = Object.keys(best[0].set);
   const shown = names.filter((name) => !isFixed(name));
   const fixed = names.filter(isFixed);
   const describeEntry = (rank: string, entry: SweepEntry, from = project): string[] => [
@@ -516,12 +541,14 @@ function describeSweep(
     ...Object.values(entry.quietDb ?? {}).map(level),
   ];
   const drop = findDrop(current.rows, best[0].rows);
+  const isTrial = project !== file;
   return [
     progress,
-    `Score: ${RANKINGS[rankBy]}, averaged over the bands. Then, for each band: mean dB / % within ±3 dB. ` +
-      (saved
-        ? '"set": the project with your "set" alone. "now": the file as it is.'
-        : '"now": the project as it is.'),
+    [
+      `Score: ${RANKINGS[request.rankBy]}, averaged over the bands. Then, for each band: mean dB / % within ±3 dB.`,
+      ...(isTrial ? ['"set": the project with your "set" alone.'] : []),
+      ...(saved || !isTrial ? ['"now": the file as it is.'] : []),
+    ].join(' '),
     '',
     table(
       [
@@ -531,8 +558,8 @@ function describeSweep(
       ],
       [
         ...best.map((entry, i) => describeEntry(String(i + 1), entry)),
-        ...(saved ? [describeEntry('set', current)] : []),
-        describeEntry('now', saved ?? current, file),
+        ...(isTrial ? [describeEntry('set', current)] : []),
+        ...(saved || !isTrial ? [describeEntry('now', saved ?? current, file)] : []),
       ],
     ),
     ...(fixed.length > 0
@@ -540,8 +567,9 @@ function describeSweep(
           `Same in all results: ${fixed.map((n) => `${n} ${describeValue(best[0].set[n])}`).join(', ')}`,
         ]
       : []),
-    ...(result.withoutEffect.length > 0
-      ? [`No effect on these figures, left out: ${result.withoutEffect.join(', ')}`]
+    ...(idle.length > 0 ? [`No effect on these figures, left out: ${idle.join(', ')}`] : []),
+    ...(aligned.length > 0
+      ? [`Set by the alignment, whatever the values tried: ${aligned.join(', ')}`]
       : []),
     ...(result.atEnd.length > 0
       ? [`Best at the end of the values tried, try further: ${result.atEnd.join(', ')}`]
@@ -560,5 +588,6 @@ function percent(share: number | null): string {
 }
 
 function describeValue(value: unknown): string {
-  return typeof value === 'number' ? short(value, 3) : JSON.stringify(value).replace(/^"|"$/g, '');
+  if (typeof value === 'number') return short(value, 3);
+  return cleanName(JSON.stringify(value).replace(/^"|"$/g, ''));
 }

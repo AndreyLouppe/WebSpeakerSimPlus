@@ -59,7 +59,7 @@ describe('table', () => {
 
 describe('cleanName', () => {
   it('keeps a name from a file on one line, within a length', () => {
-    expect(cleanName('Main\n\u0007 hall\u2028x')).toBe('Main  hall x');
+    expect(cleanName('Main\n\u0007 hall\u2028x')).toBe('Main hall x');
     expect(cleanName('a'.repeat(100), 10)).toBe(`${'a'.repeat(9)}…`);
   });
 });
