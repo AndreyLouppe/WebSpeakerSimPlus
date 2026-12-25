@@ -3,18 +3,39 @@
 
 /**
  * Scene hierarchy sidebar rendering Point Sources, Subwoofer Arrays, DSP Groups,
- * Audience/Stage Surfaces, Virtual Microphones, and Venue Environment.
+ * Audience/Stage Surfaces, Virtual Microphones, Layout Pictures, and Venue Environment.
  */
 
 import { renderEntityTreeSection } from 'stagebus/ui';
 import { html, type TemplateResult } from 'lit';
 import type { SceneObjectRef } from '../../model/group-edit.js';
+import {
+  LAYOUT_PICTURE_VIEWS,
+  resolveLayoutPicture,
+  type LayoutPictureView,
+} from '../../model/layout-pictures.js';
 import { isSameEntity } from '../../model/object-selection.js';
 import type { ProjectStore, SelectedEntity } from '../../model/project-store.js';
 import { formatSubArrayBoxCount } from '../../physics/sub-array-designer.js';
 
+/** What the section of the layout pictures needs from the application. */
+export interface LayoutPictureImportUi {
+  /** The view whose picture is being read. */
+  readonly importingView: LayoutPictureView | null;
+  readonly onAdd: (view: LayoutPictureView) => void;
+}
+
+/** Name of each view, and test ID of its button. */
+const PICTURE_VIEWS = {
+  plan: { name: 'Plan', testId: 'btn-add-layout-plan' },
+  section: { name: 'Section', testId: 'btn-add-layout-section' },
+} as const satisfies Record<LayoutPictureView, unknown>;
+
 /** Renders the right-hand scene hierarchy tree for all venue entities. */
-export function renderSceneSidebar(store: ProjectStore): TemplateResult {
+export function renderSceneSidebar(
+  store: ProjectStore,
+  { importingView, onAdd }: LayoutPictureImportUi,
+): TemplateResult {
   const scene = store.scene;
   const selection: readonly SelectedEntity[] =
     store.selectedObjects.length > 0
@@ -38,6 +59,11 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
   const groupColor = (groupId: string): string =>
     scene.dspGroups.find((g) => g.id === groupId)?.color ?? '#38bdf8';
 
+  const pictures = LAYOUT_PICTURE_VIEWS.flatMap((view) => {
+    const picture = resolveLayoutPicture(scene, view);
+    return picture ? [{ view, picture }] : [];
+  });
+
   return html`
     <div
       class="scene-sidebar"
@@ -45,6 +71,43 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
       data-doc-region="scene-sidebar"
       @click=${readModifier}
     >
+      ${renderEntityTreeSection({
+        title: `Layout Pictures (${pictures.length})`,
+        headerActions: html`${LAYOUT_PICTURE_VIEWS.map((view) => {
+          const hasPicture = pictures.some((other) => other.view === view);
+          return html`
+            <button
+              class="sbus-btn sbus-btn-xs"
+              data-testid=${PICTURE_VIEWS[view].testId}
+              title=${
+                hasPicture
+                  ? 'This view has a picture. Delete it to add another one.'
+                  : `Put a drawing or a photo behind the ${PICTURE_VIEWS[view].name} view`
+              }
+              ?disabled=${hasPicture || importingView !== null}
+              @click=${() => onAdd(view)}
+            >
+              ${importingView === view ? 'Reading…' : `+ ${PICTURE_VIEWS[view].name}`}
+            </button>
+          `;
+        })}`,
+        items: pictures.map(({ view, picture }) => ({
+          id: `layout-${view}`,
+          title: picture.name,
+          selected: isSel({ kind: 'layout-picture', id: view }),
+          color: '#94a3b8',
+          badge: PICTURE_VIEWS[view].name,
+          testId: `tree-layout-${view}`,
+          toggle: {
+            kind: 'button',
+            active: picture.visible,
+            activeLabel: 'On',
+            inactiveLabel: 'Off',
+            onToggle: (nextActive) => store.updateLayoutPicture(view, { visible: nextActive }),
+          },
+          onSelect: () => store.setSelection({ kind: 'layout-picture', id: view }),
+        })),
+      })}
       ${renderEntityTreeSection({
         title: `Point Sources (${scene.pointSources.length})`,
         headerActions: html`

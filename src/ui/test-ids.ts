@@ -79,6 +79,9 @@ export const WSS_TEST_IDS = {
   addDspGroupBtn: 'btn-add-dsp-group',
   addSurfaceBtn: 'btn-add-surface',
   addVirtualMicBtn: 'btn-add-virtual-mic',
+  addLayoutPlanBtn: 'btn-add-layout-plan',
+  addLayoutSectionBtn: 'btn-add-layout-section',
+  layoutPictureInput: 'layout-picture-input',
   treeEnvironment: 'tree-environment',
 
   // Entity Inspectors
@@ -87,6 +90,7 @@ export const WSS_TEST_IDS = {
   dspGroupInspector: 'inspector-dsp-group',
   surfaceInspector: 'inspector-surface',
   virtualMicInspector: 'inspector-virtual-mic',
+  layoutPictureInspector: 'inspector-layout-picture',
   environmentInspector: 'inspector-environment',
   deleteEntityBtn: 'btn-delete-entity',
 
@@ -170,6 +174,24 @@ export const WSS_TEST_IDS = {
   alignNotes: 'align-notes',
   applyAlignmentBtn: 'btn-apply-alignment',
 
+  // Layout Picture Controls
+  lpSetScaleBtn: 'btn-lp-set-scale',
+  lpScaleHint: 'lp-scale-hint',
+  lpDistanceM: 'lp-distance-m',
+  lpScaleObstacle: 'lp-scale-obstacle',
+  lpApplyScaleBtn: 'btn-lp-apply-scale',
+  lpCancelScaleBtn: 'btn-lp-cancel-scale',
+  lpSize: 'lp-size',
+  lpMissing: 'lp-missing',
+  lpAnchorU: 'lp-anchor-u',
+  lpAnchorV: 'lp-anchor-v',
+  lpRotationDeg: 'lp-rotation-deg',
+  lpRotationSlider: 'lp-rotation-slider',
+  lpOpacity: 'lp-opacity',
+  lpMapOpacity: 'lp-map-opacity',
+  lpVisible: 'lp-visible',
+  lpLocked: 'lp-locked',
+
   // Environment & Venue Bounds Controls
   envTempC: 'env-temp-c',
   envRhPct: 'env-rh-pct',
@@ -204,6 +226,7 @@ export type WssTestId = (typeof WSS_TEST_IDS)[keyof typeof WSS_TEST_IDS];
 export const WSS_DYNAMIC_TEST_IDS = {
   treeRow: (prefix: 'ps' | 'sa' | 'grp' | 'surf' | 'mic', id: string) =>
     `tree-${prefix}-${id}` as const,
+  treeLayoutPicture: (view: 'plan' | 'section') => `tree-layout-${view}` as const,
   eqBand: (idx: number) => `eq-band-${idx}` as const,
   reportInclude: (section: string) => `report-include-${section}` as const,
 } as const;

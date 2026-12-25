@@ -29,7 +29,13 @@ import {
   saveSceneSnapshotToDb,
   type ProjectFileHandleLike,
 } from '../model/project-io.js';
-import { layoutImageIdsInUse } from '../model/layout-pictures.js';
+import {
+  createLayoutPicture,
+  layoutImageIdsInUse,
+  resolveLayoutPicture,
+  type LayoutPictureView,
+  type LayoutPixel,
+} from '../model/layout-pictures.js';
 import { ProjectStore } from '../model/project-store.js';
 import { SessionStorageRepository, type SavedProjectRecord } from '../model/session-storage.js';
 import {
@@ -59,6 +65,19 @@ import { DEFAULT_ALIGNMENT_CHOICE } from './inspectors/auto-alignment-panel.js';
 import { renderEntityInspector } from './inspectors/index.js';
 import type { PlacementTarget } from './inspectors/placement-rows.js';
 import './inspectors/speaker-library-modal.js';
+import {
+  LAYOUT_PICTURE_FILE_TYPES,
+  LAYOUT_PICTURE_UNREADABLE,
+  prepareLayoutImage,
+} from './layout-image-import.js';
+import {
+  canGoOn,
+  pickScalePoint,
+  scaledPicture,
+  showsView,
+  startScaleSetting,
+  type ScaleSetting,
+} from './scale-setting.js';
 import { dispatchAppShortcut, worksBehindDialog } from './keyboard-shortcuts.js';
 import './modals/wss-projects-modal.js';
 import './modals/wss-report-modal.js';
@@ -102,6 +121,12 @@ export class WebSpeakerSimApp extends LitElement {
   @state() private arrangeSteps: ArrangeSteps = DEFAULT_ARRANGE_STEPS;
   @state() private arrangeTarget: PlacementTarget | null = null;
   @state() private isArrangeOpen = false;
+
+  @state() private scaleSetting: ScaleSetting | null = null;
+  /** The view whose picture is being read. */
+  @state() private importingView: LayoutPictureView | null = null;
+  /** The view of the button that opened the file dialog. */
+  private viewToFill: LayoutPictureView = 'plan';
 
   // Counter incremented on store notifications to trigger Lit re-render & viewport sync
   @state() private storeRevision = 0;
@@ -186,6 +211,7 @@ export class WebSpeakerSimApp extends LitElement {
 
     this.unsubStore = this.store.subscribe((changeKind) => {
       this.storeRevision++;
+      this.checkScaleSetting();
       if (changeKind === 'scene' && !this.isLoadingPreset) {
         this.isSceneModified = true;
         this.hasUnsavedFileChanges = true;
@@ -222,7 +248,9 @@ export class WebSpeakerSimApp extends LitElement {
   private handleKeyDown(ev: KeyboardEvent): void {
     if (!worksBehindDialog(ev) && hasOpenOverlay(this.renderRoot, OPEN_DIALOG)) return;
     dispatchAppShortcut(ev, {
-      ...(!hasOpenOverlay(this.renderRoot) &&
+      // During `Set scale`, Backspace is for the distance, not for the picture
+      ...(!this.scaleSetting &&
+        !hasOpenOverlay(this.renderRoot) &&
         selectionHandlers(this.store, this.arrangeSteps, (count) =>
           this.showToast(
             `Deleted ${count} ${count === 1 ? 'object' : 'objects'}. Undo with Ctrl/Cmd + Z.`,
@@ -258,6 +286,8 @@ export class WebSpeakerSimApp extends LitElement {
           void this.closeReport();
         } else if (this.projectsModalOpen) {
           this.projectsModalOpen = false;
+        } else if (this.scaleSetting) {
+          this.cancelScale();
         } else {
           this.store.setSelection(null);
         }
@@ -295,6 +325,78 @@ export class WebSpeakerSimApp extends LitElement {
       loadLayoutImages(this.store, this.repository),
     ]).then(() => {});
   }
+
+  private handleAddLayoutPicture(view: LayoutPictureView): void {
+    this.viewToFill = view;
+    this.renderRoot.querySelector<HTMLInputElement>('#layout-picture-input')?.click();
+  }
+
+  /** The project can change while a large photo is read: the picture goes to the one of the click. */
+  private async importLayoutPicture(file: File | undefined): Promise<void> {
+    if (!file || this.importingView) return;
+    const { store, viewToFill: view } = this;
+    const { projectKey } = store;
+    this.importingView = view;
+    try {
+      const image = await prepareLayoutImage(file).catch(() => null);
+      if (!image) {
+        this.showToast(LAYOUT_PICTURE_UNREADABLE);
+        return;
+      }
+      const isKept = await this.repository.saveLayoutImage(image);
+      if (store.projectKey !== projectKey || resolveLayoutPicture(store.scene, view)) {
+        this.showToast('The project changed while the picture was read. Add the picture again.');
+        return;
+      }
+      store.addLayoutImage(image);
+      store.setLayoutPicture(view, createLayoutPicture(file.name, image, store.scene, view));
+      if (!isKept) this.showToast(LAYOUT_PICTURE_NOT_KEPT);
+    } finally {
+      this.importingView = null;
+    }
+  }
+
+  private startScale(view: LayoutPictureView): void {
+    const setting = startScaleSetting(this.store, view, this.layoutMode);
+    if (!setting) return;
+    if (!showsView(this.layoutMode, view)) this.setLayoutMode('split');
+    this.scaleSetting = setting;
+  }
+
+  /** Ends `Set scale` when the picture is gone, locked or deselected, or its view is hidden. */
+  private checkScaleSetting(): void {
+    const { scaleSetting } = this;
+    if (scaleSetting && !canGoOn(scaleSetting, this.store, this.layoutMode)) this.cancelScale();
+  }
+
+  private cancelScale(): void {
+    const { scaleSetting } = this;
+    this.scaleSetting = null;
+    // Only the layout that `Set scale` chose: another one is the choice of the user
+    if (
+      scaleSetting &&
+      this.layoutMode === 'split' &&
+      !showsView(scaleSetting.layoutBefore, scaleSetting.view)
+    ) {
+      this.setLayoutMode(scaleSetting.layoutBefore);
+    }
+  }
+
+  private applyScale(): void {
+    const { scaleSetting, store } = this;
+    const picture = scaleSetting && scaledPicture(store.scene, scaleSetting);
+    if (!picture) return;
+    this.scaleSetting = null;
+    store.updateLayoutPicture(scaleSetting.view, picture);
+  }
+
+  private readonly handleScalePoint = async (pixel: LayoutPixel): Promise<void> => {
+    if (!this.scaleSetting) return;
+    this.scaleSetting = pickScalePoint(this.scaleSetting, pixel);
+    if (!this.scaleSetting.b) return;
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLInputElement>('#lp-distance-m')?.focus();
+  };
 
   private scheduleAutosave(): void {
     this.autosave.schedule();
@@ -356,6 +458,7 @@ export class WebSpeakerSimApp extends LitElement {
 
   private setLayoutMode(mode: ViewportLayoutMode): void {
     this.layoutMode = mode;
+    this.checkScaleSetting();
     this.scheduleAutosave();
     this.syncUrlBar();
   }
@@ -426,7 +529,9 @@ export class WebSpeakerSimApp extends LitElement {
         this.isSceneModified = true;
         this.hasUnsavedFileChanges = false;
         this.flushAutosave();
-        this.showToast(`Opened "${res.handle.name}".`);
+        this.showToast(
+          res.arePicturesKept ? `Opened "${res.handle.name}".` : LAYOUT_PICTURE_NOT_KEPT,
+        );
         return;
       }
     } catch (err) {
@@ -440,13 +545,19 @@ export class WebSpeakerSimApp extends LitElement {
   private async importProjectFile(file: File | undefined): Promise<void> {
     if (!file) return;
     try {
-      const importedScene = await importProjectBundleFile(file, this.store, this.repository);
+      const { scene, arePicturesKept } = await importProjectBundleFile(
+        file,
+        this.store,
+        this.repository,
+      );
       this.activeFileHandle = null;
       this.alignment = DEFAULT_ALIGNMENT_CHOICE;
       this.isSceneModified = true;
       this.hasUnsavedFileChanges = false;
       this.scheduleAutosave();
-      this.showToast(`Imported project "${importedScene.name}".`);
+      this.showToast(
+        arePicturesKept ? `Imported project "${scene.name}".` : LAYOUT_PICTURE_NOT_KEPT,
+      );
     } catch (err) {
       this.showToast(`Project import failed: ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -527,6 +638,22 @@ export class WebSpeakerSimApp extends LitElement {
         }}
       />
 
+      <input
+        id="layout-picture-input"
+        name="layout-picture-input"
+        aria-label="Layout Picture"
+        data-testid="layout-picture-input"
+        type="file"
+        accept=${LAYOUT_PICTURE_FILE_TYPES}
+        class="sbus-sr-only"
+        tabindex="-1"
+        @change=${(ev: Event) => {
+          const input = ev.target as HTMLInputElement;
+          void this.importLayoutPicture(input.files?.[0]);
+          input.value = '';
+        }}
+      />
+
       <main class="workspace">
         <div class="center-column">
           <div
@@ -545,6 +672,8 @@ export class WebSpeakerSimApp extends LitElement {
                       data-testid="viewport-plan"
                       data-doc-region="viewport-plan"
                       mode="plan"
+                      .scalePoints=${this.scaleSetting?.view === 'plan' ? this.scaleSetting : null}
+                      .onScalePoint=${this.handleScalePoint}
                       .store=${this.store}
                       .snapshot=${this.snapshot}
                       .revision=${this.storeRevision}
@@ -560,6 +689,8 @@ export class WebSpeakerSimApp extends LitElement {
                       data-testid="viewport-section"
                       data-doc-region="viewport-section"
                       mode="section"
+                      .scalePoints=${this.scaleSetting?.view === 'section' ? this.scaleSetting : null}
+                      .onScalePoint=${this.handleScalePoint}
                       .store=${this.store}
                       .snapshot=${this.snapshot}
                       .revision=${this.storeRevision}
@@ -591,7 +722,10 @@ export class WebSpeakerSimApp extends LitElement {
         </div>
 
         <aside class="right-dock" data-doc-region="right-dock">
-          ${renderSceneSidebar(this.store)}
+          ${renderSceneSidebar(this.store, {
+            importingView: this.importingView,
+            onAdd: (view) => this.handleAddLayoutPicture(view),
+          })}
           <div class="inspector-pane" data-testid="inspector-pane" data-doc-region="inspector-pane">
             ${renderEntityInspector(
               this.store,
@@ -612,6 +746,15 @@ export class WebSpeakerSimApp extends LitElement {
                   this.isArrangeOpen = isOpen ?? this.isArrangeOpen;
                   this.arrangeTarget = target ?? this.arrangeTarget;
                 },
+              },
+              {
+                scaleSetting: this.scaleSetting,
+                onStartScale: (view) => this.startScale(view),
+                onDistance: (distanceM) => {
+                  this.scaleSetting &&= { ...this.scaleSetting, distanceM };
+                },
+                onApplyScale: () => this.applyScale(),
+                onCancelScale: () => this.cancelScale(),
               },
             )}
           </div>

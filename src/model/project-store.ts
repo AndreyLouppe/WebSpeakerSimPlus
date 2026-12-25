@@ -92,12 +92,17 @@ export class ProjectStore {
   /** Kept until the page closes: an undo can bring any of them back. */
   private readonly layoutImages = new Map<string, LayoutImage>();
   private readonly listeners = new Set<ProjectStoreListener>();
+  private heldAtMs: number | null = null;
+  private replacements = 0;
   private idCounter = 1;
   private lastBandwidthOctaves = 0;
 
   constructor(initialScene?: ProjectScene, maxHistory: number = 60) {
     const startScene = initialScene ?? getDemoPresetById('club-cardioid-pa').createScene();
-    this.sceneStore = new ReactiveUndoStore<ProjectScene>(startScene, { maxHistory });
+    this.sceneStore = new ReactiveUndoStore<ProjectScene>(startScene, {
+      maxHistory,
+      now: () => this.heldAtMs ?? performance.now(),
+    });
     this.rememberBandwidth();
     this.sceneStore.subscribe((_state, isInteractive) => {
       this.rememberBandwidth();
@@ -119,6 +124,11 @@ export class ProjectStore {
   /** Existing objects in the order they were selected. `selectedEntity` is the last one. */
   public get selectedObjects(): readonly SceneObjectRef[] {
     return this.selection.filter(isSceneObject).filter((ref) => isInScene(this.scene, ref));
+  }
+
+  /** Another value once another project is open, for an action that waits. */
+  public get projectKey(): string {
+    return `${this.replacements}/${this.scene.id}`;
   }
 
   /** Whether a click adds to the selection without Ctrl. Ends with the last selected object. */
@@ -326,7 +336,17 @@ export class ProjectStore {
     this.emit('colormap', false);
   }
 
+  /**
+   * For a drag: until `endTransaction`, updates that share a key are one undo step, however long the
+   * pointer rests between them.
+   */
+  public holdTransaction(): void {
+    this.endTransaction();
+    this.heldAtMs = performance.now();
+  }
+
   public endTransaction(): void {
+    this.heldAtMs = null;
     this.sceneStore.endTransaction();
   }
 
@@ -350,6 +370,7 @@ export class ProjectStore {
     this.isSelectSeveralOn = false;
     this.isPicked = false;
     this.origins = [];
+    this.replacements++;
     this.sceneStore.replace(scene, recordUndo);
   }
 

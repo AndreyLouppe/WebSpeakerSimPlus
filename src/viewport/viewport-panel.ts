@@ -8,9 +8,16 @@
 
 import { DualCanvasController } from 'stagebus/canvas';
 import { sbusTokensCss } from 'stagebus/ui';
-import { LitElement, css, html } from 'lit';
+import { LitElement, css, html, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import { visibleLayoutPicture } from '../model/layout-pictures.js';
+import {
+  isOnLayoutPicture,
+  layoutPictureBounds,
+  resolveLayoutPicture,
+  visibleLayoutPicture,
+  worldToLayoutPixel,
+  type LayoutPixel,
+} from '../model/layout-pictures.js';
 import { resolveEffectiveSplRange, type ProjectStore } from '../model/project-store.js';
 import { pictureBandText, pictureFileName } from '../export/picture-caption.js';
 import '../export/picture-button.js';
@@ -20,6 +27,8 @@ import type { SimulationSnapshot } from '../physics/sim-controller.js';
 import { paintViewportCadOverlay, type ViewportMode } from './canvas-cad-painter.js';
 import { GlHeatmapRenderer } from './gl-heatmap-renderer.js';
 import { decodeLayoutImage, LayoutPictureLayer } from './layout-picture-layer.js';
+import { draggablePicture } from './layout-picture-gestures.js';
+import { drawScalePoints, ScalePicker, type ScalePoints } from './scale-picker.js';
 import { selectHeatmapGrid, type HeatmapGridInput } from './software-heatmap.js';
 import {
   fitCameraToWorldBox,
@@ -28,7 +37,7 @@ import {
   zoomCameraAtScreenPoint,
   type ViewportCamera2D,
 } from './viewport-coords.js';
-import { ViewportGestureController } from './viewport-interaction.js';
+import { hitTestViewport, ViewportGestureController } from './viewport-interaction.js';
 
 @customElement('wss-viewport-panel')
 /** Interactive 2D Plan/Section viewport combining a WebGL2 SPL heatmap and CAD overlay canvas. */
@@ -163,6 +172,24 @@ export class WssViewportPanel extends LitElement {
         transform-origin: 0 0;
       }
 
+      .scale-hint {
+        position: absolute;
+        z-index: 3;
+        top: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: calc(100% - 16px);
+        padding: 5px 10px;
+        border: 1px solid var(--_sbus-border-strong);
+        border-radius: var(--_sbus-radius-md);
+        background: var(--_sbus-bg-elevated);
+        color: var(--_sbus-text-primary);
+        font-size: 12px;
+        text-align: center;
+        pointer-events: none;
+      }
+
       .picture-layer[hidden],
       .picture-layer img[hidden] {
         display: none;
@@ -186,6 +213,14 @@ export class WssViewportPanel extends LitElement {
   @property({ attribute: false })
   public whenFineMap!: FineMapProvider;
 
+  /** While the scale of the picture of this view is being set: the view shows the picture alone. */
+  @property({ attribute: false })
+  public scalePoints: ScalePoints | null = null;
+
+  /** Gets each point that is clicked on the picture during `scalePoints`. */
+  @property({ attribute: false })
+  public onScalePoint: ((pixel: LayoutPixel) => void) | null = null;
+
   @state()
   private hoverText = '';
 
@@ -198,6 +233,18 @@ export class WssViewportPanel extends LitElement {
   private glRenderer: GlHeatmapRenderer | null = null;
   private pictureLayer: LayoutPictureLayer | null = null;
   private gestures: ViewportGestureController | null = null;
+  private readonly scalePicker = new ScalePicker(
+    (camera) => {
+      this.camera = camera;
+      this.stageController.requestRepaint();
+    },
+    (px, py) => this.pickScalePoint(px, py),
+  );
+  /** The framing to go back to after `Set scale`, and its project. */
+  private framingBefore: {
+    readonly camera: ViewportCamera2D | null;
+    readonly sceneId: string | null;
+  } | null = null;
   private subscribedStore: ProjectStore | null = null;
   private unsubscribeStore: (() => void) | null = null;
 
@@ -211,6 +258,7 @@ export class WssViewportPanel extends LitElement {
     const { cssWidth, cssHeight } = this.stageController.dimensions;
     return (
       !this.rulerActive &&
+      !this.scalePoints &&
       cssWidth > 220 &&
       cssHeight > 60 &&
       px >= cssWidth - 206 &&
@@ -271,6 +319,7 @@ export class WssViewportPanel extends LitElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.gestures?.onPointerCancel();
     if (this.unsubscribeStore) {
       this.unsubscribeStore();
       this.unsubscribeStore = null;
@@ -281,7 +330,7 @@ export class WssViewportPanel extends LitElement {
     this.pictureLayer?.dispose();
   }
 
-  protected updated(): void {
+  protected updated(changed: PropertyValues<this>): void {
     if (this.store !== this.subscribedStore) {
       if (this.unsubscribeStore) {
         this.unsubscribeStore();
@@ -303,13 +352,45 @@ export class WssViewportPanel extends LitElement {
         this.lastFittedSceneId = this.store.scene.id;
       }
     }
+    if (changed.has('scalePoints') && !changed.get('scalePoints') !== !this.scalePoints) {
+      this.switchScaleFraming();
+    }
     this.stageController.requestRepaint();
+  }
+
+  /** `Set scale` starts with the whole picture, and ends with the framing from before. */
+  private switchScaleFraming(): void {
+    this.scalePicker.cancel();
+    this.hoverSplText = '';
+    if (this.scalePoints) {
+      this.framingBefore = { camera: this.camera, sceneId: this.lastFittedSceneId };
+      this.fitView();
+      return;
+    }
+    if (this.framingBefore?.camera && this.framingBefore.sceneId === this.lastFittedSceneId) {
+      this.camera = this.framingBefore.camera;
+    } else {
+      this.fitView();
+    }
+    this.framingBefore = null;
+  }
+
+  private pickScalePoint(px: number, py: number): void {
+    const { cssWidth, cssHeight } = this.stageController.dimensions;
+    const picture = resolveLayoutPicture(this.store.scene, this.mode);
+    if (!this.camera || !picture) return;
+    const world = screenToWorld(this.camera, cssWidth, cssHeight, px, py);
+    if (isOnLayoutPicture(picture, world)) this.onScalePoint?.(worldToLayoutPixel(picture, world));
   }
 
   public fitView(): void {
     const { cssWidth, cssHeight } = this.stageController.dimensions;
     if (!this.store || cssWidth <= 0 || cssHeight <= 0) return;
-    if (this.mode === 'plan') {
+    const alone = this.scalePoints && resolveLayoutPicture(this.store.scene, this.mode);
+    if (alone) {
+      const { uMin, uMax, vMin, vMax } = layoutPictureBounds(alone);
+      this.camera = fitCameraToWorldBox(uMin, uMax, vMin, vMax, cssWidth, cssHeight);
+    } else if (this.mode === 'plan') {
       const b = this.store.scene.planBounds;
       this.camera = fitCameraToWorldBox(b.xMin, b.xMax, b.yMin, b.yMax, cssWidth, cssHeight);
     } else {
@@ -376,13 +457,17 @@ export class WssViewportPanel extends LitElement {
       this.store.colormap,
       this.snapshot?.planGrid?.stats,
     );
-    const picture = visibleLayoutPicture(this.store.scene, this.mode);
+    const placed = resolveLayoutPicture(this.store.scene, this.mode);
+    const scalePoints = placed && this.scalePoints;
+    const picture = scalePoints
+      ? { ...placed, opacity: 1 }
+      : visibleLayoutPicture(this.store.scene, this.mode);
     const image = picture && this.store.getLayoutImage(picture.imageId);
     const isShown =
       this.pictureLayer?.show(picture, image, this.camera, cssWidth, cssHeight) ?? true;
     if (!this.stageController.isContextLost) {
       this.glRenderer?.render(
-        gridInput,
+        scalePoints ? null : gridInput,
         this.camera,
         this.store.colormap,
         effectiveRange,
@@ -398,6 +483,12 @@ export class WssViewportPanel extends LitElement {
       if (ctx) {
         ctx.save();
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (scalePoints) {
+          ctx.clearRect(0, 0, cssWidth, cssHeight);
+          drawScalePoints(ctx, placed, scalePoints, this.camera, cssWidth, cssHeight);
+          ctx.restore();
+          return;
+        }
         paintViewportCadOverlay(ctx, {
           mode: this.mode,
           scene: this.store.scene,
@@ -431,6 +522,10 @@ export class WssViewportPanel extends LitElement {
     }
     cadCanvas.setPointerCapture(ev.pointerId);
     this.activePointerId = ev.pointerId;
+    if (this.scalePoints) {
+      this.scalePicker.onPointerDown(ev, px, py);
+      return;
+    }
     this.gestures.onPointerDown(ev, this.camera, cssWidth, cssHeight, px, py);
   }
 
@@ -447,14 +542,15 @@ export class WssViewportPanel extends LitElement {
     const px = ev.clientX - rect.left;
     const py = ev.clientY - rect.top;
 
-    cadCanvas.style.cursor = this.isInsideLegendBar(px, py) ? 'pointer' : '';
-    this.gestures?.onPointerMove(this.camera, cssWidth, cssHeight, px, py);
+    if (this.scalePoints) this.scalePicker.onPointerMove(this.camera, px, py);
+    else this.gestures?.onPointerMove(this.camera, cssWidth, cssHeight, px, py);
+    cadCanvas.style.cursor = this.cursorAt(px, py);
 
     const wp = screenToWorld(this.camera, cssWidth, cssHeight, px, py);
     const vLabel = this.mode === 'plan' ? 'Y' : 'Z';
     this.hoverText = `X ${wp.u.toFixed(1)}m  ${vLabel} ${wp.v.toFixed(1)}m`;
 
-    const g = this.getActiveHeatmapInput();
+    const g = this.scalePoints ? null : this.getActiveHeatmapInput();
     if (g) {
       const spl = sampleScalarGridBilinear(
         g.splDb,
@@ -469,6 +565,27 @@ export class WssViewportPanel extends LitElement {
       );
       this.hoverSplText = spl !== null && spl > -105 ? `${spl.toFixed(1)} dB` : '';
     }
+  }
+
+  /** Empty for the usual cross. */
+  private cursorAt(px: number, py: number): string {
+    if (this.scalePoints || !this.camera) return '';
+    if (this.isInsideLegendBar(px, py)) return 'pointer';
+    const { cssWidth, cssHeight } = this.stageController.dimensions;
+    const picture = draggablePicture(this.store, this.mode);
+    if (!picture || this.rulerActive) return '';
+    const world = screenToWorld(this.camera, cssWidth, cssHeight, px, py);
+    if (!isOnLayoutPicture(picture, world)) return '';
+    const hit = hitTestViewport(
+      this.mode,
+      this.store.scene,
+      this.camera,
+      cssWidth,
+      cssHeight,
+      px,
+      py,
+    );
+    return !hit || hit.kind === 'surface' ? 'move' : '';
   }
 
   private handlePointerUp(ev: PointerEvent): void {
@@ -492,8 +609,18 @@ export class WssViewportPanel extends LitElement {
     if (cadCanvas?.hasPointerCapture(ev.pointerId)) {
       cadCanvas.releasePointerCapture(ev.pointerId);
     }
+    if (this.scalePoints) {
+      if (ev.type === 'pointercancel') this.scalePicker.cancel();
+      else this.scalePicker.onPointerUp();
+      return;
+    }
     if (ev.type === 'pointercancel') this.gestures?.onPointerCancel();
     else this.gestures?.onPointerUp();
+  }
+
+  /** Two points that are close together make a double click too. */
+  private handleDoubleClick(): void {
+    if (!this.scalePoints) this.fitView();
   }
 
   private handleWheel(ev: WheelEvent): void {
@@ -557,15 +684,28 @@ export class WssViewportPanel extends LitElement {
         @pointermove=${this.handlePointerMove}
         @pointerup=${this.handlePointerUp}
         @pointercancel=${this.handlePointerUp}
-        @dblclick=${this.fitView}
+        @dblclick=${this.handleDoubleClick}
         @wheel=${this.handleWheel}
       >
         <div class="picture-layer" hidden></div>
         <canvas class="gl-canvas"></canvas>
         <canvas class="cad-canvas"></canvas>
+        ${
+          this.scalePoints
+            ? html`<div class="scale-hint" role="status" data-testid="lp-scale-hint">
+                ${describeScaleStep(this.scalePoints)}
+              </div>`
+            : ''
+        }
       </div>
     `;
   }
+}
+
+function describeScaleStep({ a, b }: ScalePoints): string {
+  if (!a) return 'Click point A, one end of a distance that you know.';
+  if (!b) return 'Click point B, the other end.';
+  return 'Type the distance on the right. A click moves the nearer point.';
 }
 
 declare global {

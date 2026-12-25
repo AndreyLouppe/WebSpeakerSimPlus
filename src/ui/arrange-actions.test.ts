@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
+import { createLayoutPicture } from '../model/layout-pictures.js';
 import { ProjectStore } from '../model/project-store.js';
 import {
   DEFAULT_ARRANGE_STEPS,
@@ -53,6 +54,24 @@ describe('actions of the Arrange section', () => {
     selectionHandlers(store, DEFAULT_ARRANGE_STEPS, onDeleted).deleteSelection?.();
     expect(counts).toEqual([2]);
     expect(store.scene.pointSources).toHaveLength(pointSources.length - 1);
+  });
+
+  it('deletes a layout picture with a key, and leaves the other keys alone', () => {
+    const store = new ProjectStore();
+    const image = {
+      id: `img-${'e5'.repeat(16)}`,
+      mimeType: 'image/jpeg' as const,
+      widthPx: 200,
+      heightPx: 100,
+      bytes: new Uint8Array(),
+    };
+    store.setLayoutPicture('plan', createLayoutPicture('a.jpg', image, store.scene, 'plan'));
+    expect(handlerNames(store)).toEqual(['deleteSelection']);
+    selectionHandlers(store, steps).deleteSelection?.();
+    expect(store.scene.layoutPictures).toBeUndefined();
+    expect(handlerNames(store)).toEqual([]);
+    store.undo();
+    expect(store.scene.layoutPictures?.plan?.name).toBe('a.jpg');
   });
 
   it('gives the keys only the handlers that can act', () => {

@@ -11,6 +11,8 @@ import {
   createLayoutPicture,
   fitLayoutImageSize,
   layoutImageIdsInUse,
+  isOnLayoutPicture,
+  layoutPictureBounds,
   layoutPixelToWorld,
   resolveLayoutPicture,
   visibleLayoutPicture,
@@ -32,6 +34,19 @@ const picture = (view: 'plan' | 'section' = 'plan'): LayoutPicture =>
   createLayoutPicture('site.jpg', image(1000, 500), club(), view);
 const withPlan = (plan: unknown): ProjectScene =>
   ({ ...club(), layoutPictures: { plan } }) as unknown as ProjectScene;
+
+it('knows what is on a turned picture, and the box around it', () => {
+  const turned = {
+    ...picture(),
+    anchorWorldM: { u: 0, v: 0 },
+    metersPerPixel: 0.1,
+    rotationDeg: 90,
+  };
+  const { uMin, uMax, vMin, vMax } = layoutPictureBounds(turned);
+  [uMin + 25, uMax - 25, vMin + 50, vMax - 50].forEach((rest) => expect(rest).toBeCloseTo(0, 9));
+  expect(isOnLayoutPicture(turned, { u: 0, v: 49 })).toBe(true);
+  expect(isOnLayoutPicture(turned, { u: 49, v: 0 })).toBe(false);
+});
 
 describe('scale and place of a layout picture', () => {
   const calibrated = calibrateLayoutPicture(

@@ -202,6 +202,36 @@ export function calibrateLayoutPicture(
   };
 }
 
+/** Whether a point of the venue is on the picture. */
+export function isOnLayoutPicture(picture: LayoutPicture, world: WorldPoint2D): boolean {
+  const { x, y } = worldToLayoutPixel(picture, world);
+  return x >= 0 && y >= 0 && x <= picture.widthPx && y <= picture.heightPx;
+}
+
+/** The upright box around the picture, turned as it is. */
+export function layoutPictureBounds(picture: LayoutPicture): {
+  readonly uMin: number;
+  readonly uMax: number;
+  readonly vMin: number;
+  readonly vMax: number;
+} {
+  const { widthPx, heightPx } = picture;
+  const corners = [
+    { x: 0, y: 0 },
+    { x: widthPx, y: 0 },
+    { x: 0, y: heightPx },
+    { x: widthPx, y: heightPx },
+  ].map((pixel) => layoutPixelToWorld(picture, pixel));
+  const us = corners.map(({ u }) => u);
+  const vs = corners.map(({ v }) => v);
+  return {
+    uMin: Math.min(...us),
+    uMax: Math.max(...us),
+    vMin: Math.min(...vs),
+    vMax: Math.max(...vs),
+  };
+}
+
 function rotationOf({ rotationDeg }: LayoutPicture): {
   readonly cos: number;
   readonly sin: number;
@@ -229,6 +259,6 @@ function limitOpacity(value: unknown, fallback: number): number {
 }
 
 /** The same angle within −180 to 180°. */
-function wrapDegrees(angle: number): number {
+export function wrapDegrees(angle: number): number {
   return Math.abs(angle) <= 180 ? angle : angle - 360 * Math.round(angle / 360);
 }

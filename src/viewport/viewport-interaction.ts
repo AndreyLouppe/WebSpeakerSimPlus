@@ -22,6 +22,12 @@ import {
   type PendingPress,
 } from './group-gestures.js';
 import {
+  dragPicture,
+  finishPicturePress,
+  pressOnPicture,
+  type PicturePress,
+} from './layout-picture-gestures.js';
+import {
   panCameraByPixels,
   screenToWorld,
   worldToScreen,
@@ -131,6 +137,7 @@ export function hitTestViewport(
 type ActiveGesture =
   | { readonly kind: 'press'; readonly press: PendingPress; lastPx: number; lastPy: number }
   | { readonly kind: 'pan'; lastPx: number; lastPy: number }
+  | { readonly kind: 'picture'; readonly press: PicturePress }
   | { readonly kind: 'ruler'; start: WorldPoint2D }
   | {
       readonly kind: 'drag-point-source';
@@ -194,12 +201,19 @@ export class ViewportGestureController {
 
     const hit = hitTestViewport(this.mode, this.store.scene, camera, cssWidth, cssHeight, px, py);
 
+    const pointer = { px, py, world: worldPt };
+    const picturePress = pressOnPicture(this.store, this.mode, hit, ev, pointer);
+    if (picturePress) {
+      this.gesture = { kind: 'picture', press: picturePress };
+      this.store.holdTransaction();
+      return;
+    }
+
     if (!hit) {
       this.gesture = { kind: 'pan', lastPx: px, lastPy: py };
       return;
     }
 
-    const pointer = { px, py, world: worldPt };
     const press = pressInGroup(this.store, this.mode, hit, ev, pointer);
     if (press) {
       if (press !== 'done') this.gesture = { kind: 'press', press, lastPx: px, lastPy: py };
@@ -288,6 +302,10 @@ export class ViewportGestureController {
         dragGroup(this.store, this.mode, g.press, worldPt);
         return;
       }
+      case 'picture': {
+        dragPicture(this.store, g.press, px, py, worldPt);
+        return;
+      }
       case 'ruler': {
         this.rulerOverlay = { start: g.start, end: worldPt };
         this.onOverlayDirty();
@@ -355,6 +373,7 @@ export class ViewportGestureController {
     if (this.gesture?.kind === 'press' && !this.gesture.press.isDrag) {
       finishClick(this.store, this.gesture.press);
     }
+    if (this.gesture?.kind === 'picture') finishPicturePress(this.store, this.gesture.press);
     this.onPointerCancel();
   }
 

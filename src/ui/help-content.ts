@@ -71,7 +71,7 @@ export const WSS_HELP_SHORTCUTS: readonly HelpShortcutItem[] = [
   { keys: 'Page Up / Page Down', action: 'Move the selected objects up / down by one step' },
   { keys: 'R / Shift + R', action: 'Turn the selected objects counter-clockwise / clockwise' },
   { keys: 'Cmd / Ctrl + C / V / D', action: 'Copy / Paste / Duplicate the selected objects' },
-  { keys: 'Delete / Backspace', action: 'Delete the selected objects' },
+  { keys: 'Delete / Backspace', action: 'Delete the selected objects or layout picture' },
   { keys: 'L', action: 'Open Loudspeaker Library, Spec Builder & Importer' },
   { keys: '1 / 2 / 3', action: 'Switch Viewport Layout (Split / Plan / Section)' },
   { keys: 'Cmd / Ctrl + S', action: 'Save project directly to .wss-project.json file' },

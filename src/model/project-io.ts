@@ -143,16 +143,30 @@ export async function importProjectBundleText(
   store: ProjectStore,
   repository: Pick<ProjectPersistenceRepositoryLike, 'saveSpeaker' | 'saveLayoutImage'>,
 ): Promise<ProjectScene> {
+  return (await importProjectBundle(jsonText, store, repository)).scene;
+}
+
+/** `arePicturesKept` is false when the browser could not keep the image of a layout picture. */
+interface ImportedProject {
+  readonly scene: ProjectScene;
+  readonly arePicturesKept: boolean;
+}
+
+async function importProjectBundle(
+  jsonText: string,
+  store: ProjectStore,
+  repository: Pick<ProjectPersistenceRepositoryLike, 'saveSpeaker' | 'saveLayoutImage'>,
+): Promise<ImportedProject> {
   const bundle = deserializeProjectBundle(jsonText);
   for (const spk of bundle.customSpeakers) {
     store.upsertCustomSpeaker(spk);
     await repository.saveSpeaker(spk);
   }
-  await saveLayoutImages(bundle.layoutImages, repository);
+  const arePicturesKept = await saveLayoutImages(bundle.layoutImages, repository);
   for (const image of bundle.layoutImages) store.addLayoutImage(image);
   store.setColormap(bundle.colormap);
   store.replaceProject(bundle.scene, true);
-  return bundle.scene;
+  return { scene: bundle.scene, arePicturesKept };
 }
 
 /**
@@ -165,11 +179,11 @@ export async function importProjectBundleFile(
     ProjectPersistenceRepositoryLike,
     'saveSpeaker' | 'saveLayoutImage' | 'clearActiveFileHandle'
   >,
-): Promise<ProjectScene> {
+): Promise<ImportedProject> {
   const text = await file.text();
-  const scene = await importProjectBundleText(text, store, repository);
+  const imported = await importProjectBundle(text, store, repository);
   await repository.clearActiveFileHandle?.().catch(() => {});
-  return scene;
+  return imported;
 }
 
 /** Result of attempting to open a project bundle via `showOpenFilePicker`. */
@@ -177,6 +191,7 @@ export type OpenProjectPickerOutcome =
   | {
       readonly kind: 'opened';
       readonly scene: ProjectScene;
+      readonly arePicturesKept: boolean;
       readonly handle: ProjectFileHandleLike;
     }
   | { readonly kind: 'cancelled' }
@@ -207,9 +222,9 @@ export async function openProjectViaFilePicker(
     });
     if (!handle) return { kind: 'cancelled' };
     const file = await handle.getFile();
-    const scene = await importProjectBundleText(await file.text(), store, repository);
+    const imported = await importProjectBundle(await file.text(), store, repository);
     await repository.saveActiveFileHandle?.(handle).catch(() => {});
-    return { kind: 'opened', scene, handle };
+    return { kind: 'opened', ...imported, handle };
   } catch (err) {
     if (isAbortError(err)) {
       return { kind: 'cancelled' };
