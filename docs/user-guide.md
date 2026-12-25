@@ -92,7 +92,7 @@ description: Balanced Broadband Pink (dBA) club coverage with stage-lip front fi
 
 ## 3. Synchronized CAD Viewports (`Plan View` & `Side Section`)
 
-Each viewport header contains its own **`Ruler`** toggle and **`Fit`** camera reset button, plus a bottom-right SPL colorbar legend.
+Each viewport header contains its own **`Ruler`** toggle, **`Fit`** camera reset button, and **`Picture`** button (camera icon, see below), plus a bottom-right SPL colorbar legend.
 
 | Gesture                                                   | Action                                                                                                   |
 | :-------------------------------------------------------- | :------------------------------------------------------------------------------------------------------- |
@@ -105,6 +105,23 @@ Each viewport header contains its own **`Ruler`** toggle and **`Fit`** camera re
 | **Double-click viewport** (or click **`Fit`**)            | Fits the camera cleanly to the venue grid bounds.                                                        |
 
 > **In-canvas Virtual Mic pills:** Badges next to Virtual Microphones in Plan and Side Section always display each mic's **broadband `dBA`** level for quick reference, while topbar `Mean` / `±3dB` / `Stage Rej` track the active `Band`.
+
+### Save or Copy a Picture
+
+The camera button **`Picture`**, in the header of the Plan View, of the Side Section, and of the charts, opens a menu with two entries:
+
+- **`Copy picture`:** Puts the view on the clipboard, to paste into a message or a document. When the browser refuses, a message says so: use `Save as PNG`. The entry is gray where the browser cannot copy pictures, for example on an address that starts with `http://` (`localhost` works).
+- **`Save as PNG`:** Downloads `<project>-<view>-<band>.png`.
+
+The picture shows the view as it is framed on the screen, with the ruler if there is one, or the open chart tab with its span or class width. It has `2` pixels per screen unit on every screen, so a larger view gives a larger picture. Selection marks, the chart cursor, and the EQ handles stay out. After an edit, it waits for the fine map.
+
+A strip under the view makes the picture clear to someone who does not have the project:
+
+- the project name, with the date and time of the export;
+- the view and, for the maps and the histogram, the analyzed band with its width and the summation between sources, for example `63 Hz, 1/3 octave, power sum`;
+- for a map, the color scale with its unit, `dBA`, `dBC`, `dBZ`, or `dB` for a single band; for a chart, the color, the level, and the arrival time of each microphone.
+
+The figures beside the `SPL Histogram` (`Average`, `Within ±3 dB`…) are not in the picture.
 
 ---
 

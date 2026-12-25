@@ -166,7 +166,7 @@ export class WssChartPanel extends SbusChartPanelBase {
         position: sticky;
         right: 0;
         z-index: 1;
-        margin-left: auto;
+        margin: 1px 0 1px auto;
       }
 
       .legend-bar {

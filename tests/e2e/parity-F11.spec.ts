@@ -358,7 +358,9 @@ for (const font of [null, 'DejaVu Sans']) {
           return text.getBoundingClientRect().width - readout.getBoundingClientRect().width;
         });
         expect(missingPx).toBeLessThan(0.01);
-        expect(alone).toBeLessThanOrEqual(28);
+        // The height of a text button, 4 px above and below, and the border
+        const ruler = (await view.getByRole('button', { name: 'Ruler' }).boundingBox())!;
+        expect(alone).toBeLessThanOrEqual(ruler.height + 9.5);
         await expectButtonInside();
       }
       const chart = page.getByTestId(chartDrawer);

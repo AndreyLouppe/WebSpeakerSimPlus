@@ -40,14 +40,16 @@ export class WssPictureButton extends LitElement {
     sbusPopoverCss,
     css`
       :host {
-        display: inline-flex;
+        /* As high as the buttons beside it, and never higher */
+        display: flex;
+        align-self: stretch;
         flex-shrink: 0;
       }
 
       .trigger {
         box-sizing: border-box;
         inline-size: 26px;
-        padding: 2px 0;
+        padding: 0;
       }
 
       .sbus-popover {
