@@ -22,6 +22,7 @@ import {
   deserializeProjectBundle,
   serializeProjectBundle,
 } from '../../src/model/session-storage.js';
+import type { GeneratedSubCabinet } from '../../src/physics/sub-array-designer.js';
 
 export type Mutable<T> = T extends readonly (infer Item)[]
   ? Mutable<Item>[]
@@ -48,6 +49,7 @@ export interface ProjectInfo {
   colormap: ColormapConfig;
   storedSpeakers: string[];
   warnings: string[];
+  boxes: GeneratedSubCabinet[];
 }
 
 export interface EditResult extends ProjectInfo {
@@ -71,7 +73,7 @@ export interface CoverageRow {
 }
 
 export interface CoverageResult {
-  results: { project: string; name: string; rows: CoverageRow[] }[];
+  results: { project: string; name: string; rows: CoverageRow[]; savedRows?: CoverageRow[] }[];
 }
 
 export interface PointsResult {
@@ -81,7 +83,9 @@ export interface PointsResult {
     y: number;
     z: number;
     levels: Levels;
+    savedLevels?: Levels;
     groups?: Record<string, Levels>;
+    inPhase?: Levels;
     arrivals?: {
       source: string;
       group: string;
@@ -99,9 +103,11 @@ export interface AlignResult {
     low: string;
     high: string;
     crossoverHz: number;
+    levelGapDb: number;
     lossBeforeDb: number;
     lossAfterDb: number;
   }[];
+  leftOut: { id: string; sameBandAs: string }[];
 }
 
 export interface SweepEntry {
@@ -109,6 +115,7 @@ export interface SweepEntry {
   score: number | null;
   rows: CoverageRow[];
   quietDb?: Levels;
+  warnings: string[];
 }
 
 export interface SweepResult {
@@ -116,7 +123,10 @@ export interface SweepResult {
   evaluated: number;
   complete: boolean;
   current: SweepEntry;
+  saved?: SweepEntry;
   best: SweepEntry[];
+  withoutEffect: string[];
+  atEnd: string[];
 }
 
 export interface ToolOutput {

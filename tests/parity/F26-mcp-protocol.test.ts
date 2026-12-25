@@ -9,7 +9,9 @@
  */
 
 import { spawn, spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -138,6 +140,38 @@ describe('F26 AC1, AC9: over the protocol', () => {
       expect(text).not.toMatch(/\n\s+at .+:\d+:\d+/); // no list of calls
     }
     expect((await call('describe_project', { project: FILE })).failed).toBe(false);
+  });
+
+  it('keeps every edit of a file when several are sent together', async () => {
+    const file = 'shared.wss-project.json';
+    bench.write(file, demoProject('club-cardioid-pa'));
+    // The first edit takes longer: a loudspeaker file with a compressed part to read.
+    const packed = zlib.deflateSync(Buffer.alloc(200_000));
+    const size = Buffer.alloc(4);
+    size.writeUInt32LE(packed.length);
+    const header = Buffer.from('EGLL\x01\0\0\0SUB 18" Subwoofer 136 dB\0Audio\0');
+    fs.writeFileSync(bench.path('slow.gll'), Buffer.concat([header, size, packed]));
+    const ids = Array.from({ length: 8 }, (_, i) => `seat-${i}`);
+    const answers = await Promise.all([
+      call('edit_project', {
+        project: file,
+        add: { speakers: [{ file: 'slow.gll', id: 'slow' }] },
+      }),
+      ...ids.map((id, i) =>
+        call('edit_project', {
+          project: i % 2 ? file : bench.path(file), // two ways to name the same file
+          add: { mics: [{ id, position: { x: 3 + i, y: 0 } }] },
+        }),
+      ),
+      call('edit_project', { project: file, set: { 'grp-subs.delayMs': 2.5 } }),
+      call('edit_project', { project: file, set: { 'nothing.here': 1 } }), // must not harm the others
+    ]);
+    expect(answers.map(({ failed }) => failed)).toEqual([...Array<boolean>(10).fill(false), true]);
+    const { scene, customSpeakers } = bench.json(file);
+    expect(customSpeakers.map(({ id }) => id)).toEqual(['slow']);
+    expect(scene.virtualMics.map(({ id }) => id)).toEqual(expect.arrayContaining(ids));
+    expect(scene.dspGroups.find(({ id }) => id === 'grp-subs')?.dsp.delayMs).toBe(2.5);
+    expect(bench.files().filter((name) => name.includes('shared'))).toEqual([file]);
   });
 
   it('reports the progress of a sweep, and stops when the call is cancelled', async () => {
