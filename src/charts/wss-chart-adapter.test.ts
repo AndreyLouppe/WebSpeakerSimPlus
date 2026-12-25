@@ -4,12 +4,17 @@
 import { describe, expect, it } from 'vitest';
 import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
 import { DEMO_VENUE_PRESETS } from '../library/demo-presets.js';
-import { evaluatePlanGrid } from '../physics/summation-solver.js';
+import {
+  CELL_MASK_AUDIENCE,
+  computeCoverageStatistics,
+  evaluatePlanGrid,
+} from '../physics/summation-solver.js';
 import { evaluateVirtualMic } from '../physics/virtual-mic-solver.js';
 import {
   buildWssChartScene,
   buildWssCursorReadoutModel,
   computeAdaptivePlotBounds,
+  computeAudienceDistribution,
   computeAudienceSplHistogram,
   formatFrequencyLabel,
   normXToValue,
@@ -104,5 +109,46 @@ describe('wss-chart-adapter & SPL histogram', () => {
     );
     expect(cursor.headerText).toContain('1.00 kHz');
     expect(cursor.rows.length).toBe(1);
+  });
+
+  it('keeps the default histogram axis while no audience point has a level', () => {
+    expect(computeAdaptivePlotBounds('histogram', [], null)).toEqual({
+      xMin: 70,
+      xMax: 114,
+      yMin: 0,
+      yMax: 45,
+      yStep: 10,
+    });
+  });
+
+  it('counts the same points as the statistics of the top bar, even near silence', () => {
+    const splDb = Float32Array.of(-120, -114, -110, -109, 40, 80);
+    const surfaceMask = new Uint8Array(splDb.length).fill(CELL_MASK_AUDIENCE);
+    const planGrid = {
+      ...evaluatePlanGrid(DEMO_VENUE_PRESETS[0].createScene(), getBuiltinSpeakerMap(), 4.0),
+      splDb,
+      surfaceMask,
+    };
+    const stats = computeCoverageStatistics(splDb, surfaceMask);
+    expect(stats.audienceSampleCount).toBe(3);
+    expect(computeAudienceDistribution(planGrid)).toMatchObject({
+      pointCount: stats.audienceSampleCount,
+      averageDb: stats.meanAudienceSplDb,
+      minDb: stats.minAudienceSplDb,
+      within3DbPercent: stats.homogeneityPlusMinus3DbPercent,
+    });
+  });
+
+  it('reads the class nearer the average when the cursor is on a histogram class limit', () => {
+    const planGrid = {
+      ...evaluatePlanGrid(DEMO_VENUE_PRESETS[0].createScene(), getBuiltinSpeakerMap(), 4.0),
+      splDb: Float32Array.of(96, 104),
+      surfaceMask: Uint8Array.of(CELL_MASK_AUDIENCE, CELL_MASK_AUDIENCE),
+    };
+    const bounds = computeAdaptivePlotBounds('histogram', [], planGrid);
+    for (const limitDb of [99, 101]) {
+      const cursor = buildWssCursorReadoutModel('histogram', limitDb, [], [], planGrid, bounds);
+      expect(cursor.headerText).toBe('99.0–101.0 dB · 0.0%');
+    }
   });
 });

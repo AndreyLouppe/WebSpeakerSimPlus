@@ -22,6 +22,8 @@ Rules:
   shortcut).
 - **Look at it.** Run the application, take screenshots at 1440×900 and 1280×720, open them, and
   check that nothing is cut, overlapping or misleading.
+- Right before the gate, compare your copies of the reference tests with those of the oracle
+  (`cmp`): they may have changed since you took them.
 - Finish with `npm run gate`. A red gate is not finished. Do not commit.
 
 Report in at most 40 lines: what changed by file, decisions the spec left open, what you verified

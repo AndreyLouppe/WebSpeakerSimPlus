@@ -17,12 +17,13 @@ import {
   type ChartScene,
   type CursorReadoutModel,
   type CursorReadoutRow,
-  type HistogramBinBar,
+  type HistogramSeries,
   type MagnitudeSpanMode,
   type StemPoint,
   type TraceSeries,
 } from 'stagebus/charts';
 import type { DspGroup, VirtualMicInstance } from '../model/project-types.js';
+import { SILENCE_SPL_DB } from '../physics/coverage-stats.js';
 import { CELL_MASK_AUDIENCE, type PlanGridResult } from '../physics/summation-solver.js';
 import type { VirtualMicResponse } from '../physics/virtual-mic-solver.js';
 
@@ -152,12 +153,140 @@ export function computeAudienceSplHistogram(
   return out;
 }
 
+/** Class widths offered for the audience distribution, in dB. */
+export const DISTRIBUTION_CLASS_WIDTHS_DB = [1, 2, 3, 6] as const;
+
+/** Width of one class of the audience distribution, in dB. */
+export type DistributionClassWidthDb = (typeof DISTRIBUTION_CLASS_WIDTHS_DB)[number];
+
+/** Class width used when none is given, in dB. */
+export const DEFAULT_DISTRIBUTION_CLASS_WIDTH_DB: DistributionClassWidthDb = 2;
+
+/** One class of the audience distribution. */
+export interface DistributionClass {
+  /** 0 around the average, -1 for the next class below, 1 for the next one above. */
+  readonly index: number;
+  readonly minDb: number;
+  readonly maxDb: number;
+  /** Share of all audience points, in percent. */
+  readonly sharePercent: number;
+}
+
+/** Spread of the level over the audience points, as figures and as classes around the average. */
+export interface AudienceDistribution {
+  readonly classWidthDb: DistributionClassWidthDb;
+  readonly pointCount: number;
+  readonly averageDb: number;
+  readonly stdDevDb: number;
+  readonly minDb: number;
+  readonly maxDb: number;
+  readonly within3DbPercent: number;
+  readonly within6DbPercent: number;
+  readonly includedPercent: number;
+  readonly abovePercent: number;
+  readonly belowPercent: number;
+  /** All classes of the graph, from the lowest to the highest, empty ones included. */
+  readonly classes: readonly DistributionClass[];
+}
+
+function readAudienceLevels({ splDb, surfaceMask }: PlanGridResult): number[] {
+  const levels: number[] = [];
+  for (let i = 0; i < splDb.length; i++) {
+    if (surfaceMask[i] === CELL_MASK_AUDIENCE && splDb[i] > SILENCE_SPL_DB) levels.push(splDb[i]);
+  }
+  return levels;
+}
+
+/** A deviation exactly on the limit of two classes belongs to the one nearer the average. */
+function distributionClassIndex(deviationDb: number, classWidthDb: number): number {
+  const distance = Math.max(0, Math.ceil(Math.abs(deviationDb) / classWidthDb - 0.5));
+  return Math.sign(deviationDb) * distance;
+}
+
+/** The graph follows the points on each side of the average, within 12 to 24 dB. */
+function clampDistributionReach(distanceDb: number): number {
+  return Math.min(24, Math.max(12, distanceDb));
+}
+
+/**
+ * Computes how the level is spread over the audience points of `planGrid`, in classes centered on
+ * the average. Null when no audience point has a level.
+ */
+export function computeAudienceDistribution(
+  planGrid: PlanGridResult | null,
+  classWidthDb: DistributionClassWidthDb = DEFAULT_DISTRIBUTION_CLASS_WIDTH_DB,
+): AudienceDistribution | null {
+  const levels = planGrid ? readAudienceLevels(planGrid) : [];
+  const pointCount = levels.length;
+  if (pointCount === 0) return null;
+
+  let sumDb = 0;
+  let minDb = Number.POSITIVE_INFINITY;
+  let maxDb = Number.NEGATIVE_INFINITY;
+  for (const level of levels) {
+    sumDb += level;
+    if (level < minDb) minDb = level;
+    if (level > maxDb) maxDb = level;
+  }
+  const averageDb = sumDb / pointCount;
+
+  const reachBelowDb = clampDistributionReach(averageDb - minDb);
+  const reachAboveDb = clampDistributionReach(maxDb - averageDb);
+  const firstIndex = distributionClassIndex(-reachBelowDb, classWidthDb);
+  const lastIndex = distributionClassIndex(reachAboveDb, classWidthDb);
+
+  const counts = new Uint32Array(lastIndex - firstIndex + 1);
+  let below = 0;
+  let above = 0;
+  let within3Db = 0;
+  let within6Db = 0;
+  let sqDiffSum = 0;
+  for (const level of levels) {
+    const deviationDb = level - averageDb;
+    sqDiffSum += deviationDb * deviationDb;
+    if (Math.abs(deviationDb) <= 3) within3Db++;
+    if (Math.abs(deviationDb) <= 6) within6Db++;
+
+    const index = distributionClassIndex(deviationDb, classWidthDb);
+    if (index < firstIndex) below++;
+    else if (index > lastIndex) above++;
+    else counts[index - firstIndex]++;
+  }
+
+  const toPercent = (count: number) => (count / pointCount) * 100;
+  const classes = Array.from(counts, (count, i) => {
+    const index = firstIndex + i;
+    return {
+      index,
+      minDb: averageDb + (index - 0.5) * classWidthDb,
+      maxDb: averageDb + (index + 0.5) * classWidthDb,
+      sharePercent: toPercent(count),
+    };
+  });
+
+  return {
+    classWidthDb,
+    pointCount,
+    averageDb,
+    stdDevDb: Math.sqrt(sqDiffSum / pointCount),
+    minDb,
+    maxDb,
+    within3DbPercent: toPercent(within3Db),
+    within6DbPercent: toPercent(within6Db),
+    includedPercent: toPercent(pointCount - below - above),
+    abovePercent: toPercent(above),
+    belowPercent: toPercent(below),
+    classes,
+  };
+}
+
 /** Computes adaptive X/Y axis bounds for `plotType` from current virtual mic responses and audience grid data. */
 export function computeAdaptivePlotBounds(
   plotType: SimPlotType,
   responses: readonly VirtualMicResponse[],
   planGrid: PlanGridResult | null,
   magSpanMode: MagnitudeSpanMode = 'auto-60',
+  classWidthDb?: DistributionClassWidthDb,
 ): ComputedPlotBounds {
   const meta = SIM_PLOT_METADATA[plotType];
 
@@ -216,21 +345,19 @@ export function computeAdaptivePlotBounds(
     return { xMin: 0, xMax, yMin, yMax, yStep };
   }
 
-  if (planGrid && planGrid.stats.audienceSampleCount > 0) {
-    const { minAudienceSplDb, maxAudienceSplDb, meanAudienceSplDb } = planGrid.stats;
-    const lo = Math.min(minAudienceSplDb - 4, meanAudienceSplDb - 12);
-    const hi = Math.max(maxAudienceSplDb + 4, meanAudienceSplDb + 12);
-    const xMin = Math.floor(lo / 2) * 2;
-    const xMax = Math.max(xMin + 16, Math.ceil(hi / 2) * 2);
-
-    const bins = computeAudienceSplHistogram(planGrid, xMin, xMax, 2);
-    let maxPct = 0;
-    for (const b of bins) {
-      if (b.percentage > maxPct) maxPct = b.percentage;
-    }
+  const distribution = computeAudienceDistribution(planGrid, classWidthDb);
+  if (distribution) {
+    const { classes } = distribution;
+    const maxPct = Math.max(...classes.map((c) => c.sharePercent));
     const yMax = Math.min(100, Math.max(30, Math.ceil((maxPct + 8) / 10) * 10));
     const yStep = yMax > 60 ? 20 : 10;
-    return { xMin, xMax, yMin: 0, yMax, yStep };
+    return {
+      xMin: classes[0].minDb,
+      xMax: classes[classes.length - 1].maxDb,
+      yMin: 0,
+      yMax,
+      yStep,
+    };
   }
 
   return {
@@ -262,6 +389,22 @@ export function computeEqReferenceSplDb(
   return Math.round(clamped * 2) / 2;
 }
 
+/** Bars of the distribution, green when the whole class lies within 3 dB of the average. */
+function buildHistogramSeries(distribution: AudienceDistribution | null): HistogramSeries {
+  if (!distribution) return { bins: [] };
+  const { averageDb, classWidthDb, classes } = distribution;
+  return {
+    bins: classes.map((c) => ({
+      binCenter: averageDb + c.index * classWidthDb,
+      binMin: c.minDb,
+      binMax: c.maxDb,
+      value: c.sharePercent,
+      highlighted: (Math.abs(c.index) + 0.5) * classWidthDb <= 3,
+    })),
+    meanMarkerX: averageDb,
+  };
+}
+
 /** Input data required to construct a `stagebus/charts` `ChartScene` for WebSpeakerSim. */
 export interface WssChartSceneInput {
   readonly plotType: SimPlotType;
@@ -270,13 +413,21 @@ export interface WssChartSceneInput {
   readonly responses: readonly VirtualMicResponse[];
   readonly planGrid: PlanGridResult | null;
   readonly activeDspGroup: DspGroup | null;
+  /** Class width of the histogram, 2 dB when absent. */
+  readonly classWidthDb?: DistributionClassWidthDb;
 }
 
 /** Builds a complete `stagebus/charts` `ChartScene` from virtual mic responses, plan grid statistics, and active DSP EQ bands. */
 export function buildWssChartScene(input: WssChartSceneInput): ChartScene {
-  const { plotType, magSpanMode, mics, responses, planGrid, activeDspGroup } = input;
+  const { plotType, magSpanMode, mics, responses, planGrid, activeDspGroup, classWidthDb } = input;
   const meta = SIM_PLOT_METADATA[plotType];
-  const bounds = computeAdaptivePlotBounds(plotType, responses, planGrid, magSpanMode);
+  const bounds = computeAdaptivePlotBounds(
+    plotType,
+    responses,
+    planGrid,
+    magSpanMode,
+    classWidthDb,
+  );
   const micColorMap = new Map(mics.map((m) => [m.id, m.color]));
 
   let traces: TraceSeries[] | undefined;
@@ -313,19 +464,7 @@ export function buildWssChartScene(input: WssChartSceneInput): ChartScene {
       }
     }
   } else {
-    const rawBins = computeAudienceSplHistogram(planGrid, bounds.xMin, bounds.xMax, 2);
-    const mean =
-      planGrid && planGrid.stats.audienceSampleCount > 0
-        ? planGrid.stats.meanAudienceSplDb
-        : undefined;
-    const bins: HistogramBinBar[] = rawBins.map((b) => ({
-      binCenter: b.binCenterDb,
-      binMin: b.binMinDb,
-      binMax: b.binMaxDb,
-      value: b.percentage,
-      highlighted: mean !== undefined && Math.abs(b.binCenterDb - mean) <= 3.0,
-    }));
-    histogram = { bins, meanMarkerX: mean };
+    histogram = buildHistogramSeries(computeAudienceDistribution(planGrid, classWidthDb));
   }
 
   const eqOverlay =
@@ -350,6 +489,31 @@ export function buildWssChartScene(input: WssChartSceneInput): ChartScene {
   };
 }
 
+function formatDeviationDb(deviationDb: number): string {
+  return `${deviationDb < 0 ? '−' : '+'}${Math.abs(deviationDb).toFixed(1)}`;
+}
+
+/** Cursor text at `levelDb`: the class with its share, or the level alone outside the classes. */
+function describeDistributionAt(
+  distribution: AudienceDistribution | null,
+  levelDb: number,
+): Pick<CursorReadoutModel, 'headerText' | 'subHeaderText'> {
+  const levelOnly = { headerText: `${levelDb.toFixed(1)} dB SPL` };
+  if (!distribution) return levelOnly;
+
+  const { averageDb, classWidthDb, classes } = distribution;
+  const index = distributionClassIndex(levelDb - averageDb, classWidthDb);
+  const hit = classes.find((c) => c.index === index);
+  if (!hit) return levelOnly;
+
+  const from = formatDeviationDb((hit.index - 0.5) * classWidthDb);
+  const to = formatDeviationDb((hit.index + 0.5) * classWidthDb);
+  return {
+    headerText: `${hit.minDb.toFixed(1)}–${hit.maxDb.toFixed(1)} dB · ${hit.sharePercent.toFixed(1)}%`,
+    subHeaderText: `${from} … ${to} dB from the average`,
+  };
+}
+
 /** Builds a canvas cursor readout model at `domainX` for the active WebSpeakerSim plot mode. */
 export function buildWssCursorReadoutModel(
   plotType: SimPlotType,
@@ -357,7 +521,8 @@ export function buildWssCursorReadoutModel(
   mics: readonly VirtualMicInstance[],
   responses: readonly VirtualMicResponse[],
   planGrid: PlanGridResult | null,
-  bounds: ChartAxisBounds,
+  _bounds: ChartAxisBounds,
+  classWidthDb?: DistributionClassWidthDb,
 ): CursorReadoutModel {
   const meta = SIM_PLOT_METADATA[plotType];
   const micColorMap = new Map(mics.map((m) => [m.id, m.color]));
@@ -394,11 +559,8 @@ export function buildWssCursorReadoutModel(
   } else if (plotType === 'arrivals') {
     headerText = `t = ${domainX.toFixed(1)} ms`;
   } else {
-    const bins = computeAudienceSplHistogram(planGrid, bounds.xMin, bounds.xMax, 2);
-    const hitBin = bins.find((b) => domainX >= b.binMinDb && domainX < b.binMaxDb);
-    headerText = hitBin
-      ? `${hitBin.binMinDb.toFixed(0)}–${hitBin.binMaxDb.toFixed(0)} dB · ${hitBin.percentage.toFixed(1)}%`
-      : `${domainX.toFixed(1)} dB SPL`;
+    const distribution = computeAudienceDistribution(planGrid, classWidthDb);
+    return { domainX, ...describeDistributionAt(distribution, domainX), rows };
   }
 
   return {
