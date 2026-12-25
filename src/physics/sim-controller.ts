@@ -8,6 +8,7 @@
 
 import type { ProjectStore } from '../model/project-store.js';
 import { resolveGridSteps, type GridQuality } from './grid-steps.js';
+import { COARSE_PROFILE_STEPS, FINE_PROFILE_STEPS, type LevelProfile } from './level-profile.js';
 import {
   SimulationWorkerEngine,
   type SimulationWorkerRequest,
@@ -29,6 +30,8 @@ export interface SimulationSnapshot {
   readonly virtualMics: readonly VirtualMicResponse[];
   readonly computeTimeMs: number;
   readonly isRefining: boolean;
+  /** Levels against distance in the section plane; null before the first result. */
+  readonly levelProfile?: LevelProfile | null;
 }
 
 /** Callback invoked whenever `SimulationController` publishes a new `SimulationSnapshot`. */
@@ -54,6 +57,7 @@ export class SimulationController {
     virtualMics: [],
     computeTimeMs: 0,
     isRefining: false,
+    levelProfile: null,
   };
 
   constructor(store: ProjectStore, preferWebWorker: boolean = true) {
@@ -215,6 +219,7 @@ export class SimulationController {
       planStepM,
       sectionStepM,
       maxBandSamples: quality === 'coarse' ? COARSE_MAX_BAND_SAMPLES : undefined,
+      profileSteps: quality === 'coarse' ? COARSE_PROFILE_STEPS : FINE_PROFILE_STEPS,
     });
   }
 
@@ -228,6 +233,7 @@ export class SimulationController {
       virtualMics: res.virtualMics,
       computeTimeMs: res.computeTimeMs,
       isRefining: willRefine,
+      levelProfile: res.levelProfile ?? null,
     };
 
     for (const fn of this.listeners) {

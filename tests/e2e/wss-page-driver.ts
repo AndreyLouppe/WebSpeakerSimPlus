@@ -48,6 +48,7 @@ const CHART_TAB_LABELS: Record<SimPlotType, string> = {
   'group-delay': 'Group Delay',
   arrivals: 'Arrivals',
   histogram: 'SPL Histogram',
+  'level-distance': 'Level / Distance',
 };
 
 export class WssPageDriver extends SbusPageDriverBase<WssTestId> {

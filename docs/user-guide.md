@@ -121,9 +121,11 @@ The picture shows the view as it is framed on the screen, with the ruler if ther
 A strip under the view makes the picture clear to someone who does not have the project:
 
 - the project name, with the date and time of the export;
-- the view and, for the maps and the histogram, the analyzed band with its width and the summation between sources, for example `63 Hz, 1/3 octave, power sum`;
+- the view and, for the maps, the histogram and `Level / Distance`, the analyzed band with its width and the summation between sources, for example `63 Hz, 1/3 octave, power sum`;
 - for a map, the color scale with its unit, `dBA`, `dBC`, `dBZ`, or `dB` for a single band; for a chart, the color, the level, and the arrival time of each microphone;
 - a line that explains the rest: the step between contour lines, the units of the axes, the average of the histogram, and, on the map of a single band, that the microphone labels show all bands in `dBA`.
+
+The picture of `Level / Distance` lists its lines with their levels at the front and rear edges and the change between them, and names the areas that are dashed or dotted.
 
 The other figures beside the `SPL Histogram` (`Within ±3 dB`, `Points`…) are not in the picture.
 
@@ -228,13 +230,21 @@ description: Raked Auditorium & Balcony preset with Upper Balcony Virtual Mic se
   - **Other groups:** The panel names a group that will no longer be in phase with one that moves, such as the subwoofers when you align the kicks with the tops. Align it again afterwards. With three ways, start with the tops and go down, always with the group just aligned as the reference.
   - **`Apply Delay & Polarity`:** Changes all these groups in one undo step. It is disabled when the groups are already aligned, when one makes no sound, when first arrivals together would lower the sum (one group is inverted: type a frequency), and when both play the same band but are turned away from each other: a subwoofer turned backwards needs the delay of a cardioid pair, not this one.
 - **`Export Predicted .FRD`:** Downloads `<mic-slug>-predicted.frd` (`20 Hz – 20 kHz` complex response phase-referenced to earliest acoustic arrival `t₀`) for field verification in `WebSoundMeter`. The curve is always the sum with phase, whatever `Between sources` says.
-- **Chart Tabs:** `Magnitude (dB)` (with `Span: 30 / 60 / 80 dB`), `Phase (°)`, `Group Delay` (magnitude-gated within `50 dB` of peak so deep comb nulls do not distort the `ms` scale), `Arrivals` (stem plot of direct vs. dashed ground-reflection arrivals), and `SPL Histogram` (with `Class: 1 / 2 / 3 / 6 dB`).
+- **Chart Tabs:** `Magnitude (dB)` (with `Span: 30 / 60 / 80 dB`), `Phase (°)`, `Group Delay` (magnitude-gated within `50 dB` of peak so deep comb nulls do not distort the `ms` scale), `Arrivals` (stem plot of direct vs. dashed ground-reflection arrivals), `SPL Histogram` (with `Class: 1 / 2 / 3 / 6 dB`), and `Level / Distance` (level of each group from the first row to the last one).
 - **`SPL Histogram`:** Shows how evenly the level of the selected `Band` is spread over the enabled `Audience` zones. Stage zones and the floor outside the zones never count.
   - **`Class`:** Width of one bar, `2 dB` by default. One bar is centered on the average (dashed line), and bars that lie entirely within `±3 dB` of it are green. With `6 dB`, the center bar is the share of the audience within `±3 dB`; with `3 dB`, the share within `±1.5 dB`. The width is not saved with the project and returns to `2 dB` when the charts are closed.
   - **Range:** The graph covers the quietest and the loudest point, but at least `12 dB` and at most `24 dB` on each side of the average, completed to a whole bar. Points farther away are not drawn: the last line of the column gives their shares, `above` and `below`.
   - **Figures:** `Average` (the `Mean` of the top bar), `Std deviation` (the smaller, the more even), `Minimum`, `Maximum`, the shares `Within ±3 dB` (green from `75%`) and `Within ±6 dB` (green from `90%`, a common goal for even coverage), the number of `Points`, and the share of them `In the graph`.
   - **Cursor:** Hover a bar to read its limits, its share, and its distance from the average.
   - **Empty graph:** The column says why: `No audience zone` (none is enabled) or `No sound in the audience` (for example when every source is muted).
+- **`Level / Distance`:** Shows how the level of the selected `Band` falls from the first row to the last one, for all sources together (`All`, white) and for each DSP group alone, in its color. Subs that lose 12 dB over the audience and tops that lose 5 are in balance at one distance only: here you see where.
+  - **Where:** In the plane of the side section, at ear height on each enabled `Audience` zone that it cuts. Drag the `Section Y` line in the plan, or type `Slice Y (m)` in the venue settings, to look beside the axis. The horizontal axis is `X`, the distance from the stage edge, not the distance to a loudspeaker. The first zone is drawn solid, the second dashed, the third dotted: under a balcony, you see both floors.
+  - **`Front to back`:** The change from the front edge to the rear edge of each zone, `−12.1 dB`. Point at a line of the column to read both levels. A group that is too quiet for the graph leaves it at the bottom and keeps its figures. The column is hidden in a narrow window.
+  - **Cursor:** Hover the graph, or slide a finger over it, to read each line, with its change since the front edge in brackets. To find where the balance changes, compare the brackets of two groups: when the subs have lost 6 dB more than the tops, they are 6 dB lower in the mix than in the first row.
+  - **Which band:** To compare how subs, kicks and tops fall, each in its own range, choose `Broadband Pink (dBZ)`. With A weighting, the subs count by their highest notes. In a single band such as `63 Hz`, the line of the tops is only what they leak below their crossover.
+  - **`All` below a group:** The groups work against each other there: check their delay and polarity. Subs that are partly turned backwards, with a group for each direction, add up in the audience around the frequency that their spacing is made for; `All` may drop below them only far under it.
+  - **What it does not show:** Only one line across the audience, not the seats beside it: use the maps and the histogram for these. No band by band comparison: change the `Band`. The pattern of a pure tone from 500 Hz up is finer than the points of the lines, and the figures then depend on where the edges fall in it: a note advises `1/3 octave`. During a drag, the lines are rougher until you stop.
+  - **Empty graph:** It says why: `No audience zone`, `The section at Y = 9.0 m cuts no audience zone`, or `No sound in the audience`.
 
 ### Audience & Stage Zones (`+ Zone`) and Environment & Venue Bounds
 

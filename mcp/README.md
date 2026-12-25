@@ -49,7 +49,7 @@ you replace the assistant's changes.
 | `edit_project`      | Adds, changes and removes; all or nothing; can write to another file                 |
 | `align_groups`      | Delays and polarities that bring groups in phase at one place                        |
 | `evaluate_coverage` | Level and evenness on the zones, per band, for one project or several                |
-| `evaluate_points`   | Levels at microphones, points or along a line; each group alone; arrival times       |
+| `evaluate_points`   | Levels at microphones, points, along a line or a section; each group alone; arrivals |
 | `sweep`             | Tries many settings, ranks them, and can align the groups again for each combination |
 | `render_view`       | Plan or section picture, as in the app                                               |
 

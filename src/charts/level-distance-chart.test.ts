@@ -1,0 +1,74 @@
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: MIT
+
+import { describe, expect, it } from 'vitest';
+import {
+  buildLevelDistanceReadout,
+  buildLevelTraces,
+  computeLevelDistanceBounds,
+  describeMissedSection,
+  type LevelLine,
+} from './level-distance-chart.js';
+
+function line(x: number[], levels: number[], patch: Partial<LevelLine> = {}): LevelLine {
+  return {
+    surfaceId: 'floor',
+    areaName: 'Floor',
+    groupId: null,
+    name: 'All',
+    color: '#f8fafc',
+    lineDash: [],
+    xM: Float32Array.from(x),
+    levelsDb: Float32Array.from(levels),
+    frontDb: levels[0],
+    rearDb: levels[levels.length - 1],
+    changeDb: levels[levels.length - 1] - levels[0],
+    ...patch,
+  };
+}
+
+describe('levels against distance: beside the reference tests', () => {
+  it('reads both edges of a zone that does not start on a 32-bit number', () => {
+    const lines = [line([2.3, 12.1, 22.1], [100, 95, 90])];
+    expect(buildLevelDistanceReadout(lines, 2.3).rows[0].text).toBe('All: 100.0 dB (0.0)');
+    expect(buildLevelDistanceReadout(lines, 22.1).rows[0].text).toBe('All: 90.0 dB (−10.0)');
+  });
+
+  it('gives no level between a silent point and the next one', () => {
+    const lines = [line([0, 10, 20], [90, -120, 80])];
+    expect(buildLevelDistanceReadout(lines, 5).rows).toEqual([]);
+    expect(buildLevelDistanceReadout(lines, 10).rows).toEqual([]);
+    expect(buildLevelDistanceReadout(lines, 20).rows[0].highlightDomainY).toBe(80);
+  });
+
+  it('keeps whole meters whole after the way through 32-bit numbers', () => {
+    const lines = [line([2 - 1e-6, 22 + 2e-6], [100, 90])];
+    expect(computeLevelDistanceBounds(lines)).toMatchObject({ xMin: 2, xMax: 22 });
+  });
+
+  it('draws every All after every group, also those of the next areas', () => {
+    const subs = { groupId: 'subs', name: 'Subs', color: '#ff0000' };
+    const back = { surfaceId: 'back', areaName: 'Back', lineDash: [6, 4] };
+    const [x, levels] = [
+      [0, 10],
+      [90, 80],
+    ];
+    const lines = [
+      line(x, levels),
+      line(x, levels, subs),
+      line(x, levels, back),
+      line(x, levels, { ...subs, ...back }),
+    ];
+    expect(buildLevelTraces(lines).map(({ id }) => id)).toEqual([
+      'floor:subs',
+      'back:subs',
+      'floor:all',
+      'back:all',
+    ]);
+  });
+
+  it('writes no minus sign before zero', () => {
+    expect(describeMissedSection(-0.04)).toContain('Y = 0.0 m');
+    expect(buildLevelDistanceReadout([], -0.04).headerText).toBe('x = 0.0 m');
+  });
+});

@@ -8,6 +8,13 @@
 
 import { slugify } from 'stagebus/utils';
 import {
+  explainMissingLevelLines,
+  formatLevel,
+  formatLevelChange,
+  groupLinesByArea,
+  listLevelLines,
+} from '../charts/level-distance-chart.js';
+import {
   SIM_PLOT_METADATA,
   buildMicLegend,
   computeAudienceDistribution,
@@ -54,7 +61,7 @@ export interface PictureCaption {
     readonly ticksDb: readonly number[];
     readonly colormap: ColormapConfig;
   } | null;
-  /** Microphones of a chart, empty on maps and on the histogram. */
+  /** Microphones of a chart, or lines of the levels against distance; empty on maps and on the histogram. */
   readonly legend: readonly MicLegendEntry[];
   /** What a reader who does not know the application needs: axes, colours, lines, labels. */
   readonly note: string;
@@ -86,23 +93,41 @@ export function buildPictureCaption(content: PictureContent, view: PictureViewId
     bandText,
     dateText: formatPictureDate(now),
     scale: isMap(view) ? buildScale(scene.bandSelection, snapshot, colormap) : null,
-    legend: bandText !== null ? [] : buildMicLegend(scene.virtualMics, snapshot.virtualMics),
+    legend: buildLegend(content, view),
     note: describeReading(content, view),
   };
+}
+
+function buildLegend({ scene, snapshot }: PictureContent, view: PictureViewId): MicLegendEntry[] {
+  if (view === 'level-distance') {
+    const lines = listLevelLines(scene, snapshot.levelProfile);
+    const hasSeveralAreas = groupLinesByArea(lines).length > 1;
+    return lines.map(({ color, name, areaName, frontDb, rearDb, changeDb }) => ({
+      color,
+      name: hasSeveralAreas ? `${name} · ${areaName}` : name,
+      detail: `(${formatLevel(frontDb)} → ${formatLevel(rearDb)} dB, ${formatLevelChange(changeDb)})`,
+    }));
+  }
+  if (isMap(view) || view === 'histogram') return [];
+  return buildMicLegend(scene.virtualMics, snapshot.virtualMics);
 }
 
 function isMap(view: PictureViewId): view is ViewportMode {
   return view === 'plan' || view === 'section';
 }
 
-/** The band of the maps and of the histogram; the other charts show every frequency. */
+/** The band of the maps, of the histogram and of the levels against distance; the other charts show every frequency. */
 export function pictureBandText(scene: ProjectScene, view: PictureViewId): string | null {
-  return isMap(view) || view === 'histogram' ? formatBandText(scene) : null;
+  const showsBand = isMap(view) || view === 'histogram' || view === 'level-distance';
+  return showsBand ? formatBandText(scene) : null;
 }
 
 function describeView(scene: ProjectScene, view: PictureViewId): string {
   if (view === 'plan') return 'Plan view';
   if (view === 'section') return `Side section at Y = ${scene.sectionBounds.sliceYM.toFixed(1)} m`;
+  if (view === 'level-distance') {
+    return `Level along the section at Y = ${scene.sectionBounds.sliceYM.toFixed(1)} m`;
+  }
   return SIM_PLOT_METADATA[view].label;
 }
 
@@ -151,6 +176,7 @@ function describeReading(content: PictureContent, view: PictureViewId): string {
     const average = `${distribution.averageDb.toFixed(1)} ${levelUnit(scene.bandSelection)}`;
     return `Audience area in % · green: ±3 dB around the average, ${average}`;
   }
+  if (view === 'level-distance') return describeLevelLines(scene, snapshot);
   const [summation] = unusualSummation(scene);
   const levels = summation ? [`dBA: ${summation}`] : [];
   if (view === 'arrivals') {
@@ -159,6 +185,23 @@ function describeReading(content: PictureContent, view: PictureViewId): string {
   // The other charts always add with phase, whatever the mode; the levels in the legend do not
   const curves = view === 'magnitude' && summation ? [`sources: ${summation}`] : levels;
   return ['Frequency in Hz', 't₀: first arrival', ...curves].join(' · ');
+}
+
+function describeLevelLines(scene: ProjectScene, snapshot: SimulationSnapshot): string {
+  const areas = groupLinesByArea(listLevelLines(scene, snapshot.levelProfile)).map(
+    ([line]) => line,
+  );
+  const listAreas = (style: string, dashPx: number): string[] => {
+    const names = areas.filter((l) => l.lineDash[0] === dashPx).map((l) => l.areaName);
+    return names.length > 0 ? [`${style}: ${names.join(', ')}`] : [];
+  };
+  return [
+    `Level in ${levelUnit(scene.bandSelection)}, distance X in m`,
+    ...(areas.length > 1 ? [...listAreas('dashed', 6), ...listAreas('dotted', 2)] : []),
+    explainMissingLevelLines(scene, snapshot.levelProfile),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 function describeMapReading(
@@ -267,7 +310,7 @@ export function paintPictureCaption(
 
   ctx.fillStyle = TEXT_SECONDARY;
   ctx.textAlign = 'left';
-  ctx.fillText(caption.note, PADDING_X, height - 10);
+  ctx.fillText(cutText(ctx, caption.note, right - PADDING_X), PADDING_X, height - 10);
   ctx.restore();
 }
 

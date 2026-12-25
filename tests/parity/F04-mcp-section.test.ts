@@ -90,14 +90,19 @@ describe('F04 · AC13: evaluate_points along the section', () => {
         ] as const) {
           expectNear(point.levels[band], area.allDb[k], 0.01);
           for (const group of area.groups) {
-            expectNear(point.groups?.[group.groupId]?.[band], group.levelsDb[k], 0.01);
+            const level = point.groups?.[group.groupId]?.[band];
+            // Null at -110 dB or less, as the spec says
+            if (group.levelsDb[k] <= -110) expect(level, group.groupId).toBeNull();
+            else expectNear(level, group.levelsDb[k], 0.01);
           }
         }
         expectNear(change.all, area.allDb[last] - area.allDb[0], 0.02);
         expect(Object.keys(change.groups ?? {})).toEqual(area.groups.map((g) => g.groupId));
         for (const group of area.groups) {
-          const expected = group.levelsDb[last] - group.levelsDb[0];
-          expectNear(change.groups?.[group.groupId], expected, 0.02);
+          const [front, rear] = [group.levelsDb[0], group.levelsDb[last]];
+          const own = change.groups?.[group.groupId];
+          if (Math.min(front, rear) <= -110) expect(own, group.groupId).toBeNull();
+          else expectNear(own, rear - front, 0.02);
         }
       });
       expect(output.text).toContain(`, ${band}: all `);

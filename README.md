@@ -22,7 +22,7 @@
   - GPU-accelerated **WebGL2 SPL Heatmaps** with `1` / `2` / `3` / `6 dB` isoline contours and stepped isobars across **Broadband Pink**, **Broadband Music**, **Subwoofer Passband (`31.5–100 Hz`)**, and `1/1` single-octave bands (`31.5 Hz` – `16 kHz`).
   - Editable **Venue Grid Bounds** and multi-surface geometry supporting trapezoidal floors, raked orchestra seating, overhanging balconies, and stage rejection zones with live **Mean**, **±3dB %**, and **Stage Rej** metrics.
 - **Virtual Measurement Microphones & Alignment:**
-  - Place `1..N` virtual probe microphones anywhere in 3D space to inspect high-resolution (`20 Hz – 20 kHz`) predicted **Magnitude (dB)**, **Phase (°)**, **Group Delay (ms)**, **Impulse Arrivals**, and **SPL Histogram**, plus one-click inter-group time/polarity alignment and `.FRD` target export.
+  - Place `1..N` virtual probe microphones anywhere in 3D space to inspect high-resolution (`20 Hz – 20 kHz`) predicted **Magnitude (dB)**, **Phase (°)**, **Group Delay (ms)**, **Impulse Arrivals**, **SPL Histogram**, and **Level / Distance** per DSP group, plus one-click inter-group time/polarity alignment and `.FRD` target export.
 - **Loudspeaker Library, Datasheet Spec Builder & Importers:**
   - Built-in loudspeaker models and `3` **Demo Venue Presets** (Live Club, Outdoor Festival Field, Raked Auditorium & Balcony).
   - In-app **Datasheet Spec Builder** (`H° × V°` coverage, `-3 dB` passband, Max SPL @ 1 m) plus client-side importers for `.gll` binary loudspeaker containers, `.clf` polar text files, `.frd` curves, and `.wss-speaker.json` definitions.
