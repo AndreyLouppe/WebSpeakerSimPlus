@@ -38,6 +38,7 @@
     "esbuild": "^0.25.12",
     "eslint": "^9.25.0",
     "eslint-config-prettier": "^10.1.2",
+    "fast-check": "^5.0.1",
     "globals": "^16.0.0",
     "happy-dom": "^21.0.4",
     "prettier": "^3.5.3",

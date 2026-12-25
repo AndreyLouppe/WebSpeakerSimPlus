@@ -113,5 +113,16 @@ npm run gate -- --verify  # is the last full gate valid for the current files?
 npm run parity:status     # state of every feature and defects per cycle
 ```
 
+`tests/parity/random-scenes.test.ts` tries what must hold for every project on 60 new random ones per
+test, at each run. When it fails, copy the seed it prints:
+
+```bash
+WSS_RANDOM_SEED=<seed> npx vitest run tests/parity/random-scenes.test.ts    # the same projects again
+WSS_RANDOM_RUNS=2000 npx vitest run tests/parity/random-scenes.test.ts      # a longer search
+```
+
+Such a failure is a defect of the application or of the test, even when the next run passes. Keep its
+simplest case as a test of its own.
+
 Two features can be built in parallel in separate git worktrees. Give each worktree its own
 `WSS_E2E_PORT`, because the browser tests reuse a server that already listens on the port.

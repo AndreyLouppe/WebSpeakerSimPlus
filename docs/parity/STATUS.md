@@ -1,6 +1,6 @@
 # Status
 
-Written on 25 December 2026, 20:10 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 21:25 UTC, and again at every merge and every stop.
 
 **Next step:** F07, sets of active sources and areas (no spec yet). Then F08 to F10, F14 to F25, by the matrix.
 
@@ -30,6 +30,11 @@ Nothing.
 - **F03 Distribution graph.** Full gate and review.
 
 ## Decided by the user
+
+On 25 December, the user asked for tests on random projects with fast-check: done, in
+`tests/parity/random-scenes.test.ts` (ten laws, no defect found in the application on 10,500 projects
+each). Not covered: imported loudspeakers, layout pictures, the MCP server, the screen. CodeGraph was
+tried on two questions, saved nothing, and was not kept.
 
 On 25 December, the user asked to correct "Auto Time-Alignment" right after F27: done, as F28.
 

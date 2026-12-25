@@ -36,3 +36,9 @@ Change nothing in the repository. Report only what you reproduced: for each defe
 (blocker, major, minor), the way to reproduce it, expected and actual. Say which areas you checked
 and found right, and which you could not check. No defect found is a valid result: say so plainly
 rather than inventing one.
+
+## Random projects
+
+When the feature changes a level, a delay or a file, add its new scene field to `anyScene` in
+`tests/parity/random-scenes.ts` and its law to `random-scenes.test.ts`, instead of a script that is thrown
+away. Run it once with `WSS_RANDOM_RUNS=2000`, and once against a defect put into a copy of the sources.

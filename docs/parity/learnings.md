@@ -65,6 +65,12 @@ file, or "reading this file").
 
 ## Tools
 
+- **L14. Prove that a new kind of test can fail.** Put a few defects into a copy of the sources and see
+  that each is caught, before trusting a green result. **Why:** the first random tests passed at once;
+  three of seven defects went unseen, one because the test asked the function under test where its points
+  were, and failures were listed as passed because `fc.assert` was not awaited. **Enforced by:** the
+  first test of `random-scenes.test.ts` for the tool, the reviewer role for the laws.
+
 - **L03. Run checks through `npm run gate`, not one by one.** **Why:** the browser tests fail with
   "Executable doesn't exist" when Playwright does not find its own download; the gate points it to the
   preinstalled Chromium. **Enforced by:** `scripts/gate.mjs`.

@@ -10,6 +10,7 @@ Operational rules and architectural invariants for coding agents modifying the s
 - **Lint:** `npm run lint`
 - **Format / Check:** `npm run format` / `npm run format:check`
 - **Unit & integration tests:** `npm test` (watch: `npm run test:watch`)
+- **Random projects:** part of `npm test`; `WSS_RANDOM_SEED=<seed>` repeats a failure, `WSS_RANDOM_RUNS=2000` searches longer (`tests/parity/random-scenes.test.ts`)
 - **Production build:** `npm run build`
 - **MCP server:** `npm run mcp -- call <tool> <json>` from the sources, `npm run build:mcp` for the single file `dist-mcp/wss-mcp.mjs`
 - **Playwright E2E tests (port `5174`):** `npm run test:e2e`
