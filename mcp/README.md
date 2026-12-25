@@ -35,6 +35,10 @@ claude mcp add --scope user webspeakersim -- node /path/to/dist-mcp/wss-mcp.mjs
 Relative paths start from `WSS_MCP_ROOT`, otherwise from the folder of the Claude Code project,
 otherwise from the current folder.
 
+**Working on the same file as the app:** the app does not notice that a file has changed. After the
+assistant has edited your project, open it again in the app. If you save in the app without doing so,
+you replace the assistant's changes.
+
 ## Tools
 
 | Tool                | What it does                                                                         |
