@@ -48,6 +48,11 @@ file, or "reading this file").
   layer count keeps the box heights of old projects, and the MCP server dropped a count of 1.
   **Enforced by:** `mcp/sub-arrays.test.ts` for this field, the reviewer role for the others.
 
+- **L11. An action that waits keeps what it needs from the moment of the click.** Read the open tab, the
+  framing and the texts before the first `await`, and send its message from the window: the element may
+  be gone. **Why:** a picture asked for on one chart tab showed the next one, and closing the charts
+  hid the message. **Enforced by:** `tests/e2e/parity-F11.spec.ts`.
+
 ## Tools
 
 - **L03. Run checks through `npm run gate`, not one by one.** **Why:** the browser tests fail with

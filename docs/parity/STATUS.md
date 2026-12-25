@@ -1,17 +1,12 @@
 # Status
 
-Written on 25 December 2026, 13:56 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 14:30 UTC, and again at every merge and every stop.
 
-**Next step:** finish F11 (build, review, merge), then F06, whose spec must first be cut to half.
+**Next step:** F06, whose spec must first be cut to half, in two parts: move and copy, then stack.
 
 ## Open
 
-### F11 Picture export
-
-Being built, short cycle. Branch `wip/F11-picture-export`.
-
-- Not verified: everything.
-- Next: review, merge.
+Nothing.
 
 ## Paused
 
@@ -20,6 +15,7 @@ Being built, short cycle. Branch `wip/F11-picture-export`.
 
 ## Merged
 
+- **F11 Picture export.** Full gate and review. Not tried: Firefox, Safari, touch.
 - **F02 Hybrid summation.** Full gate and review. Not tried: Firefox, Safari, a real GLL file.
 - **F05 Sub arrays.** Full gate and review. Known: older number fields still correct a small number at each
   key.
@@ -49,5 +45,5 @@ GitHub runs every check at each push of `ease-focus-parity`.
 ## Cost
 
 Used until 25 December, 07:00 UTC: 48.5 units, three allowances ([review](process-review.md)).
-From 12:40 to 14:40 UTC: about 8 units for the end of F26, F05 and F02. Half of it is the conversation
+From 12:40 to 14:30 UTC: about 9 units for the end of F26, F05, F02 and F11. Half of it is the conversation
 that coordinates.

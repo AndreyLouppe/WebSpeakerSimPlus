@@ -17,18 +17,23 @@ import {
 } from 'stagebus/charts';
 import { css, html, nothing, type TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
+import '../export/picture-button.js';
+import type { FineMapProvider, PictureDrawer } from '../export/picture-button.js';
+import { pictureBandText, pictureFileName } from '../export/picture-caption.js';
+import { renderChartPicture } from '../export/view-picture.js';
 import type { ProjectStore } from '../model/project-store.js';
-import type { DspGroup, ProjectScene } from '../model/project-types.js';
+import type { DspGroup } from '../model/project-types.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
 import { resolveSummationSettings } from '../physics/summation-mode.js';
-import { CELL_MASK_AUDIENCE, type PlanGridResult } from '../physics/summation-solver.js';
 import { nameUnusualSummation } from '../ui/topbar/summation-options.js';
 import {
   DEFAULT_DISTRIBUTION_CLASS_WIDTH_DB,
   DISTRIBUTION_CLASS_WIDTHS_DB,
+  buildMicLegend,
   buildWssChartScene,
   buildWssCursorReadoutModel,
   computeAudienceDistribution,
+  explainMissingDistribution,
   type AudienceDistribution,
   type DistributionClassWidthDb,
   type SimPlotType,
@@ -83,17 +88,6 @@ function renderDistributionFigures(d: AudienceDistribution): TemplateResult {
       </dd>
     </dl>
   `;
-}
-
-/** Says why there are no figures; nothing before the first map has arrived. */
-function explainMissingFigures(scene: ProjectScene, planGrid: PlanGridResult | null): string {
-  if (!planGrid) return '';
-  if (!scene.surfaces.some((zone) => zone.enabled && zone.role === 'audience')) {
-    return 'No audience zone';
-  }
-  return planGrid.surfaceMask.includes(CELL_MASK_AUDIENCE)
-    ? 'No sound in the audience'
-    : 'No point of the map in the audience zone';
 }
 
 /**
@@ -154,6 +148,14 @@ export class WssChartPanel extends SbusChartPanelBase {
         line-height: 12px;
         white-space: nowrap;
         pointer-events: none;
+      }
+
+      /* Stays in view when the tabs are wider than the panel */
+      wss-picture-button {
+        position: sticky;
+        right: 0;
+        z-index: 1;
+        margin: 1px 0 1px auto;
       }
 
       .legend-bar {
@@ -229,6 +231,10 @@ export class WssChartPanel extends SbusChartPanelBase {
 
   @property({ type: Number })
   public revision = 0;
+
+  /** Gives the fine map of the scene as it is, for a picture. */
+  @property({ attribute: false })
+  public whenFineMap!: FineMapProvider;
 
   @state()
   public plotType: SimPlotType = 'magnitude';
@@ -355,7 +361,6 @@ export class WssChartPanel extends SbusChartPanelBase {
     // The histogram shows no microphone, and its bars have colors of the microphones
     const responses = this.plotType === 'histogram' ? [] : (this.snapshot?.virtualMics ?? []);
     const mics = this.store?.scene.virtualMics ?? [];
-    const colorMap = new Map(mics.map((m) => [m.id, m.color]));
 
     return html`
       <div class="chart-header">
@@ -420,23 +425,45 @@ export class WssChartPanel extends SbusChartPanelBase {
           ${this.plotType === 'histogram' ? this.renderClassWidthSelect() : nothing}
         </div>
         <div class="legend-bar">
-          ${responses.map(
-            (r) => html`
+          ${buildMicLegend(mics, responses).map(
+            ({ color, name, detail }) => html`
               <span class="legend-item">
-                <span
-                  class="dot"
-                  aria-hidden="true"
-                  style="background:${colorMap.get(r.micId) ?? '#38bdf8'}"
-                ></span>
-                ${r.micName} (${r.broadbandSplADb.toFixed(1)} dBA · t₀
-                ${r.referenceDelayMs.toFixed(1)} ms)
+                <span class="dot" aria-hidden="true" style="background:${color}"></span>
+                ${name} ${detail}
               </span>
             `,
           )}
         </div>
+        <wss-picture-button
+          .available=${Boolean(this.snapshot?.planGrid)}
+          .whenFineMap=${this.whenFineMap}
+          .preparePicture=${this.preparePicture}
+        ></wss-picture-button>
       </div>
     `;
   }
+
+  private readonly preparePicture = (): PictureDrawer => {
+    const { cssWidth, cssHeight } = this.canvasController.dimensions;
+    const { plotType, magSpanMode, classWidthDb, store } = this;
+    return (snapshot) => {
+      const { scene, colormap } = store;
+      const canvas = renderChartPicture({
+        plotType,
+        magSpanMode,
+        classWidthDb,
+        scene,
+        snapshot,
+        colormap,
+        now: new Date(),
+        speakerMap: store.getSpeakerMap(),
+        cssWidth,
+        cssHeight,
+      });
+      const band = pictureBandText(scene, plotType);
+      return { canvas, fileName: pictureFileName(scene.name, plotType, band) };
+    };
+  };
 
   /** Outside the default mode, this tab and the next ones do not show the same sum. */
   private renderSummationNote(): TemplateResult | typeof nothing {
@@ -487,7 +514,7 @@ export class WssChartPanel extends SbusChartPanelBase {
     if (distribution) return renderDistributionFigures(distribution);
     return html`
       <div class="figures empty" data-testid="chart-hist-figures">
-        ${explainMissingFigures(this.store.scene, planGrid)}
+        ${explainMissingDistribution(this.store.scene, planGrid)}
       </div>
     `;
   }

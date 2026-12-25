@@ -110,12 +110,16 @@ export const ANALYSIS_BAND_OPTIONS: readonly BandOptionEntry[] = [
   ...SINGLE_BAND_FREQUENCIES_HZ.map(createSingleBandOption),
 ];
 
-function createSingleBandOption(hz: number): BandOptionEntry {
-  // Up to 5 digits, for a frequency read from a file or from the page address
+/** `63 Hz`, `1.25 kHz`, with up to 5 digits for a frequency read from a file or from the page address. */
+export function formatBandFrequency(hz: number): string {
   const round = (value: number): number => Number(value.toPrecision(5));
+  return hz >= 1000 ? `${round(hz / 1000)} kHz` : `${round(hz)} Hz`;
+}
+
+function createSingleBandOption(hz: number): BandOptionEntry {
   return {
     key: `hz-${hz}`,
-    label: hz >= 1000 ? `${round(hz / 1000)} kHz` : `${round(hz)} Hz`,
+    label: formatBandFrequency(hz),
     selection: { kind: 'single', frequencyHz: hz },
   };
 }

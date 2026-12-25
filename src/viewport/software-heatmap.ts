@@ -10,6 +10,8 @@
 import { buildRgbaLutBytes } from 'stagebus/canvas';
 import type { ColormapConfig } from '../model/colormap-config.js';
 import { CELL_MASK_AUDIENCE, CELL_MASK_BACKGROUND } from '../physics/coverage-stats.js';
+import type { SimulationSnapshot } from '../physics/sim-controller.js';
+import type { ViewportMode } from './cad-grid-ruler.js';
 import { getPaletteStops } from './heatmap-palettes.js';
 import { screenToWorld, type ViewportCamera2D } from './viewport-coords.js';
 
@@ -28,6 +30,24 @@ export interface HeatmapGridInput {
   readonly vMax: number;
   readonly splDb: Float32Array;
   readonly surfaceMask?: Uint8Array;
+}
+
+/** Levels that the plan or the section shows, `null` until they are computed. */
+export function selectHeatmapGrid(
+  snapshot: SimulationSnapshot | null,
+  mode: ViewportMode,
+): HeatmapGridInput | null {
+  if (mode === 'plan' && snapshot?.planGrid) {
+    const { cols, rows, bounds, splDb, surfaceMask } = snapshot.planGrid;
+    const { xMin, xMax, yMin, yMax } = bounds;
+    return { cols, rows, uMin: xMin, uMax: xMax, vMin: yMin, vMax: yMax, splDb, surfaceMask };
+  }
+  if (mode === 'section' && snapshot?.sectionGrid) {
+    const { cols, rows, bounds, splDb } = snapshot.sectionGrid;
+    const { xMin, xMax, zMin, zMax } = bounds;
+    return { cols, rows, uMin: xMin, uMax: xMax, vMin: zMin, vMax: zMax, splDb };
+  }
+  return null;
 }
 
 /** Opaque RGBA pixels, row by row from the top left. */

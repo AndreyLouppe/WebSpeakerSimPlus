@@ -6,6 +6,7 @@
  * and Retina documentation screenshot generators.
  */
 
+import { readFile } from 'node:fs/promises';
 import { expect, type Download, type Locator } from '@playwright/test';
 import type { MagnitudeSpanMode } from 'stagebus/charts';
 import { SbusPageDriverBase } from 'stagebus/doc-tools';
@@ -235,6 +236,29 @@ export class WssPageDriver extends SbusPageDriverBase<WssTestId> {
     ]);
     await download.saveAs(savePath);
     return download;
+  }
+
+  /** Opens the `Picture` popover of a view, `viewport-plan`, `viewport-section` or `chart-drawer`. */
+  private async choosePicture(viewId: WssTestId, entryId: WssTestId): Promise<void> {
+    const view = this.byTestId(viewId);
+    await view.getByTestId(WSS_TEST_IDS.pictureBtn).click();
+    await view.getByTestId(entryId).click();
+  }
+
+  /** Saves a view as a PNG and returns the file. */
+  async savePicture(
+    viewId: WssTestId,
+  ): Promise<{ readonly fileName: string; readonly png: Buffer }> {
+    const [download] = await Promise.all([
+      this.page.waitForEvent('download'),
+      this.choosePicture(viewId, WSS_TEST_IDS.pictureSaveBtn),
+    ]);
+    return { fileName: download.suggestedFilename(), png: await readFile(await download.path()) };
+  }
+
+  /** Copies a view to the clipboard. */
+  async copyPicture(viewId: WssTestId): Promise<void> {
+    await this.choosePicture(viewId, WSS_TEST_IDS.pictureCopyBtn);
   }
 
   async openSpeakerLibraryModal(): Promise<void> {

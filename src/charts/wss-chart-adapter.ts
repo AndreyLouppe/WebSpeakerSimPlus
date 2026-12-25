@@ -22,7 +22,7 @@ import {
   type StemPoint,
   type TraceSeries,
 } from 'stagebus/charts';
-import type { DspGroup, VirtualMicInstance } from '../model/project-types.js';
+import type { DspGroup, ProjectScene, VirtualMicInstance } from '../model/project-types.js';
 import { SILENCE_SPL_DB } from '../physics/coverage-stats.js';
 import { CELL_MASK_AUDIENCE, type PlanGridResult } from '../physics/summation-solver.js';
 import type { VirtualMicResponse } from '../physics/virtual-mic-solver.js';
@@ -106,6 +106,28 @@ export const SIM_PLOT_METADATA: Record<SimPlotType, SimPlotMeta> = {
     yUnit: '%',
   },
 };
+
+/** One microphone in the legend of a chart. */
+export interface MicLegendEntry {
+  readonly color: string;
+  /** `FOH Mix Position` */
+  readonly name: string;
+  /** `(108.0 dBA · t₀ 36.8 ms)` */
+  readonly detail: string;
+}
+
+/** Legend of the charts that draw one trace per microphone. */
+export function buildMicLegend(
+  mics: readonly VirtualMicInstance[],
+  responses: readonly VirtualMicResponse[],
+): MicLegendEntry[] {
+  const colorMap = new Map(mics.map((m) => [m.id, m.color]));
+  return responses.map((r) => ({
+    color: colorMap.get(r.micId) ?? '#38bdf8',
+    name: r.micName,
+    detail: `(${r.broadbandSplADb.toFixed(1)} dBA · t₀ ${r.referenceDelayMs.toFixed(1)} ms)`,
+  }));
+}
 
 /** Single SPL histogram bin holding the dB range and audience cell percentage. */
 export interface SplHistogramBin {
@@ -390,6 +412,20 @@ export function computeEqReferenceSplDb(
 }
 
 /** Bars of the distribution, green when the whole class lies within 3 dB of the average. */
+/** Says why there is no distribution; nothing before the first map has arrived. */
+export function explainMissingDistribution(
+  scene: ProjectScene,
+  planGrid: PlanGridResult | null,
+): string {
+  if (!planGrid) return '';
+  if (!scene.surfaces.some((zone) => zone.enabled && zone.role === 'audience')) {
+    return 'No audience zone';
+  }
+  return planGrid.surfaceMask.includes(CELL_MASK_AUDIENCE)
+    ? 'No sound in the audience'
+    : 'No point of the map in the audience zone';
+}
+
 function buildHistogramSeries(distribution: AudienceDistribution | null): HistogramSeries {
   if (!distribution) return { bins: [] };
   const { averageDb, classWidthDb, classes } = distribution;

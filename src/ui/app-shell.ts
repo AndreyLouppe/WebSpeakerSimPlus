@@ -11,10 +11,11 @@
 import { observeServiceWorkerUpdate, observeWindowControlsOverlay } from 'stagebus/pwa/client';
 import { DebouncedAutosave } from 'stagebus/state';
 import 'stagebus/ui';
-import { ShellWindowController, hasOpenPopover } from 'stagebus/ui';
+import { ShellWindowController } from 'stagebus/ui';
 import { LitElement, html } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import '../charts/chart-panel.js';
+import type { PictureNotice } from '../export/picture-button.js';
 import { DEMO_VENUE_PRESETS, getDemoPresetById } from '../library/demo-presets.js';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import {
@@ -54,6 +55,7 @@ import './inspectors/speaker-library-modal.js';
 import { dispatchAppShortcut } from './keyboard-shortcuts.js';
 import './modals/wss-projects-modal.js';
 import { renderSceneSidebar } from './sidebar/sidebar-view.js';
+import { closeOpenPopovers } from './open-popovers.js';
 import './topbar/wss-topbar.js';
 import type { WssTopbar } from './topbar/wss-topbar.js';
 
@@ -154,8 +156,13 @@ export class WebSpeakerSimApp extends LitElement {
     this.simController = new SimulationController(this.store);
   }
 
+  /** On the window: a picture can be ready after its view was closed. */
+  private readonly handlePictureNotice = (ev: Event): void =>
+    this.showToast((ev as CustomEvent<PictureNotice>).detail.message);
+
   public connectedCallback(): void {
     super.connectedCallback();
+    window.addEventListener('picture-notice', this.handlePictureNotice);
 
     this.unsubStore = this.store.subscribe((changeKind) => {
       this.storeRevision++;
@@ -183,6 +190,7 @@ export class WebSpeakerSimApp extends LitElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    window.removeEventListener('picture-notice', this.handlePictureNotice);
     this.unsubStore?.();
     this.unsubSim?.();
     this.autosave.cancel();
@@ -211,9 +219,8 @@ export class WebSpeakerSimApp extends LitElement {
         this.helpModalOpen = !this.helpModalOpen;
       },
       onEscape: () => {
-        if (hasOpenPopover(this.renderRoot)) {
-          return;
-        }
+        // The shortcut router cancels the key, so the browser does not close the popover itself
+        if (closeOpenPopovers(this.renderRoot)) return;
         if (this.helpModalOpen) {
           this.helpModalOpen = false;
         } else if (this.speakerLibraryOpen) {
@@ -269,6 +276,11 @@ export class WebSpeakerSimApp extends LitElement {
     this.toastMessage = msg;
     this.toastSeq++;
   }
+
+  private readonly whenFineMap = async (): Promise<SimulationSnapshot> => {
+    await this.simController.whenIdle();
+    return this.simController.snapshot;
+  };
 
   private setLayoutMode(mode: ViewportLayoutMode): void {
     this.layoutMode = mode;
@@ -450,6 +462,7 @@ export class WebSpeakerSimApp extends LitElement {
                       .store=${this.store}
                       .snapshot=${this.snapshot}
                       .revision=${this.storeRevision}
+                      .whenFineMap=${this.whenFineMap}
                     ></wss-viewport-panel>
                   `
                 : ''
@@ -464,6 +477,7 @@ export class WebSpeakerSimApp extends LitElement {
                       .store=${this.store}
                       .snapshot=${this.snapshot}
                       .revision=${this.storeRevision}
+                      .whenFineMap=${this.whenFineMap}
                     ></wss-viewport-panel>
                   `
                 : ''
@@ -482,6 +496,7 @@ export class WebSpeakerSimApp extends LitElement {
                       .store=${this.store}
                       .snapshot=${this.snapshot}
                       .revision=${this.storeRevision}
+                      .whenFineMap=${this.whenFineMap}
                     ></wss-chart-panel>
                   </div>
                 `
