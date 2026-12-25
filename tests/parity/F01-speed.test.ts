@@ -57,7 +57,7 @@ describe.each(DEMO_VENUES)('F01 AC7 · $id', ({ scene }) => {
 
 it('speed: the same map measured twice gives a ratio of 1', SPEED_TEST_OPTIONS, () => {
   const request = captureRequest(DEMO_VENUES[0].scene, 'coarse');
-  const [first, second] = measureInTurn([request, request], NOISE);
+  const [first, second] = measureInTurn([request, request], NOISE, true);
   const ratio = first.shortestMs / second.shortestMs;
   expect(Math.max(ratio, 1 / ratio)).toBeLessThan(NOISE);
 });

@@ -14,6 +14,7 @@ import {
   createDraft,
   findObjects,
   listObjects,
+  withoutUnusedFields,
   withVenueBounds,
   type AppliedChange,
   type Draft,
@@ -80,7 +81,7 @@ export function editProject(project: Project, request: EditRequest): EditOutcome
   ];
   return {
     project: changeProject(project, {
-      scene: draft.scene,
+      scene: withoutUnusedFields(draft.scene, project.scene),
       colormap: draft.colormap,
       addedSpeakers: speakers,
       removedSpeakerIds,

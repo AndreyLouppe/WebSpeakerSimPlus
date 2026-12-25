@@ -70,12 +70,34 @@ interface Candidate {
 
 const ROOTS = ['scene', 'colormap', 'venue'] as const;
 
+/** What the app understands when a sub array lacks these fields. A width of 0: the spacing counts. */
+const SUB_ARRAY_DEFAULTS = { boxesPerColumn: 1, rowPlacement: 'centered', arrayWidthM: 0 } as const;
+
 /** Words that cannot be the ID of a new object. */
 export const RESERVED_IDS: ReadonlySet<string> = new Set(ROOTS);
 
 /** Copies the parts of a project that can change. */
 export function createDraft(source: Readonly<Draft>): Draft {
-  return { scene: structuredClone(source.scene), colormap: structuredClone(source.colormap) };
+  const scene = structuredClone(source.scene);
+  // Fields that a file may leave out get a value here, so that they can be named like the others.
+  const subArrays = scene.subArrays.map((subArray) => ({ ...SUB_ARRAY_DEFAULTS, ...subArray }));
+  return { scene: { ...scene, subArrays }, colormap: structuredClone(source.colormap) };
+}
+
+/** The scene of a draft without the optional fields that have no effect, unless `source` has them so. */
+export function withoutUnusedFields(scene: ProjectScene, source: ProjectScene): ProjectScene {
+  const originals = new Map(source.subArrays.map((subArray) => [subArray.id, subArray]));
+  const subArrays = scene.subArrays.map((subArray) => {
+    const original = originals.get(subArray.id) ?? {};
+    const entries = Object.entries(subArray).filter(
+      ([key, value]) =>
+        (original as JsonObject)[key] === value ||
+        !Object.hasOwn(SUB_ARRAY_DEFAULTS, key) ||
+        value !== SUB_ARRAY_DEFAULTS[key as keyof typeof SUB_ARRAY_DEFAULTS],
+    );
+    return Object.fromEntries(entries) as unknown as typeof subArray;
+  });
+  return { ...scene, subArrays };
 }
 
 /** Applies `changes` (name to value) to `draft`. The edges of the venue move together, at the end. */
@@ -99,6 +121,13 @@ export function applyChanges(
   if (isSet('colormap.minSplDb', 'colormap.maxSplDb') && !isSet('colormap.rangeMode')) {
     // As in the app: limits given by hand replace those that follow the levels.
     applied.push(...applyChanges(draft, { 'colormap.rangeMode': 'manual' }));
+  }
+
+  for (const { id, arrayWidthM = 0 } of draft.scene.subArrays) {
+    // As in the app: a spacing given by hand replaces the width it followed from.
+    if (arrayWidthM > 0 && isSet(`${id}.spacingM`) && !isSet(`${id}.arrayWidthM`)) {
+      applied.push(...applyChanges(draft, { [`subArrays:${id}.arrayWidthM`]: 0 }));
+    }
   }
 
   if (Object.keys(edges).length > 0) draft.scene = withVenueBounds(draft.scene, edges);
