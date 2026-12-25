@@ -60,6 +60,7 @@ export function formatMirroredSourceLabel(name: string): string {
   if (/(^|\s|[-_])R(\s*\(\d+\))?$/.test(trimmed)) {
     return trimmed.replace(/(^|\s|[-_])R(\s*\(\d+\))?$/, '$1L$2');
   }
+  if (trimmed.endsWith(' (Mirror)')) return trimmed.slice(0, -' (Mirror)'.length);
   return `${trimmed} (Mirror)`;
 }
 

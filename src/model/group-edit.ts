@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Edits applied to several selected objects at once: move, turn, flip, remove, copy and paste
+ * Edits applied to several selected objects at once: move, turn, flip, spread, remove, copy and paste
  * (`src/model/group-edit.ts`). Every function is pure and leaves the given scene as it is.
  */
 
+import { formatMirroredSourceLabel } from '../physics/radiator-expander.js';
 import { DEG_TO_RAD, type Vec3 } from '../physics/transform3d.js';
 import type {
   AudienceSurface,
@@ -47,6 +48,10 @@ const SAME_TOLERANCE = 1e-9;
 /** The lowest height that the fields of the inspector accept. */
 const MIN_HEIGHT_M = 0.05;
 const DUPLICATE_OFFSET: Vec3 = { x: 1, y: 0, z: 0 };
+/** As near to the centre line as a pair without a twin: its mirror image would be itself. */
+const CENTRE_LINE_M = 0.001;
+/** Objects closer than this are at the same place. */
+const SAME_PLACE_M = 0.001;
 
 /** Null without a source, an array or a microphone. */
 export function selectionCentre(scene: ProjectScene, refs: Refs): Pick<Vec3, 'x' | 'y'> | null {
@@ -61,7 +66,22 @@ export function selectionCentre(scene: ProjectScene, refs: Refs): Pick<Vec3, 'x'
 export function moveObjects(scene: ProjectScene, refs: Refs, delta: Vec3): ProjectScene {
   if (!isFiniteVec3(delta)) return scene;
   const stopped = { ...delta, z: limitDrop(copyObjects(scene, refs), delta.z) };
-  return editObjects(scene, refs, translation(stopped));
+  return shiftObjects(scene, refs, stopped);
+}
+
+/** Like `moveObjects` without the lowest height: a box on the ground can be lower than that. */
+export function shiftObjects(scene: ProjectScene, refs: Refs, delta: Vec3): ProjectScene {
+  return isFiniteVec3(delta) ? editObjects(scene, refs, translation(delta)) : scene;
+}
+
+/** Gives sources and arrays one direction in plan; tilt and roll stay. */
+export function aimObjects(scene: ProjectScene, refs: Refs, azimuthDeg: number): ProjectScene {
+  if (!Number.isFinite(azimuthDeg)) return scene;
+  const aimed = wrapDeg(azimuthDeg);
+  return editObjects(scene, refs, {
+    source: (s) => ({ ...s, orientation: { ...s.orientation, azimuthDeg: aimed } }),
+    array: (a) => ({ ...a, azimuthDeg: aimed }),
+  });
 }
 
 /** Positive is counter-clockwise. Azimuths end between −180 (excluded) and 180. */
@@ -94,11 +114,11 @@ export function rotateObjects(scene: ProjectScene, refs: Refs, angleDeg: number)
   });
 }
 
-/** About the plane y = centre. */
-export function flipObjects(scene: ProjectScene, refs: Refs): ProjectScene {
-  const centre = selectionCentre(scene, refs);
-  if (centre === null) return scene;
-  const across = (y: number): number => unsignedZero(2 * centre.y - y);
+/** `planeY`: by default through the centre. */
+export function flipObjects(scene: ProjectScene, refs: Refs, planeY?: number): ProjectScene {
+  const plane = planeY ?? selectionCentre(scene, refs)?.y;
+  if (plane === undefined || !Number.isFinite(plane)) return scene;
+  const across = (y: number): number => unsignedZero(2 * plane - y);
   const mirror = (p: Vec3): Vec3 => ({ ...p, y: across(p.y) });
   // Of a left/right pair only the primary box changes; the twin follows from it
   return editObjects(scene, refs, {
@@ -115,6 +135,96 @@ export function flipObjects(scene: ProjectScene, refs: Refs): ProjectScene {
     surface: (s) => ({ ...s, yCenter: across(s.yCenter) }),
     mic: (m) => ({ ...m, position: mirror(m.position) }),
   });
+}
+
+/**
+ * Sources, arrays and microphones at three places or more: the first and the last one along the
+ * longer axis stay, the others go on the line between them at equal distances. What stands at the
+ * same place in plan, such as a pile, stays together.
+ */
+export function spreadObjects(scene: ProjectScene, refs: Refs): ProjectScene {
+  const selected = copyObjects(scene, refs);
+  const items = [
+    ...selected.pointSources.map((s) => ({ key: `point-source:${s.id}`, at: s.position })),
+    ...selected.subArrays.map((a) => ({ key: `sub-array:${a.id}`, at: a.origin })),
+    ...selected.virtualMics.map((m) => ({ key: `virtual-mic:${m.id}`, at: m.position })),
+  ];
+  if (items.length < 3) return scene;
+  const extent = (axis: 'x' | 'y'): number => {
+    const values = items.map((item) => item.at[axis]);
+    return Math.max(...values) - Math.min(...values);
+  };
+  const axis = extent('y') > extent('x') ? 'y' : 'x';
+  // The sort is stable, so objects level with each other keep their order
+  const ordered = [...items].sort((a, b) => a.at[axis] - b.at[axis]);
+  const piles: (typeof items)[] = [];
+  for (const item of ordered) {
+    const pile = piles.find(
+      ([{ at }]) => Math.hypot(at.x - item.at.x, at.y - item.at.y) <= SAME_PLACE_M,
+    );
+    if (pile) pile.push(item);
+    else piles.push([item]);
+  }
+  if (piles.length < 3) return scene;
+  const from = piles[0][0].at;
+  const to = piles[piles.length - 1][0].at;
+  const places = new Map(
+    piles.flatMap((pile, i) => {
+      const share = i / (piles.length - 1);
+      const x = unsignedZero(from.x + (to.x - from.x) * share);
+      const y = unsignedZero(from.y + (to.y - from.y) * share);
+      return pile.map((item) => [item.key, { x, y }] as const);
+    }),
+  );
+  return editObjects(scene, refs, {
+    source: (s) => ({ ...s, position: { ...s.position, ...places.get(`point-source:${s.id}`) } }),
+    array: (a) => ({ ...a, origin: { ...a.origin, ...places.get(`sub-array:${a.id}`) } }),
+    mic: (m) => ({ ...m, position: { ...m.position, ...places.get(`virtual-mic:${m.id}`) } }),
+  });
+}
+
+/**
+ * Adds a mirror image about Y = 0 of everything off the centre line. A left/right pair becomes
+ * two sources: the copy takes the place of the twin, so the sound stays as it was.
+ */
+export function copyToOtherSide(scene: ProjectScene, refs: Refs): CopyResult {
+  const selected = copyObjects(scene, refs);
+  const off = (y: number): boolean => Math.abs(y) > CENTRE_LINE_M;
+  // A second copy at the same place would only double the sound
+  const isFree = ({ x, y, z }: Vec3, taken: readonly Vec3[]): boolean =>
+    off(y) && !taken.some((p) => Math.hypot(p.x - x, p.y + y, p.z - z) <= SAME_PLACE_M);
+  const sourcePlaces = scene.pointSources.map((s) => s.position);
+  const arrayPlaces = scene.subArrays.map((a) => a.origin);
+  const zonePlaces = scene.surfaces.map((s) => ({ x: s.xStart, y: s.yCenter, z: s.xEnd }));
+  const micPlaces = scene.virtualMics.map((m) => m.position);
+  const sideways: CopiedObjects = {
+    pointSources: selected.pointSources.filter((s) => isFree(s.position, sourcePlaces)),
+    subArrays: selected.subArrays.filter((a) => isFree(a.origin, arrayPlaces)),
+    surfaces: selected.surfaces.filter((s) =>
+      isFree({ x: s.xStart, y: s.yCenter, z: s.xEnd }, zonePlaces),
+    ),
+    virtualMics: selected.virtualMics.filter((m) => isFree(m.position, micPlaces)),
+  };
+  const mirrored = flipObjects({ ...scene, ...sideways }, refs, 0);
+  const renamed = <T extends { readonly name: string }>(item: T): T => ({
+    ...item,
+    name: formatMirroredSourceLabel(item.name),
+  });
+  const copied = pasteObjects(
+    scene,
+    {
+      pointSources: mirrored.pointSources.map((s) => ({ ...renamed(s), mirrorLeftRight: false })),
+      subArrays: mirrored.subArrays.map(renamed),
+      surfaces: mirrored.surfaces.map(renamed),
+      virtualMics: mirrored.virtualMics.map(renamed),
+    },
+    { x: 0, y: 0, z: 0 },
+  );
+  const pairs: Refs = sideways.pointSources.map(({ id }) => ({ kind: 'point-source', id }));
+  const unpaired = editObjects(copied.scene, pairs, {
+    source: (s) => ({ ...s, mirrorLeftRight: false }),
+  });
+  return { scene: unpaired, created: copied.created };
 }
 
 /** Takes the objects out of the scene; DSP groups stay. */

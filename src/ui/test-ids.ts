@@ -105,6 +105,14 @@ export const WSS_TEST_IDS = {
   copyObjectsBtn: 'btn-copy',
   pasteObjectsBtn: 'btn-paste',
   flipBtn: 'btn-flip',
+  spreadBtn: 'btn-spread',
+  otherSideBtn: 'btn-other-side',
+  placeTarget: 'place-target',
+  placeOnTopBtn: 'place-on-top',
+  placeBelowBtn: 'place-below',
+  placeLeftBtn: 'place-left',
+  placeRightBtn: 'place-right',
+  placeGroundBtn: 'place-ground',
 
   // Point Source & Sub Array Controls
   psNameInput: 'ps-name-input',

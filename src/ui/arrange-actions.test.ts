@@ -11,6 +11,7 @@ import {
   runAction,
   selectionHandlers,
   wouldChange,
+  placeAction,
 } from './arrange-actions.js';
 
 const steps = DEFAULT_ARRANGE_STEPS;
@@ -93,5 +94,28 @@ describe('actions of the Arrange section', () => {
     expect(wouldChange(store, moveAction(steps, 'z', 1))).toBe(true);
     store.setSelection({ kind: 'surface', id: store.scene.surfaces[0].id });
     expect(wouldChange(store, rotateAction(steps, 1))).toBe(false);
+  });
+
+  it('refuses to put a box below without room, and leaves no undo step (F27)', () => {
+    const store = new ProjectStore();
+    const [top] = store.scene.pointSources;
+    const [subs] = store.scene.subArrays;
+    store.setSelectedObjects([{ kind: 'point-source', id: top.id }]);
+    const target = { kind: 'sub-array', id: subs.id } as const;
+    const { scene } = store;
+    const below = placeAction(store, 'below', target);
+    expect(wouldChange(store, below)).toBe(false);
+    runAction(store, below);
+    expect(store.scene).toBe(scene);
+    expect(store.canUndo).toBe(false);
+
+    const onTop = placeAction(store, 'on-top', target);
+    expect(wouldChange(store, onTop)).toBe(true);
+    runAction(store, onTop);
+    // A second press finds the box in its place
+    expect(wouldChange(store, onTop)).toBe(false);
+    store.undo();
+    expect(store.scene).toEqual(scene);
+    expect(store.canUndo).toBe(false);
   });
 });

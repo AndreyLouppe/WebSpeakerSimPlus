@@ -1,8 +1,8 @@
 # Status
 
-Written on 25 December 2026, 15:15 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 17:08 UTC, and again at every merge and every stop.
 
-**Next step:** F27 Stack, space and mirror boxes (spec ready), then F12, F13.
+**Next step:** F28, the correction of Auto Time-Alignment (spec ready), then F12, F13.
 
 ## Open
 
@@ -10,11 +10,12 @@ Nothing.
 
 ## Paused
 
-- **F27 Stack, space and mirror boxes.** Spec ready, cut from the draft of F06.
 - **F12, F13 Report, layout picture.** Specs ready, merged.
 
 ## Merged
 
+- **F27 Stack, space and mirror boxes.** Full gate and review. Not tried: imported loudspeakers, Firefox,
+  Safari, touch.
 - **F06 Group editing.** Full gate and review. Not tried: a real touch screen, Firefox, Safari, a Mac.
 - **F11 Picture export.** Full gate and review. Not tried: Firefox, Safari, touch.
 - **F02 Hybrid summation.** Full gate and review. Not tried: Firefox, Safari, a real GLL file.
@@ -25,12 +26,13 @@ Nothing.
   fixed.
 - **F03 Distribution graph.** Full gate and review.
 
-## Found, to be decided by the user
+## Decided by the user
 
-"Auto Time-Alignment" of the application (code of upstream) replaces the delay of the target group, as
-meant. But it brings first arrivals together and leaves out the delay of the filters: on a system in
-three ways, 3.9 dB lost at 175 Hz, where the phase method of the MCP server loses nothing. It also
-ignores an inverted polarity of the reference group, which is a defect.
+On 25 December, the user asked to correct "Auto Time-Alignment" right after F27, as F28 (full cycle: it
+changes a computed number). It replaces the delay of the target group, as meant. But it brings first
+arrivals together and leaves out the delay of the filters: on a system in three ways, 3.9 dB lost at
+175 Hz, where the phase method of the MCP server loses nothing. It also ignores an inverted polarity of
+the reference group.
 
 ## Watched
 
