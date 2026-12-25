@@ -55,8 +55,8 @@ underside of the lowest box at Z = 0. An old project with stacks of three keeps 
 
 **Frequency limit.** One line: `Pattern held up to 163 Hz (spacing, ⅔ of a wavelength)`. Its tooltip
 adds the figure for half a wavelength, as EASE Focus 3 shows it (123 Hz). Amber when the low-pass of
-the DSP group is higher, with the largest distance that would do: `below the 100 Hz low-pass: 2.29 m
-at most`. The lowest limit that applies is shown, with c the speed of sound:
+the DSP group is higher, with the largest distance that would do, rounded down so that typing it is
+enough: `below the 100 Hz low-pass: 2.28 m at most`. The lowest limit that applies is shown, with c the speed of sound:
 
 - places of a row without delay, `2c / (3 · spacing)`: along the row the level then stays 6 dB or more
   below the front, for any number of boxes. At ¾ of a wavelength two boxes are only 3 dB down; ½ would
