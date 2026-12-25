@@ -59,4 +59,5 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Browser tests
-        run: npm run test:e2e
+        # The github reporter turns each failure into an annotation of the run
+        run: npm run test:e2e -- --reporter=github,line
