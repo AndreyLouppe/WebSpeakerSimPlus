@@ -2,15 +2,20 @@
 
 Written on 25 December 2026, 14:30 UTC, and again at every merge and every stop.
 
-**Next step:** F06, whose spec must first be cut to half, in two parts: move and copy, then stack.
+**Next step:** build F06 on `work/f06`, then F27, its second part.
 
 ## Open
 
-Nothing.
+### F06 Group editing
+
+Spec cut in two (F06, F27). Being built, short cycle. Branch `wip/F06-group-editing`.
+
+- Not verified: everything.
+- Next: review, merge.
 
 ## Paused
 
-- **F06 Group editing.** Draft of a spec, too long. Branch `wip/F06-spec`.
+- **F27 Stack, space and mirror boxes.** Draft of a spec, after F06.
 - **F12, F13 Report, layout picture.** Specs ready, merged.
 
 ## Merged
