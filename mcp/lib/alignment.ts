@@ -244,7 +244,7 @@ function observeGroup(project: Project, group: DspGroup, point: PlacedPoint): Gr
       const response = evaluateVirtualMicFromRadiators(mic, alone, radiators, frequenciesHz);
       const pressure = new Float64Array(frequenciesHz.length * 2);
       frequenciesHz.forEach((frequencyHz, k) => {
-        const amplitude = 10 ** (response.magnitudeDbSpl[k] / 20);
+        const amplitude = 10 ** (response.complexMagnitudeDbSpl[k] / 20);
         // The microphone counts its phase from the first arrival; here every group needs the same origin.
         const phase =
           (response.phaseDeg[k] / 180 - (2 * frequencyHz * response.referenceDelayMs) / 1000) *

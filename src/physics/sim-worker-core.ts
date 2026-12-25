@@ -129,6 +129,7 @@ export function collectResponseTransferables(res: SimulationWorkerResponse): Arr
   for (const mic of res.virtualMics) {
     buffers.add(mic.frequenciesHz.buffer as ArrayBuffer);
     buffers.add(mic.magnitudeDbSpl.buffer as ArrayBuffer);
+    buffers.add(mic.complexMagnitudeDbSpl.buffer as ArrayBuffer);
     buffers.add(mic.phaseDeg.buffer as ArrayBuffer);
     buffers.add(mic.groupDelayMs.buffer as ArrayBuffer);
   }

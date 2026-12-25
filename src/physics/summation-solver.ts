@@ -18,10 +18,16 @@ import type {
   AnalysisBandSelection,
   ProjectScene,
   SectionBounds2D,
+  SummationSettings,
   ViewportBounds2D,
 } from '../model/project-types.js';
 import { resolveBandEdgesHz, resolveBandwidthOctaves } from './analysis-bands.js';
-import { RayBandIntegrator, computePhaseStepRad, placeBandNodes } from './band-integral.js';
+import {
+  RayBandIntegrator,
+  computePhaseStepRad,
+  placeBandNodes,
+  type PartialCoherence,
+} from './band-integral.js';
 import {
   CELL_MASK_AUDIENCE,
   CELL_MASK_BACKGROUND,
@@ -33,6 +39,11 @@ import {
 import { sampleDirectivityBalloon } from './directivity-balloon.js';
 import { layOutAxis } from './grid-steps.js';
 import { expandSceneRadiators, type ActiveRadiator } from './radiator-expander.js';
+import {
+  computeCoherentShare,
+  computeMeanCoherentShare,
+  resolveSummationSettings,
+} from './summation-mode.js';
 import { computeLocalDirection, type Mat3, type Vec3 } from './transform3d.js';
 
 export {
@@ -343,6 +354,43 @@ function accumulateRayContribution(
   }
 }
 
+/** Adds one loudspeaker, direct and through every reflector, to the complex sums per frequency. */
+function accumulateRadiator(
+  entry: PrecomputedRadiatorFreqTable,
+  receptor: Vec3,
+  bands: EvaluationBands,
+  sumRe: Float64Array,
+  sumIm: Float64Array,
+): void {
+  const rad = entry.radiator;
+  const dir = computeLocalDirection(rad.position, rad.basis, receptor);
+  accumulateRayContribution(
+    entry,
+    dir.distanceM,
+    dir.polarDeg,
+    dir.meridianDeg,
+    1.0,
+    bands,
+    sumRe,
+    sumIm,
+  );
+
+  for (let m = 0; m < rad.imagePoses.length; m++) {
+    const img = rad.imagePoses[m];
+    const imgDir = computeLocalDirection(img.pose.position, img.pose.basis, receptor);
+    accumulateRayContribution(
+      entry,
+      imgDir.distanceM,
+      imgDir.polarDeg,
+      imgDir.meridianDeg,
+      img.reflectionFactor,
+      bands,
+      sumRe,
+      sumIm,
+    );
+  }
+}
+
 /** Evaluates complex acoustic summation SPL in dB at a single 3D receptor coordinate. */
 export function evaluatePointSplDb(
   receptor: Vec3,
@@ -360,35 +408,7 @@ export function evaluatePointSplDb(
   sumScratchIm.fill(0);
 
   for (let rIdx = 0; rIdx < tables.length; rIdx++) {
-    const entry = tables[rIdx];
-    const rad = entry.radiator;
-
-    const dir = computeLocalDirection(rad.position, rad.basis, receptor);
-    accumulateRayContribution(
-      entry,
-      dir.distanceM,
-      dir.polarDeg,
-      dir.meridianDeg,
-      1.0,
-      bands,
-      sumScratchRe,
-      sumScratchIm,
-    );
-
-    for (let m = 0; m < rad.imagePoses.length; m++) {
-      const img = rad.imagePoses[m];
-      const imgDir = computeLocalDirection(img.pose.position, img.pose.basis, receptor);
-      accumulateRayContribution(
-        entry,
-        imgDir.distanceM,
-        imgDir.polarDeg,
-        imgDir.meridianDeg,
-        img.reflectionFactor,
-        bands,
-        sumScratchRe,
-        sumScratchIm,
-      );
-    }
+    accumulateRadiator(tables[rIdx], receptor, bands, sumScratchRe, sumScratchIm);
   }
 
   let totalWeightedEnergy = 0;
@@ -398,6 +418,69 @@ export function evaluatePointSplDb(
   }
 
   return energyToSplDb(totalWeightedEnergy);
+}
+
+/** Radiators of each source, and the part of the energy that keeps the phase between sources. */
+interface SourceMix {
+  readonly sources: ReadonlyArray<readonly ActiveRadiator[]>;
+  readonly settings: SummationSettings;
+}
+
+/** Returns how the sources add up, or `null` when the plain complex sum gives the result. */
+function resolveSourceMix(
+  scene: ProjectScene,
+  radiators: readonly ActiveRadiator[],
+): SourceMix | null {
+  const settings = resolveSummationSettings(scene);
+  if (settings.mode === 'coherent') return null;
+  const sources = new Map<string, ActiveRadiator[]>();
+  for (const rad of radiators) {
+    const source = sources.get(rad.sourceId);
+    if (source) source.push(rad);
+    else sources.set(rad.sourceId, [rad]);
+  }
+  return sources.size > 1 ? { sources: [...sources.values()], settings } : null;
+}
+
+/** Level evaluator at the frequencies of `bands`, for sources that do not simply add with phase. */
+function createMixedLevelEvaluator(
+  mix: SourceMix,
+  bands: EvaluationBands,
+): (receptor: Vec3) => number {
+  const sources = mix.sources.map((rads) => precomputeRadiatorTables(rads, bands.frequenciesHz));
+  const shares = Float64Array.from(bands.frequenciesHz, (hz) =>
+    computeCoherentShare(hz, mix.settings),
+  );
+  const fCount = shares.length;
+  const totalRe = new Float64Array(fCount);
+  const totalIm = new Float64Array(fCount);
+  const sourceRe = new Float64Array(fCount);
+  const sourceIm = new Float64Array(fCount);
+
+  return (receptor) => {
+    totalRe.fill(0);
+    totalIm.fill(0);
+    let energy = 0;
+    for (const tables of sources) {
+      sourceRe.fill(0);
+      sourceIm.fill(0);
+      for (const entry of tables) {
+        accumulateRadiator(entry, receptor, bands, sourceRe, sourceIm);
+      }
+      for (let k = 0; k < fCount; k++) {
+        const re = sourceRe[k];
+        const im = sourceIm[k];
+        totalRe[k] += re;
+        totalIm[k] += im;
+        energy += (1 - shares[k]) * (re * re + im * im) * bands.energyWeights[k];
+      }
+    }
+    for (let k = 0; k < fCount; k++) {
+      const magSq = totalRe[k] * totalRe[k] + totalIm[k] * totalIm[k];
+      energy += shares[k] * magSq * bands.energyWeights[k];
+    }
+    return energyToSplDb(energy);
+  };
 }
 
 function energyToSplDb(energy: number): number {
@@ -484,6 +567,7 @@ function createBandLevelEvaluator(
   lowHz: number,
   highHz: number,
   maxNodes: number,
+  mix: SourceMix | null,
 ): (receptor: Vec3) => number {
   const nodesHz = placeBandNodes(
     lowHz,
@@ -509,7 +593,9 @@ function createBandLevelEvaluator(
   const integrator = new RayBandIntegrator(nodesHz, rayCount);
 
   const rays: BandRay[] = [];
-  for (const entry of precomputeRadiatorTables(radiators, nodesHz)) {
+  // The integrator needs the rays of a source side by side
+  const orderedRadiators = mix ? mix.sources.flat() : radiators;
+  for (const entry of precomputeRadiatorTables(orderedRadiators, nodesHz)) {
     const { position, basis, imagePoses } = entry.radiator;
     const sourcePhaseStepRad = computeSourcePhaseSteps(entry, nodesHz);
     const direct = { position, basis, reflectionFactor: 1 };
@@ -530,11 +616,24 @@ function createBandLevelEvaluator(
     }
   }
 
+  const coherence = mix ? tabulateCoherence(mix, nodesHz) : undefined;
   return (receptor) => {
     for (const ray of rays) {
       computeRayAtNodes(ray, receptor, bands);
     }
-    return energyToSplDb(integrator.computeMeanEnergy());
+    return energyToSplDb(integrator.computeMeanEnergy(coherence));
+  };
+}
+
+function tabulateCoherence(mix: SourceMix, nodesHz: Float32Array): PartialCoherence {
+  let end = 0;
+  return {
+    sourceEnds: mix.sources.map(
+      (rads) => (end += rads.reduce((sum, rad) => sum + 1 + rad.imagePoses.length, 0)),
+    ),
+    coherentShares: Float64Array.from(nodesHz.subarray(1), (hz, n) =>
+      computeMeanCoherentShare(nodesHz[n], hz, mix.settings),
+    ),
   };
 }
 
@@ -548,6 +647,7 @@ function createLevelEvaluator(
   const selection = scene.bandSelection;
   const bandwidthOctaves = resolveBandwidthOctaves(selection);
   const maxNodes = Math.floor(options.maxBandSamples ?? Infinity);
+  const mix = resolveSourceMix(scene, radiators);
 
   // A band needs its two edges at least: with less, or outside the audible range, it is a tone
   if (
@@ -559,11 +659,12 @@ function createLevelEvaluator(
     const { lowHz, highHz } = resolveBandEdgesHz(selection.frequencyHz, bandwidthOctaves);
     // Compared as 32-bit floats, the way the nodes are stored: two equal nodes have no mean
     if (Math.fround(highHz) > Math.fround(lowHz)) {
-      return createBandLevelEvaluator(scene, radiators, lowHz, highHz, maxNodes);
+      return createBandLevelEvaluator(scene, radiators, lowHz, highHz, maxNodes, mix);
     }
   }
 
   const bands = buildEvaluationBands(selection, scene);
+  if (mix) return createMixedLevelEvaluator(mix, bands);
   const tables = precomputeRadiatorTables(radiators, bands.frequenciesHz);
   const scratchRe = new Float64Array(bands.frequenciesHz.length);
   const scratchIm = new Float64Array(bands.frequenciesHz.length);

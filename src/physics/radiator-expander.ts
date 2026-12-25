@@ -25,6 +25,8 @@ import {
 /** Expanded 3D acoustic radiator with world pose, planar image-source poses, and compiled DSP chain. */
 export interface ActiveRadiator {
   readonly id: string;
+  /** Shared by all radiators that always add with their phase, such as the boxes of a sub array. */
+  readonly sourceId: string;
   readonly label: string;
   readonly dspGroupId: string;
   readonly speaker: SpeakerDefinition;
@@ -80,6 +82,7 @@ export function expandSceneRadiators(
 
   const pushRadiator = (params: {
     id: string;
+    sourceId: string;
     label: string;
     speakerId: string;
     dspGroupId: string;
@@ -125,6 +128,7 @@ export function expandSceneRadiators(
 
     radiators.push({
       id: params.id,
+      sourceId: params.sourceId,
       label: params.label,
       dspGroupId: params.dspGroupId,
       speaker,
@@ -140,6 +144,7 @@ export function expandSceneRadiators(
   for (const ps of scene.pointSources) {
     pushRadiator({
       id: ps.id,
+      sourceId: ps.id,
       label: ps.name,
       speakerId: ps.speakerId,
       dspGroupId: ps.dspGroupId,
@@ -156,6 +161,7 @@ export function expandSceneRadiators(
     if (ps.mirrorLeftRight && Math.abs(ps.position.y) > 1e-3) {
       pushRadiator({
         id: `${ps.id}:mirror`,
+        sourceId: `${ps.id}:mirror`,
         label: formatMirroredSourceLabel(ps.name),
         speakerId: ps.speakerId,
         dspGroupId: ps.dspGroupId,
@@ -176,6 +182,7 @@ export function expandSceneRadiators(
     for (const cab of cabs) {
       pushRadiator({
         id: cab.id,
+        sourceId: sa.id,
         label: cab.label,
         speakerId: cab.speakerId,
         dspGroupId: cab.dspGroupId,
