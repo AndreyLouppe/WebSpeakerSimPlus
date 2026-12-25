@@ -1,7 +1,7 @@
 ---
 id: F03
 title: Distribution graph
-status: specified
+status: done
 guide: '§4.5'
 ---
 
@@ -31,7 +31,8 @@ one the top bar already shows.
 
 - The tab keeps its name. Its header gains **Class**: 1, 2, 3 or 6 dB, 2 dB at start (the width used
   so far). It stands beside the tabs, on this tab only, like "Span" on the magnitude tab. Like "Span",
-  the choice lasts while the page is open and is not part of the project.
+  the choice is not part of the project and lasts until the charts are closed. The list of microphones
+  in the header is hidden on this tab: the graph shows none, and their colours are those of the bars.
 - One class is centred on the average, the others follow on both sides. The 6 dB centre class is the
   share within ±3 dB, the 3 dB one the share within ±1.5 dB. Classes that lie entirely within ±3 dB are
   green: five at 1 dB, three at 2 dB, one at 3 dB and at 6 dB. The dashed line marks the average.
@@ -40,15 +41,19 @@ one the top bar already shows.
   they are reported as "above" or "below". In the three demo venues, for each of the 17 bands of the
   present list, 24 dB hold more than 99 % of the points.
 - A column of figures, 176 px wide, takes the right side of the plot. The graph narrows, nothing is
-  covered, and the header keeps its height (39 px on screen, border included). From top to bottom:
+  covered, and the header keeps its height (39 px on screen, border included). In a window of 640 px or
+  less, the graph takes the whole width instead. From top to bottom:
   Average, Std deviation, Minimum, Maximum, Within ±3 dB, Within ±6 dB, Points, In the graph, and a last
-  line with the shares above and below the graph. Levels and shares have one decimal. "Within ±3 dB"
+  line with the shares above and below the graph. Levels and shares have one decimal; a share that would
+  wrongly round to 0 or 100 % reads "<0.1%" or ">99.9%". "Within ±3 dB"
   is green from 75 %, as in the top bar; "Within ±6 dB" from 90 %.
 - The cursor shows the limits of the class and its share, `97.0–99.0 dB · 20.0%`, and below them the
   distance from the average, always with a sign: `−3.0 … −1.0 dB from the average` (minus sign U+2212).
-- Without an enabled audience zone the column says "No audience zone"; with zones but no sound, "No
-  sound in the audience". No bar is drawn then. Stage zones and the floor outside the zones never
-  count, as today.
+- Without an enabled audience zone the column says "No audience zone"; when the zones contain no point
+  of the map, "No point of the map in the audience zone"; with points but no sound, "No sound in the
+  audience". No bar is drawn then. Stage zones and the floor outside the zones never count, as today.
+- The statistics of the top bar now leave out levels of −110 dB or less, like every other figure. They
+  used to count down to −115 dB, so that the two averages differed when nothing was audible.
 
 ## Data model
 
@@ -134,24 +139,24 @@ deviation 3.162, minimum 94, maximum 106, within ±3 dB 80 %, within ±6 dB 100 
 
 ## Acceptance criteria
 
-- [ ] AC1: `computeAudienceDistribution` gives both examples, for the four widths, and null without a
+- [x] AC1: `computeAudienceDistribution` gives both examples, for the four widths, and null without a
       map, without an audience point, and when all audience points are silent (unit).
-- [ ] AC2: on the three demo venues at 63 Hz, 1 kHz and broadband, average, standard deviation, minimum,
+- [x] AC2: on the three demo venues at 63 Hz, 1 kHz and broadband, average, standard deviation, minimum,
       maximum, number of points and share within ±3 dB equal `planGrid.stats` within 0.001. The 6 dB
       centre class, and the sum of the three centre classes of 2 dB, equal the share within ±3 dB (unit).
-- [ ] AC3: for random sets of 1 to 5000 levels spread over 0 to 80 dB, and for the four widths, the bars
+- [x] AC3: for random sets of 1 to 5000 levels spread over 0 to 80 dB, and for the four widths, the bars
       add up to `includedPercent`, and included + above + below make 100 within 1e-6 (unit).
-- [ ] AC4: adding stage points, floor points, or audience points at −110 dB or less changes nothing
+- [x] AC4: adding stage points, floor points, or audience points at −110 dB or less changes nothing
       (unit).
-- [ ] AC5: `buildWssChartScene` and `computeAdaptivePlotBounds` follow the class width: limits, number
+- [x] AC5: `buildWssChartScene` and `computeAdaptivePlotBounds` follow the class width: limits, number
       of bars, green bars and average marker as described; without a width, those of 2 dB (unit).
-- [ ] AC6: the cursor text of example 1, class −1 of 2 dB, is the one given under Behaviour; beyond the
+- [x] AC6: the cursor text of example 1, class −1 of 2 dB, is the one given under Behaviour; beyond the
       last class the cursor shows the level only (unit).
-- [ ] AC7: at 1280 × 720, "Class" exists on this tab only; the header has the same height on every tab
+- [x] AC7: at 1280 × 720, "Class" exists on this tab only; the header has the same height on every tab
       and for every width; the graph and the column do not overlap and the column shows its nine lines
       without scrolling; average and share within ±3 dB agree with the top bar (browser).
-- [ ] AC8: both empty states show their sentence and no bar (browser).
-- [ ] AC9: the four other tabs give the same chart scenes as before (existing unit tests).
+- [x] AC8: both empty states show their sentence and no bar (browser).
+- [x] AC9: the four other tabs give the same chart scenes as before (existing unit tests).
 
 ## Out of scope
 
@@ -160,10 +165,25 @@ Figures for one zone or for a set of zones (F07), for the relative map (F08) and
 
 ## Cycle log
 
-| Step | Result                                                            |
-| ---- | ----------------------------------------------------------------- |
-| Spec | Examples and range checked by script, column measured in the page |
+| Step          | Result                                                                                                |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| Spec          | Examples and range checked by script, column measured in the page                                     |
+| Oracle        | 78 reference tests, 9 browser tests                                                                   |
+| Build         | Gate passed, 2 unit tests added                                                                       |
+| Review        | No major defect. 6 minor: 4 fixed, 2 accepted. The bars, the column and the cursor match an own count |
+| Retrospective | 1 unit test, 3 browser tests, 2 learnings, 1 line in the builder role                                 |
 
 ## Retrospective
 
-To be written at the end of the cycle.
+Found by the review, after a green gate:
+
+- "No audience zone" appeared while a zone was enabled, because the sentence came from the map and not
+  from the project. A narrow zone falls between the points of the coarse map during a drag. Now a
+  browser test, and learning L05.
+- The column and the top bar disagreed when nothing was audible: two different limits for silence. Now
+  one constant, `SILENCE_SPL_DB`, and a unit test that compares both.
+- One point out of 3298 below the graph read "100.0%" and "0.0%". Now a browser test.
+- The microphone list looked like the key of the bars. Now hidden on this tab, with a browser test.
+
+Accepted: a toast covers the last two lines for three seconds after a change of venue; with 1 dB classes
+and uneven coverage the bars stay low, because the vertical axis never ends below 30 %.

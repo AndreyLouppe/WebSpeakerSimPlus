@@ -61,6 +61,9 @@ export function resolvePlanPointSurface(
   return { z: chosenZ, mask: chosenMask };
 }
 
+/** Levels at or below this are silence and count in no statistic. */
+export const SILENCE_SPL_DB = -110;
+
 /** Computes audience SPL min/max/mean, +/-3 dB coverage percentage, and stage rejection from `splDb` and `surfaceMask`. */
 export function computeCoverageStatistics(
   splDb: Float32Array,
@@ -76,7 +79,7 @@ export function computeCoverageStatistics(
 
   for (let i = 0; i < splDb.length; i++) {
     const val = splDb[i];
-    if (val <= -115) continue;
+    if (val <= SILENCE_SPL_DB) continue;
     const mask = surfaceMask[i];
     if (mask === CELL_MASK_AUDIENCE) {
       audCount++;
@@ -108,7 +111,7 @@ export function computeCoverageStatistics(
   let within3Db = 0;
 
   for (let i = 0; i < splDb.length; i++) {
-    if (surfaceMask[i] !== CELL_MASK_AUDIENCE || splDb[i] <= -115) continue;
+    if (surfaceMask[i] !== CELL_MASK_AUDIENCE || splDb[i] <= SILENCE_SPL_DB) continue;
     const diff = splDb[i] - meanAud;
     sqDiffSum += diff * diff;
     if (Math.abs(diff) <= 3.0) {

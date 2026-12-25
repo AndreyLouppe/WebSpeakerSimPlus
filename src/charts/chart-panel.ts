@@ -18,11 +18,17 @@ import {
 import { css, html, nothing, type TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { ProjectStore } from '../model/project-store.js';
-import type { DspGroup } from '../model/project-types.js';
+import type { DspGroup, ProjectScene } from '../model/project-types.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
+import { CELL_MASK_AUDIENCE, type PlanGridResult } from '../physics/summation-solver.js';
 import {
+  DEFAULT_DISTRIBUTION_CLASS_WIDTH_DB,
+  DISTRIBUTION_CLASS_WIDTHS_DB,
   buildWssChartScene,
   buildWssCursorReadoutModel,
+  computeAudienceDistribution,
+  type AudienceDistribution,
+  type DistributionClassWidthDb,
   type SimPlotType,
 } from './wss-chart-adapter.js';
 
@@ -34,15 +40,75 @@ const PLOT_TABS: readonly { readonly id: SimPlotType; readonly shortLabel: strin
   { id: 'histogram', shortLabel: 'SPL Histogram' },
 ];
 
+const formatDb = (valueDb: number): string => `${valueDb.toFixed(1)} dB`;
+/** A few points out of thousands must not read as none, nor nearly all of them as all. */
+function formatPercent(percent: number): string {
+  if (percent > 0 && percent < 0.05) return '<0.1%';
+  if (percent < 100 && percent >= 99.95) return '>99.9%';
+  return `${percent.toFixed(1)}%`;
+}
+
+function renderFigure(label: string, testId: string, text: string, good = false): TemplateResult {
+  return html`
+    <dt>${label}</dt>
+    <dd class=${good ? 'good' : nothing} data-testid=${testId}>${text}</dd>
+  `;
+}
+
+function renderDistributionFigures(d: AudienceDistribution): TemplateResult {
+  return html`
+    <dl class="figures" data-testid="chart-hist-figures" aria-label="Audience SPL distribution">
+      ${renderFigure('Average', 'dist-average', formatDb(d.averageDb))}
+      ${renderFigure('Std deviation', 'dist-std-dev', formatDb(d.stdDevDb))}
+      ${renderFigure('Minimum', 'dist-min', formatDb(d.minDb))}
+      ${renderFigure('Maximum', 'dist-max', formatDb(d.maxDb))}
+      ${renderFigure(
+        'Within ±3 dB',
+        'dist-within-3',
+        formatPercent(d.within3DbPercent),
+        d.within3DbPercent >= 75,
+      )}
+      ${renderFigure(
+        'Within ±6 dB',
+        'dist-within-6',
+        formatPercent(d.within6DbPercent),
+        d.within6DbPercent >= 90,
+      )}
+      ${renderFigure('Points', 'dist-points', String(d.pointCount))}
+      ${renderFigure('In the graph', 'dist-included', formatPercent(d.includedPercent))}
+      <dd class="outside" data-testid="dist-outside">
+        above ${formatPercent(d.abovePercent)} · below ${formatPercent(d.belowPercent)}
+      </dd>
+    </dl>
+  `;
+}
+
+/** Says why there are no figures; nothing before the first map has arrived. */
+function explainMissingFigures(scene: ProjectScene, planGrid: PlanGridResult | null): string {
+  if (!planGrid) return '';
+  if (!scene.surfaces.some((zone) => zone.enabled && zone.role === 'audience')) {
+    return 'No audience zone';
+  }
+  return planGrid.surfaceMask.includes(CELL_MASK_AUDIENCE)
+    ? 'No sound in the audience'
+    : 'No point of the map in the audience zone';
+}
+
 /**
- * Acoustic response chart panel for WebSpeakerSim with plot mode tabs, magnitude span selector, and interactive EQ handles.
+ * Acoustic response chart panel for WebSpeakerSim with plot mode tabs, magnitude span selector, histogram figures, and interactive EQ handles.
  */
 @customElement('wss-chart-panel')
 export class WssChartPanel extends SbusChartPanelBase {
   static styles = [
     sbusChartPanelStyles,
     css`
+      :host {
+        display: grid;
+        grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+      }
+
       .chart-header {
+        grid-column: 1 / -1;
         min-height: 29px;
         height: 30px;
         padding: 4px 10px;
@@ -90,6 +156,52 @@ export class WssChartPanel extends SbusChartPanelBase {
       .legend-bar::-webkit-scrollbar {
         display: none;
       }
+
+      .figures {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-content: space-evenly;
+        align-items: baseline;
+        box-sizing: border-box;
+        width: 176px;
+        margin: 0;
+        padding: 4px 10px;
+        overflow-y: auto;
+        border-left: 1px solid var(--sbus-border-subtle, #272b33);
+        font-size: 11px;
+        line-height: 16px;
+        color: var(--sbus-text-secondary, #cbd5e1);
+      }
+
+      .figures dd {
+        margin: 0;
+        text-align: right;
+        font-family: var(--sbus-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+        color: var(--sbus-text-primary, #eef0f3);
+      }
+
+      .figures dd.good {
+        color: var(--sbus-success, #4cc382);
+      }
+
+      .figures dd.outside {
+        grid-column: 1 / -1;
+        font-size: 10px;
+        color: var(--sbus-text-muted, #94a3b8);
+      }
+
+      .figures.empty {
+        grid-template-columns: 1fr;
+        text-align: center;
+        color: var(--sbus-text-muted, #94a3b8);
+      }
+
+      /* Too narrow for both: the graph comes first */
+      @media (max-width: 640px) {
+        .figures {
+          display: none;
+        }
+      }
     `,
   ];
 
@@ -107,6 +219,9 @@ export class WssChartPanel extends SbusChartPanelBase {
 
   @state()
   private magSpanMode: MagnitudeSpanMode = 'auto-60';
+
+  @state()
+  private classWidthDb: DistributionClassWidthDb = DEFAULT_DISTRIBUTION_CLASS_WIDTH_DB;
 
   private subscribedStore: ProjectStore | null = null;
   private unsubscribeStore: (() => void) | null = null;
@@ -178,6 +293,7 @@ export class WssChartPanel extends SbusChartPanelBase {
       responses: this.snapshot?.virtualMics ?? [],
       planGrid: this.snapshot?.planGrid ?? null,
       activeDspGroup: this.getSelectedDspGroup(),
+      classWidthDb: this.classWidthDb,
     });
   }
 
@@ -189,6 +305,7 @@ export class WssChartPanel extends SbusChartPanelBase {
       this.snapshot?.virtualMics ?? [],
       this.snapshot?.planGrid ?? null,
       scene.axis.bounds,
+      this.classWidthDb,
     );
   }
 
@@ -219,7 +336,8 @@ export class WssChartPanel extends SbusChartPanelBase {
   };
 
   protected renderHeader(): TemplateResult {
-    const responses = this.snapshot?.virtualMics ?? [];
+    // The histogram shows no microphone, and its bars have colors of the microphones
+    const responses = this.plotType === 'histogram' ? [] : (this.snapshot?.virtualMics ?? []);
     const mics = this.store?.scene.virtualMics ?? [];
     const colorMap = new Map(mics.map((m) => [m.id, m.color]));
 
@@ -283,6 +401,7 @@ export class WssChartPanel extends SbusChartPanelBase {
                 `
               : nothing
           }
+          ${this.plotType === 'histogram' ? this.renderClassWidthSelect() : nothing}
         </div>
         <div class="legend-bar">
           ${responses.map(
@@ -299,6 +418,46 @@ export class WssChartPanel extends SbusChartPanelBase {
             `,
           )}
         </div>
+      </div>
+    `;
+  }
+
+  private renderClassWidthSelect(): TemplateResult {
+    return html`
+      <label class="span-label" for="wss-hist-class-select">Class:</label>
+      <select
+        id="wss-hist-class-select"
+        name="chart-hist-class"
+        class="span-select"
+        data-testid="chart-hist-class-select"
+        title="Class width of the SPL histogram"
+        .value=${String(this.classWidthDb)}
+        @change=${(ev: Event) => {
+          const width = Number((ev.target as HTMLSelectElement).value);
+          this.classWidthDb = width as DistributionClassWidthDb;
+        }}
+      >
+        ${DISTRIBUTION_CLASS_WIDTHS_DB.map(
+          (width) =>
+            html`<option value=${width} ?selected=${width === this.classWidthDb}>
+              ${width} dB
+            </option>`,
+        )}
+      </select>
+    `;
+  }
+
+  public render(): TemplateResult<1> {
+    return html`${super.render()}${this.plotType === 'histogram' ? this.renderFigures() : nothing}`;
+  }
+
+  private renderFigures(): TemplateResult {
+    const planGrid = this.snapshot?.planGrid ?? null;
+    const distribution = computeAudienceDistribution(planGrid, this.classWidthDb);
+    if (distribution) return renderDistributionFigures(distribution);
+    return html`
+      <div class="figures empty" data-testid="chart-hist-figures">
+        ${explainMissingFigures(this.store.scene, planGrid)}
       </div>
     `;
   }

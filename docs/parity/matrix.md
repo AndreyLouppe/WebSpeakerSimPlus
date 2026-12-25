@@ -13,7 +13,7 @@ Status: **done** (merged in this fork), **planned**, **out** (not possible or no
 | --- | -------------------------------------------------------------------------------------- | ------------ | ----------------------------------------------------------- | ------- |
 | F01 | Map bandwidth of 1/3, 1 or 3 octaves around any 1/3-octave centre                      | 4.1          | Single frequencies are pure tones, octave centres only      | planned |
 | F02 | Hybrid summation: complex between sources below a limit, power above                   | 4.2, 4.3     | Always complex, at every frequency                          | planned |
-| F03 | Distribution graph with class width, standard deviation, share within a range, count   | 4.5          | Fixed 2 dB classes, no figures                              | planned |
+| F03 | Distribution graph with class width, standard deviation, share within a range, count   | 4.5          | Fixed 2 dB classes, no figures                              | done    |
 | F04 | Levels against distance along the section, on each audience area                       | 4.4          | Missing                                                     | planned |
 | F05 | Sub arrays: stacked boxes, one-sided arrays, width or spacing, usable frequency limit  | 3.1          | One layer, centred, spacing only                            | planned |
 | F06 | Move and rotate several sources together; copy, duplicate, flip; stack box on box      | 2.2, 2.16–17 | One source at a time, no copy                               | planned |

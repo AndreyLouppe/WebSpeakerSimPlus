@@ -150,7 +150,13 @@ description: Raked Auditorium & Balcony preset with Upper Balcony Virtual Mic se
 - **Predicted Level & Arrival:** Displays broadband **`dBA`**, **`dBC`**, **`dBZ`**, first-arrival flight reference **`t₀ (ms)`**, and per-radiator arrival breakdown (direct hangs + ground reflections).
 - **Auto Time-Alignment:** Selects a **`Reference`** DSP Group (typically the latest-arriving acoustic group, such as stage subs or flown mains at a delay ring), a **`Target`** DSP Group to delay, and **`Align Freq (Hz)`**, then computes and applies exact idempotent electronic group delay + polarity via **`Apply Delay & Polarity`**.
 - **`Export Predicted .FRD`:** Downloads `<mic-slug>-predicted.frd` (`20 Hz – 20 kHz` complex response phase-referenced to earliest acoustic arrival `t₀`) for field verification in `WebSoundMeter`.
-- **Chart Tabs:** `Magnitude (dB)` (with `Span: 30 / 60 / 80 dB`), `Phase (°)`, `Group Delay` (magnitude-gated within `50 dB` of peak so deep comb nulls do not distort the `ms` scale), `Arrivals` (stem plot of direct vs. dashed ground-reflection arrivals), and `SPL Histogram`.
+- **Chart Tabs:** `Magnitude (dB)` (with `Span: 30 / 60 / 80 dB`), `Phase (°)`, `Group Delay` (magnitude-gated within `50 dB` of peak so deep comb nulls do not distort the `ms` scale), `Arrivals` (stem plot of direct vs. dashed ground-reflection arrivals), and `SPL Histogram` (with `Class: 1 / 2 / 3 / 6 dB`).
+- **`SPL Histogram`:** Shows how evenly the level of the selected `Band` is spread over the enabled `Audience` zones. Stage zones and the floor outside the zones never count.
+  - **`Class`:** Width of one bar, `2 dB` by default. One bar is centered on the average (dashed line), and bars that lie entirely within `±3 dB` of it are green. With `6 dB`, the center bar is the share of the audience within `±3 dB`; with `3 dB`, the share within `±1.5 dB`. The width is not saved with the project and returns to `2 dB` when the charts are closed.
+  - **Range:** The graph covers the quietest and the loudest point, but at least `12 dB` and at most `24 dB` on each side of the average, completed to a whole bar. Points farther away are not drawn: the last line of the column gives their shares, `above` and `below`.
+  - **Figures:** `Average` (the `Mean` of the top bar), `Std deviation` (the smaller, the more even), `Minimum`, `Maximum`, the shares `Within ±3 dB` (green from `75%`) and `Within ±6 dB` (green from `90%`, a common goal for even coverage), the number of `Points`, and the share of them `In the graph`.
+  - **Cursor:** Hover a bar to read its limits, its share, and its distance from the average.
+  - **Empty graph:** The column says why: `No audience zone` (none is enabled) or `No sound in the audience` (for example when every source is muted).
 
 ### Audience & Stage Zones (`+ Zone`) and Environment & Venue Bounds
 

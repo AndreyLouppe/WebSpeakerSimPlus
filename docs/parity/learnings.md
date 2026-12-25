@@ -21,6 +21,17 @@ file, or "reading this file").
   top-level lists are safe, and upstream still opens the file. **Enforced by:** the round trip
   required in every spec that touches the data model.
 
+## Interface
+
+- **L05. A zone can contain no point of the map.** Read in the project whether there is a zone, and in
+  the map whether there is a level. **Why:** the coarse map has one point every 1 to 2 m, so a narrow
+  zone falls between two of them during a drag, and the distribution graph answered "No audience
+  zone". **Enforced by:** `tests/e2e/parity-F03.spec.ts`.
+- **L06. What `<wss-chart-panel>` holds is lost when the charts are closed,** because the application
+  removes the element. Keep in the store or in the application what must last longer. **Why:** the class
+  width came back to its default, against the first version of the spec. **Enforced by:** reading this
+  file.
+
 ## Tools
 
 - **L03. Run checks through `npm run gate`, not one by one.** **Why:** the browser tests fail with
