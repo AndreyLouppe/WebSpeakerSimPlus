@@ -9,6 +9,7 @@ import { expandSubwooferArray, type GeneratedSubCabinet } from '../physics/sub-a
 import { DEFAULT_COLORMAP_CONFIG } from './colormap-config.js';
 import {
   copyObjects,
+  copyToOtherSide,
   duplicateObjects,
   flipObjects,
   moveObjects,
@@ -16,6 +17,7 @@ import {
   removeObjects,
   rotateObjects,
   selectionCentre,
+  spreadObjects,
   type SceneObjectRef,
 } from './group-edit.js';
 import type {
@@ -428,5 +430,103 @@ describe('F06 AC5: copies', () => {
     const { scene: pasted } = pasteObjects(target, copied, { x: 1, y: 0, z: 0 });
     expect(pasted.pointSources.at(-1)!.dspGroupId).toBe('full');
     expect(pasted.subArrays.at(-1)!.dspGroupId).toBe('low');
+  });
+});
+
+describe('F27 AC1: spread and copy to the other side', () => {
+  const refs = allRefs(TABLE);
+  const zone: SceneObjectRef[] = [{ kind: 'surface', id: 'z' }];
+
+  it('spreads evenly along the longer axis and leaves zones', () => {
+    const spread = spreadObjects(TABLE, refs);
+    expectRows(row(spread), [
+      [1, 3, 0.5, -15],
+      [2.5, 3.5, 0.5, -15],
+      [4, 4, 1.6],
+      [4, 18, 1, 0, 0],
+    ]);
+    expect(spread.surfaces).toBe(TABLE.surfaces);
+  });
+
+  it('keeps the present order of objects that are level', () => {
+    const at = (id: string, x: number, y: number): PointSourceInstance => ({
+      ...source(id, y),
+      position: { x, y, z: 0.5 },
+    });
+    const scene = {
+      ...TABLE,
+      pointSources: [at('a', 0.1, -3), at('b', 1.1, -3), at('c', 2.1, -3), at('d', 0.1, 3)],
+      virtualMics: [],
+    };
+    const spread = spreadObjects(scene, allRefs(scene));
+    spread.pointSources.forEach((s, i) => {
+      expect(s.position.x).toBeCloseTo(0.1, 4);
+      expect(s.position.y).toBeCloseTo([-3, -1, 1, 3][i], 4);
+    });
+  });
+
+  it('copies to the other side of the stage', () => {
+    const { scene, created } = copyToOtherSide(TABLE, refs);
+    expect(created.map((ref) => ref.kind)).toEqual([
+      'point-source',
+      'point-source',
+      'surface',
+      'virtual-mic',
+    ]);
+    const added = scene.pointSources.slice(2);
+    expectRows(
+      added.map((s) => [s.position.x, s.position.y, s.orientation.azimuthDeg]),
+      [
+        [1, -3, 15],
+        [1, -5, 15],
+      ],
+    );
+    expect(scene.virtualMics[1].position).toEqual({ x: 4, y: -4, z: 1.6 });
+    expect(scene.surfaces[1].yCenter).toBe(-1);
+    expect(hasNegativeZero(scene)).toBe(false);
+  });
+
+  it('makes a pair into two sources, named like its twin', () => {
+    const pair = { ...source('a', 3), name: 'Main L (2)', mirrorLeftRight: true };
+    const scene = deepFreeze({ ...TABLE, pointSources: [pair] });
+    const result = copyToOtherSide(scene, [{ kind: 'point-source', id: 'a' }]);
+    expect(result.scene.pointSources).toMatchObject([
+      { name: 'Main L (2)', mirrorLeftRight: false },
+      { name: 'Main R (2)', mirrorLeftRight: false, position: { x: 1, y: -3, z: 0.5 } },
+    ]);
+  });
+
+  it('mirrors a one-sided array', () => {
+    const array = { ...ARRAY, name: 'Subs L', rowPlacement: 'left' as const, azimuthDeg: 10 };
+    const scene = { ...TABLE, subArrays: [{ ...array, origin: { x: 0, y: 2, z: 0.35 } }] };
+    const result = copyToOtherSide(scene, [{ kind: 'sub-array', id: array.id }]);
+    expect(result.scene.subArrays[1]).toMatchObject({
+      name: 'Subs R',
+      rowPlacement: 'right',
+      azimuthDeg: -10,
+      origin: { x: 0, y: -2, z: 0.35 },
+    });
+  });
+
+  it('flips about a given plane, zones alone too', () => {
+    expect(flipObjects(TABLE, zone, 0).surfaces[0].yCenter).toBe(-1);
+  });
+});
+
+describe('F27 AC2: actions that change nothing', () => {
+  it('gives the same scene', () => {
+    const centred = { ...source('a', 0.001), mirrorLeftRight: true };
+    const scene = deepFreeze({ ...TABLE, pointSources: [centred, source('b', 5)] });
+    const refs = allRefs(scene);
+    const one: SceneObjectRef[] = [{ kind: 'point-source', id: 'a' }];
+    const spread = spreadObjects(TABLE, allRefs(TABLE));
+    const left = copyToOtherSide(scene, one);
+    expect(left).toEqual({ scene, created: [] });
+    expect(left.scene).toBe(scene);
+    expect(copyToOtherSide(scene, []).scene).toBe(scene);
+    expect(spreadObjects(scene, one)).toBe(scene);
+    expect(spreadObjects(scene, refs.slice(0, 2))).toBe(scene);
+    expect(spreadObjects(spread, allRefs(spread))).toBe(spread);
+    expect(flipObjects(scene, refs, Number.NaN)).toBe(scene);
   });
 });
