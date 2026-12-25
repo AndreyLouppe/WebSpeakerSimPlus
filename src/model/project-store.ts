@@ -56,7 +56,8 @@ export type StoreChangeKind = 'scene' | 'selection' | 'colormap' | 'speakers';
 /** Subscriber callback invoked whenever scene, selection, colormap, or speaker library state changes. */
 export type ProjectStoreListener = (changeKind: StoreChangeKind, isInteractive: boolean) => void;
 
-const GROUP_PALETTE = ['#38bdf8', '#10b981', '#f59e0b', '#a855f7', '#ec4899', '#eab308'];
+/** Colors given in turn to new groups and microphones. */
+export const GROUP_PALETTE = ['#38bdf8', '#10b981', '#f59e0b', '#a855f7', '#ec4899', '#eab308'];
 
 /** Reactive store managing the active `ProjectScene`, undo/redo history, selection, colormap, and custom speakers. */
 export class ProjectStore {

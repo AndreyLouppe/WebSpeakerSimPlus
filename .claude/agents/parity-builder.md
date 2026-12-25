@@ -22,8 +22,8 @@ Rules:
 - Write like the surrounding code: same naming, same comment density, same patterns for undo
   (`txKey`), inspectors, test IDs and styles. No unrelated refactoring, no new dependency.
 - A feature is complete when a user can reach it: controls, undo and redo, save and reload,
-  `data-testid`, unit tests for the parts the reference tests do not cover, a browser test of the
-  main path, and its section in `docs/user-guide.md` (plus `help-content.ts` when there is a
+  `data-testid`, the MCP server (L08), unit tests for the parts the reference tests do not cover, a
+  browser test of the main path, and its section in `docs/user-guide.md` (plus `help-content.ts` when there is a
   shortcut).
 - **Look at it.** Run the application, take screenshots at 1440×900 and 1280×720, open them, and
   check that nothing is cut, overlapping or misleading.

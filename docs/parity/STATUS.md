@@ -1,38 +1,35 @@
 # Status
 
-Written on 25 December 2026, 13:00 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 13:09 UTC, and again at every merge and every stop.
 
-**Next step:** finish F26: last reference tests, check on the solver of F01, full gate, merge.
+**Next step:** finish F05: controls, browser tests, review, merge. Then F02, whose tests are ready.
 
 ## Open
 
-### F26 MCP server
+### F05 Sub arrays
 
-Built, reviewed, all 21 defects corrected. Branch `work/mcp`.
+The calculation and the drawing are built and pass their reference tests; the controls are being built.
+Branch `wip/F05-sub-arrays`.
 
-- Verified: its unit, protocol and figure tests after the corrections, except two that still expect an
-  older rule; a blind trial by an agent that did not know the code (89 calls, 6 refused, three requests
-  answered).
-- Not verified: full gate since the last corrections, real GLL and CLF files, Windows, macOS.
-- Next: the last reference tests, a check on the solver of F01, full gate, merge.
+- Not verified: the interface, and everything by someone other than the builder.
+- Next: browser tests, review, merge.
 
 ## Paused
 
-- **F05 Sub arrays.** Spec and reference tests ready, code half written, not reviewed. Branch `work/c`.
-- **F02 Hybrid summation.** Spec and reference tests ready. Branch `work/a`.
-- **F06 Group editing.** Draft of a spec, too long. Branch `work/specs`.
+- **F02 Hybrid summation.** Spec and reference tests ready. Branch `wip/F02-tests`.
+- **F06 Group editing.** Draft of a spec, too long. Branch `wip/F06-spec`.
 - **F11, F12, F13 Pictures, report, layout picture.** Specs ready, merged.
 
 ## Merged
 
+- **F26 MCP server.** Full gate, review and blind trial. Not tried: real GLL and CLF files, Windows, macOS.
 - **F01 Map bandwidth.** Full gate and review. The review found narrow equaliser filters 1.9 dB off;
   fixed.
 - **F03 Distribution graph.** Full gate and review.
 
-## Waits for the user
+## Where the code is
 
-- The fork on GitHub cannot be reached. Until then, everything lies in this container, in bundles sent
-  at every merge, and the continuous integration has never run.
+On the fork: finished work on `ease-focus-parity`, unfinished work on `wip/…`, `main` as upstream.
 
 ## Cost
 

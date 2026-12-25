@@ -11,6 +11,7 @@ Operational rules and architectural invariants for coding agents modifying the s
 - **Format / Check:** `npm run format` / `npm run format:check`
 - **Unit & integration tests:** `npm test` (watch: `npm run test:watch`)
 - **Production build:** `npm run build`
+- **MCP server:** `npm run mcp -- call <tool> <json>` from the sources, `npm run build:mcp` for the single file `dist-mcp/wss-mcp.mjs`
 - **Playwright E2E tests (port `5174`):** `npm run test:e2e`
 - **Regenerate Retina documentation screenshots:** `npm run docs:screenshots`
 
@@ -42,6 +43,7 @@ Renaming any of these constants will break saved venue projects, imported `.gll`
 - **Dual-Canvas Viewports (`src/viewport/`):** `<wss-viewport-panel>` uses `stagebus/canvas`'s `DualCanvasController` (`gl-heatmap-renderer.ts` for WebGL2 SPL LUTs & isoline contours + `canvas-cad-painter.ts` coordinating `cad-grid-ruler.ts`, `cad-zone-painter.ts`, and `cad-entity-painter.ts` with shared `occupiedPills` label collision avoidance and `drawColormapLegendBar`).
 - **Virtual Mic Charts & On-Chart EQ (`src/charts/wss-chart-adapter.ts`):** Maps `VirtualMicResponse[]`, `PlanGridResult` audience histograms, and selected `DspGroup` EQ bands into `<wss-chart-panel>` (subclassing `stagebus/charts`'s `SbusChartPanelBase`). When a `DspGroup` is selected on the `Magnitude` tab, `InteractiveEqOverlay` anchors `referenceZeroDbY` to the passband mean SPL so 0 dB filter handles sit directly over the acoustic SPL traces (`txKey` coalesces pointer drags into a single Undo step).
 - **Predict-to-Measure `.FRD` Export:** `virtual-mic-inspector.ts` exports predicted complex transfer functions (`FreqHz\tMagDb\tPhaseDeg`) via `stagebus/acoustics`'s `serializeFrdCurve`, directly importable into `WebSoundMeter`.
+- **MCP server (`mcp/`):** Draws with the same painters as the viewports, through `mcp/render/svg-canvas.ts`, which only knows the canvas calls that they make today. When a painter needs another one, add it there: `mcp/render/picture.test.ts` fails otherwise. Keep `software-heatmap.ts` in step with the shader of `gl-heatmap-renderer.ts`.
 - **Test Layout & Selectors:** Co-locate unit tests alongside source files (`src/**/*.test.ts`). Keep `tests/integration/` and `tests/e2e/speaker-sim.spec.ts` intact, and preserve all `data-testid` attributes.
 - **SPDX Header:** Start every `.ts` / `.js` file with:
   ```ts

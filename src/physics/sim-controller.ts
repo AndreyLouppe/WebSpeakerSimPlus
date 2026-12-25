@@ -7,6 +7,7 @@
  */
 
 import type { ProjectStore } from '../model/project-store.js';
+import { resolveGridSteps, type GridQuality } from './grid-steps.js';
 import {
   SimulationWorkerEngine,
   type SimulationWorkerRequest,
@@ -43,7 +44,7 @@ export class SimulationController {
 
   private nextRequestId = 1;
   private inFlight = false;
-  private pendingQuality: 'coarse' | 'fine' | null = null;
+  private pendingQuality: GridQuality | null = null;
   private refineTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly idleWaiters = new Set<() => void>();
 
@@ -178,7 +179,7 @@ export class SimulationController {
       this.refineTimer = null;
     }
 
-    const quality: 'coarse' | 'fine' = isInteractive ? 'coarse' : 'fine';
+    const quality: GridQuality = isInteractive ? 'coarse' : 'fine';
     this.requestQuality(quality);
 
     if (isInteractive) {
@@ -189,7 +190,7 @@ export class SimulationController {
     }
   }
 
-  private requestQuality(quality: 'coarse' | 'fine'): void {
+  private requestQuality(quality: GridQuality): void {
     if (this.inFlight) {
       // Upgrade pending quality to 'fine' if requested, otherwise keep 'coarse'
       if (this.pendingQuality !== 'fine') {
@@ -200,19 +201,9 @@ export class SimulationController {
     this.dispatchNow(quality);
   }
 
-  private dispatchNow(quality: 'coarse' | 'fine'): void {
+  private dispatchNow(quality: GridQuality): void {
     const scene = this.store.scene;
-    const xSpan = Math.max(5, scene.planBounds.xMax - scene.planBounds.xMin);
-    const ySpan = Math.max(5, scene.planBounds.yMax - scene.planBounds.yMin);
-    const maxPlanSpan = Math.max(xSpan, ySpan);
-
-    // Target ~48 cells on coarse pass (< 8 ms) and ~96 cells on fine pass (< 25 ms)
-    const planStepM =
-      quality === 'coarse' ? Math.max(0.45, maxPlanSpan / 46) : Math.max(0.22, maxPlanSpan / 96);
-
-    const secSpan = Math.max(5, scene.sectionBounds.xMax - scene.sectionBounds.xMin);
-    const sectionStepM =
-      quality === 'coarse' ? Math.max(0.4, secSpan / 46) : Math.max(0.2, secSpan / 92);
+    const { planStepM, sectionStepM } = resolveGridSteps(scene, quality);
 
     this.inFlight = true;
     const requestId = this.nextRequestId++;

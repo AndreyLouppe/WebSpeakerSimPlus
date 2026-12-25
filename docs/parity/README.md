@@ -77,6 +77,9 @@ counts in units, the price of a million input tokens: an allowance holds about 1
 
 ## What the user can see
 
+Every merge pushes `ease-focus-parity` to the fork, every stop pushes the open branches as `wip/…`.
+`main` stays equal to upstream, and nothing is ever pushed there.
+
 [STATUS.md](STATUS.md) changes with every merge and every stop; `npm run parity:status` refuses when it
 and the matrix disagree about what is open. A report always separates what was
 verified, and how, from what was not; it gives the cost, and what waits for the user.

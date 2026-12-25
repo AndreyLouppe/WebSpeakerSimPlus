@@ -7,6 +7,7 @@
   "include": [
     "main.ts",
     "src/**/*.ts",
+    "mcp/**/*.ts",
     "tests/*.test.ts",
     "tests/integration/**/*.ts",
     "tests/parity/**/*.ts",
