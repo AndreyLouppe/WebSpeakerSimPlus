@@ -43,6 +43,10 @@ file, or "reading this file").
   shrinks. **Why:** the font "Inter" is not shipped with the application; with a wider one, the last
   button of the top bar left the window at 1280 px, although every test passed here. **Enforced by:**
   the browser tests on GitHub, whose machine has a wide font.
+- **L10. A field that is missing can mean something else than its default.** Do not fill in or remove
+  optional fields of a project without reading what their absence means. **Why:** a sub array without a
+  layer count keeps the box heights of old projects, and the MCP server dropped a count of 1.
+  **Enforced by:** `mcp/sub-arrays.test.ts` for this field, the reviewer role for the others.
 
 ## Tools
 

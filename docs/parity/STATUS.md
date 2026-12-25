@@ -1,24 +1,17 @@
 # Status
 
-Written on 25 December 2026, 13:35 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 13:44 UTC, and again at every merge and every stop.
 
-**Next step:** read both reviews, correct, merge F05, then F02. Then F11, whose spec is ready.
+**Next step:** read the review of F02, correct, merge. Then F11, whose spec is ready.
 
 ## Open
-
-### F05 Sub arrays
-
-Built, full gate passed, being reviewed. Branch `wip/F05-sub-arrays`.
-
-- Known and accepted: in other fields, typing a small number is still corrected at each key.
-- Next: correct what the review finds, merge.
 
 ### F02 Hybrid summation
 
 Built, full gate passed, being reviewed. Branch `wip/F02-hybrid-summation`.
 
 - Not verified: Firefox and Safari.
-- Next: correct what the review finds, merge after F05 (both change `mcp/tools/projects.ts`).
+- Next: correct what the review finds, merge.
 
 ## Paused
 
@@ -27,6 +20,8 @@ Built, full gate passed, being reviewed. Branch `wip/F02-hybrid-summation`.
 
 ## Merged
 
+- **F05 Sub arrays.** Full gate and review. Known: older number fields still correct a small number at each
+  key.
 - **F26 MCP server.** Full gate, review and blind trial. Not tried: real GLL and CLF files, Windows, macOS.
 - **F01 Map bandwidth.** Full gate and review. The review found narrow equaliser filters 1.9 dB off;
   fixed.

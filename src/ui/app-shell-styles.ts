@@ -142,14 +142,60 @@ export const appShellStyles = [
 
     .cabinet-table th,
     .cabinet-table td {
-      padding: 2px 4px;
-      text-align: left;
+      padding: 2px;
+      text-align: right;
       border-bottom: 1px solid #131c2e;
+    }
+
+    .cabinet-table :is(th, td):nth-child(5),
+    .cabinet-table :is(th, td):nth-child(7) {
+      text-align: center;
     }
 
     .cabinet-table th {
       color: var(--_sbus-text-muted);
       font-weight: 600;
+      vertical-align: top;
+    }
+
+    .cabinet-table th small {
+      display: block;
+      font-size: inherit;
+      font-weight: 400;
+    }
+
+    /* --- Inspector Fields That Follow Another One & Readouts That Turn Amber or Red --- */
+    .sbus-mini-field input[data-derived='true'] {
+      color: var(--_sbus-text-muted);
+    }
+
+    .readout-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      margin: 6px 0 4px;
+    }
+
+    .readout {
+      flex: 1;
+      min-width: 0;
+      font-size: 10.5px;
+      line-height: 1.35;
+      color: var(--_sbus-text-secondary);
+    }
+
+    .readout-red[data-state='warning'] {
+      color: var(--_sbus-danger-text);
+    }
+
+    .readout-amber[data-state='warning'] {
+      color: var(--_sbus-warning);
+    }
+
+    .readout-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
     }
   `,
 ];

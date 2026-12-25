@@ -6,8 +6,40 @@
  * and inter-group arrival / crossover phase alignment (`src/physics/sub-array-designer.ts`).
  */
 
-import type { SubArrayInstance } from '../model/project-types.js';
+import type { CabinetDimensionsMeters } from '../library/speaker-schema.js';
+import type {
+  SubArrayInstance,
+  SubArrayMode,
+  SubArrayRowPlacement,
+} from '../model/project-types.js';
 import { DEG_TO_RAD, distanceVec3, type EulerOrientationDeg, type Vec3 } from './transform3d.js';
+
+/** Largest number of layers in a subwoofer array. */
+export const MAX_BOXES_PER_COLUMN = 6;
+
+/** Used when the loudspeaker is unknown. */
+export const SUB_ARRAY_FALLBACK_BOX: CabinetDimensionsMeters = {
+  width: 0.6,
+  height: 0.65,
+  depth: 0.7,
+};
+
+/** Height step of cardioid stacks of three in projects saved before layers existed. */
+const LEGACY_STACK_STEP_M = 0.6;
+
+/** Boxes that touch do not overlap, whatever the rounding. */
+const OVERLAP_TOLERANCE_M = 0.001;
+
+/** Largest spacing that holds the pattern, as a share of the wavelength. */
+const SPACING_WAVELENGTH_SHARE: Record<SubArrayMode, number> = {
+  broadside: 2 / 3,
+  'cardioid-csa': 2 / 3,
+  'delay-arc': 1 / 2,
+  'end-fire': 1 / 3,
+};
+
+/** The same for front and rear boxes: behind the array, the path between them counts twice. */
+const DEPTH_WAVELENGTH_SHARE = 1 / 3;
 
 /** Individual subwoofer cabinet pose and electronic steering trim generated from a `SubArrayInstance`. */
 export interface GeneratedSubCabinet {
@@ -21,6 +53,76 @@ export interface GeneratedSubCabinet {
   readonly trimDelayMs: number;
   readonly invertPolarity: boolean;
   readonly muted: boolean;
+}
+
+/** Layers, row and distances of a `SubArrayInstance`, with defaults and limits applied. */
+export interface SubArrayLayout {
+  readonly boxesPerLayer: number;
+  readonly boxesPerColumn: number;
+  readonly totalBoxes: number;
+  /** Cardioid layer of 3, 6, 9... boxes: one rear box and two front boxes at each place. */
+  readonly stacksOfThree: boolean;
+  readonly rowPlacement: SubArrayRowPlacement;
+  /** Places along the row, or in line for end-fire. A cardioid pair or stack of three is one. */
+  readonly places: number;
+  readonly spacingM: number;
+  /** Center of the first place to center of the last one. */
+  readonly widthM: number;
+  /** True when the spacing follows from `arrayWidthM`, false when the width follows from `spacingM`. */
+  readonly widthIsSet: boolean;
+  /** From the center of a box to the center of the one above. */
+  readonly layerHeightM: number;
+}
+
+/** Highest frequency at which the distances of an array hold its pattern. */
+export interface SubArrayFrequencyLimit {
+  /** Null for a single place without a rear box. */
+  readonly limitHz: number | null;
+  readonly setBy: 'spacing' | 'depth' | null;
+  /** 2/3, 1/2 or 1/3. */
+  readonly wavelengthShare: number | null;
+}
+
+/** Free space in meters, negative when boxes overlap, null when there is no such neighbor. */
+export interface SubArrayFit {
+  /** Spacing less the width of the box, or less its depth in end-fire mode. */
+  readonly spacingGapM: number | null;
+  /** Cardioid pairs only: front/rear distance less the depth of the box. */
+  readonly depthGapM: number | null;
+  readonly layerGapM: number | null;
+  /** Height of the underside of the lowest box above Z = 0. */
+  readonly undersideM: number;
+  /** One of the three gaps is below -0.001 m. */
+  readonly overlapping: boolean;
+}
+
+/** Place and settings of one box, as seen from the reference point of the array. */
+export interface SubArrayPlacementRow {
+  /** From 1, in the order of `expandSubwooferArray`. */
+  readonly number: number;
+  /** Along the direction of the array. */
+  readonly forwardM: number;
+  /** To the left of that direction. */
+  readonly leftM: number;
+  /** Height of the underside above Z = 0. */
+  readonly baseM: number;
+  readonly faces: 'front' | 'rear';
+  readonly delayMs: number;
+  readonly invertPolarity: boolean;
+  readonly gainDb: number;
+}
+
+/** One box relative to the reference point, before the array is turned to its azimuth. */
+interface LocalSubBox {
+  /** Follows the name of the array in the label. */
+  readonly tag: string;
+  readonly forwardM: number;
+  readonly leftM: number;
+  readonly upM: number;
+  /** Turned to the rear, with inverted polarity. */
+  readonly rear: boolean;
+  readonly gainDb: number;
+  readonly delayMs: number;
 }
 
 /** Computed arrival times, delay delta, and polarity recommendation for aligning two source groups. */
@@ -41,261 +143,148 @@ export function computeQuarterWaveSpacingM(
   return speedOfSoundMpS / (4 * safeFreq);
 }
 
+/** Reads layers, row and distances of a subwoofer array. The only place that knows their defaults. */
+export function resolveSubArrayLayout(
+  subArray: SubArrayInstance,
+  box: CabinetDimensionsMeters = SUB_ARRAY_FALLBACK_BOX,
+): SubArrayLayout {
+  const { mode, rowPlacement, arrayWidthM = 0 } = subArray;
+  const isCardioid = mode === 'cardioid-csa';
+  const boxesPerLayer = Math.max(1, Math.min(32, Math.round(subArray.boxCount)));
+  const boxesPerColumn = resolveBoxesPerColumn(subArray.boxesPerColumn);
+  const stacksOfThree = isCardioid && boxesPerColumn === 1 && boxesPerLayer % 3 === 0;
+  const boxesPerPlace = stacksOfThree ? 3 : isCardioid ? 2 : 1;
+  const places = Math.ceil(boxesPerLayer / boxesPerPlace);
+
+  const widthIsSet = places > 1 && arrayWidthM > 0 && Number.isFinite(arrayWidthM);
+  const spacingM = Math.max(0.3, widthIsSet ? arrayWidthM / (places - 1) : subArray.spacingM);
+  const isOneSided = mode !== 'end-fire' && (rowPlacement === 'left' || rowPlacement === 'right');
+  const hasLegacyStep = stacksOfThree && subArray.boxesPerColumn === undefined;
+
+  return {
+    boxesPerLayer,
+    boxesPerColumn,
+    totalBoxes: boxesPerLayer * boxesPerColumn,
+    stacksOfThree,
+    rowPlacement: isOneSided ? rowPlacement : 'centered',
+    places,
+    spacingM,
+    widthM: (places - 1) * spacingM,
+    widthIsSet,
+    layerHeightM: hasLegacyStep ? LEGACY_STACK_STEP_M : box.height,
+  };
+}
+
+/** Number of boxes for labels: `4×` in one layer, `4×2` in two. */
+export function formatSubArrayBoxCount(subArray: SubArrayInstance): string {
+  const { boxesPerColumn } = resolveSubArrayLayout(subArray);
+  return `${subArray.boxCount}×${boxesPerColumn > 1 ? boxesPerColumn : ''}`;
+}
+
 /**
  * Expands a parameterized `SubArrayInstance` into individual 3D subwoofer cabinets with
  * exact positions, orientations, polarities, gain trims, and electronic steering delays.
+ * With several layers: column after column, each from the bottom up.
  */
 export function expandSubwooferArray(
   subArray: SubArrayInstance,
   speedOfSoundMpS: number = 343.2,
+  box: CabinetDimensionsMeters = SUB_ARRAY_FALLBACK_BOX,
 ): GeneratedSubCabinet[] {
-  const count = Math.max(1, Math.min(32, Math.round(subArray.boxCount)));
-  const c = Math.max(250, speedOfSoundMpS);
-  const azRad = subArray.azimuthDeg * DEG_TO_RAD;
+  const { origin, azimuthDeg } = subArray;
+  const azRad = azimuthDeg * DEG_TO_RAD;
   const fwdX = Math.cos(azRad);
   const fwdY = Math.sin(azRad);
-  // Local lateral +Y_arr unit vector: (-sin(az), cos(az))
-  const latX = -fwdY;
-  const latY = fwdX;
 
-  const spacing = Math.max(0.3, subArray.spacingM);
-  const out: GeneratedSubCabinet[] = [];
+  return layOutBoxes(subArray, speedOfSoundMpS, box).map((local, i) => ({
+    id: `${subArray.id}:sub-${i + 1}`,
+    label: `${subArray.name} ${local.tag}`,
+    speakerId: subArray.speakerId,
+    dspGroupId: subArray.dspGroupId,
+    // Unit vector to the left of the array: (-sin(az), cos(az))
+    position: {
+      x: origin.x - fwdY * local.leftM + fwdX * local.forwardM,
+      y: origin.y + fwdX * local.leftM + fwdY * local.forwardM,
+      z: origin.z + local.upM,
+    },
+    orientation: {
+      azimuthDeg: local.rear ? normalizeDeg(azimuthDeg + 180) : azimuthDeg,
+      tiltDeg: 0,
+      rollDeg: 0,
+    },
+    trimGainDb: local.gainDb,
+    trimDelayMs: local.delayMs,
+    invertPolarity: local.rear,
+    muted: subArray.muted,
+  }));
+}
 
-  switch (subArray.mode) {
-    case 'broadside': {
-      const halfSpan = ((count - 1) * spacing) / 2;
-      for (let i = 0; i < count; i++) {
-        const yLocal = -halfSpan + i * spacing;
-        out.push({
-          id: `${subArray.id}:sub-${i + 1}`,
-          label: `${subArray.name} #${i + 1}`,
-          speakerId: subArray.speakerId,
-          dspGroupId: subArray.dspGroupId,
-          position: {
-            x: subArray.origin.x + latX * yLocal,
-            y: subArray.origin.y + latY * yLocal,
-            z: subArray.origin.z,
-          },
-          orientation: { azimuthDeg: subArray.azimuthDeg, tiltDeg: 0, rollDeg: 0 },
-          trimGainDb: 0,
-          trimDelayMs: 0,
-          invertPolarity: false,
-          muted: subArray.muted,
-        });
-      }
-      return out;
-    }
+/** Lists every box of an array for the person who places and sets them. */
+export function buildSubArrayPlacementTable(
+  subArray: SubArrayInstance,
+  speedOfSoundMpS: number,
+  box: CabinetDimensionsMeters,
+): SubArrayPlacementRow[] {
+  return layOutBoxes(subArray, speedOfSoundMpS, box).map((local, i) => ({
+    number: i + 1,
+    forwardM: local.forwardM,
+    leftM: local.leftM,
+    baseM: subArray.origin.z + local.upM - box.height / 2,
+    faces: local.rear ? 'rear' : 'front',
+    delayMs: local.delayMs,
+    invertPolarity: local.rear,
+    gainDb: local.gainDb,
+  }));
+}
 
-    case 'delay-arc': {
-      const halfSpan = ((count - 1) * spacing) / 2;
-      const clampedArcDeg = Math.max(5, Math.min(150, subArray.arcAngleDeg));
-      const sinHalfArc = Math.sin(clampedArcDeg * 0.5 * DEG_TO_RAD);
-      const radiusM = count > 1 && sinHalfArc > 1e-4 ? halfSpan / sinHalfArc : 0;
+/** Finds the lowest of the frequency limits that the spacing and the front/rear distance set. */
+export function computeSubArrayFrequencyLimit(
+  subArray: SubArrayInstance,
+  speedOfSoundMpS: number = 343.2,
+): SubArrayFrequencyLimit {
+  const { boxesPerLayer, places, spacingM } = resolveSubArrayLayout(subArray);
+  const hasRearBox = subArray.mode === 'cardioid-csa' && boxesPerLayer > 1;
+  const spacingShare = SPACING_WAVELENGTH_SHARE[subArray.mode];
+  const spacingLimitHz = places > 1 ? (spacingShare * speedOfSoundMpS) / spacingM : Infinity;
+  const depthLimitHz = hasRearBox
+    ? (DEPTH_WAVELENGTH_SHARE * speedOfSoundMpS) / resolveCardioidDepthM(subArray)
+    : Infinity;
 
-      for (let i = 0; i < count; i++) {
-        const yLocal = -halfSpan + i * spacing;
-        const extraPathM = radiusM > 0 ? Math.hypot(radiusM, yLocal) - radiusM : 0;
-        const delayMs = (extraPathM / c) * 1000;
-
-        out.push({
-          id: `${subArray.id}:sub-${i + 1}`,
-          label: `${subArray.name} #${i + 1}`,
-          speakerId: subArray.speakerId,
-          dspGroupId: subArray.dspGroupId,
-          position: {
-            x: subArray.origin.x + latX * yLocal,
-            y: subArray.origin.y + latY * yLocal,
-            z: subArray.origin.z,
-          },
-          orientation: { azimuthDeg: subArray.azimuthDeg, tiltDeg: 0, rollDeg: 0 },
-          trimGainDb: 0,
-          trimDelayMs: delayMs,
-          invertPolarity: false,
-          muted: subArray.muted,
-        });
-      }
-      return out;
-    }
-
-    case 'end-fire': {
-      // Colinear line along throw vector (+fwd): element 0 at origin, element i at +i * spacing
-      // Progressive delay tau_i = i * spacing / c aligns all elements coherently forward (+X)
-      for (let i = 0; i < count; i++) {
-        const xLocal = i * spacing;
-        const delayMs = (xLocal / c) * 1000;
-        out.push({
-          id: `${subArray.id}:sub-${i + 1}`,
-          label: `${subArray.name} EF#${i + 1}`,
-          speakerId: subArray.speakerId,
-          dspGroupId: subArray.dspGroupId,
-          position: {
-            x: subArray.origin.x + fwdX * xLocal,
-            y: subArray.origin.y + fwdY * xLocal,
-            z: subArray.origin.z,
-          },
-          orientation: { azimuthDeg: subArray.azimuthDeg, tiltDeg: 0, rollDeg: 0 },
-          trimGainDb: 0,
-          trimDelayMs: delayMs,
-          invertPolarity: false,
-          muted: subArray.muted,
-        });
-      }
-      return out;
-    }
-
-    case 'cardioid-csa': {
-      // Gradient cardioid columns spaced laterally along Y:
-      // Each column pairs forward radiator(s) at x = +depth/2 with an inverted, delayed rear radiator at x = -depth/2.
-      const depth = Math.max(0.25, subArray.cardioidDepthOffsetM);
-      const rearDelayMs = (depth / c) * 1000;
-
-      if (count === 1) {
-        // Single box fallback
-        out.push({
-          id: `${subArray.id}:sub-1`,
-          label: `${subArray.name} #1`,
-          speakerId: subArray.speakerId,
-          dspGroupId: subArray.dspGroupId,
-          position: subArray.origin,
-          orientation: { azimuthDeg: subArray.azimuthDeg, tiltDeg: 0, rollDeg: 0 },
-          trimGainDb: 0,
-          trimDelayMs: 0,
-          invertPolarity: false,
-          muted: subArray.muted,
-        });
-        return out;
-      }
-
-      if (count % 3 === 0) {
-        // 3-box CSA triplets (2 front boxes + 1 rear inverted box per stack)
-        const stackCount = count / 3;
-        const halfSpan = ((stackCount - 1) * spacing) / 2;
-        const boxHeightStep = 0.6;
-        let boxIdx = 1;
-        for (let s = 0; s < stackCount; s++) {
-          const yLocal = -halfSpan + s * spacing;
-          const baseX = subArray.origin.x + latX * yLocal;
-          const baseY = subArray.origin.y + latY * yLocal;
-          // Rear inverted element at bottom/rear (-depth/2)
-          out.push({
-            id: `${subArray.id}:sub-${boxIdx++}`,
-            label: `${subArray.name} S${s + 1}-Rear`,
-            speakerId: subArray.speakerId,
-            dspGroupId: subArray.dspGroupId,
-            position: {
-              x: baseX - fwdX * (depth * 0.5),
-              y: baseY - fwdY * (depth * 0.5),
-              z: subArray.origin.z,
-            },
-            orientation: {
-              azimuthDeg: normalizeDeg(subArray.azimuthDeg + 180),
-              tiltDeg: 0,
-              rollDeg: 0,
-            },
-            trimGainDb: 0,
-            trimDelayMs: rearDelayMs,
-            invertPolarity: true,
-            muted: subArray.muted,
-          });
-          // Two forward elements at +depth/2, attenuated -4.5 dB each so their combined stage-side pressure matches the closer rear box
-          for (let f = 0; f < 2; f++) {
-            out.push({
-              id: `${subArray.id}:sub-${boxIdx++}`,
-              label: `${subArray.name} S${s + 1}-Front${f + 1}`,
-              speakerId: subArray.speakerId,
-              dspGroupId: subArray.dspGroupId,
-              position: {
-                x: baseX + fwdX * (depth * 0.5),
-                y: baseY + fwdY * (depth * 0.5),
-                z: subArray.origin.z + (f + 1) * boxHeightStep,
-              },
-              orientation: { azimuthDeg: subArray.azimuthDeg, tiltDeg: 0, rollDeg: 0 },
-              trimGainDb: -4.5,
-              trimDelayMs: 0,
-              invertPolarity: false,
-              muted: subArray.muted,
-            });
-          }
-        }
-        return out;
-      }
-
-      // General 2-element front/rear gradient pairs (plus any odd remainder forward box)
-      const pairCount = Math.floor(count / 2);
-      const hasRemainder = count % 2 === 1;
-      const totalCols = pairCount + (hasRemainder ? 1 : 0);
-      const halfSpan = ((totalCols - 1) * spacing) / 2;
-      let boxIdx = 1;
-
-      for (let p = 0; p < pairCount; p++) {
-        const yLocal = -halfSpan + p * spacing;
-        const baseX = subArray.origin.x + latX * yLocal;
-        const baseY = subArray.origin.y + latY * yLocal;
-
-        // Front element (+depth/2)
-        out.push({
-          id: `${subArray.id}:sub-${boxIdx++}`,
-          label: `${subArray.name} P${p + 1}-Front`,
-          speakerId: subArray.speakerId,
-          dspGroupId: subArray.dspGroupId,
-          position: {
-            x: baseX + fwdX * (depth * 0.5),
-            y: baseY + fwdY * (depth * 0.5),
-            z: subArray.origin.z,
-          },
-          orientation: { azimuthDeg: subArray.azimuthDeg, tiltDeg: 0, rollDeg: 0 },
-          trimGainDb: 0,
-          trimDelayMs: 0,
-          invertPolarity: false,
-          muted: subArray.muted,
-        });
-
-        // Rear inverted & delayed element (-depth/2)
-        out.push({
-          id: `${subArray.id}:sub-${boxIdx++}`,
-          label: `${subArray.name} P${p + 1}-Rear`,
-          speakerId: subArray.speakerId,
-          dspGroupId: subArray.dspGroupId,
-          position: {
-            x: baseX - fwdX * (depth * 0.5),
-            y: baseY - fwdY * (depth * 0.5),
-            z: subArray.origin.z,
-          },
-          orientation: {
-            azimuthDeg: normalizeDeg(subArray.azimuthDeg + 180),
-            tiltDeg: 0,
-            rollDeg: 0,
-          },
-          trimGainDb: -1.0, // Slight near-field spreading compensation
-          trimDelayMs: rearDelayMs,
-          invertPolarity: true,
-          muted: subArray.muted,
-        });
-      }
-
-      if (hasRemainder) {
-        const yLocal = -halfSpan + pairCount * spacing;
-        out.push({
-          id: `${subArray.id}:sub-${boxIdx}`,
-          label: `${subArray.name} #${boxIdx}`,
-          speakerId: subArray.speakerId,
-          dspGroupId: subArray.dspGroupId,
-          position: {
-            x: subArray.origin.x + latX * yLocal,
-            y: subArray.origin.y + latY * yLocal,
-            z: subArray.origin.z,
-          },
-          orientation: { azimuthDeg: subArray.azimuthDeg, tiltDeg: 0, rollDeg: 0 },
-          trimGainDb: 0,
-          trimDelayMs: 0,
-          invertPolarity: false,
-          muted: subArray.muted,
-        });
-      }
-
-      return out;
-    }
+  if (depthLimitHz < spacingLimitHz) {
+    return { limitHz: depthLimitHz, setBy: 'depth', wavelengthShare: DEPTH_WAVELENGTH_SHARE };
   }
+  if (spacingLimitHz < Infinity) {
+    return { limitHz: spacingLimitHz, setBy: 'spacing', wavelengthShare: spacingShare };
+  }
+  return { limitHz: null, setBy: null, wavelengthShare: null };
+}
+
+/** Checks whether the boxes of an array can stand where the array puts them. */
+export function checkSubArrayFit(
+  subArray: SubArrayInstance,
+  box: CabinetDimensionsMeters,
+): SubArrayFit {
+  const layout = resolveSubArrayLayout(subArray, box);
+  const { boxesPerLayer, boxesPerColumn, stacksOfThree } = layout;
+  const hasPairs = subArray.mode === 'cardioid-csa' && boxesPerLayer > 1 && !stacksOfThree;
+  const isStacked = stacksOfThree || boxesPerColumn > 1;
+  const sizeInLineM = subArray.mode === 'end-fire' ? box.depth : box.width;
+
+  const spacingGapM = layout.places > 1 ? layout.spacingM - sizeInLineM : null;
+  const depthGapM = hasPairs ? resolveCardioidDepthM(subArray) - box.depth : null;
+  const layerGapM = isStacked ? layout.layerHeightM - box.height : null;
+  return {
+    spacingGapM,
+    depthGapM,
+    layerGapM,
+    undersideM: subArray.origin.z - box.height / 2,
+    overlapping: [spacingGapM, depthGapM, layerGapM].some(isOverlap),
+  };
+}
+
+/** True when a gap of `SubArrayFit` is an overlap. */
+export function isOverlap(gapM: number | null): gapM is number {
+  return gapM !== null && gapM < -OVERLAP_TOLERANCE_M;
 }
 
 /**
@@ -335,6 +324,118 @@ export function computeTimeAlignmentAtPoint(
     recommendedDeltaDelayMs: deltaDelayMs,
     recommendedInvertPolarity: invertPolarity,
   };
+}
+
+function resolveBoxesPerColumn(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value)) return 1;
+  return Math.max(1, Math.min(MAX_BOXES_PER_COLUMN, Math.round(value)));
+}
+
+function resolveCardioidDepthM(subArray: SubArrayInstance): number {
+  return Math.max(0.25, subArray.cardioidDepthOffsetM);
+}
+
+/** All boxes relative to the reference point: one layer first, then each box of it as a column. */
+function layOutBoxes(
+  subArray: SubArrayInstance,
+  speedOfSoundMpS: number,
+  box: CabinetDimensionsMeters,
+): LocalSubBox[] {
+  const layout = resolveSubArrayLayout(subArray, box);
+  const c = Math.max(250, speedOfSoundMpS);
+  const layer: LocalSubBox[] = [];
+  for (let place = 0; place < layout.places; place++) {
+    layer.push(...layOutPlace(subArray, layout, place, c));
+  }
+  if (layout.boxesPerColumn === 1) return layer;
+
+  return layer.flatMap((local) =>
+    Array.from({ length: layout.boxesPerColumn }, (_, level) => ({
+      ...local,
+      tag: `${local.tag} · L${level + 1}`,
+      upM: level * layout.layerHeightM,
+    })),
+  );
+}
+
+/** The boxes of one layer at one place: a single box, or a cardioid pair or stack of three. */
+function layOutPlace(
+  subArray: SubArrayInstance,
+  layout: SubArrayLayout,
+  place: number,
+  c: number,
+): LocalSubBox[] {
+  const tag = `#${place + 1}`;
+  const leftM = computePlaceLeftM(layout, place);
+  const single = { tag, forwardM: 0, leftM, upM: 0, rear: false, gainDb: 0, delayMs: 0 };
+
+  switch (subArray.mode) {
+    case 'broadside':
+      return [single];
+    case 'delay-arc':
+      return [{ ...single, delayMs: computeArcDelayMs(subArray.arcAngleDeg, layout, leftM, c) }];
+    case 'end-fire': {
+      // Progressive delay tau_i = i * spacing / c aligns all boxes coherently forward
+      const forwardM = place * layout.spacingM;
+      return [{ ...single, tag: `EF${tag}`, forwardM, leftM: 0, delayMs: (forwardM / c) * 1000 }];
+    }
+    case 'cardioid-csa':
+      return layOutCardioidPlace(resolveCardioidDepthM(subArray), layout, place + 1, single, c);
+  }
+}
+
+/** Forward boxes at +depth/2 with an inverted, delayed box at -depth/2 that faces the rear. */
+function layOutCardioidPlace(
+  depthM: number,
+  layout: SubArrayLayout,
+  placeNumber: number,
+  single: LocalSubBox,
+  c: number,
+): LocalSubBox[] {
+  const front = { ...single, forwardM: depthM * 0.5 };
+  const rear = { ...single, forwardM: -depthM * 0.5, rear: true, delayMs: (depthM / c) * 1000 };
+
+  if (layout.stacksOfThree) {
+    // -4.5 dB each, so that behind the array both front boxes together match the closer rear box
+    const upper = { ...front, gainDb: -4.5 };
+    return [
+      { ...rear, tag: `S${placeNumber}-Rear` },
+      { ...upper, tag: `S${placeNumber}-Front1`, upM: layout.layerHeightM },
+      { ...upper, tag: `S${placeNumber}-Front2`, upM: 2 * layout.layerHeightM },
+    ];
+  }
+  const isOddBox = 2 * placeNumber > layout.boxesPerLayer;
+  if (isOddBox) return [{ ...single, tag: `#${layout.boxesPerLayer}` }];
+  return [
+    { ...front, tag: `P${placeNumber}-Front` },
+    { ...rear, tag: `P${placeNumber}-Rear`, gainDb: -1.0 }, // Slight near-field spreading compensation
+  ];
+}
+
+function computePlaceLeftM(layout: SubArrayLayout, place: number): number {
+  switch (layout.rowPlacement) {
+    case 'centered':
+      return -(layout.widthM / 2) + place * layout.spacingM;
+    case 'left':
+      return place * layout.spacingM;
+    case 'right':
+      return -place * layout.spacingM;
+  }
+}
+
+/** Delay of a box in a row that curves its wavefront like a source at some distance behind it. */
+function computeArcDelayMs(
+  arcAngleDeg: number,
+  layout: SubArrayLayout,
+  leftM: number,
+  c: number,
+): number {
+  // A one-sided row is one half of a centered row that is twice as wide
+  const halfSpanM = layout.rowPlacement === 'centered' ? layout.widthM / 2 : layout.widthM;
+  const clampedArcDeg = Math.max(5, Math.min(150, arcAngleDeg));
+  const radiusM = halfSpanM / Math.sin(clampedArcDeg * 0.5 * DEG_TO_RAD);
+  const extraPathM = radiusM > 0 ? Math.hypot(radiusM, leftM) - radiusM : 0;
+  return (extraPathM / c) * 1000;
 }
 
 function normalizeDeg(deg: number): number {

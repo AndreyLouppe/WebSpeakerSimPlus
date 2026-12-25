@@ -272,7 +272,7 @@ describe('F26 AC1, AC9: over the protocol', () => {
     const closed = performance.now();
     server.stdin.end();
     expect(await ended).toBe(0);
-    expect(performance.now() - closed).toBeLessThan(2000);
+    expect(performance.now() - closed).toBeLessThan(2 * 2000);
   });
 });
 

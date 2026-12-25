@@ -11,6 +11,7 @@ import { DEFAULT_COLORMAP_CONFIG } from '../../src/model/colormap-config.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
 import {
   expandSubwooferArray,
+  resolveSubArrayLayout,
   type GeneratedSubCabinet,
 } from '../../src/physics/sub-array-designer.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../../src/physics/transform3d.js';
@@ -216,7 +217,7 @@ export function describeProject(project: Project): string {
   const { scene, colormap, speakers, storedSpeakerIds } = project;
   const { planBounds: plan, sectionBounds: section, atmosphere } = scene;
   const ground = scene.reflectors.find((r) => r.id === DEFAULT_GROUND_REFLECTOR.id);
-  const boxes = listBoxes(scene);
+  const boxes = listBoxes(project);
   const blocks = [
     [
       `${cleanName(scene.name)} (${project.path})`,
@@ -268,24 +269,29 @@ export function describeProject(project: Project): string {
         ...['id', 'name', 'speakerId', 'group', 'mode', 'boxes', 'x, y, z', 'azimuth'],
         ...['spacing', 'other'],
       ],
-      scene.subArrays.map((s) => [
-        s.id,
-        cleanName(s.name, 40),
-        s.speakerId,
-        s.dspGroupId,
-        s.mode,
-        String(s.boxCount),
-        position(s.origin),
-        short(s.azimuthDeg),
-        short(s.spacingM),
-        [
-          s.mode === 'cardioid-csa' ? `depth ${short(s.cardioidDepthOffsetM)} m` : '',
-          s.mode === 'delay-arc' ? `arc ${short(s.arcAngleDeg)}°` : '',
-          s.muted ? 'muted' : '',
-        ]
-          .filter(Boolean)
-          .join(', ') || '–',
-      ]),
+      scene.subArrays.map((s) => {
+        const layout = resolveSubArrayLayout(s);
+        return [
+          s.id,
+          cleanName(s.name, 40),
+          s.speakerId,
+          s.dspGroupId,
+          s.mode,
+          (s.boxesPerColumn ?? 1) > 1 ? `${s.boxCount} × ${s.boxesPerColumn}` : String(s.boxCount),
+          position(s.origin),
+          short(s.azimuthDeg),
+          short(layout.spacingM),
+          [
+            layout.widthIsSet ? `width ${short(layout.widthM)} m` : '',
+            layout.rowPlacement === 'centered' ? '' : `to the ${layout.rowPlacement}`,
+            s.mode === 'cardioid-csa' ? `depth ${short(s.cardioidDepthOffsetM)} m` : '',
+            s.mode === 'delay-arc' ? `arc ${short(s.arcAngleDeg)}°` : '',
+            s.muted ? 'muted' : '',
+          ]
+            .filter(Boolean)
+            .join(', ') || '–',
+        ];
+      }),
     ),
     boxes.length > 0
       ? titled(
@@ -342,9 +348,11 @@ function describeWarnings(project: Project): string {
 }
 
 /** Every box of the sub arrays, as the app places and drives it. */
-function listBoxes({ subArrays, atmosphere }: ProjectScene): GeneratedSubCabinet[] {
-  const speedMpS = computeSpeedOfSoundMpS(atmosphere);
-  return subArrays.flatMap((subArray) => expandSubwooferArray(subArray, speedMpS));
+function listBoxes({ scene, speakers }: Project): GeneratedSubCabinet[] {
+  const speedMpS = computeSpeedOfSoundMpS(scene.atmosphere);
+  return scene.subArrays.flatMap((subArray) =>
+    expandSubwooferArray(subArray, speedMpS, speakers.get(subArray.speakerId)?.dimensionsMeters),
+  );
 }
 
 /** A titled table, or a word when it is empty. */
@@ -394,7 +402,7 @@ function infoOf(project: Project): Record<string, unknown> {
     project: project.path,
     scene: project.scene,
     colormap: project.colormap,
-    boxes: listBoxes(project.scene),
+    boxes: listBoxes(project),
     storedSpeakers: [...project.storedSpeakerIds],
     warnings: findWarnings(project),
   };

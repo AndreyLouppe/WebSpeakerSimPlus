@@ -21,6 +21,7 @@ Look for, in this order:
    you compute yourself.
 2. **Broken old projects.** Open a project saved before the feature, reload the page, undo, redo,
    save, open again.
+   Compare a file where an optional field is missing with one that holds its default (L10).
 3. **What users do.** Drive the real application in the browser: the main path, then the wrong order,
    empty scene, extreme values, fast drags, keyboard, a 1280 px wide window. Read the screenshots.
 4. **Misleading display.** A label, a unit or a figure that says something the calculation does not.

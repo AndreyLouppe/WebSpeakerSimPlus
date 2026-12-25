@@ -10,6 +10,7 @@ import { parseBand } from '../lib/bands.js';
 import { createProject, type Project } from '../lib/project-file.js';
 import { convertToPng, drawPicture, type PictureRequest } from './picture.js';
 import { encodePng } from './png.js';
+import { SvgCanvas, type SvgFontSet } from './svg-canvas.js';
 
 const REQUEST: PictureRequest = {
   view: 'plan',
@@ -86,6 +87,17 @@ describe('drawPicture', () => {
     const geometry = await drawPicture(project, { ...REQUEST, heatmap: false });
     expect(geometry.svg).not.toContain(' dB<');
     expect(geometry.svg).toContain('<text');
+  });
+
+  it('draws the front of a box turned backwards on the side of the stage, as the app does', () => {
+    const canvas = new SvgCanvas({} as SvgFontSet);
+    canvas.translate(100, 50);
+    canvas.scale(-1, 1);
+    canvas.beginPath();
+    canvas.moveTo(10, -4);
+    canvas.lineTo(10, 4);
+    canvas.stroke();
+    expect(canvas.toSvgElements()).toMatch(/M90 46 ?L90 54/);
   });
 
   it('keeps names that look like markup as text', async () => {

@@ -10,6 +10,7 @@ import {
   type ProjectScene,
 } from '../../src/model/project-types.js';
 import { expandSceneRadiators } from '../../src/physics/radiator-expander.js';
+import { checkSubArrayFit } from '../../src/physics/sub-array-designer.js';
 import type { Vec3 } from '../../src/physics/transform3d.js';
 import { listZoneCells } from './coverage.js';
 import { earHeightAt } from './edit.js';
@@ -39,6 +40,7 @@ export function findWarnings(project: Project): string[] {
     ...findSilentSources(scene, speakers),
     ...findZoneProblems(scene),
     ...findPlacementProblems(scene, speakers),
+    ...findSubArrayProblems(scene, speakers),
     ...findBoxesInOnePlace(sources),
     ...findBoxesAmongListeners(scene, sources),
     ...findFilterProblems(scene, speakers),
@@ -111,6 +113,40 @@ function findBoxesInOnePlace(sources: readonly SourceBoxes[]): string[] {
     }
   }
   return [...pairs];
+}
+
+function findSubArrayProblems(
+  scene: ProjectScene,
+  speakers: ReadonlyMap<string, SpeakerDefinition>,
+): string[] {
+  return scene.subArrays.flatMap((subArray) => {
+    const { id, speakerId } = subArray;
+    const box = speakers.get(speakerId)?.dimensionsMeters;
+    if (!box) return [];
+    const { spacingGapM, depthGapM, layerGapM, undersideM } = checkSubArrayFit(subArray, box);
+    const problems: string[] = [];
+    if (spacingGapM !== null && spacingGapM < -0.001) {
+      problems.push(
+        `Boxes of ${id} overlap by ${short(-spacingGapM)} m: raise its spacing or width.`,
+      );
+    }
+    if (depthGapM !== null && depthGapM < -0.001) {
+      problems.push(
+        `Front and back boxes of ${id} overlap by ${short(-depthGapM)} m: raise cardioidDepthOffsetM.`,
+      );
+    }
+    if (layerGapM !== null && layerGapM < -0.001) {
+      problems.push(
+        `Boxes of ${id} overlap by ${short(-layerGapM)} m in height, as in old projects: set ${id}.boxesPerColumn to 1.`,
+      );
+    }
+    if (undersideM < -0.01) {
+      problems.push(
+        `${id} is ${short(-undersideM)} m into the ground: origin.z is the centre of its lowest box.`,
+      );
+    }
+    return problems;
+  });
 }
 
 /** Boxes on the floor of the audience, lower than the ears: a wrong origin or orientation, mostly. */

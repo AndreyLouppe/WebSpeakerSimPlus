@@ -9,6 +9,7 @@
 import { renderEntityTreeSection } from 'stagebus/ui';
 import { html, type TemplateResult } from 'lit';
 import type { ProjectStore, SelectedEntity } from '../../model/project-store.js';
+import { formatSubArrayBoxCount } from '../../physics/sub-array-designer.js';
 
 function isSel(sel: SelectedEntity | null, kind: SelectedEntity['kind'], id?: string): boolean {
   if (!sel || sel.kind !== kind) return false;
@@ -72,7 +73,7 @@ export function renderSceneSidebar(store: ProjectStore): TemplateResult {
           title: sa.name,
           selected: isSel(sel, 'sub-array', sa.id),
           color: groupColor(sa.dspGroupId),
-          badge: `${sa.boxCount}× ${sa.mode}`,
+          badge: `${formatSubArrayBoxCount(sa)} ${sa.mode}`,
           testId: `tree-sa-${sa.id}`,
           toggle: {
             kind: 'button',

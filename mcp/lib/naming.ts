@@ -70,6 +70,9 @@ interface Candidate {
 
 const ROOTS = ['scene', 'colormap', 'venue'] as const;
 
+/** What the app understands when a sub array lacks these fields. A width of 0: the spacing counts. */
+const SUB_ARRAY_DEFAULTS = { boxesPerColumn: 1, rowPlacement: 'centered', arrayWidthM: 0 } as const;
+
 /** Words that cannot be the ID of a new object. */
 export const RESERVED_IDS: ReadonlySet<string> = new Set(ROOTS);
 
@@ -83,6 +86,8 @@ export function applyChanges(
   draft: Draft,
   changes: Readonly<Record<string, unknown>>,
 ): AppliedChange[] {
+  const source = draft.scene;
+  draft.scene = withOptionalFields(source);
   const applied: AppliedChange[] = [];
   const edges: Partial<Record<VenueEdge, number>> = {};
 
@@ -101,6 +106,14 @@ export function applyChanges(
     applied.push(...applyChanges(draft, { 'colormap.rangeMode': 'manual' }));
   }
 
+  for (const { id, arrayWidthM = 0 } of draft.scene.subArrays) {
+    // As in the app: a spacing given by hand replaces the width it followed from.
+    if (arrayWidthM > 0 && isSet(`${id}.spacingM`) && !isSet(`${id}.arrayWidthM`)) {
+      applied.push(...applyChanges(draft, { [`subArrays:${id}.arrayWidthM`]: 0 }));
+    }
+  }
+
+  draft.scene = withoutUnnamedFields(draft.scene, source, applied);
   if (Object.keys(edges).length > 0) draft.scene = withVenueBounds(draft.scene, edges);
   const venue = describeVenue(draft.scene);
   return applied.map((change) =>
@@ -115,8 +128,41 @@ export function readValue(
   draft: Readonly<Draft>,
   name: string,
 ): { readonly name: string; readonly value: unknown } {
-  const { target, keys } = findField(draft, name);
+  const { target, keys } = findField({ ...draft, scene: withOptionalFields(draft.scene) }, name);
   return { name: fullName(draft, target, keys), value: readKeys(target.object, keys) };
+}
+
+/** The scene with the fields that a file can leave out, so that they can be named like the others. */
+function withOptionalFields(scene: ProjectScene): ProjectScene {
+  const subArrays = scene.subArrays.map((subArray) => ({ ...SUB_ARRAY_DEFAULTS, ...subArray }));
+  return { ...scene, subArrays };
+}
+
+/**
+ * The scene without the optional fields that `source` leaves out and that no change names. A layer
+ * count of 1 is not the same as none: stacks of three then follow the height of their box.
+ */
+function withoutUnnamedFields(
+  scene: ProjectScene,
+  source: ProjectScene,
+  changes: readonly AppliedChange[],
+): ProjectScene {
+  const names = new Set(changes.map(({ name }) => name));
+  const subArrays = scene.subArrays.map((subArray, i) => {
+    const entries = Object.entries(subArray).filter(([key, value]) => {
+      if (
+        !Object.hasOwn(SUB_ARRAY_DEFAULTS, key) ||
+        readKeys(source.subArrays[i], [key]) === value
+      ) {
+        return true;
+      }
+      const field = `${subArray.id}.${key}`;
+      const isNamed = names.has(field) || names.has(`subArrays:${field}`);
+      return isNamed && !(key === 'arrayWidthM' && value === 0);
+    });
+    return Object.fromEntries(entries) as unknown as typeof subArray;
+  });
+  return { ...scene, subArrays };
 }
 
 /** The scene with new edges for the plan and the section, limited as in the app. */

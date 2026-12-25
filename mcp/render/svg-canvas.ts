@@ -155,6 +155,12 @@ export class SvgCanvas {
     this.state.matrix = [a, b, c, d, e + a * x + c * y, f + b * x + d * y];
   }
 
+  /** By the same factor on both axes, or by its opposite on one of them, for a mirror image. */
+  public scale(x: number, y: number): void {
+    const [a, b, c, d, e, f] = this.state.matrix;
+    this.state.matrix = [a * x, b * x, c * y, d * y, e, f];
+  }
+
   public rotate(angle: number): void {
     const [a, b, c, d, e, f] = this.state.matrix;
     const cos = Math.cos(angle);
@@ -329,7 +335,7 @@ export class SvgCanvas {
     return `${num(a * x + c * y + e)} ${num(b * x + d * y + f)}`;
   }
 
-  private scale(): number {
+  private lengthScale(): number {
     const [a, b, c, d] = this.state.matrix;
     return Math.sqrt(Math.abs(a * d - b * c));
   }
@@ -339,7 +345,7 @@ export class SvgCanvas {
   }
 
   private arcSegment(x: number, y: number, radius: number, clockwise: boolean): void {
-    const r = num(radius * this.scale());
+    const r = num(radius * this.lengthScale());
     this.path += `A${r} ${r} 0 0 ${clockwise ? 1 : 0} ${this.point(x, y)}`;
     this.hasCurrentPoint = true;
   }
@@ -351,7 +357,7 @@ export class SvgCanvas {
 
   private strokeAttributes(): string {
     const { strokeStyle, lineWidth, lineJoin, lineCap, lineDash, globalAlpha } = this.state;
-    const scale = this.scale();
+    const scale = this.lengthScale();
     return (
       ` stroke="${escapeXml(strokeStyle)}" stroke-width="${num(lineWidth * scale)}"` +
       (lineJoin === 'miter' ? ' stroke-miterlimit="10"' : ` stroke-linejoin="${lineJoin}"`) +

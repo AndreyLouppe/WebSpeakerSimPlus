@@ -16,7 +16,7 @@ wanted here). [STATUS.md](STATUS.md) says where the open ones stand.
 | F02 | Hybrid summation: complex between sources below a limit, power above                   | 4.2, 4.3     | Always complex, at every frequency                          | in progress |
 | F03 | Distribution graph with class width, standard deviation, share within a range, count   | 4.5          | Fixed 2 dB classes, no figures                              | done        |
 | F04 | Levels against distance along the section, on each audience area                       | 4.4          | Missing                                                     | planned     |
-| F05 | Sub arrays: stacked boxes, one-sided arrays, width or spacing, usable frequency limit  | 3.1          | One layer, centred, spacing only                            | in progress |
+| F05 | Sub arrays: stacked boxes, one-sided arrays, width or spacing, usable frequency limit  | 3.1          | One layer, centred, spacing only                            | done        |
 | F06 | Move and rotate several sources together; copy, duplicate, flip; stack box on box      | 2.2, 2.16–17 | One source at a time, no copy                               | planned     |
 | F07 | Named sets of active sources and of visible audience areas                             | 4.8, 4.9     | One switch per object, no sets                              | planned     |
 | F08 | Relative map: highlights what is outside a tolerance around the average                | 4.1          | Automatic colour windows around the average only            | planned     |

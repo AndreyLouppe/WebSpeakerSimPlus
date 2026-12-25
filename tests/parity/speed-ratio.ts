@@ -76,11 +76,13 @@ export interface Measurement {
 /**
  * Runs the requests in turn and keeps the shortest time of each. The first one is the reference: as
  * long as another one is above `limit` times its duration, goes on for up to 6 s, so that a busy
- * machine does not fail the test. Slow code stays slow however often it runs.
+ * machine does not fail the test. Slow code stays slow however often it runs. With `bothWays`, it also
+ * goes on while the reference itself is the slow one.
  */
 export function measureInTurn(
   requests: readonly EvaluationRequest[],
   limit: number,
+  bothWays = false,
 ): Measurement[] {
   const results: Measurement[] = requests.map(() => ({
     shortestMs: Infinity,
@@ -88,7 +90,11 @@ export function measureInTurn(
   }));
   const start = performance.now();
   const isAboveLimit = (): boolean =>
-    results.some((r) => r.shortestMs >= limit * results[0].shortestMs);
+    results.some(
+      (r) =>
+        r.shortestMs >= limit * results[0].shortestMs ||
+        (bothWays && results[0].shortestMs >= limit * r.shortestMs),
+    );
   for (let turn = 0; ; turn++) {
     const elapsedMs = performance.now() - start;
     if (turn >= 3 && elapsedMs > (isAboveLimit() ? 6000 : 500)) return results;

@@ -10,7 +10,11 @@ import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { SelectedEntity } from '../model/project-store.js';
 import type { ProjectScene } from '../model/project-types.js';
 import { formatMirroredSourceLabel } from '../physics/radiator-expander.js';
-import { expandSubwooferArray } from '../physics/sub-array-designer.js';
+import {
+  expandSubwooferArray,
+  formatSubArrayBoxCount,
+  SUB_ARRAY_FALLBACK_BOX,
+} from '../physics/sub-array-designer.js';
 import { DEG_TO_RAD } from '../physics/transform3d.js';
 import { traceRoundRect, type OccupiedPillRect, type ViewportMode } from './cad-grid-ruler.js';
 import { worldToScreen, type ViewportCamera2D, type WorldPoint2D } from './viewport-coords.js';
@@ -109,11 +113,8 @@ export function drawSubArrays(
   for (const sa of scene.subArrays) {
     const isSel = selected?.kind === 'sub-array' && selected.id === sa.id;
     const color = groupColors.get(sa.dspGroupId) ?? '#f59e0b';
-    const cabs = expandSubwooferArray(sa, speedOfSoundMpS);
-    const spk = speakerMap.get(sa.speakerId);
-    const cabW = spk?.dimensionsMeters.width ?? 0.6;
-    const cabD = spk?.dimensionsMeters.depth ?? 0.7;
-    const cabH = spk?.dimensionsMeters.height ?? 0.65;
+    const box = speakerMap.get(sa.speakerId)?.dimensionsMeters ?? SUB_ARRAY_FALLBACK_BOX;
+    const cabs = expandSubwooferArray(sa, speedOfSoundMpS, box);
 
     for (const cab of cabs) {
       const p = worldToScreen(
@@ -127,9 +128,11 @@ export function drawSubArrays(
       ctx.translate(p.px, p.py);
       if (mode === 'plan') {
         ctx.rotate(-cab.orientation.azimuthDeg * DEG_TO_RAD);
+      } else if (Math.cos(cab.orientation.azimuthDeg * DEG_TO_RAD) < 0) {
+        ctx.scale(-1, 1); // Seen from the side, this box faces the stage
       }
-      const wPx = Math.max(6, cabD * camera.pixelsPerMeter);
-      const hPx = Math.max(6, (mode === 'plan' ? cabW : cabH) * camera.pixelsPerMeter);
+      const wPx = Math.max(6, box.depth * camera.pixelsPerMeter);
+      const hPx = Math.max(6, (mode === 'plan' ? box.width : box.height) * camera.pixelsPerMeter);
 
       ctx.fillStyle = cab.invertPolarity ? 'rgba(239, 68, 68, 0.4)' : 'rgba(15, 23, 42, 0.85)';
       ctx.strokeStyle = cab.invertPolarity ? '#f87171' : color;
@@ -181,7 +184,7 @@ export function drawSubArrays(
           : sa.mode === 'delay-arc'
             ? 'ARC'
             : 'BS';
-    const saLabel = `${sa.name} [${sa.boxCount}× ${modeTag}]${sa.muted ? ' (M)' : ''}`;
+    const saLabel = `${sa.name} [${formatSubArrayBoxCount(sa)} ${modeTag}]${sa.muted ? ' (M)' : ''}`;
     const saTw = ctx.measureText(saLabel).width;
     const saTh = 13;
     const clampSaX = (x: number) => Math.max(6, Math.min(cssWidth - saTw - 6, x));

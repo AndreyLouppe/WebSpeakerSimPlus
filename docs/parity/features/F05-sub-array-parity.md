@@ -1,7 +1,7 @@
 ---
 id: F05
 title: Sub array parity
-status: specified
+status: done
 guide: '§3.1'
 ---
 
@@ -55,8 +55,8 @@ underside of the lowest box at Z = 0. An old project with stacks of three keeps 
 
 **Frequency limit.** One line: `Pattern held up to 163 Hz (spacing, ⅔ of a wavelength)`. Its tooltip
 adds the figure for half a wavelength, as EASE Focus 3 shows it (123 Hz). Amber when the low-pass of
-the DSP group is higher, with the largest distance that would do: `below the 100 Hz low-pass: 2.29 m
-at most`. The lowest limit that applies is shown, with c the speed of sound:
+the DSP group is higher, with the largest distance that would do, rounded down so that typing it is
+enough: `below the 100 Hz low-pass: 2.28 m at most`. The lowest limit that applies is shown, with c the speed of sound:
 
 - places of a row without delay, `2c / (3 · spacing)`: along the row the level then stays 6 dB or more
   below the front, for any number of boxes. At ¾ of a wavelength two boxes are only 3 dB down; ½ would
@@ -224,27 +224,27 @@ gain and polarity.
 
 ## Acceptance criteria
 
-- [ ] AC1: without the new fields, `expandSubwooferArray` returns exactly the cabinets of today, box
+- [x] AC1: without the new fields, `expandSubwooferArray` returns exactly the cabinets of today, box
       size given or not: four modes, 1 to 24 boxes, three directions, values frozen from the present
       code (unit); legacy lock unchanged.
-- [ ] AC2: every line of the table: positions within 0.1 mm, delays within 0.1 µs, direction, polarity,
+- [x] AC2: every line of the table: positions within 0.1 mm, delays within 0.1 µs, direction, polarity,
       gain, order, IDs and labels (unit).
-- [ ] AC3: broadside, arc, and cardioid pairs with two layers, 1 to 12 places, left and right, any
+- [x] AC3: broadside, arc, and cardioid pairs with two layers, 1 to 12 places, left and right, any
       direction: a one-sided row equals the matching half of the centred row of `2n − 1` places (unit).
-- [ ] AC4: with a width, `spacingM · (places − 1)` equals it in the four modes, before and after a
+- [x] AC4: with a width, `spacingM · (places − 1)` equals it in the four modes, before and after a
       change of box count; zero, negative or non-finite widths are ignored (unit).
-- [ ] AC5: broadside 3 × 2 and cardioid 4 × 2, with the 18-inch and the double 18-inch sub (0.58 m
+- [x] AC5: broadside 3 × 2 and cardioid 4 × 2, with the 18-inch and the double 18-inch sub (0.58 m
       high): same map as hand-placed point sources within 0.001 dB, at 63 Hz and broadband (integration).
-- [ ] AC6: limits as listed, null for one box; at the limit of a row, the pattern formula gives −6.0 dB
+- [x] AC6: limits as listed, null for one box; at the limit of a row, the pattern formula gives −6.0 dB
       or less at 90° for 2 to 24 boxes (unit).
-- [ ] AC7: `checkSubArrayFit`: 1.4 m leaves 0.84 m, depth 0.85 leaves 0.15 m, an old stack of three
+- [x] AC7: `checkSubArrayFit`: 1.4 m leaves 0.84 m, depth 0.85 leaves 0.15 m, an old stack of three
       gives −0.09 m in height and overlaps, boxes that touch do not, end-fire counts the depth (unit).
-- [ ] AC8: 24 × 1 and 8 × 3 both show 24 rows; Fwd and Left do not change with the direction; no
+- [x] AC8: 24 × 1 and 8 × 3 both show 24 rows; Fwd and Left do not change with the direction; no
       `−0.00`; no horizontal scroll bar in the inspector at 1280 and at 960 px (browser).
-- [ ] AC9: controls, field that follows, both buttons, amber and red states, plan label, tree badge.
+- [x] AC9: controls, field that follows, both buttons, amber and red states, plan label, tree badge.
       Each change is one undo step. Reload keeps the array; a saved file passes `validateWssProjectV1`
       and opens with the same map (browser and unit).
-- [ ] AC10: 8 × 3 boxes cost at most 1.15 times 24 × 1, coarse and fine (timing). Cost is
+- [x] AC10: 8 × 3 boxes cost at most 1.15 times 24 × 1, coarse and fine (timing). Cost is
       proportional to the number of boxes, so larger arrays do slow a drag down.
 
 ## Out of scope
@@ -256,10 +256,28 @@ map. Printed table (F12).
 
 ## Cycle log
 
-| Step | Result                                                                            |
-| ---- | --------------------------------------------------------------------------------- |
-| Spec | Layouts of today reproduced by an independent script on 7200 boxes, then extended |
+| Step   | Result                                                                                                |
+| ------ | ----------------------------------------------------------------------------------------------------- |
+| Spec   | Layouts of today reproduced by an independent script on 7200 boxes, then extended                     |
+| Oracle | 77 reference tests: 66 on the layout and the maps, 2 on speed, 9 in the browser                       |
+| Build  | Gate passed. Two builders, the first one stopped by the usage limit                                   |
+| Review | 100,000 random arrays and 60 maps without a difference. 4 defects, none in the calculation, all fixed |
+| Cost   | About 8 units                                                                                         |
 
 ## Retrospective
 
-To be written at the end of the cycle.
+Found by the review, after a green gate:
+
+- The MCP server treated "no layer count" and "one layer" as the same. They differ for stacks of three:
+  without a count they keep the old step of 0.60 m, so new stacks overlapped (learning L10).
+- Its pictures showed the rear boxes facing the audience: its canvas had a private method with the name
+  of the canvas call, so the call did nothing and raised no error.
+- Escape in the width field applied the width; the description of a project showed settings that are
+  ignored.
+
+Accepted:
+
+- Older number fields still correct a small number at each key: 0.8 typed as a microphone height gives
+  0.06. To be corrected for all of them at once.
+- CLF and FRD imports have a default box size, so their clearances are not those of the real box.
+- The overlap warning can be wrong for an odd cardioid layer with a very long front/rear distance.

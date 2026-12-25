@@ -100,6 +100,11 @@ const subArray = {
   dspGroupId: text,
   mode: z.enum(SUB_ARRAY_MODES),
   boxCount: z.int().min(1).max(24),
+  boxesPerColumn: z.int().min(1).max(6),
+  rowPlacement: z.enum(['centered', 'left', 'right']),
+  arrayWidthM: number.max(100).refine((width) => width === 0 || width >= 0.3, {
+    message: 'must be at least 0.3, or 0 to use spacingM',
+  }),
   origin: z.looseObject(xyz),
   azimuthDeg: number,
   spacingM: number.min(0.3).max(30),
@@ -119,7 +124,9 @@ export const OBJECT_RULES: Readonly<Record<CollectionName, z.ZodType>> = {
   }),
   dspGroups: z.looseObject(group),
   pointSources: z.looseObject(pointSource),
-  subArrays: z.looseObject(subArray),
+  subArrays: z
+    .looseObject(subArray)
+    .partial({ boxesPerColumn: true, rowPlacement: true, arrayWidthM: true }),
   virtualMics: z.looseObject(mic),
   reflectors: z.looseObject(reflector),
 };
@@ -268,12 +275,25 @@ export const additionsSchema = z
               'otherwise pairs, each with one box turned backwards; end-fire: a line along +x; ' +
               'delay-arc: a line across with delays. describe_project lists every box',
           ),
-          boxCount: subArray.boxCount,
-          origin: worldPoint.describe('Centre; first box for end-fire'),
+          boxCount: subArray.boxCount.describe('In one layer'),
+          boxesPerColumn: subArray.boxesPerColumn
+            .optional()
+            .describe('Layers on top of each other (1)'),
+          rowPlacement: subArray.rowPlacement
+            .optional()
+            .describe(
+              'left or right: the row goes to that side of origin, seen from behind (centered)',
+            ),
+          origin: worldPoint.describe(
+            'Centre of the lowest box: middle of the row, or its first place when one-sided or end-fire',
+          ),
           dspGroupId: text.optional(),
           name: text.optional(),
           azimuthDeg: number.optional(),
           spacingM: subArray.spacingM.optional().describe('Between centres (1.4)'),
+          arrayWidthM: subArray.arrayWidthM
+            .optional()
+            .describe('Between the centres of both ends; replaces spacingM'),
           cardioidDepthOffsetM: subArray.cardioidDepthOffsetM
             .optional()
             .describe('Between the front and the back boxes of cardioid-csa (0.85)'),
@@ -383,6 +403,7 @@ export function completeSubArray(
     cardioidDepthOffsetM: 0.85,
     tuningFrequencyHz: 63,
     arcAngleDeg: 75,
+    boxesPerColumn: 1,
     muted: false,
     ...input,
     dspGroupId,
