@@ -7,6 +7,13 @@
 
 import type { FrequencyWeighting } from 'stagebus/acoustics';
 import { formatQueryString, parseSearchParams, syncBrowserQueryString } from 'stagebus/state';
+import {
+  BANDWIDTH_OCTAVES,
+  applyBandwidth,
+  matchBandwidthKey,
+  resolveBandwidthOctaves,
+  type BandwidthKey,
+} from '../physics/analysis-bands.js';
 import type { AnalysisBandSelection } from './project-types.js';
 
 /** Workspace viewport layout arrangement (`split`, `plan`, or `section`). */
@@ -55,10 +62,9 @@ export function parseUrlState(search: string): UrlViewState {
     } else {
       const hz = Number(bandRaw);
       if (Number.isFinite(hz) && hz >= 20 && hz <= 20000) {
-        bandSelection = {
-          kind: 'single',
-          frequencyHz: hz,
-        };
+        // An unknown `bw` has no width here, which makes a pure tone
+        const octaves = BANDWIDTH_OCTAVES[params.get('bw')?.trim() as BandwidthKey];
+        bandSelection = applyBandwidth({ kind: 'single', frequencyHz: hz }, octaves);
       }
     }
   }
@@ -78,7 +84,10 @@ export function serializeUrlState(state: UrlViewState): string {
   }
   if (state.bandSelection) {
     if (state.bandSelection.kind === 'single') {
-      params.set('band', String(state.bandSelection.frequencyHz));
+      const bandwidthKey = matchBandwidthKey(resolveBandwidthOctaves(state.bandSelection));
+      // Without a code for its width, a band stays out: the address would read as a pure tone
+      if (bandwidthKey) params.set('band', String(state.bandSelection.frequencyHz));
+      if (bandwidthKey && bandwidthKey !== 'tone') params.set('bw', bandwidthKey);
     } else if (state.bandSelection.maxHz <= 125) {
       params.set('band', 'sub');
     } else {

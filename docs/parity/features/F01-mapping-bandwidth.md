@@ -40,6 +40,10 @@ octaves. The guide does not say how many frequencies it computes inside a band.
 of the band centred on `frequencyHz`. Absent, not finite, or `<= 0`: pure tone, exactly the previous
 result. Values above 3 count as 3. Upstream WebSpeakerSim ignores the field and shows the tone.
 
+A band stops at 20 Hz and at 20 kHz, where the loudspeaker data end: three octaves around 16 kHz go
+from 5.7 to 20 kHz, not to 45 kHz. The mean is taken over what is left. When nothing is left, because
+a file holds a centre outside these limits, the tone at that centre is shown.
+
 **Level convention.** The map shows the _mean_ energy over the band, for a signal with equal energy
 per octave (pink). A source with a flat response gives the same level as a tone or as a band of any
 width, as if all its power went into that band. This is the convention of all existing maps. EASE
@@ -54,7 +58,7 @@ octave; F16 adds that reading.
 /** 0 for a pure tone, otherwise the width in octaves, at most 3. */
 export function resolveBandwidthOctaves(selection: AnalysisBandSelection): number;
 
-/** Edges of the band, `centre / 2^(width/2)` and `centre * 2^(width/2)`. */
+/** Edges of the band, `centre / 2^(width/2)` and `centre * 2^(width/2)`, kept within 20 Hz to 20 kHz. */
 export function resolveBandEdgesHz(
   centerHz: number,
   bandwidthOctaves: number,
@@ -90,14 +94,17 @@ at 8 kHz, 15 % of the points are off by more than 0.5 dB, the worst by 13 dB, be
 interference is finer than the sampling. The number of frequencies must follow the largest difference
 of arrival time `Δt` between two contributions, electronic delays included. Measured on that case, a
 midpoint rule at regular frequency steps with `N = max(14, width_Hz · Δt / 0.8)` stays within
-0.15 dB.
+0.15 dB. The rule holds for regular steps in hertz only: with logarithmic steps the largest step
+decides, and 1 octave at 1 kHz misses the 0.5 dB.
 
 **A way that meets the speed budget.** Split the band into sub-bands of equal logarithmic width.
 Compute directivity, air loss and distance once per sub-band and per ray. Inside a sub-band, step the
 frequency regularly and advance the phase by a complex multiplication instead of a sine and a cosine.
 Compute the on-axis response with its DSP once per source and per frequency. The steps differ
 slightly from one sub-band to the next, so when `N` has to be limited, the aliases of the different
-sub-bands fall on different points and none stands out.
+sub-bands fall on different points and none stands out. Round `N` up in each sub-band. When it has to
+be limited, give each sub-band the same number: about 300 frequencies in all then met AC5 in the six
+cases tried, while shares proportional to the width in hertz still failed with 600.
 
 ## Acceptance criteria
 

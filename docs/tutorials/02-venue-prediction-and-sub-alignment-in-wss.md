@@ -44,7 +44,7 @@ annotations:
 Broadband heatmaps include omnidirectional sub-bass that masks high-frequency vocal dead spots. Always inspect horn aiming at **`2 kHz` or `4 kHz`** first:
 
 1. In the **Point Sources** tree on the right, click **`On`** → **`Muted`** next to **`Front Fill L`**.
-2. Set **`Band`** in the top bar to **`4 kHz (Single Band)`**, set **`Contours`** to **`Off`**, and click **`Stepped`** so discrete isobar color bands reveal high-frequency coverage clearly.
+2. Set **`Band`** in the top bar to **`4 kHz`**, set **`Contours`** to **`Off`**, and click **`Stepped`** so discrete isobar color bands reveal high-frequency coverage clearly.
 3. Click **`Main L`** (`X = 0.4 m, Y = +4.5 m, Z = 3.8 m`). Because **`Symmetric L/R Pair`** is checked, its mirrored twin **`Main R`** (`Y = -4.5 m`) tracks every position and angle edit automatically.
 
 ![Mains Only at 4 kHz Showing Near-Field Center Gap](../images/02-mains-4khz-gap.png)
@@ -91,7 +91,7 @@ annotations:
 
 Subwoofers stacked along the downstage edge sit closer to vocal and drum microphones on stage (`X = -1.5 m`) than to the audience (`X = 2.5–18.5 m`). Compare an omnidirectional broadside line against a quarter-wave **Cardioid Stack (`CSA`)**:
 
-1. Set **`Band`** to **`63 Hz (Single Band)`**, **`Contours`** to **`3 dB`**, and **`Scale`** to **`Auto 36 dB`**.
+1. Set **`Band`** to **`63 Hz`**, **`Contours`** to **`3 dB`**, and **`Scale`** to **`Auto 36 dB`**.
 2. Select **`Center Cardioid Subs`** under **Subwoofer Arrays** and set **`Array Mode`** to **`Broadside Line`**.
 
 ![Omnidirectional Broadside Sub Array Flooding the Stage at 63 Hz](../images/04-subs-broadside-63hz.png)

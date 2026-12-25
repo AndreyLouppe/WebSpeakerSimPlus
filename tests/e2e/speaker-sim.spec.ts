@@ -103,6 +103,62 @@ test.describe('WebSpeakerSim End-to-End Application Suite', () => {
     await expect(page.getByTestId('scene-sidebar')).toContainText('Delay Outfill Top');
   });
 
+  test('analyzes a single band with a bandwidth, kept by Undo/Redo, the page address and a reload', async ({
+    page,
+  }) => {
+    const wss = new WssPageDriver(page);
+    await wss.goto('/?preset=club-cardioid-pa');
+    const bandSelect = page.getByTestId('band-select');
+    const analysisBtn = page.getByTestId('btn-analysis-popover');
+    const bandwidthSelect = page.getByTestId('analysis-bandwidth-select');
+    const metrics = page.getByTestId('coverage-metrics');
+
+    // A broadband selection has no width to set
+    await expect(analysisBtn).toHaveText('Wide');
+    await analysisBtn.click();
+    await expect(bandwidthSelect).toBeDisabled();
+    await analysisBtn.click();
+    await expect(bandwidthSelect).not.toBeVisible();
+
+    await wss.selectBand('hz-1250');
+    await expect(analysisBtn).toHaveText('Tone');
+    await wss.waitForUiSettled();
+    const toneMetrics = (await metrics.textContent()) ?? '';
+
+    await wss.setAnalysisBandwidth('octave');
+    await expect(analysisBtn).toHaveText('1 oct');
+    await expect(page).toHaveURL(/band=1250&bw=octave/);
+    await expect(metrics).not.toHaveText(toneMetrics);
+
+    // Another center keeps the width
+    await wss.selectBand('hz-63');
+    await expect(analysisBtn).toHaveText('1 oct');
+
+    await page.getByTestId('btn-undo').click();
+    await expect(bandSelect).toHaveValue('hz-1250');
+    await page.getByTestId('btn-undo').click();
+    await expect(analysisBtn).toHaveText('Tone');
+    await expect(page).not.toHaveURL(/bw=/);
+    await expect(metrics).toHaveText(toneMetrics);
+    await page.getByTestId('btn-redo').click();
+    await expect(analysisBtn).toHaveText('1 oct');
+
+    await page.reload();
+    await wss.waitForSimulationReady();
+    await expect(bandSelect).toHaveValue('hz-1250');
+    await expect(analysisBtn).toHaveText('1 oct');
+
+    // A frequency outside the list appears with its real value
+    await wss.goto('/?band=70&bw=third');
+    await expect(bandSelect.locator('option:checked')).toHaveText('70 Hz');
+    await expect(analysisBtn).toHaveText('1/3 oct');
+
+    // The top bar still holds in one row: its last button is in view
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect(page.getByTestId('btn-help')).toBeInViewport();
+    expect((await page.getByTestId('app-topbar').boundingBox())?.height).toBe(40);
+  });
+
   test('edits DSP Group Parametric EQ and applies Virtual Mic Auto Time-Alignment', async ({
     page,
   }) => {
