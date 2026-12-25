@@ -149,6 +149,8 @@ export class RayBandIntegrator {
   private readonly bandWeight: number;
 
   private readonly energy: Float64Array;
+  /** Log of the amplitude ratio of ray `r` from node `n` to node `n + 1`, at `[r * nodeCount + n]`. */
+  private readonly logGainStep: Float64Array;
   private readonly loudestEnergy: Float64Array;
 
   // Audible rays of the current sub-band: value at both ends, log of their ratio, phase advance.
@@ -172,6 +174,7 @@ export class RayBandIntegrator {
     this.pressureIm = new Float64Array(rayCount * nodeCount);
     this.phaseStepRad = new Float64Array(rayCount * nodeCount);
     this.energy = new Float64Array(rayCount * nodeCount);
+    this.logGainStep = new Float64Array(rayCount * nodeCount);
     this.loudestEnergy = new Float64Array(nodeCount);
 
     this.widthHz = new Float64Array(nodeCount);
@@ -207,13 +210,19 @@ export class RayBandIntegrator {
    * `coherence`, part of it is replaced by the sum of the energies of each source alone.
    */
   public computeMeanEnergy(coherence?: PartialCoherence): number {
-    const { pressureRe, pressureIm, energy, loudestEnergy, nodeCount, rayCount } = this;
+    const { pressureRe, pressureIm, energy, logGainStep, loudestEnergy, nodeCount, rayCount } =
+      this;
     loudestEnergy.fill(0);
     for (let r = 0, at = 0; r < rayCount; r++) {
       for (let n = 0; n < nodeCount; n++, at++) {
         const e = pressureRe[at] * pressureRe[at] + pressureIm[at] * pressureIm[at];
         energy[at] = e;
         if (e > loudestEnergy[n]) loudestEnergy[n] = e;
+        if (n > 0) {
+          logGainStep[at - 1] =
+            0.5 * Math.log((e + ENERGY_EPSILON) / (energy[at - 1] + ENERGY_EPSILON)) +
+            this.logNodeScaleStep[n - 1];
+        }
       }
     }
 
@@ -235,11 +244,10 @@ export class RayBandIntegrator {
 
   /** Energy of the sum of the rays `[firstRay, endRay)`, integrated from node `n` to the next one. */
   private integrateSubBand(n: number, firstRay: number, endRay: number): number {
-    const { pressureRe, pressureIm, phaseStepRad, energy, nodeCount } = this;
+    const { pressureRe, pressureIm, phaseStepRad, energy, logGainStep, nodeCount } = this;
     const { startRe, startIm, endRe, endIm, logGain, turnRad } = this;
     const startScale = this.nodeScale[n];
     const endScale = this.nodeScale[n + 1];
-    const logScaleStep = this.logNodeScaleStep[n];
     const startFloor = this.loudestEnergy[n] * INAUDIBLE_ENERGY_RATIO;
     const endFloor = this.loudestEnergy[n + 1] * INAUDIBLE_ENERGY_RATIO;
 
@@ -249,13 +257,9 @@ export class RayBandIntegrator {
     let maxLogGain = 0;
     for (let r = firstRay; r < endRay; r++) {
       const at = r * nodeCount + n;
-      const startEnergy = energy[at];
-      const endEnergy = energy[at + 1];
-      if (startEnergy < startFloor && endEnergy < endFloor) continue;
+      if (energy[at] < startFloor && energy[at + 1] < endFloor) continue;
 
-      const gain =
-        0.5 * Math.log((endEnergy + ENERGY_EPSILON) / (startEnergy + ENERGY_EPSILON)) +
-        logScaleStep;
+      const gain = logGainStep[at];
       const turn = phaseStepRad[at];
       startRe[count] = pressureRe[at] * startScale;
       startIm[count] = pressureIm[at] * startScale;
