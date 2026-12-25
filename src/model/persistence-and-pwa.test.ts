@@ -76,6 +76,20 @@ describe('3-Tier Persistence & Offline PWA Core', () => {
     expect(singleParsed.bandSelection).toEqual({ kind: 'single', frequencyHz: 63 });
   });
 
+  it('keeps a band out of the URL when its width has no code there', () => {
+    // As `?band=1000` it would come back as a pure tone after a reload
+    const bandSelection = { kind: 'single', frequencyHz: 1000, bandwidthOctaves: 0.5 } as const;
+    expect(serializeUrlState({ presetId: 'club-cardioid-pa', bandSelection })).toBe(
+      '?preset=club-cardioid-pa',
+    );
+
+    // A property that every object has is not a width
+    expect(parseUrlState('?band=1000&bw=constructor').bandSelection).toEqual({
+      kind: 'single',
+      frequencyHz: 1000,
+    });
+  });
+
   it('saves, hydrates, and clears Tier-2 localStorage workspace snapshots', () => {
     const mem = new MemoryStorage();
     const scene = getDemoPresetById('club-cardioid-pa').createScene();

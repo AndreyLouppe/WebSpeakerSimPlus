@@ -3,7 +3,7 @@
 
 /**
  * `<wss-topbar>` custom element encapsulating the single-row 3-zone toolbar,
- * `@container topbar` responsive geometry, and `#wss-scene-popover` /
+ * `@container topbar` responsive geometry, and `#wss-scene-popover` / `#wss-analysis-popover` /
  * `#wss-heatmap-popover` native popovers within a dedicated Shadow Root.
  */
 
@@ -52,10 +52,18 @@ export class WssTopbar extends LitElement {
         overflow: hidden;
       }
 
+      .wss-scene-pill svg {
+        flex-shrink: 0;
+      }
+
       .wss-band-select {
         flex: 0 1 auto;
         min-inline-size: 84px;
         inline-size: 164px;
+      }
+
+      .wss-analysis-btn {
+        inline-size: 70px;
       }
 
       .wss-bounce-btn {
@@ -74,6 +82,12 @@ export class WssTopbar extends LitElement {
         flex-shrink: 0;
       }
 
+      .wss-popover-hint {
+        font-size: 11px;
+        line-height: 1.4;
+        color: var(--_sbus-text-muted, #94a3b8);
+      }
+
       .wss-popover-footer {
         display: flex;
         align-items: center;
@@ -90,30 +104,60 @@ export class WssTopbar extends LitElement {
         color: var(--_sbus-text-muted, #94a3b8);
       }
 
-      @container topbar (max-width: 1379px) {
+      /* The scene pill keeps its name and drops its "Scene" caption, so that the row still fits */
+      @container topbar (max-width: 1499px) {
         .wss-scene-pill {
-          max-inline-size: 152px;
+          max-inline-size: 132px;
+        }
+        .wss-scene-pill .sbus-pill-k {
+          display: none;
+        }
+        .wss-band-select {
+          inline-size: 150px;
+        }
+      }
+
+      @container topbar (max-width: 1419px) {
+        .wss-scene-pill {
+          max-inline-size: 106px;
         }
         .wss-band-select {
           inline-size: 142px;
         }
       }
 
-      @container topbar (max-width: 1219px) {
+      @container topbar (max-width: 1259px) {
         .wss-scene-pill {
-          max-inline-size: 136px;
+          max-inline-size: 90px;
         }
         .wss-band-select {
           inline-size: 128px;
         }
       }
 
-      @container topbar (max-width: 1019px) {
+      /* The app name is hidden from here on */
+      @container topbar (max-width: 1219px) {
         .wss-scene-pill {
-          max-inline-size: 112px;
+          max-inline-size: 104px;
         }
+      }
+
+      @container topbar (max-width: 1059px) {
         .wss-band-select {
-          inline-size: 112px;
+          inline-size: 108px;
+        }
+        .wss-analysis-btn {
+          inline-size: 54px;
+          padding: 0 4px;
+        }
+        .wss-analysis-btn svg {
+          display: none;
+        }
+      }
+
+      @container topbar (max-width: 1019px) {
+        .wss-band-select {
+          inline-size: 98px;
         }
         .wss-bounce-btn {
           inline-size: 30px;
@@ -125,10 +169,10 @@ export class WssTopbar extends LitElement {
 
       @container topbar (max-width: 779px) {
         .wss-scene-pill {
-          max-inline-size: 92px;
+          max-inline-size: 80px;
         }
         .wss-band-select {
-          inline-size: 96px;
+          inline-size: 90px;
         }
       }
     `,

@@ -25,6 +25,7 @@ import type {
 } from '../../src/model/project-store.js';
 import type { SubArrayMode } from '../../src/model/project-types.js';
 import type { ViewportLayoutMode } from '../../src/model/url-state.js';
+import type { BandwidthKey } from '../../src/physics/analysis-bands.js';
 import { WSS_DYNAMIC_TEST_IDS, WSS_TEST_IDS, type WssTestId } from '../../src/ui/test-ids.ts';
 import type { BandOptionKey } from '../../src/ui/topbar/topbar-view.js';
 
@@ -89,17 +90,33 @@ export class WssPageDriver extends SbusPageDriverBase<WssTestId> {
     await this.byTestId(WSS_TEST_IDS.bandSelect).selectOption(bandKey);
   }
 
-  private async withHeatmapPopover(fn: () => Promise<void>): Promise<void> {
-    const sel = this.byTestId(WSS_TEST_IDS.colormapRangeSelect);
-    const openedHere = !(await sel.isVisible());
+  /** Runs `fn` with the popover of `buttonId` open; `controlId` is a control inside it. */
+  private async withPopover(
+    buttonId: WssTestId,
+    controlId: WssTestId,
+    fn: () => Promise<void>,
+  ): Promise<void> {
+    const control = this.byTestId(controlId);
+    const openedHere = !(await control.isVisible());
     if (openedHere) {
-      await this.byTestId(WSS_TEST_IDS.heatmapPopoverBtn).click();
-      await expect(sel).toBeVisible();
+      await this.byTestId(buttonId).click();
+      await expect(control).toBeVisible();
     }
     await fn();
-    if (openedHere && (await sel.isVisible())) {
-      await this.byTestId(WSS_TEST_IDS.heatmapPopoverBtn).click();
+    if (openedHere && (await control.isVisible())) {
+      await this.byTestId(buttonId).click();
     }
+  }
+
+  async setAnalysisBandwidth(bandwidth: BandwidthKey): Promise<void> {
+    const id = WSS_TEST_IDS.analysisBandwidthSelect;
+    await this.withPopover(WSS_TEST_IDS.analysisPopoverBtn, id, async () => {
+      await this.byTestId(id).selectOption(bandwidth);
+    });
+  }
+
+  private async withHeatmapPopover(fn: () => Promise<void>): Promise<void> {
+    await this.withPopover(WSS_TEST_IDS.heatmapPopoverBtn, WSS_TEST_IDS.colormapRangeSelect, fn);
   }
 
   async setColormapRange(rangeMode: ColormapRangeMode): Promise<void> {

@@ -145,8 +145,10 @@ export class WebSpeakerSimApp extends LitElement {
     ) {
       this.store.setColormap(savedSession.colormap);
     }
-    if (urlState.bandSelection) {
-      this.store.setBandSelection(urlState.bandSelection);
+    const { bandSelection } = urlState;
+    if (bandSelection) {
+      // As written in the address: a band without a width there is a pure tone, whatever came before
+      this.store.updateScene((s) => ({ ...s, bandSelection }));
     }
 
     this.simController = new SimulationController(this.store);

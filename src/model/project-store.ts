@@ -12,6 +12,7 @@ import { ReactiveUndoStore } from 'stagebus/state';
 import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
 import { getDemoPresetById } from '../library/demo-presets.js';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import { applyBandwidth, resolveBandwidthOctaves } from '../physics/analysis-bands.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
 import {
   DEFAULT_COLORMAP_CONFIG,
@@ -66,11 +67,14 @@ export class ProjectStore {
   private readonly customSpeakers = new Map<string, SpeakerDefinition>();
   private readonly listeners = new Set<ProjectStoreListener>();
   private idCounter = 1;
+  private lastBandwidthOctaves = 0;
 
   constructor(initialScene?: ProjectScene, maxHistory: number = 60) {
     const startScene = initialScene ?? getDemoPresetById('club-cardioid-pa').createScene();
     this.sceneStore = new ReactiveUndoStore<ProjectScene>(startScene, { maxHistory });
+    this.rememberBandwidth();
     this.sceneStore.subscribe((_state, isInteractive) => {
+      this.rememberBandwidth();
       this.emit('scene', isInteractive);
     });
     if (startScene.pointSources.length > 0) {
@@ -88,6 +92,11 @@ export class ProjectStore {
 
   public get colormap(): ColormapConfig {
     return this.colormapState;
+  }
+
+  /** Width in octaves of the current single band or, on a broadband selection, of the next one. */
+  public get analysisBandwidthOctaves(): number {
+    return this.lastBandwidthOctaves;
   }
 
   public get canUndo(): boolean {
@@ -108,6 +117,14 @@ export class ProjectStore {
   private emit(kind: StoreChangeKind, isInteractive: boolean = false): void {
     for (const fn of this.listeners) {
       fn(kind, isInteractive);
+    }
+  }
+
+  /** Follows every change of the scene, so that undo, redo and an opened project count too. */
+  private rememberBandwidth(): void {
+    const { bandSelection } = this.scene;
+    if (bandSelection.kind === 'single') {
+      this.lastBandwidthOctaves = resolveBandwidthOctaves(bandSelection);
     }
   }
 
@@ -210,8 +227,22 @@ export class ProjectStore {
 
   // --- Domain Convenience Mutators ---
 
-  public setBandSelection(bandSelection: AnalysisBandSelection): void {
+  /** Changes the analysis band. A single band without a width takes the last one in force. */
+  public setBandSelection(selection: AnalysisBandSelection): void {
+    const bandSelection =
+      selection.kind === 'single' && selection.bandwidthOctaves === undefined
+        ? applyBandwidth(selection, this.lastBandwidthOctaves)
+        : selection;
     this.updateScene((s) => ({ ...s, bandSelection }));
+  }
+
+  /** Sets the width of the current single band in octaves, 0 for a pure tone. */
+  public setAnalysisBandwidth(octaves: number): void {
+    this.updateScene((s) =>
+      s.bandSelection.kind === 'single'
+        ? { ...s, bandSelection: applyBandwidth(s.bandSelection, octaves) }
+        : s,
+    );
   }
 
   public setAtmosphere(patch: Partial<AtmosphericConditions>, txKey?: string): void {

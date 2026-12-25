@@ -15,6 +15,12 @@ import {
 import type { PlanGridResult, SectionGridResult } from './summation-solver.js';
 import type { VirtualMicResponse } from './virtual-mic-solver.js';
 
+/**
+ * Limit on the frequencies computed in an analysis band while the user drags. One octave needs no
+ * more; three octaves are up to 0.7 dB off until the fine map follows.
+ */
+const COARSE_MAX_BAND_SAMPLES = 8;
+
 /** Latest evaluated plan grid, side section grid, virtual mic responses, and timing metadata. */
 export interface SimulationSnapshot {
   readonly planGrid: PlanGridResult | null;
@@ -217,6 +223,7 @@ export class SimulationController {
       scene,
       planStepM,
       sectionStepM,
+      maxBandSamples: quality === 'coarse' ? COARSE_MAX_BAND_SAMPLES : undefined,
     });
   }
 

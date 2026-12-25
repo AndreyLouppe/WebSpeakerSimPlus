@@ -62,7 +62,8 @@ counts in units, the price of a million input tokens: an allowance holds about 1
 
 - **The allowance runs out.** Nothing runs until the reset, not even a message. So an agent commits on
   its own branch after each step (`wip: …`) and writes its findings to a file as it goes. Work of an
-  agent that was cut is not reviewed: read its diff and run its tests before using it.
+  agent that was cut is not reviewed: read its diff and run its tests before using it. What it already
+  measured is in its transcript: read that before paying for the same work again.
 - **A command fails.** Find the cause and fix it. Twice the same cause: stop, and report it with the
   output. Never run a command again unchanged, hoping that it passes.
 - **A test fails now and then.** It is a defect. Run it alone ten times, find the race, write it down.

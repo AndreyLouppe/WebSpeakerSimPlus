@@ -3,7 +3,8 @@
 
 /**
  * Single-row 3-Zone Topbar template view (`src/ui/topbar/topbar-view.ts`),
- * composing `scene-popover.ts`, `heatmap-popover.ts`, and `analysis-band-options.ts`.
+ * composing `scene-popover.ts`, `analysis-popover.ts`, `heatmap-popover.ts`, and
+ * `analysis-band-options.ts`.
  */
 
 import {
@@ -18,6 +19,7 @@ import {
   renderWssAppMarkSvg,
 } from 'stagebus/ui';
 import { html, nothing, type TemplateResult } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { ViewportLayoutMode } from '../../model/url-state.js';
 import type { SimulationSnapshot } from '../../physics/sim-controller.js';
@@ -25,11 +27,13 @@ import { DEFAULT_GROUND_REFLECTOR } from '../../physics/transform3d.js';
 import {
   ANALYSIS_BAND_OPTIONS,
   SINGLE_BAND_FREQUENCIES_HZ,
+  listSingleBandOptions,
   matchBandOptionKey,
   type BandOptionEntry,
   type BandOptionKey,
   type SingleBandHz,
 } from './analysis-band-options.js';
+import { formatAnalysisButtonLabel, renderAnalysisPopover } from './analysis-popover.js';
 import { PALETTE_SWATCH_CSS, SHORT_RANGE_LABELS, renderHeatmapPopover } from './heatmap-popover.js';
 import { renderScenePopover } from './scene-popover.js';
 
@@ -63,7 +67,7 @@ export interface TopbarRenderCallbacks {
   readonly onOpenHelp: () => void;
 }
 
-/** Renders the 3-zone top toolbar and its anchored scene and heatmap popovers. */
+/** Renders the 3-zone top toolbar and its anchored scene, analysis and heatmap popovers. */
 export function renderTopbar(
   store: ProjectStore,
   snapshot: SimulationSnapshot | null,
@@ -79,6 +83,9 @@ export function renderTopbar(
   const groundRef = scene.reflectors.find((r) => r.id === DEFAULT_GROUND_REFLECTOR.id);
   const groundEnabled = groundRef?.enabled ?? false;
   const activeBandKey = matchBandOptionKey(scene.bandSelection);
+  const broadbandOptions = ANALYSIS_BAND_OPTIONS.filter((o) => o.selection.kind !== 'single');
+  const singleBandOptions = listSingleBandOptions(scene.bandSelection);
+  const analysisLabel = formatAnalysisButtonLabel(store);
 
   const rangeShort = SHORT_RANGE_LABELS[cmap.rangeMode];
   const contourShort = cmap.isolineStepDb > 0 ? `${cmap.isolineStepDb}dB` : 'Off';
@@ -185,17 +192,44 @@ export function renderTopbar(
             .value=${activeBandKey}
             @change=${(ev: Event) => {
               const key = (ev.target as HTMLSelectElement).value;
-              const found = ANALYSIS_BAND_OPTIONS.find((o) => o.key === key);
+              const found = [...broadbandOptions, ...singleBandOptions].find((o) => o.key === key);
               if (found) store.setBandSelection(found.selection);
             }}
           >
-            ${ANALYSIS_BAND_OPTIONS.map(
-              (opt) =>
-                html`<option value=${opt.key} ?selected=${opt.key === activeBandKey}>
-                  ${opt.label}
-                </option>`,
+            ${[
+              { label: 'Broadband', options: broadbandOptions },
+              { label: 'Single band', options: singleBandOptions },
+            ].map(
+              (group) => html`
+                <optgroup label=${group.label}>
+                  ${repeat(
+                    group.options,
+                    (opt) => opt.key,
+                    (opt) =>
+                      html`<option value=${opt.key} ?selected=${opt.key === activeBandKey}>
+                        ${opt.label}
+                      </option>`,
+                  )}
+                </optgroup>
+              `,
             )}
           </select>
+
+          <button
+            type="button"
+            class="sbus-tb-pill wss-analysis-btn"
+            data-testid="btn-analysis-popover"
+            data-popover-trigger="wss-analysis-popover"
+            popovertarget="wss-analysis-popover"
+            aria-label=${`Analysis: ${analysisLabel}`}
+            aria-expanded="false"
+            title="Configure the Bandwidth of a Single Band (Pure Tone, 1/3, 1 or 3 Octaves)"
+          >
+            <span class="sbus-pill-val">${analysisLabel}</span>
+            ${renderChevronDownSvg()}
+          </button>
+
+          ${renderAnalysisPopover({ store, popoverRoot: cb.popoverRoot })}
 
           <div
             class="sbus-split-pill"

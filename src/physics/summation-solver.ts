@@ -20,6 +20,8 @@ import type {
   SectionBounds2D,
   ViewportBounds2D,
 } from '../model/project-types.js';
+import { resolveBandEdgesHz, resolveBandwidthOctaves } from './analysis-bands.js';
+import { RayBandIntegrator, computePhaseStepRad, placeBandNodes } from './band-integral.js';
 import {
   CELL_MASK_AUDIENCE,
   CELL_MASK_BACKGROUND,
@@ -30,7 +32,7 @@ import {
 } from './coverage-stats.js';
 import { sampleDirectivityBalloon } from './directivity-balloon.js';
 import { expandSceneRadiators, type ActiveRadiator } from './radiator-expander.js';
-import { computeLocalDirection, type Vec3 } from './transform3d.js';
+import { computeLocalDirection, type Mat3, type Vec3 } from './transform3d.js';
 
 export {
   CELL_MASK_AUDIENCE,
@@ -67,6 +69,12 @@ export interface SectionGridResult {
   readonly splDb: Float32Array;
 }
 
+/** Accuracy settings of a level evaluation. */
+export interface LevelEvaluationOptions {
+  /** Upper limit of the number of frequencies computed in the band; as many as needed when absent. */
+  readonly maxBandSamples?: number;
+}
+
 interface EvaluationBands {
   readonly frequenciesHz: Float32Array;
   readonly energyWeights: Float32Array;
@@ -78,7 +86,6 @@ function buildEvaluationBands(
   selection: AnalysisBandSelection,
   scene: ProjectScene,
 ): EvaluationBands {
-  const c = computeSpeedOfSoundMpS(scene.atmosphere);
   let freqs: number[];
   let weights: number[];
 
@@ -104,8 +111,15 @@ function buildEvaluationBands(
     });
   }
 
-  const frequenciesHz = Float32Array.from(freqs);
-  const energyWeights = Float32Array.from(weights);
+  return tabulateBands(Float32Array.from(freqs), Float32Array.from(weights), scene);
+}
+
+function tabulateBands(
+  frequenciesHz: Float32Array,
+  energyWeights: Float32Array,
+  scene: ProjectScene,
+): EvaluationBands {
+  const c = computeSpeedOfSoundMpS(scene.atmosphere);
   const airAbsorptionDbPerM = computeAirAbsorptionTable(frequenciesHz, scene.atmosphere);
   const wavenumbersRadPerM = new Float32Array(frequenciesHz.length);
   for (let k = 0; k < frequenciesHz.length; k++) {
@@ -382,10 +396,188 @@ export function evaluatePointSplDb(
     totalWeightedEnergy += magSq * bands.energyWeights[k];
   }
 
-  if (totalWeightedEnergy <= 1e-18) {
+  return energyToSplDb(totalWeightedEnergy);
+}
+
+function energyToSplDb(energy: number): number {
+  if (energy <= 1e-18) {
     return -120;
   }
-  return 10 * Math.log10(totalWeightedEnergy);
+  return 10 * Math.log10(energy);
+}
+
+/** One loudspeaker heard directly or through one reflector, computed at the nodes of a band. */
+interface BandRay {
+  readonly entry: PrecomputedRadiatorFreqTable;
+  readonly position: Vec3;
+  readonly basis: Mat3;
+  readonly reflectionFactor: number;
+  /** Phase advance of the loudspeaker and its DSP from each node to the next one, in radians. */
+  readonly sourcePhaseStepRad: Float64Array;
+  /** Views on this ray in the arrays of the integrator. */
+  readonly pressureRe: Float64Array;
+  readonly pressureIm: Float64Array;
+  readonly phaseStepRad: Float64Array;
+}
+
+/** `phaseRad` plus the whole number of turns that brings it closest to `expectedRad`. */
+function unwrapPhaseNear(phaseRad: number, expectedRad: number): number {
+  return phaseRad + 2 * Math.PI * Math.round((expectedRad - phaseRad) / (2 * Math.PI));
+}
+
+function computeSourcePhaseSteps(
+  entry: PrecomputedRadiatorFreqTable,
+  frequenciesHz: Float32Array,
+): Float64Array {
+  const { dspChain } = entry.radiator;
+  // With off-axis phase data the whole phase of the balloon depends on the direction: DSP only here
+  const responses = Array.from(frequenciesHz, (hz, n) =>
+    entry.hasOffAxisPhase
+      ? evaluateCompiledDspAtFrequency(dspChain, hz)
+      : { re: entry.onAxisDriveReIm[n * 2], im: entry.onAxisDriveReIm[n * 2 + 1] },
+  );
+  const steps = new Float64Array(frequenciesHz.length);
+  for (let n = 0; n + 1 < frequenciesHz.length; n++) {
+    const delayStep =
+      -2 * Math.PI * (frequenciesHz[n + 1] - frequenciesHz[n]) * dspChain.delaySeconds;
+    steps[n] = unwrapPhaseNear(computePhaseStepRad(responses[n], responses[n + 1]), delayStep);
+  }
+  return steps;
+}
+
+function computeRayAtNodes(ray: BandRay, receptor: Vec3, bands: EvaluationBands): void {
+  const { entry, sourcePhaseStepRad, pressureRe, pressureIm, phaseStepRad } = ray;
+  const dir = computeLocalDirection(ray.position, ray.basis, receptor);
+  pressureRe.fill(0);
+  pressureIm.fill(0);
+  accumulateRayContribution(
+    entry,
+    dir.distanceM,
+    dir.polarDeg,
+    dir.meridianDeg,
+    ray.reflectionFactor,
+    bands,
+    pressureRe,
+    pressureIm,
+  );
+
+  const wavenumbers = bands.wavenumbersRadPerM;
+  for (let n = 0; n + 1 < wavenumbers.length; n++) {
+    const expected = sourcePhaseStepRad[n] - (wavenumbers[n + 1] - wavenumbers[n]) * dir.distanceM;
+    phaseStepRad[n] = entry.hasOffAxisPhase
+      ? unwrapPhaseNear(
+          Math.atan2(
+            pressureIm[n + 1] * pressureRe[n] - pressureRe[n + 1] * pressureIm[n],
+            pressureRe[n + 1] * pressureRe[n] + pressureIm[n + 1] * pressureIm[n],
+          ),
+          expected,
+        )
+      : expected;
+  }
+}
+
+/** Level evaluator for a band of pink noise from `lowHz` to `highHz`. */
+function createBandLevelEvaluator(
+  scene: ProjectScene,
+  radiators: readonly ActiveRadiator[],
+  lowHz: number,
+  highHz: number,
+  maxNodes: number,
+): (receptor: Vec3) => number {
+  const nodesHz = placeBandNodes(
+    lowHz,
+    highHz,
+    new Set(radiators.flatMap((rad) => Array.from(rad.balloon.frequenciesHz))),
+    radiators.map((rad) => {
+      const undelayedDsp = { ...rad.dspChain, delaySeconds: 0 };
+      const driveLin = Math.exp(rad.drive1mDbSpl * LN10_OVER_20);
+      return (hz) => {
+        const h = evaluateCompiledDspAtFrequency(undelayedDsp, hz);
+        const onAxis = sampleDirectivityBalloon(rad.balloon, 0, 0, hz).linearComplex;
+        return {
+          re: (h.re * onAxis.re - h.im * onAxis.im) * driveLin,
+          im: (h.re * onAxis.im + h.im * onAxis.re) * driveLin,
+        };
+      };
+    }),
+    maxNodes,
+  );
+  const nodeCount = nodesHz.length;
+  const bands = tabulateBands(nodesHz, new Float32Array(nodeCount), scene);
+  const rayCount = radiators.reduce((sum, rad) => sum + 1 + rad.imagePoses.length, 0);
+  const integrator = new RayBandIntegrator(nodesHz, rayCount);
+
+  const rays: BandRay[] = [];
+  for (const entry of precomputeRadiatorTables(radiators, nodesHz)) {
+    const { position, basis, imagePoses } = entry.radiator;
+    const sourcePhaseStepRad = computeSourcePhaseSteps(entry, nodesHz);
+    const direct = { position, basis, reflectionFactor: 1 };
+    const images = imagePoses.map((img) => ({
+      ...img.pose,
+      reflectionFactor: img.reflectionFactor,
+    }));
+    for (const pose of [direct, ...images]) {
+      const start = rays.length * nodeCount;
+      rays.push({
+        entry,
+        ...pose,
+        sourcePhaseStepRad,
+        pressureRe: integrator.pressureRe.subarray(start, start + nodeCount),
+        pressureIm: integrator.pressureIm.subarray(start, start + nodeCount),
+        phaseStepRad: integrator.phaseStepRad.subarray(start, start + nodeCount),
+      });
+    }
+  }
+
+  return (receptor) => {
+    for (const ray of rays) {
+      computeRayAtNodes(ray, receptor, bands);
+    }
+    return energyToSplDb(integrator.computeMeanEnergy());
+  };
+}
+
+/** Prepares `scene` once and returns the level in dB of its band selection at any point. */
+function createLevelEvaluator(
+  scene: ProjectScene,
+  speakerMap: ReadonlyMap<string, SpeakerDefinition>,
+  options: LevelEvaluationOptions = {},
+): (receptor: Vec3) => number {
+  const radiators = expandSceneRadiators(scene, speakerMap);
+  const selection = scene.bandSelection;
+  const bandwidthOctaves = resolveBandwidthOctaves(selection);
+  const maxNodes = Math.floor(options.maxBandSamples ?? Infinity);
+
+  // A band needs its two edges at least: with less, or outside the audible range, it is a tone
+  if (
+    selection.kind === 'single' &&
+    bandwidthOctaves > 0 &&
+    radiators.length > 0 &&
+    maxNodes >= 2
+  ) {
+    const { lowHz, highHz } = resolveBandEdgesHz(selection.frequencyHz, bandwidthOctaves);
+    // Compared as 32-bit floats, the way the nodes are stored: two equal nodes have no mean
+    if (Math.fround(highHz) > Math.fround(lowHz)) {
+      return createBandLevelEvaluator(scene, radiators, lowHz, highHz, maxNodes);
+    }
+  }
+
+  const bands = buildEvaluationBands(selection, scene);
+  const tables = precomputeRadiatorTables(radiators, bands.frequenciesHz);
+  const scratchRe = new Float64Array(bands.frequenciesHz.length);
+  const scratchIm = new Float64Array(bands.frequenciesHz.length);
+  return (receptor) => evaluatePointSplDb(receptor, tables, bands, scratchRe, scratchIm);
+}
+
+/** Level of `scene.bandSelection` at each of `points`, computed exactly like the maps. */
+export function evaluatePointLevels(
+  scene: ProjectScene,
+  speakerMap: ReadonlyMap<string, SpeakerDefinition>,
+  points: readonly Vec3[],
+  options?: LevelEvaluationOptions,
+): Float32Array {
+  const evaluateLevel = createLevelEvaluator(scene, speakerMap, options);
+  return Float32Array.from(points, (point) => evaluateLevel(point));
 }
 
 /** Evaluates the 2D Plan view SPL grid across `scene.planBounds` and computes audience coverage statistics. */
@@ -393,20 +585,16 @@ export function evaluatePlanGrid(
   scene: ProjectScene,
   speakerMap: ReadonlyMap<string, SpeakerDefinition>,
   stepM: number = 0.5,
+  options?: LevelEvaluationOptions,
 ): PlanGridResult {
   const safeStep = Math.max(0.1, stepM);
   const { xMin, xMax, yMin, yMax } = scene.planBounds;
   const cols = Math.max(2, Math.floor((xMax - xMin) / safeStep) + 1);
   const rows = Math.max(2, Math.floor((yMax - yMin) / safeStep) + 1);
 
-  const radiators = expandSceneRadiators(scene, speakerMap);
-  const bands = buildEvaluationBands(scene.bandSelection, scene);
-  const tables = precomputeRadiatorTables(radiators, bands.frequenciesHz);
-
+  const evaluateLevel = createLevelEvaluator(scene, speakerMap, options);
   const splDb = new Float32Array(rows * cols);
   const surfaceMask = new Uint8Array(rows * cols);
-  const scratchRe = new Float64Array(bands.frequenciesHz.length);
-  const scratchIm = new Float64Array(bands.frequenciesHz.length);
 
   for (let r = 0; r < rows; r++) {
     const y = yMin + (r / (rows - 1)) * (yMax - yMin);
@@ -420,7 +608,7 @@ export function evaluatePlanGrid(
       );
       const idx = r * cols + c;
       surfaceMask[idx] = mask;
-      splDb[idx] = evaluatePointSplDb({ x, y, z }, tables, bands, scratchRe, scratchIm);
+      splDb[idx] = evaluateLevel({ x, y, z });
     }
   }
 
@@ -440,31 +628,21 @@ export function evaluateSectionGrid(
   scene: ProjectScene,
   speakerMap: ReadonlyMap<string, SpeakerDefinition>,
   stepM: number = 0.5,
+  options?: LevelEvaluationOptions,
 ): SectionGridResult {
   const safeStep = Math.max(0.1, stepM);
   const { xMin, xMax, zMin, zMax, sliceYM } = scene.sectionBounds;
   const cols = Math.max(2, Math.floor((xMax - xMin) / safeStep) + 1);
   const rows = Math.max(2, Math.floor((zMax - zMin) / safeStep) + 1);
 
-  const radiators = expandSceneRadiators(scene, speakerMap);
-  const bands = buildEvaluationBands(scene.bandSelection, scene);
-  const tables = precomputeRadiatorTables(radiators, bands.frequenciesHz);
-
+  const evaluateLevel = createLevelEvaluator(scene, speakerMap, options);
   const splDb = new Float32Array(rows * cols);
-  const scratchRe = new Float64Array(bands.frequenciesHz.length);
-  const scratchIm = new Float64Array(bands.frequenciesHz.length);
 
   for (let r = 0; r < rows; r++) {
     const z = zMin + (r / (rows - 1)) * (zMax - zMin);
     for (let c = 0; c < cols; c++) {
       const x = xMin + (c / (cols - 1)) * (xMax - xMin);
-      splDb[r * cols + c] = evaluatePointSplDb(
-        { x, y: sliceYM, z },
-        tables,
-        bands,
-        scratchRe,
-        scratchIm,
-      );
+      splDb[r * cols + c] = evaluateLevel({ x, y: sliceYM, z });
     }
   }
 

@@ -56,6 +56,23 @@ describe('ProjectStore & SimulationController', () => {
     expect(store.scene.pointSources[0].position.x).toBeCloseTo(startX + 2.5, 5);
   });
 
+  it('tells the width of the next single band while a broadband band is selected', () => {
+    const store = new ProjectStore();
+    expect(store.scene.bandSelection.kind).toBe('band-average');
+    expect(store.analysisBandwidthOctaves).toBe(0);
+
+    const broadband = store.scene.bandSelection;
+    store.setBandSelection({ kind: 'single', frequencyHz: 1000 });
+    store.setAnalysisBandwidth(1);
+    store.setBandSelection(broadband);
+    expect(store.scene.bandSelection).toEqual(broadband);
+    expect(store.analysisBandwidthOctaves).toBe(1);
+
+    // A width above the limit is the limit, here as in the solver
+    store.setBandSelection({ kind: 'single', frequencyHz: 1000, bandwidthOctaves: 5 });
+    expect(store.analysisBandwidthOctaves).toBe(3);
+  });
+
   it('synchronizes custom speakers and computes snapshots via SimulationController in Node fallback', () => {
     const store = new ProjectStore();
     const controller = new SimulationController(store, false);

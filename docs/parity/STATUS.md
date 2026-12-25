@@ -2,18 +2,9 @@
 
 Written on 25 December 2026, 13:00 UTC, and again at every merge and every stop.
 
-**Next step:** finish F01: short review of what the interrupted one did not reach, then merge.
+**Next step:** finish F26: last reference tests, check on the solver of F01, full gate, merge.
 
 ## Open
-
-### F01 Map bandwidth
-
-Built, review interrupted. Branch `work/f01`.
-
-- Verified: full gate; at most 0.13 dB from a dense reference at 3,351 points; old projects give the
-  same numbers.
-- Not verified: the interface by someone other than the builder.
-- Next: that review, then merge.
 
 ### F26 MCP server
 
@@ -23,7 +14,7 @@ Built, reviewed, all 21 defects corrected. Branch `work/mcp`.
   older rule; a blind trial by an agent that did not know the code (89 calls, 6 refused, three requests
   answered).
 - Not verified: full gate since the last corrections, real GLL and CLF files, Windows, macOS.
-- Next: merge after F01, whose solver it uses; the last reference tests; full gate.
+- Next: the last reference tests, a check on the solver of F01, full gate, merge.
 
 ## Paused
 
@@ -34,6 +25,8 @@ Built, reviewed, all 21 defects corrected. Branch `work/mcp`.
 
 ## Merged
 
+- **F01 Map bandwidth.** Full gate and review. The review found narrow equaliser filters 1.9 dB off;
+  fixed.
 - **F03 Distribution graph.** Full gate and review.
 
 ## Waits for the user
