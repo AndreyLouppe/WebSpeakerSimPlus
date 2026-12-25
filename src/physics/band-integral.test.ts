@@ -110,7 +110,8 @@ describe('band-integral', () => {
   });
 
   it('mixes the sum of all rays with the sum of the energies of each source', () => {
-    const rays = createRays(24, 0.05);
+    // A short spread: with a long one, the interference averages out over the band
+    const rays = createRays(24, 0.004);
     const sourceEnds = [1, 9, 24];
     const { nodes, integrator } = fillIntegrator(rays, 200, 800);
     const mix = (share: number): number =>
