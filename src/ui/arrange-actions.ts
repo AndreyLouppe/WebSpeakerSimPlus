@@ -6,13 +6,17 @@
  * share an undo step when they follow each other, so both come here.
  */
 
+import { placeObjects, type BoxPlacement } from '../model/box-placement.js';
 import {
+  copyToOtherSide,
   duplicateObjects,
   flipObjects,
   moveObjects,
   removeObjects,
   rotateObjects,
   selectionCentre,
+  spreadObjects,
+  type CopyResult,
   type SceneObjectRef,
 } from '../model/group-edit.js';
 import type { ProjectStore } from '../model/project-store.js';
@@ -44,7 +48,11 @@ export function readStep(kind: keyof ArrangeSteps, text: string): number | null 
 export interface ArrangeAction {
   /** With a key, presses that follow each other quickly are one undo step. */
   readonly key?: string;
-  readonly edit: (scene: ProjectScene, refs: readonly SceneObjectRef[]) => ProjectScene;
+  /** Null when it is refused. */
+  readonly edit: (
+    scene: ProjectScene,
+    refs: readonly SceneObjectRef[],
+  ) => ProjectScene | CopyResult | null;
 }
 
 /** One step along an axis. */
@@ -71,9 +79,27 @@ export function rotateAction(steps: ArrangeSteps, direction: Direction): Arrange
 /** Left and right change sides about the centre. Without a key: two flips would leave an empty step. */
 export const FLIP_ACTION: ArrangeAction = { edit: flipObjects };
 
-/** False for an action that would change nothing, such as a move below the floor. */
+/** Three objects or more, at equal distances between the first and the last one. */
+export const SPREAD_ACTION: ArrangeAction = { edit: spreadObjects };
+
+/** A mirror image on the other side of the stage. */
+export const OTHER_SIDE_ACTION: ArrangeAction = { edit: copyToOtherSide };
+
+/** Puts the boxes against those of `target`, or on the ground. */
+export function placeAction(
+  store: ProjectStore,
+  placement: BoxPlacement,
+  target: SceneObjectRef | null,
+): ArrangeAction {
+  const speakers = store.getSpeakerMap();
+  return { edit: (scene, refs) => placeObjects(scene, refs, placement, target, speakers) };
+}
+
+/** False for an action that is refused or would change nothing, such as a move below the floor. */
 export function wouldChange(store: ProjectStore, { edit }: ArrangeAction): boolean {
-  return edit(store.scene, store.selectedObjects) !== store.scene;
+  const result = edit(store.scene, store.selectedObjects);
+  if (!result) return false;
+  return ('created' in result ? result.scene : result) !== store.scene;
 }
 
 /** Applies an action to the selected objects. */

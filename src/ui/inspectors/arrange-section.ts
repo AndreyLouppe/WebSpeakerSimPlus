@@ -8,13 +8,16 @@
 
 import { css, html, type TemplateResult } from 'lit';
 import type { ProjectStore } from '../../model/project-store.js';
+import { placementStyles, renderPlacementRows, type PlacementTarget } from './placement-rows.js';
 import {
   duplicateSelection,
   FLIP_ACTION,
   moveAction,
   readStep,
   rotateAction,
+  OTHER_SIDE_ACTION,
   runAction,
+  SPREAD_ACTION,
   wouldChange,
   type ArrangeAction,
   type ArrangeSteps,
@@ -26,7 +29,9 @@ export interface ArrangeUiState {
   readonly steps: ArrangeSteps;
   /** Whether the user has opened the section for a single object. */
   readonly isOpen: boolean;
-  readonly onChange: (patch: Partial<Pick<ArrangeUiState, 'steps' | 'isOpen'>>) => void;
+  /** The object that boxes go next to, once the user has chosen or used one. */
+  readonly target: PlacementTarget | null;
+  readonly onChange: (patch: Partial<Omit<ArrangeUiState, 'onChange'>>) => void;
 }
 
 /** Styles of the section and of the list of names, for the application shell. */
@@ -56,6 +61,8 @@ export const arrangeSectionStyles = css`
   .group-names {
     overflow-wrap: anywhere;
   }
+
+  ${placementStyles}
 `;
 
 interface MoveRow {
@@ -90,7 +97,7 @@ const MOVE_ROWS: readonly MoveRow[] = [
 /** `forGroup`: several objects are selected, and the section is open at first. */
 export function renderArrangeSection(
   store: ProjectStore,
-  { steps, isOpen, onChange }: ArrangeUiState,
+  { steps, isOpen, target, onChange }: ArrangeUiState,
   forGroup = false,
 ): TemplateResult {
   const hasPair = store.scene.pointSources.some(
@@ -99,14 +106,23 @@ export function renderArrangeSection(
       store.selectedObjects.some(({ kind, id }) => kind === 'point-source' && id === ps.id),
   );
 
-  const actionButton = (testId: string, action: ArrangeAction, text: string, title: string) => html`
+  const actionButton = (
+    testId: string,
+    action: ArrangeAction,
+    text: string,
+    title: string,
+    onDone?: () => void,
+  ) => html`
     <button
       class="sbus-btn sbus-btn-xs"
       data-testid=${testId}
       title=${title}
       aria-label=${title}
       ?disabled=${!wouldChange(store, action)}
-      @click=${() => runAction(store, action)}
+      @click=${() => {
+        runAction(store, action);
+        onDone?.();
+      }}
     >
       ${text}
     </button>
@@ -188,6 +204,18 @@ export function renderArrangeSection(
           Paste
         </button>
         ${actionButton('btn-flip', FLIP_ACTION, 'Flip', 'Flip: left and right change sides')}
+        ${actionButton(
+          'btn-spread',
+          SPREAD_ACTION,
+          'Spread evenly',
+          'Spread evenly: equal distances between the first and the last of three objects or more',
+        )}
+        ${actionButton(
+          'btn-other-side',
+          OTHER_SIDE_ACTION,
+          'Copy to other side',
+          'Copy to other side: a mirror image across the center line, Y = 0',
+        )}
         <button
           class="sbus-btn sbus-btn-xs"
           data-testid="btn-select-several"
@@ -198,6 +226,7 @@ export function renderArrangeSection(
           Select several
         </button>
       </div>
+      ${renderPlacementRows(store, target, actionButton, (next) => onChange({ target: next }))}
       ${
         hasPair
           ? html`<div class="sbus-insp-subtitle" data-testid="arrange-pair-note">

@@ -52,6 +52,7 @@ import {
   WSS_HELP_SUMMARY,
 } from './help-content.js';
 import { renderEntityInspector } from './inspectors/index.js';
+import type { PlacementTarget } from './inspectors/placement-rows.js';
 import './inspectors/speaker-library-modal.js';
 import { dispatchAppShortcut, worksBehindDialog } from './keyboard-shortcuts.js';
 import './modals/wss-projects-modal.js';
@@ -88,6 +89,7 @@ export class WebSpeakerSimApp extends LitElement {
   @state() private alignFreqHz = 80;
 
   @state() private arrangeSteps: ArrangeSteps = DEFAULT_ARRANGE_STEPS;
+  @state() private arrangeTarget: PlacementTarget | null = null;
   @state() private isArrangeOpen = false;
 
   // Counter incremented on store notifications to trigger Lit re-render & viewport sync
@@ -536,9 +538,11 @@ export class WebSpeakerSimApp extends LitElement {
               {
                 steps: this.arrangeSteps,
                 isOpen: this.isArrangeOpen,
-                onChange: ({ steps, isOpen }) => {
+                target: this.arrangeTarget,
+                onChange: ({ steps, isOpen, target }) => {
                   this.arrangeSteps = steps ?? this.arrangeSteps;
                   this.isArrangeOpen = isOpen ?? this.isArrangeOpen;
+                  this.arrangeTarget = target ?? this.arrangeTarget;
                 },
               },
             )}

@@ -26,7 +26,8 @@ import type { PointSourceInstance, ProjectScene, SubArrayInstance } from './proj
 
 type Refs = readonly SceneObjectRef[];
 type Speakers = ReadonlyMap<string, SpeakerDefinition>;
-type Placement = 'on-top' | 'below' | 'left' | 'right' | 'ground';
+/** Where boxes go: against those of a target, or on the ground. */
+export type BoxPlacement = 'on-top' | 'below' | 'left' | 'right' | 'ground';
 
 /** One cabinet; its position is its centre. */
 interface Box {
@@ -49,7 +50,7 @@ const HALVES = [-0.5, 0.5] as const;
 export function placeObjects(
   scene: ProjectScene,
   refs: Refs,
-  placement: Placement,
+  placement: BoxPlacement,
   target: SceneObjectRef | null,
   speakers: Speakers,
 ): ProjectScene | null {
@@ -194,7 +195,7 @@ function extentOf(boxes: readonly Box[], azimuthDeg: number): Extent {
 }
 
 /** How far the block has to go, in the frame of the target. */
-function offset(block: Extent, under: Extent, placement: Exclude<Placement, 'ground'>): Vec3 {
+function offset(block: Extent, under: Extent, placement: Exclude<BoxPlacement, 'ground'>): Vec3 {
   const centred = (axis: 'x' | 'y'): number =>
     (under.min[axis] + under.max[axis] - block.min[axis] - block.max[axis]) / 2;
   if (placement === 'on-top' || placement === 'below') {
