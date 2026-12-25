@@ -73,12 +73,12 @@ export class WssTopbar extends LitElement {
       }
 
       .wss-analysis-btn {
-        inline-size: 70px;
+        inline-size: max-content;
+        min-inline-size: 70px;
       }
 
       /* The width, then the summation between sources: the band selector gives up the room */
       .wss-analysis-btn[data-long] {
-        inline-size: max-content;
         padding: 0 6px;
       }
 
@@ -167,7 +167,7 @@ export class WssTopbar extends LitElement {
           inline-size: 108px;
         }
         .wss-analysis-btn:not([data-long]) {
-          inline-size: 54px;
+          min-inline-size: 54px;
           padding: 0 4px;
         }
         .wss-analysis-btn svg {
@@ -191,6 +191,7 @@ export class WssTopbar extends LitElement {
       @container topbar (max-width: 819px) {
         .wss-analysis-btn[data-long] {
           inline-size: 58px;
+          min-inline-size: 0;
           padding: 0 2px;
         }
         .wss-analysis-btn[data-long] .sbus-pill-val {

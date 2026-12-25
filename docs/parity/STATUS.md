@@ -35,6 +35,12 @@ meant. But it brings first arrivals together and leaves out the delay of the fil
 three ways, 3.9 dB lost at 175 Hz, where the phase method of the MCP server loses nothing. It also
 ignores an inverted polarity of the reference group, which is a defect.
 
+## Watched
+
+`F01-speed` failed once on 25 December: 3 octaves took 428 ms instead of 185 ms, while another agent was
+working. Not seen again in 22 fresh processes and 8 runs of the test. Cause unknown. If it comes back,
+look for calculation code that the JavaScript engine leaves slow.
+
 ## Where the code is
 
 On the fork: finished work on `ease-focus-parity`, unfinished work on `wip/…`, `main` as upstream.
