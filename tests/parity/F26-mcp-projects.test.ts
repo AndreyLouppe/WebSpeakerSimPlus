@@ -9,9 +9,11 @@
  * replaced without permission.
  */
 
+import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import { validateWssProjectV1 } from 'stagebus/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ProjectStore } from '../../src/model/project-store.js';
+import { expandSubwooferArray } from '../../src/physics/sub-array-designer.js';
 import { evaluateVirtualMic } from '../../src/physics/virtual-mic-solver.js';
 import {
   Workbench,
@@ -468,6 +470,50 @@ describe('F26: objects', () => {
     });
   });
 
+  it('lists every box of the arrays, and warns about those among the listeners', async () => {
+    const project = demoProject('festival-endfire-delays');
+    const [endFire] = project.scene.subArrays;
+    project.scene.subArrays.push(
+      { ...endFire, id: 'arc', mode: 'delay-arc', boxCount: 5 },
+      { ...endFire, id: 'heart', mode: 'cardioid-csa', boxCount: 6 },
+    );
+    bench.write(FILE, project);
+    const { boxes, scene } = await bench.run<ProjectInfo>('describe_project', { project: FILE });
+    const speed = computeSpeedOfSoundMpS(scene.atmosphere);
+    const expected = scene.subArrays.flatMap((array) => expandSubwooferArray(array, speed));
+    expect(expected.length).toBeGreaterThan(11);
+    expect(boxes).toHaveLength(expected.length);
+    expected.forEach((box, i) => {
+      const { position, orientation, trimGainDb, trimDelayMs, ...rest } = box;
+      expect(boxes[i]).toMatchObject(rest); // loudspeaker, group, polarity
+      expectNear(boxes[i].trimGainDb, trimGainDb);
+      expectNear(boxes[i].trimDelayMs, trimDelayMs);
+      expectNear(boxes[i].orientation.azimuthDeg, orientation.azimuthDeg);
+      for (const axis of ['x', 'y', 'z'] as const) {
+        expectNear(boxes[i].position[axis], position[axis]);
+      }
+    });
+
+    // Four boxes in a line from x = 0.5 m. The zone starts at 1.5 m and is 12 m wide; ears at 1.65 m.
+    bench.write(FILE, demoProject('club-cardioid-pa'));
+    const line = 'sa-center-cardioid';
+    for (const [set, warned] of [
+      [{ spacingM: 0.45 }, false], // up to 1.85 m: less than 0.5 m behind the front edge
+      [{ spacingM: 0.55 }, true], // up to 2.15 m
+      [{ spacingM: 0.55, 'origin.z': 1.8 }, false], // over the ears
+      [{ spacingM: 0.55, 'origin.y': 6.5 }, false], // beside the zone
+    ] as [Changes, boolean][]) {
+      const changes = Object.entries({ mode: 'end-fire', ...set });
+      const named = Object.fromEntries(changes.map(([key, value]) => [`${line}.${key}`, value]));
+      const { warnings } = await bench.run<ProjectInfo>('describe_project', {
+        project: FILE,
+        set: named,
+      });
+      const about = warnings.filter((text) => /surf-floor|Main Standing Floor/.test(text));
+      expect(about.length > 0, `${JSON.stringify(set)}: ${warnings.join()}`).toBe(warned);
+    }
+  });
+
   it('starts from nothing, from a demo venue or from a project', async () => {
     const empty = await bench.run<ProjectInfo>('create_project', {
       project: FILE,
@@ -504,7 +550,18 @@ describe('F26: objects', () => {
       from: 'theatre',
     });
     expect(unknown).toContain('theater-raked-balcony');
-    expect(bench.files()).toEqual([FILE, 'demo.wss-project.json']);
+
+    // A project by its name alone, and a new name in the same file or in a copy.
+    await bench.run('edit_project', { project: 'demo.wss-project.json', name: 'Theatre' });
+    const { scene } = bench.json('demo.wss-project.json');
+    expect(scene).toEqual({ ...demo.scene, name: 'Theatre' });
+    const copy = await bench.run<ProjectInfo>('create_project', {
+      project: 'copy.wss-project.json',
+      from: 'demo',
+      name: 'Tour',
+    });
+    expect(copy.scene).toEqual({ ...scene, id: copy.scene.id, name: 'Tour' });
+    expect(bench.files()).toEqual(['copy.wss-project.json', 'demo.wss-project.json', FILE].sort());
   });
 
   it('shows a trial without writing it, and which loudspeakers are in the file', async () => {

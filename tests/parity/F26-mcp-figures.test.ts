@@ -4,10 +4,12 @@
 /**
  * F26 · MCP server (docs/parity/features/F26-mcp-server.md): the figures.
  *
- * `evaluate_coverage` and `evaluate_points` against the engine of the app, run directly.
+ * `evaluate_coverage` and `evaluate_points` against the engine of the app, run directly: bands and
+ * ranges, each zone alone and all together, the file as it is beside a change.
  * AC5: `align_groups` against the function of the app and against a brute force search on a
- * separate complex sum, proved here on known cases.
- * AC6: `sweep` against a direct loop over `evaluate_coverage`.
+ * separate complex sum, proved here on known cases. Groups of the same band.
+ * AC6: `sweep` against a direct loop over `evaluate_coverage`, or over the engine for a small zone;
+ * and what it leaves out, says of the varied fields, and warns about.
  * AC7, the part without a browser: the map inside the picture of `render_view`.
  */
 
@@ -93,7 +95,8 @@ const BANDS: [string | number, string, AnalysisBandSelection][] = [
   ['Z', 'dBZ', average('Z')],
   ['music-C', 'music dBC', average('C', 31.5, 16000, 'music')],
   ['sub', 'sub', average('C', 31.5, 100)],
-  ['40-100', '40 Hz-100 Hz', average('Z', 40, 100)],
+  // Up to three octaves, a range is one band (F01) with these edges.
+  ['40-100', '40 Hz-100 Hz', single(Math.sqrt(40 * 100), Math.log2(100 / 40))],
   [63, '63 Hz', single(63, 1 / 3)],
   ['1.25 kHz', '1.25 kHz', single(1250, 1 / 3)],
 ];
@@ -124,13 +127,8 @@ type Figures = Pick<
   'points' | 'meanDb' | 'minDb' | 'maxDb' | 'stdDevDb' | 'within3DbPercent' | 'within6DbPercent'
 >;
 
-/** Statistics of the audience points of a map, those in `zone` only when given. */
-function figuresOf(grid: PlanGridResult, zone?: { xStart: number; xEnd: number }): Figures {
-  const { cols, bounds } = grid;
-  const levels = [...grid.splDb].filter((_, i) => {
-    const x = bounds.xMin + ((i % cols) / (cols - 1)) * (bounds.xMax - bounds.xMin);
-    return grid.surfaceMask[i] === 1 && (!zone || (x >= zone.xStart && x <= zone.xEnd));
-  });
+/** Statistics of the levels of some points. */
+function statisticsOf(levels: number[]): Figures {
   const mean = (values: number[]): number => values.reduce((a, b) => a + b, 0) / values.length;
   const meanDb = mean(levels);
   const share = (limitDb: number): number =>
@@ -146,6 +144,11 @@ function figuresOf(grid: PlanGridResult, zone?: { xStart: number; xEnd: number }
   };
 }
 
+/** Statistics of the audience points of a map. */
+function figuresOf(grid: PlanGridResult): Figures {
+  return statisticsOf([...grid.splDb].filter((_, i) => grid.surfaceMask[i] === 1));
+}
+
 function expectFigures(row: CoverageRow | undefined, expected: Figures): void {
   expect(row?.points).toBe(expected.points);
   for (const key of ['meanDb', 'minDb', 'maxDb', 'stdDevDb'] as const) {
@@ -154,6 +157,13 @@ function expectFigures(row: CoverageRow | undefined, expected: Figures): void {
   // Shares may be rounded to tenths.
   expectNear(row?.within3DbPercent, expected.within3DbPercent as number, 0.051);
   expectNear(row?.within6DbPercent, expected.within6DbPercent as number, 0.051);
+}
+
+/** Compares the row of all zones together with what the app shows for a map. */
+function expectAppRow(row: CoverageRow | undefined, grid: PlanGridResult): void {
+  expectFigures(row, figuresOf(grid));
+  expectNear(row?.stageMeanDb, grid.stats.meanStageSplDb as number);
+  expectNear(row?.audienceMinusStageDb, grid.stats.audienceToStageRejectionDb as number);
 }
 
 async function coverage(args: Args): Promise<CoverageRow[]> {
@@ -170,15 +180,15 @@ describe('F26: evaluate_coverage', () => {
     const rows = await coverage({ bands: BANDS.map(([name]) => name) });
     for (const [, label, selection] of BANDS) {
       const grid = planOfApp(scene, speakers, selection);
-      const row = rows.find(({ band, zone }) => band === label && zone === null);
-      const expected = figuresOf(grid);
-      expectFigures(row, expected);
+      expectAppRow(
+        rows.find(({ band, zone }) => band === label && zone === null),
+        grid,
+      );
       // The statistics written above are those of the app.
+      const expected = figuresOf(grid);
       expect(expected.meanDb).toBeCloseTo(grid.stats.meanAudienceSplDb, 9);
       expect(expected.stdDevDb).toBeCloseTo(grid.stats.stdDevAudienceDb, 9);
       expect(expected.within3DbPercent).toBeCloseTo(grid.stats.homogeneityPlusMinus3DbPercent, 9);
-      expectNear(row?.stageMeanDb, grid.stats.meanStageSplDb as number);
-      expectNear(row?.audienceMinusStageDb, grid.stats.audienceToStageRejectionDb as number);
     }
   });
 
@@ -198,45 +208,76 @@ describe('F26: evaluate_coverage', () => {
       expectFigures(row, figuresOf(planOfApp(trial.scene, speakers, single(125, octaves))));
     }
     expect(bench.text(FILE)).toBe(text);
+
+    // The file as it is stands beside a change of one project, and only then.
+    const tone = { bands: [125], bandwidth: 'tone' };
+    const savedRows = async (args: Args): Promise<(CoverageRow[] | undefined)[]> => {
+      const answer = await bench.run<CoverageResult>('evaluate_coverage', { ...tone, ...args });
+      return answer.results.map((result) => result.savedRows);
+    };
+    const [saved] = await savedRows({ project: FILE, set });
+    expectAppRow(
+      saved?.find((row) => row.zone === null),
+      planOfApp(openInApp(text).scene, speakers, single(125, undefined)),
+    );
+    bench.write('other.wss-project.json', text);
+    const none = [
+      ...(await savedRows({ project: FILE })),
+      ...(await savedRows({ project: [FILE, 'other.wss-project.json'], set })),
+    ];
+    expect(none).toEqual([undefined, undefined, undefined]);
   });
 
-  it('gives one row per zone, for several projects', async () => {
-    const other = demoProject('club-cardioid-pa');
-    const [floor] = other.scene.surfaces;
-    const rear = { ...floor, id: 'rear', name: 'Rear', xStart: 10.1, zStart: 0.5, zEnd: 0.5 };
-    floor.xEnd = 9.9;
-    other.scene.surfaces.push(rear);
-    other.scene.name = 'Two zones';
-    bench.write('zones.wss-project.json', other);
-    const { results } = await bench.run<CoverageResult>('evaluate_coverage', {
-      project: ['zones.wss-project.json', FILE],
-      bands: [125],
-      zones: ['surf-floor'],
+  it('judges each zone as if it were alone, and a place in two zones once in the total', async () => {
+    const project = demoProject('club-cardioid-pa');
+    const [floor, stage] = project.scene.surfaces;
+    const zone = (id: string, place: Partial<typeof floor>): typeof floor => ({
+      ...{ ...floor, id, name: `Zone ${id}` },
+      ...place,
     });
-    expect(results.map(({ project }) => project)).toEqual([
-      bench.path('zones.wss-project.json'),
-      bench.path(FILE),
-    ]);
-    expect(results[0].name).toBe('Two zones');
+    const half = { xStart: 3, xEnd: 9, widthStart: 6, widthEnd: 6, zStart: 0.3, zEnd: 0.3 };
+    const zones = [
+      floor,
+      zone('under', { xStart: 14, xEnd: 17, widthStart: 4, widthEnd: 4 }), // hidden by the balcony
+      zone('left', { ...half, yCenter: 2 }), // these two overlap by 2 m around the axis
+      zone('right', { ...half, yCenter: -2 }),
+      zone('balcony', { xStart: 12, zStart: 3.5, zEnd: 3.5 }),
+    ];
+    // Between the points of the map, which are at x = 10.10 and 10.36, y = 0.92 and 1.19.
+    const dot = { xStart: 10.2, xEnd: 10.27, yCenter: 1.06, widthStart: 0.06, widthEnd: 0.06 };
+    project.scene.surfaces = [...zones, zone('dot', dot), stage];
+    project.scene.name = 'Six zones';
+    const file = 'zones.wss-project.json';
+    bench.write(file, project);
+    const { scene, speakers } = openInApp(bench.text(file));
+    const app = (surfaces: ProjectScene['surfaces']): PlanGridResult =>
+      planOfApp({ ...scene, surfaces }, speakers, single(125, undefined));
 
-    const { scene, speakers } = openInApp(bench.text('zones.wss-project.json'));
-    const grid = planOfApp(scene, speakers, single(125, 1 / 3));
-    const rows = await coverage({
-      project: 'zones.wss-project.json',
-      bands: [125],
-      zones: ['surf-floor', 'rear'],
-    });
-    for (const zone of [floor, rear]) {
-      const expected = figuresOf(grid, zone);
+    const tone = { bands: [125], bandwidth: 'tone' };
+    const rows = await coverage({ project: file, ...tone, zones: zones.map(({ id }) => id) });
+    for (const alone of zones) {
       expectFigures(
-        rows.find((row) => row.zone === zone.id),
-        expected,
+        rows.find((row) => row.zone === alone.id),
+        figuresOf(app([alone, stage])),
       );
     }
-    expectFigures(
-      results[0].rows.find((row) => row.zone === 'surf-floor'),
-      figuresOf(grid, floor),
-    );
+    const both = await bench.run<CoverageResult>('evaluate_coverage', {
+      project: [file, FILE],
+      ...tone,
+    });
+    const total = both.results.map((result) => result.rows.find((row) => row.zone === null));
+    expectAppRow(total[0], app(scene.surfaces));
+    expectAppRow(total[1], app([floor, stage]));
+    expect(both.results.map(({ project: path, name }) => [path, name])).toEqual([
+      [bench.path(file), 'Six zones'],
+      [bench.path(FILE), demoProject('club-cardioid-pa').scene.name],
+    ]);
+
+    // A zone without any point has no figures: an error when asked for, a warning otherwise.
+    const refused = await bench.failure('evaluate_coverage', { project: file, zones: ['dot'] });
+    expect(refused).toContain('dot');
+    const { warnings } = await bench.run<ProjectInfo>('describe_project', { project: file });
+    expect(warnings.filter((warning) => warning.includes('dot'))).toHaveLength(1);
   });
 
   it('has its default bands, no level where nothing plays, and refuses unknown names', async () => {
@@ -293,6 +334,11 @@ describe('F26: evaluate_points', () => {
         const at63 = { ...played, bandSelection: single(63, 1 / 3) };
         expectNear(levels?.['63 Hz'], evaluatePointLevels(at63, speakers, [mic.position])[0]);
       }
+      for (const band of ['dBA', '63 Hz']) {
+        const alone = Object.values(points[i].groups ?? {}).map((levels) => levels[band] as number);
+        const inPhase = 20 * Math.log10(alone.reduce((sum, level) => sum + 10 ** (level / 20), 0));
+        expectNear(points[i].inPhase?.[band], inPhase, 0.011); // of levels that may be rounded
+      }
       const { arrivals } = evaluateVirtualMic(mic, scene, speakers);
       expect(points[i].arrivals).toHaveLength(arrivals.length);
       arrivals.forEach((arrival, k) => {
@@ -333,12 +379,66 @@ describe('F26: evaluate_points', () => {
     }
 
     const silent = await bench.run<PointsResult>('evaluate_points', {
-      ...args,
+      ...{ ...args, perGroup: true },
       set: Object.fromEntries(scene.dspGroups.map(({ id }) => [`${id}.dsp.muted`, true])),
     });
-    expect(silent.points[0].levels).toEqual({ dBA: null, '250 Hz': null });
+    const nothing = { dBA: null, '250 Hz': null };
+    expect(silent.points[0]).toMatchObject({ levels: nothing, inPhase: nothing });
+    // The file as it is stands beside a change.
+    expect(silent.points[0].savedLevels).toEqual(points[0].levels);
+    expect(points[0].savedLevels).toBeUndefined();
     const unknown = await bench.failure('evaluate_points', { project: FILE, mics: ['foh'] });
     expect(unknown).toContain('mic-balcony');
+  });
+
+  it('reads a range as one band, and a range wider than three octaves as an average', async () => {
+    const { scene, speakers } = openInApp(bench.text(FILE));
+    const [mic] = scene.virtualMics;
+    /** Average energy of pure tones, in dB. */
+    const averageOf = (frequenciesHz: number[]): number => {
+      const energy = frequenciesHz.map((frequencyHz) => {
+        const tone = { ...scene, bandSelection: single(frequencyHz, undefined) };
+        return 10 ** (evaluatePointLevels(tone, speakers, [mic.position])[0] / 10);
+      });
+      return 10 * Math.log10(energy.reduce((a, b) => a + b, 0) / energy.length);
+    };
+    /** Pink noise between two frequencies: tones regularly spaced on a logarithmic scale. */
+    const pinkNoise = (lowHz: number, highHz: number): number =>
+      averageOf(
+        Array.from({ length: 400 }, (_, i) => lowHz * (highHz / lowHz) ** ((i + 0.5) / 400)),
+      );
+    const thirds = [50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600];
+    const expected = {
+      '105 Hz-120 Hz': pinkNoise(105, 120), // no centre of a third inside, nor in the next
+      '41 Hz-49 Hz': pinkNoise(41, 49),
+      '100 Hz-800 Hz': pinkNoise(100, 800), // exactly three octaves
+      '50 Hz-1.6 kHz': averageOf(thirds),
+    };
+    const { points } = await bench.run<PointsResult>('evaluate_points', {
+      project: FILE,
+      mics: [mic.id],
+      bands: ['105-120', '41-49', '100-800', '50-1600'],
+      bandwidth: 'octave', // for single frequencies only
+    });
+    for (const [label, level] of Object.entries(expected)) {
+      // 0.05 dB: precision of the bands of F01. The other reading is off by 0.8 dB or more.
+      expectNear(points[0].levels[label], level, 0.05);
+    }
+  });
+});
+
+describe('F26: a `set` with the values of the file', () => {
+  it('changes nothing, so there are no saved figures beside it', async () => {
+    const args = { project: FILE, set: { 'ps-main-l.z': 3.8 }, bands: [125], bandwidth: 'tone' };
+    const { results } = await bench.run<CoverageResult>('evaluate_coverage', args);
+    const { points } = await bench.run<PointsResult>('evaluate_points', args);
+    const vary = { 'grp-subs.gainDb': [0, 3] };
+    const { saved } = await bench.run<SweepResult>('sweep', { ...args, vary });
+    expect([results[0].savedRows, points[0].savedLevels, saved]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 });
 
@@ -641,23 +741,29 @@ describe('F26 AC5: align_groups', () => {
 
   /** Compares each pair of an answer with the brute force search. */
   function expectBest(before: ProjectScene, after: ProjectScene, result: AlignResult): void {
-    for (const { low, high, crossoverHz, lossBeforeDb, lossAfterDb } of result.pairs) {
+    const energy = (group: Complex[]): number =>
+      group.reduce((sum, { re, im }) => sum + re * re + im * im, 0);
+    for (const { low, high, crossoverHz, levelGapDb, lossBeforeDb, lossAfterDb } of result.pairs) {
       const frequencies = octaveAround(crossoverHz);
+      const [a, b] = [low, high].map((id) => energy(pressure(before, id, frequencies)));
       const loss = (scene: ProjectScene): number =>
         lossDb(frequencies, pressure(scene, low, frequencies), pressure(scene, high, frequencies));
       const best = bruteForce(before, low, high, crossoverHz).lossDb;
       expect(loss(after)).toBeGreaterThan(best - 0.1);
       // 0.1 dB: the number of frequencies is free.
+      expectNear(levelGapDb, 10 * Math.log10(a / b), 0.1);
       expectNear(lossAfterDb, loss(after), 0.1);
       expectNear(lossBeforeDb, loss(before), 0.1);
     }
   }
 
   it('phase: as good as a brute force search, for two groups', async () => {
-    const { before, after, result } = await align(pair({ delayMs: 9 }, { invertPolarity: true }));
+    const { before, after, result } = await align(
+      pair({ delayMs: 9 }, { invertPolarity: true, gainDb: -5 }),
+    );
     expect(result.pairs).toHaveLength(1);
     expectBest(before, after, result);
-    expect(result.pairs[0].lossAfterDb).toBeGreaterThan(result.pairs[0].lossBeforeDb + 1);
+    expect(result.pairs[0].lossAfterDb).toBeGreaterThan(result.pairs[0].lossBeforeDb + 0.5);
   });
 
   it('phase: as good as a brute force search, for three groups out of four', async () => {
@@ -708,6 +814,69 @@ describe('F26 AC5: align_groups', () => {
     }
   });
 
+  /** Subwoofers, mains, and a front fill that plays the same band as the mains. */
+  const withFill = (mains: Partial<SourceDspConfig>, fill: Partial<SourceDspConfig>): ProjectJson =>
+    rig({
+      fill: { at: { x: 1, y: 1, z: 1 }, dsp: { highPass: lr24(150), ...fill } },
+      low: { at: { x: 0.5, y: 0, z: 0.4 }, dsp: { lowPass: lr24(80), delayMs: 9 } },
+      mains: { at: { x: 0, y: 3, z: 3.6 }, dsp: { highPass: bw24(125), ...mains } },
+    });
+
+  it('arrival: brings groups of the same band together, and keeps their polarity', async () => {
+    const project = withFill({ invertPolarity: true }, { delayMs: 1 });
+    const ids = ['low', 'mains', 'fill'];
+    const { before, after, result } = await align(project, { method: 'arrival', groups: ids });
+    for (const id of ids) expectNear(arrivalMs(after, id), arrivalMs(before, 'low'), 0.011);
+    expect([result.pairs.map(({ low, high }) => [low, high]), result.leftOut]).toEqual([
+      [['low', 'mains']],
+      [],
+    ]);
+    // The mains turn round to suit the subwoofers, as in the app: the fill turns with them.
+    const { speakers } = openInApp(bench.text(FILE));
+    const app = computeGroupAlignmentPreview(before, speakers, 'low', 'mains', EAR, 100);
+    expect(app.recommendation?.recommendedInvertPolarity).toBe(false);
+    const inverted = (scene: ProjectScene): boolean[] =>
+      ids.map((id) => dspOf(scene, id).invertPolarity);
+    expect([inverted(before), inverted(after)]).toEqual([
+      [false, true, false],
+      [false, false, true],
+    ]);
+
+    const two = await align(project, { method: 'arrival', groups: ['mains', 'fill'] });
+    expect(two.result.pairs).toEqual([]);
+    expectNear(arrivalMs(two.after, 'fill'), arrivalMs(two.after, 'mains'), 0.011);
+    expect(inverted(two.after)).toEqual(inverted(before));
+  });
+
+  it('arrival: aligns all the groups that have a source when the call names none', async () => {
+    const project = withFill({ invertPolarity: true }, { delayMs: 1 });
+    const { result } = await align(project, { method: 'arrival' });
+    const groups = ['low', 'mains', 'fill'];
+    expect(result).toEqual((await align(project, { method: 'arrival', groups })).result);
+  });
+
+  it('phase: leaves out the quieter of two groups of the same band, unless named', async () => {
+    for (const [quiet, loud, project] of [
+      ['fill', 'mains', withFill({}, { gainDb: -12 })],
+      ['mains', 'fill', withFill({ gainDb: -12 }, {})],
+    ] as const) {
+      const { before, after, result } = await align(project);
+      expect(result.leftOut).toEqual([{ id: quiet, sameBandAs: loud }]);
+      expect(result.pairs.map(({ low, high }) => [low, high])).toEqual([['low', loud]]);
+      expectBest(before, after, result);
+      const { text } = await bench.call('align_groups', { project: FILE, at: 'ear' });
+      expect(text).toContain(quiet);
+    }
+    const groups = ['low', 'mains', 'fill'];
+    await bench.failure('align_groups', { project: FILE, at: 'ear', groups });
+  });
+
+  it('phase: changes nothing in a group that it leaves out', async () => {
+    const { before, after } = await align(withFill({}, { gainDb: -12, delayMs: 1 }));
+    expect(dspOf(after, 'mains').delayMs).toBeGreaterThan(1);
+    expect(dspOf(after, 'fill')).toEqual(dspOf(before, 'fill'));
+  });
+
   it('asks for a crossover when the filters do not tell, for two groups only', async () => {
     const at = (x: number): { at: Vec3 } => ({ at: { x, y: 0, z: 1 } });
     bench.write(FILE, rig({ a: at(0), b: at(1), c: at(2) }));
@@ -715,6 +884,8 @@ describe('F26 AC5: align_groups', () => {
     const groups = ['a', 'b'];
     expect(await bench.failure('align_groups', { ...args, groups })).toContain('crossoverHz');
     await bench.failure('align_groups', { ...args, crossoverHz: 100 });
+    // One of the three may be left out, not two.
+    expect(await bench.failure('align_groups', args)).toContain('crossoverHz');
     const { pairs } = await bench.run<AlignResult>('align_groups', {
       ...args,
       groups,
@@ -751,11 +922,13 @@ describe('F26 AC6: sweep', () => {
   }
 
   it('ranks all combinations as a direct loop does', async () => {
+    const tone = { bands: [500], bandwidth: 'tone' };
     const result = await sweep({
       vary: {
         'ps-main-l.position.z': [3, 3.8, 5],
         'ps-main-l.tiltDeg': { from: -20, to: -5, step: 5 },
       },
+      ...tone,
       top: 12,
     });
     expect(result).toMatchObject({ combinations: 12, evaluated: 12, complete: true });
@@ -764,7 +937,7 @@ describe('F26 AC6: sweep', () => {
     for (const z of [3, 3.8, 5]) {
       for (const tiltDeg of [-20, -15, -10, -5]) {
         const set = { 'ps-main-l.position.z': z, 'ps-main-l.orientation.tiltDeg': tiltDeg };
-        const rows = await directRows(set, { bands: ['A'] });
+        const rows = await directRows(set, tone);
         direct.push({ set, rows, score: rows[0].within3DbPercent as number });
       }
     }
@@ -779,7 +952,161 @@ describe('F26 AC6: sweep', () => {
       expectSameRows(entry.rows, same?.rows ?? []);
     });
     expect(result.current.set).toEqual({});
-    expectSameRows(result.current.rows, await directRows({}, { bands: ['A'] }));
+    expectSameRows(result.current.rows, await directRows({}, tone));
+    expect(result.saved).toBeUndefined();
+  });
+
+  it('finds the best for a zone much smaller than the venue, level drop included', async () => {
+    // Under a metre square, with 12 points of the map. At 1 kHz the sound changes that fast: a
+    // search that trusts a map half as dense ends 1.3 dB below the best.
+    const project = demoProject('club-cardioid-pa');
+    const place = { xStart: 14, xEnd: 14.8, yCenter: -2, widthStart: 0.8, widthEnd: 0.8 };
+    const booth = { ...project.scene.surfaces[0], id: 'booth', name: 'Booth', ...place };
+    project.scene.surfaces.push(booth);
+    const now = { y: 3.5, z: 3 }; // the loudest setting for this zone
+    Object.assign(project.scene.pointSources[0].position, now);
+    bench.write(FILE, project);
+
+    // Direct loop over the solver of the app, on the points of its map inside the zone.
+    const opened = openInApp(bench.text(FILE));
+    const { speakers } = opened;
+    const scene = { ...opened.scene, bandSelection: single(1000, undefined) };
+    const { cols, rows, bounds, surfaceMask } = planOfApp(
+      { ...scene, surfaces: [booth] },
+      speakers,
+      scene.bandSelection,
+    );
+    const points = [...surfaceMask].flatMap((mask, i) => {
+      const x = bounds.xMin + ((i % cols) / (cols - 1)) * (bounds.xMax - bounds.xMin);
+      const y = bounds.yMin + (Math.floor(i / cols) / (rows - 1)) * (bounds.yMax - bounds.yMin);
+      return mask === 1 ? [{ x, y, z: 1.65 }] : [];
+    });
+    expect(points).toHaveLength(12);
+    const figuresFor = ({ y, z }: typeof now): Figures => {
+      const pointSources = scene.pointSources.map((source) =>
+        source.id === 'ps-main-l' ? { ...source, position: { ...source.position, y, z } } : source,
+      );
+      return statisticsOf([...evaluatePointLevels({ ...scene, pointSources }, speakers, points)]);
+    };
+    const direct = (step: number, zs: number[]): Figures[] =>
+      Array.from({ length: 3 / step + 1 }, (_, i) => 3 + i * step).flatMap((y) =>
+        zs.map((z) => figuresFor({ y, z })),
+      );
+    const search = (step: number, zs: number[], args: Args): Promise<SweepResult> =>
+      sweep({
+        vary: { 'ps-main-l.position.y': { from: 3, to: 6, step }, 'ps-main-l.position.z': zs },
+        ...{ bands: [1000], bandwidth: 'tone', zones: ['booth'] },
+        ...args,
+      });
+
+    const heights = [3, 3.4, 3.8, 4.2, 4.6];
+    const loudest = await search(0.125, heights, { rankBy: 'level' });
+    const [first] = direct(0.125, heights).sort(
+      (a, b) => (b.meanDb as number) - (a.meanDb as number),
+    );
+    expect(loudest.combinations).toBe(125);
+    expectNear(loudest.best[0].score, first.meanDb as number);
+    expectFigures(loudest.best[0].rows[0], first);
+
+    // The most even setting loses 6 dB: the best is the most even of the ten that stay loud.
+    const limit = { rankBy: 'evenness', maxDropDb: 1.45, top: 12 };
+    const even = await search(0.25, [3, 3.8, 4.6], limit);
+    const level = figuresFor(now).meanDb as number;
+    const ranked = direct(0.25, [3, 3.8, 4.6]).sort(
+      (a, b) => (a.stdDevDb as number) - (b.stdDevDb as number),
+    );
+    const allowed = ranked.filter(({ meanDb }) => (meanDb as number) >= level - limit.maxDropDb);
+    expect(ranked[0]).not.toBe(allowed[0]);
+    expect(even.best).toHaveLength(allowed.length);
+    even.best.forEach((entry, i) => expectNear(entry.score, allowed[i].stdDevDb as number));
+    expectFigures(even.best[0].rows[0], allowed[0]);
+  });
+
+  it('leaves out what loses level on any row, against the project with `set`', async () => {
+    const name = 'grp-subs.dsp.gainDb'; // 3 dB in the file
+    const set = { 'scene.driveOffsetDb': -12 }; // 6 dB less than in the file
+    const args = { bands: [63, 1000], bandwidth: 'tone' };
+    const values = [3, 1, -1, -9];
+    const rows = await Promise.all(values.map((v) => directRows({ ...set, [name]: v }, args)));
+    const drops = rows[2].map(
+      ({ meanDb }, i) => (rows[0][i].meanDb as number) - (meanDb as number),
+    );
+    // With -1 dB, only 63 Hz loses more than 2.5 dB: the average of the two bands does not.
+    expect(Math.max(...drops)).toBeGreaterThan(2.6);
+    expect((drops[0] + drops[1]) / 2).toBeLessThan(2.4);
+
+    const limited = { ...args, set, maxDropDb: 2.5, rankBy: 'level' };
+    const result = await sweep({ ...limited, vary: { [name]: values } });
+    expect(result.best.map((entry) => entry.set[name])).toEqual([3, 1]);
+    expectSameRows(result.current.rows, rows[0]);
+    expectSameRows(result.saved?.rows ?? [], await directRows({}, args));
+
+    const none = await sweep({ ...limited, vary: { [name]: [-9, -12, -15] } });
+    expect(none).toMatchObject({ evaluated: 3, complete: true, best: [], atEnd: [] });
+  });
+
+  it('names the fields without effect, and those whose best value is an end', async () => {
+    const args = { bands: [63, 2000], bandwidth: 'tone', rankBy: 'level', top: 20 };
+    const tuning = 'sa-center-cardioid.tuningFrequencyHz'; // a reminder for the user of the app
+    const off = 'grp-mains.dsp.lowPass.frequencyHz'; // the frequency of a filter that is off
+    const cutoff = 'grp-subs.dsp.lowPass.frequencyHz';
+    const gain = 'grp-subs.dsp.gainDb';
+    const idle = await sweep({
+      ...args,
+      vary: { [tuning]: [50, 63, 80], [gain]: [0, 3] },
+      follow: { [off]: { of: tuning, times: 100 } },
+    });
+    expect(idle).toMatchObject({ combinations: 6, evaluated: 6, complete: true, atEnd: [] });
+    expect(idle.withoutEffect.sort()).toEqual([off, tuning]);
+    expect(idle.best.map((entry) => entry.set)).toEqual([{ [gain]: 3 }, { [gain]: 0 }]);
+
+    // The same field, followed by one that matters.
+    const followed = await sweep({
+      ...args,
+      vary: { [tuning]: [50, 80, 63] },
+      follow: { [cutoff]: { of: tuning } },
+    });
+    expect(followed.withoutEffect).toEqual([]);
+    expect(followed.best.map((entry) => entry.set)).toEqual(
+      [80, 63, 50].map((hz) => ({ [tuning]: hz, [cutoff]: hz })),
+    );
+    expect(followed.atEnd).toContain(tuning);
+
+    // The best tilt is between the others, the best gain is the highest, not the last one written.
+    const [mains, tilt] = ['grp-mains.dsp.gainDb', 'ps-main-l.orientation.tiltDeg'];
+    const ends = await sweep({
+      ...args,
+      vary: { [mains]: [0, 3, -3], [tilt]: [-60, -11, 40] },
+    });
+    expect(ends.best[0].set).toEqual({ [mains]: 3, [tilt]: -11 });
+    expect([ends.atEnd, ends.withoutEffect]).toEqual([[mains], []]);
+  });
+
+  it('warns about the mistakes that a result brings, and not about those of the project', async () => {
+    const project = demoProject('club-cardioid-pa');
+    const [array] = project.scene.subArrays;
+    Object.assign(array, { mode: 'end-fire', spacingM: 0.45 }); // boxes from 0.5 to 1.85 m
+    const [floor] = project.scene.surfaces; // from 1.5 m
+    const dot = { xStart: 10.2, xEnd: 10.27, yCenter: 1.06, widthStart: 0.06, widthEnd: 0.06 };
+    project.scene.surfaces.push({ ...floor, id: 'dot', name: 'Dot', ...dot }); // without a point
+    bench.write(FILE, project);
+    const warningsOf = async (set: Changes): Promise<string[]> =>
+      (await bench.run<ProjectInfo>('describe_project', { project: FILE, set })).warnings;
+    const known = await warningsOf({});
+    expect(known.join()).toContain('dot');
+
+    const { current, best } = await sweep({
+      vary: { 'sa-center-cardioid.spacingM': [0.45, 0.55, 1] },
+      ...{ bands: [63], bandwidth: 'tone', set: { 'grp-subs.gainDb': 0 } },
+    });
+    expect(current.warnings).toEqual([]);
+    expect(best).toHaveLength(3);
+    for (const { set, warnings } of best) {
+      const own = (await warningsOf(set)).filter((warning) => !known.includes(warning));
+      expect(warnings).toEqual(own);
+      // Boxes up to 2.15 m, then 3.5 m: more than 0.5 m behind the front edge of the zone.
+      expect(warnings.length > 0).toBe(set['sa-center-cardioid.spacingM'] !== 0.45);
+    }
   });
 
   it('scores what it is asked to, averaged over bands and zones', async () => {
@@ -882,15 +1209,17 @@ describe('F26 AC6: sweep', () => {
       vary: {
         'ps-main-l.position.z': { from: 3, to: 4.8, step: 0.2 }, // 3 + 9 × 0.2 is above 4.8
         'ps-main-l.tiltDeg': { from: -20, to: -4, step: 2 },
-        'grp-subs.delayMs': { from: 0, to: 9, step: 1 },
+        'grp-subs.delayMs': { from: 0, to: 8, step: 2 },
+        'sa-center-cardioid.tuningFrequencyHz': [50, 63], // without effect
       },
       timeLimitS: 1,
     };
     const { text, data } = await bench.call('sweep', args);
     // One second, the last figures, and a slow machine: all combinations take about a minute.
     expect(performance.now() - started).toBeLessThan(5000);
-    const { combinations, evaluated, complete, best } = data as SweepResult;
+    const { combinations, evaluated, complete, best, withoutEffect } = data as SweepResult;
     expect([combinations, complete]).toEqual([900, false]);
+    expect(withoutEffect).toEqual([]); // known only when all were tried
     expect(evaluated).toBeGreaterThan(0);
     expect(evaluated).toBeLessThan(900);
     expect(text).toContain('900');
@@ -970,11 +1299,11 @@ describe('F26 AC7: the map inside the picture of render_view', () => {
     const { view } = options;
     const project = demoProject('club-cardioid-pa');
     project.colormap.isolineStepDb = 0;
-    project.scene.virtualMics = []; // their labels come and go with the map
     bench.write(FILE, project);
     const draw = async (args: Args = {}): Promise<Picture & { data: unknown }> => {
       const { data, image } = await bench.call('render_view', {
-        ...{ project: FILE, band: 'A', width: 900 },
+        // Without microphones: their labels come and go with the map.
+        ...{ project: FILE, band: 'A', width: 900, mics: false },
         ...options,
         ...args,
       });
@@ -1088,6 +1417,17 @@ describe('F26 AC7: the map inside the picture of render_view', () => {
     // Half a pixel of doubt on the camera moves steep colours by a few levels: 6 levels and 95 %
     // here. The exact comparison, 3 levels and 99 %, is in tests/e2e/mcp-parity.spec.ts.
     expect(equal / bare).toBeGreaterThan(0.95);
+  });
+
+  it('leaves the microphones out when asked', async () => {
+    const project = demoProject('club-cardioid-pa');
+    project.scene.virtualMics = [];
+    bench.write('bare.wss-project.json', project);
+    const picture = async (args: Args): Promise<Uint8Array | undefined> =>
+      (await bench.call('render_view', { heatmap: false, width: 400, ...args })).image?.bytes;
+    const bare = await picture({ project: 'bare.wss-project.json' });
+    expect(await picture({ project: FILE, mics: false })).toEqual(bare);
+    expect(await picture({ project: FILE })).not.toEqual(bare);
   });
 
   it('refuses a width out of 200 to 4000, and an unknown band', async () => {
