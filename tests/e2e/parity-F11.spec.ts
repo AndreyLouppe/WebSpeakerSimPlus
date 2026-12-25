@@ -351,6 +351,13 @@ for (const font of [null, 'DejaVu Sans']) {
         await view.locator('.canvas-stage').hover();
         await expect(view.locator('.cursor-readout')).toContainText('dB');
         expect(await heightOf()).toBe(alone);
+        // The title makes room for the reading, which stays whole
+        const missingPx = await view.locator('.cursor-readout').evaluate((readout) => {
+          const text = document.createRange();
+          text.selectNodeContents(readout);
+          return text.getBoundingClientRect().width - readout.getBoundingClientRect().width;
+        });
+        expect(missingPx).toBeLessThan(0.01);
         expect(alone).toBeLessThanOrEqual(28);
         await expectButtonInside();
       }

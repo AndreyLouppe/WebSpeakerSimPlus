@@ -79,9 +79,10 @@ export class WssViewportPanel extends LitElement {
         white-space: nowrap;
       }
 
-      /* The reading keeps its room as long as it can */
-      .vp-title > .vp-name {
-        flex-shrink: 1000;
+      /* The title gives up its room first: a reading shrunk by a hair would already show "…" */
+      .vp-title > .cursor-readout {
+        flex-shrink: 0;
+        max-width: calc(100% - 8px);
       }
 
       .vp-controls {
@@ -454,7 +455,7 @@ export class WssViewportPanel extends LitElement {
     return html`
       <div class="vp-header">
         <div class="vp-title">
-          <span class="vp-name" title=${title}>${title}</span>
+          <span title=${title}>${title}</span>
           ${
             this.hoverText
               ? html`<span class="cursor-readout"
