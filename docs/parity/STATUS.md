@@ -11,7 +11,8 @@ Written on 25 December 2026, 18:35 UTC, and again at every merge and every stop.
 Full cycle: it changes the project file. Branch `wip/F13-layout-pictures`. Built in two parts: first the
 model, storage, project file and drawing; then the import, the inspector and the gestures.
 
-- Not verified: everything.
+- Part 1 (model, storage, project file, drawing) built, gate passed. Part 2 is being built.
+- Not verified: no review yet.
 
 ## Merged
 
