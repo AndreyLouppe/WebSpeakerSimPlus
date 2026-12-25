@@ -6,69 +6,14 @@
  * stepped isobar fills, anti-aliased `1/2/3/6 dB` contour lines, and 2D Canvas fallback.
  */
 
-import {
-  buildRgbaLutBytes,
-  createClampedTexture2D,
-  createGlProgram,
-  evaluateColorStopsRgb,
-  type ColorStopRgb,
-} from 'stagebus/canvas';
+import { buildRgbaLutBytes, createClampedTexture2D, createGlProgram } from 'stagebus/canvas';
 import type { ColormapConfig, ColormapPaletteId } from '../model/project-store.js';
-import { screenToWorld, type ViewportCamera2D } from './viewport-coords.js';
+import { getPaletteStops } from './heatmap-palettes.js';
+import { renderHeatmapPixels, type HeatmapGridInput } from './software-heatmap.js';
+import type { ViewportCamera2D } from './viewport-coords.js';
 
-/** Regular 2D scalar SPL grid and optional surface mask uploaded to the heatmap renderer. */
-export interface HeatmapGridInput {
-  readonly cols: number;
-  readonly rows: number;
-  readonly uMin: number;
-  readonly uMax: number;
-  readonly vMin: number;
-  readonly vMax: number;
-  readonly splDb: Float32Array;
-  readonly surfaceMask?: Uint8Array;
-}
-
-const PALETTE_STOPS: Readonly<Record<ColormapPaletteId, readonly ColorStopRgb[]>> = {
-  // High-discrimination multi-hue spectrum (ideal for spotting 1-2 dB differences)
-  turbo: [
-    { t: 0.0, r: 24, g: 28, b: 84 }, // Deep indigo
-    { t: 0.16, r: 30, g: 96, b: 214 }, // Cobalt blue
-    { t: 0.34, r: 12, g: 188, b: 216 }, // Bright cyan
-    { t: 0.52, r: 42, g: 208, b: 112 }, // Emerald green
-    { t: 0.68, r: 218, g: 218, b: 36 }, // Chartreuse / yellow
-    { t: 0.84, r: 250, g: 126, b: 24 }, // Vivid orange
-    { t: 0.95, r: 226, g: 38, b: 42 }, // Crimson red
-    { t: 1.0, r: 158, g: 14, b: 66 }, // Deep ruby peak
-  ],
-  // Perceptually uniform monotonic luminance (louder is strictly brighter)
-  inferno: [
-    { t: 0.0, r: 12, g: 8, b: 38 }, // Near-black violet
-    { t: 0.2, r: 66, g: 14, b: 104 }, // Deep plum
-    { t: 0.4, r: 138, g: 34, b: 106 }, // Magenta-crimson
-    { t: 0.6, r: 204, g: 68, b: 58 }, // Fiery red-orange
-    { t: 0.8, r: 246, g: 142, b: 24 }, // Amber-gold
-    { t: 0.94, r: 252, g: 218, b: 86 }, // Bright yellow
-    { t: 1.0, r: 252, g: 252, b: 186 }, // White-hot peak
-  ],
-  // Colorblind-safe scientific perceptual scale
-  viridis: [
-    { t: 0.0, r: 44, g: 12, b: 78 }, // Deep purple
-    { t: 0.22, r: 59, g: 82, b: 139 }, // Slate blue
-    { t: 0.45, r: 33, g: 145, b: 140 }, // Teal
-    { t: 0.68, r: 68, g: 191, b: 112 }, // Leaf green
-    { t: 0.86, r: 168, g: 219, b: 56 }, // Lime
-    { t: 1.0, r: 253, g: 231, b: 37 }, // Sunlit yellow
-  ],
-};
-
-/** Evaluates RGB [0..255] for normalized SPL t in [0, 1] on the chosen palette. */
-export function evaluateSplLutRgb(
-  t: number,
-  palette: ColormapPaletteId = 'turbo',
-): [number, number, number] {
-  const stops = PALETTE_STOPS[palette] ?? PALETTE_STOPS.turbo;
-  return evaluateColorStopsRgb(stops, t);
-}
+export { evaluateSplLutRgb } from './heatmap-palettes.js';
+export type { HeatmapGridInput } from './software-heatmap.js';
 
 const VERTEX_SHADER_SRC = `#version 300 es
 precision highp float;
@@ -246,8 +191,7 @@ export class GlHeatmapRenderer {
 
   private uploadLutPalette(gl: WebGL2RenderingContext, palette: ColormapPaletteId): void {
     if (!this.lutTex || this.uploadedPalette === palette) return;
-    const stops = PALETTE_STOPS[palette] ?? PALETTE_STOPS.turbo;
-    const lutBytes = buildRgbaLutBytes(stops, 256);
+    const lutBytes = buildRgbaLutBytes(getPaletteStops(palette), 256);
     gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, lutBytes);
     this.uploadedPalette = palette;
@@ -376,80 +320,19 @@ export class GlHeatmapRenderer {
       return;
     }
 
-    // 2D Canvas fallback (including stepped bands & contour lines)
+    // 2D canvas fallback, same picture without a GPU
     const ctx = this.fallbackCtx;
     if (!ctx) return;
-    ctx.fillStyle = '#060911';
-    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    if (!grid || grid.cols < 2 || grid.rows < 2) return;
-
-    const w = this.canvas.width;
-    const h = this.canvas.height;
-    const dprX = w / cssWidth;
-    const dprY = h / cssHeight;
-    const img = ctx.createImageData(w, h);
-    const data = img.data;
-    const iso = colormap.isolineStepDb;
-
-    for (let py = 0; py < h; py += 2) {
-      const cssY = py / dprY;
-      for (let px = 0; px < w; px += 2) {
-        const cssX = px / dprX;
-        const world = screenToWorld(camera, cssWidth, cssHeight, cssX, cssY);
-        if (
-          world.u < grid.uMin ||
-          world.u > grid.uMax ||
-          world.v < grid.vMin ||
-          world.v > grid.vMax
-        ) {
-          continue;
-        }
-        const gx = Math.min(
-          grid.cols - 1,
-          Math.max(
-            0,
-            Math.round(((world.u - grid.uMin) / (grid.uMax - grid.uMin)) * (grid.cols - 1)),
-          ),
-        );
-        const gy = Math.min(
-          grid.rows - 1,
-          Math.max(
-            0,
-            Math.round(((world.v - grid.vMin) / (grid.vMax - grid.vMin)) * (grid.rows - 1)),
-          ),
-        );
-        const spl = grid.splDb[gy * grid.cols + gx];
-        let colorSpl = spl;
-        if (colormap.stepped) {
-          const bStep = iso > 0 ? iso : 1.5;
-          colorSpl = Math.floor(spl / bStep) * bStep + 0.5 * bStep;
-        }
-        const t = (colorSpl - minDb) / (maxDb - minDb);
-        let [r, g, b] = evaluateSplLutRgb(t, palette);
-
-        if (iso > 0 && gx + 1 < grid.cols && gy + 1 < grid.rows) {
-          const bCur = Math.floor(spl / iso);
-          const bRight = Math.floor(grid.splDb[gy * grid.cols + (gx + 1)] / iso);
-          const bUp = Math.floor(grid.splDb[(gy + 1) * grid.cols + gx] / iso);
-          if (bCur !== bRight || bCur !== bUp) {
-            r = Math.round(r * 0.25);
-            g = Math.round(g * 0.25);
-            b = Math.round(b * 0.3);
-          }
-        }
-
-        for (let dy = 0; dy < 2 && py + dy < h; dy++) {
-          for (let dx = 0; dx < 2 && px + dx < w; dx++) {
-            const idx = ((py + dy) * w + (px + dx)) * 4;
-            data[idx] = r;
-            data[idx + 1] = g;
-            data[idx + 2] = b;
-            data[idx + 3] = 225;
-          }
-        }
-      }
-    }
-    ctx.putImageData(img, 0, 0);
+    const pixels = renderHeatmapPixels(
+      grid,
+      camera,
+      colormap,
+      effectiveRange,
+      cssWidth,
+      cssHeight,
+      this.canvas.width / cssWidth,
+    );
+    ctx.putImageData(new ImageData(pixels.data, pixels.width, pixels.height), 0, 0);
   }
 
   public dispose(): void {

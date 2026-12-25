@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "webspeakersim": {
+      "command": "node",
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/mcp/start.mjs"]
+    }
+  }
+}

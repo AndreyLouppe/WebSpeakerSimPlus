@@ -56,6 +56,16 @@ export class WssTopbar extends LitElement {
         flex-shrink: 0;
       }
 
+      /* With a wide system font, the band list gives way before the last button leaves the row */
+      .sbus-topbar-zone:has(> .wss-band-select) {
+        flex: 0 1 auto;
+        min-inline-size: 0;
+      }
+
+      .sbus-topbar-zone > :not(.wss-scene-pill, .wss-band-select) {
+        flex-shrink: 0;
+      }
+
       .wss-band-select {
         flex: 0 1 auto;
         min-inline-size: 84px;

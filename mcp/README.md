@@ -1,0 +1,78 @@
+# MCP server
+
+Lets an AI assistant build, compute, compare and look at WebSpeakerSim projects. It speaks the
+[Model Context Protocol](https://modelcontextprotocol.io) over standard input and output, runs on
+your machine, needs no browser and no network, and works on the `.wss-project.json` files that you
+open in the app.
+
+## Connect it
+
+**Claude Code, in this repository:** run `npm install` once, then start Claude Code at the root of the
+repository. `.mcp.json` declares the server; Claude Code asks for your approval the first time.
+
+**Claude Code, everywhere else:** build the single file, then register it. It needs Node.js 20 or
+later and nothing else, so you can copy it where you want.
+
+```bash
+npm run build:mcp
+claude mcp add --scope user webspeakersim -- node /path/to/dist-mcp/wss-mcp.mjs
+```
+
+**Claude Desktop:** add the file to `claude_desktop_config.json`, with the folder of your projects.
+
+```json
+{
+  "mcpServers": {
+    "webspeakersim": {
+      "command": "node",
+      "args": ["/path/to/dist-mcp/wss-mcp.mjs"],
+      "env": { "WSS_MCP_ROOT": "/path/to/my/projects" }
+    }
+  }
+}
+```
+
+Relative paths start from `WSS_MCP_ROOT`, otherwise from the folder of the Claude Code project,
+otherwise from the current folder.
+
+**Working on the same file as the app:** the app does not notice that a file has changed. After the
+assistant has edited your project, open it again in the app. If you save in the app without doing so,
+you replace the assistant's changes.
+
+## Tools
+
+| Tool                | What it does                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------ |
+| `list_speakers`     | Loudspeakers built in or stored in a project, with beam widths                       |
+| `create_project`    | New project: empty, from a demo venue, or a copy                                     |
+| `describe_project`  | Everything in a project, with the IDs and the likely mistakes                        |
+| `edit_project`      | Adds, changes and removes; all or nothing; can write to another file                 |
+| `align_groups`      | Delays and polarities that bring groups in phase at one place                        |
+| `evaluate_coverage` | Level and evenness on the zones, per band, for one project or several                |
+| `evaluate_points`   | Levels at microphones, points or along a line; each group alone; arrival times       |
+| `sweep`             | Tries many settings, ranks them, and can align the groups again for each combination |
+| `render_view`       | Plan or section picture, as in the app                                               |
+
+Only `create_project`, `edit_project` and `render_view` with `saveAs` write files. A file is replaced
+only by the edit you ask for, or with `overwrite: true`.
+
+## From a terminal
+
+The same tools work without an assistant, for scripts and tests:
+
+```bash
+node mcp/start.mjs tools                   # list
+node mcp/start.mjs tools sweep             # documentation of one tool
+node mcp/start.mjs call describe_project '{"project": "party"}'
+node mcp/start.mjs call evaluate_coverage '{"project": "party"}' --json
+```
+
+## How it is made
+
+- `tools/` holds one file per family of tools; `lib/` the work behind them; `render/` the pictures.
+  `server.ts` offers the tools over the protocol, `main.ts` is the program.
+- Levels come from `src/physics/`, pictures from the painters in `src/viewport/`: the server has no
+  acoustic formula of its own, except the search for the best delay in `lib/alignment.ts`.
+- `start.mjs` bundles the sources at each start, in a fraction of a second. `npm run build:mcp` writes
+  the single file, with the fonts, the SVG renderer and their licenses.
+- Contract and tests: `docs/parity/features/F26-mcp-server.md`, `tests/parity/F26-*.test.ts`.

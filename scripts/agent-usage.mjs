@@ -8,9 +8,11 @@
  *   npm run agents:usage                         the newest session
  *   npm run agents:usage -- --since=2026-12-25T12:40Z
  *   npm run agents:usage -- <transcript.jsonl>
+ *   npm run agents:usage -- --price=<part of a model name>:0.5
  *
  * One unit is the price of a million input tokens. The weights are those of the public price list:
- * reading the cache costs 0.05, writing it 1.25 (5 minutes) or 2 (1 hour), an output token 5.
+ * reading the cache costs 0.05, writing it 1.25 (5 minutes) or 2 (1 hour), an output token 5. Agents
+ * on a model with another price need `--price`, their price relative to the main model.
  */
 
 import fs from 'node:fs';
@@ -41,7 +43,7 @@ function listTranscripts(mainFile) {
 }
 
 /** Token counts of each request. A request spans several lines; the last one has the final counts. */
-function readRequests(file, since) {
+function readRequests(file, since, prices) {
   const requests = new Map();
   for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
     if (!line.includes('"usage"')) continue;
@@ -53,9 +55,11 @@ function readRequests(file, since) {
     }
     const { type, timestamp, message } = entry;
     if (type !== 'assistant' || !message?.usage || message.model === '<synthetic>') continue;
-    if (Date.parse(timestamp) >= since) requests.set(message.id, message.usage);
+    if (Date.parse(timestamp) < since) continue;
+    const price = prices.find(({ name }) => message.model.includes(name))?.factor ?? 1;
+    requests.set(message.id, { usage: message.usage, price });
   }
-  return [...requests.values()].map((usage) => {
+  return [...requests.values()].map(({ usage, price }) => {
     const written = usage.cache_creation_input_tokens ?? 0;
     const shortWritten = usage.cache_creation?.ephemeral_5m_input_tokens ?? 0;
     const read = usage.cache_read_input_tokens ?? 0;
@@ -65,7 +69,8 @@ function readRequests(file, since) {
       context: fresh + written + read,
       output,
       units:
-        (fresh + shortWritten * 1.25 + (written - shortWritten) * 2 + read * 0.05 + output * 5) /
+        (price *
+          (fresh + shortWritten * 1.25 + (written - shortWritten) * 2 + read * 0.05 + output * 5)) /
         1e6,
     };
   });
@@ -74,6 +79,10 @@ function readRequests(file, since) {
 const args = process.argv.slice(2);
 const sinceText = args.find((arg) => arg.startsWith('--since='))?.slice('--since='.length);
 const since = sinceText ? Date.parse(sinceText) : 0;
+const prices = args
+  .filter((arg) => arg.startsWith('--price='))
+  .map((arg) => arg.slice('--price='.length).split(':'))
+  .map(([name, factor]) => ({ name, factor: Number(factor) }));
 const mainFile = args.find((arg) => !arg.startsWith('--')) ?? findNewestTranscript();
 if (!mainFile || Number.isNaN(since)) {
   console.error('Usage: npm run agents:usage -- [transcript.jsonl] [--since=<date>]');
@@ -83,7 +92,7 @@ if (!mainFile || Number.isNaN(since)) {
 const sum = (values) => values.reduce((total, value) => total + value, 0);
 const thousands = (tokens) => `${Math.round(tokens / 1000)}k`;
 const rows = listTranscripts(mainFile)
-  .map(({ name, file }) => ({ name, requests: readRequests(file, since) }))
+  .map(({ name, file }) => ({ name, requests: readRequests(file, since, prices) }))
   .filter(({ requests }) => requests.length > 0)
   .map(({ name, requests }) => ({
     name,

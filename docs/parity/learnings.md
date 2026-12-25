@@ -21,6 +21,14 @@ file, or "reading this file").
   top-level lists are safe, and upstream still opens the file. **Enforced by:** the round trip
   required in every spec that touches the data model.
 
+- **L07. Nothing waits (`await`) between reading a project file and writing it.** What takes time, such
+  as an import, comes before the file is read. **Why:** two edits at the same moment, and the first one
+  disappeared without a word. **Enforced by:** `tests/parity/F26-mcp-protocol.test.ts`.
+- **L08. A new field of the scene must reach the MCP server**: `mcp/lib/objects.ts` lists what
+  `edit_project` accepts, `mcp/lib/warnings.ts` the likely mistakes. **Why:** `edit_project` refuses a
+  field it does not know, so a feature stays out of reach of the assistant until it is listed there.
+  **Enforced by:** the spec and builder roles.
+
 ## Interface
 
 - **L05. A zone can contain no point of the map.** Read in the project whether there is a zone, and in
@@ -31,6 +39,10 @@ file, or "reading this file").
   removes the element. Keep in the store or in the application what must last longer. **Why:** the class
   width came back to its default, against the first version of the spec. **Enforced by:** reading this
   file.
+- **L09. The width of a text depends on the fonts of the machine.** Give each row an element that
+  shrinks. **Why:** the font "Inter" is not shipped with the application; with a wider one, the last
+  button of the top bar left the window at 1280 px, although every test passed here. **Enforced by:**
+  the browser tests on GitHub, whose machine has a wide font.
 
 ## Tools
 
