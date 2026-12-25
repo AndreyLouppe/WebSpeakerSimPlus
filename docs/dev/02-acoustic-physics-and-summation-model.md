@@ -137,3 +137,18 @@ Given $N$ subwoofers arrayed laterally along $Y \in [-W/2, +W/2]$ at $X = x_0$ a
 - Each cabinet at $y_n$ receives delay:
   $$\tau_n = \frac{\sqrt{R_{\text{arc}}^2 + y_n^2} - R_{\text{arc}}}{c}$$
   curving the wavefront symmetrically without physically moving heavy enclosures.
+
+---
+
+## 5. Alignment of Two Groups (`group-sound.ts`, `group-alignment.ts`)
+
+The button of the microphone inspector and `align_groups` of the MCP server share this calculation. `observeGroup()` listens to one group alone at the point, without its own delay and polarity: complex pressure $P(f)$ of all its boxes with their filters and ground images, first direct arrival $t$, band left by its filters, and where it aims.
+
+- **Crossover:** With $f_{\text{LP}}$ the low-pass of the lower group and $f_{\text{HP}}$ the high-pass of the higher one, $f_c = \sqrt{f_{\text{LP}} \cdot f_{\text{HP}}}$, or the only one of the two that is set. Two groups that share more than 2 octaves, or more than half of the wider band, play the same band and have none.
+- **At a crossover (`matchPhase()`):** The delay $\tau$ within half a period of the first arrival, and the sign $s = \pm 1$, that give the highest energy at 49 frequencies in the octave around $f_c$:
+  $$\max_{\tau, s} \sum_k \left| P_{\text{ref}}(f_k) + s \, P_{\text{target}}(f_k) \, e^{-j 2\pi f_k \tau} \right|^2$$
+  Only the common term depends on $\tau$, and $s$ only changes its sign, so one search over $\tau$ for the largest absolute value gives both.
+- **Without a crossover (`matchArrival()`):** $\tau = t_{\text{ref}} - t_{\text{target}}$, and the polarity of the target against the reference stays.
+- **Loss:** $10 \log_{10} \left( \sum_k |A_k + B_k|^2 / \sum_k (|A_k| + |B_k|)^2 \right)$, $0\text{ dB}$ for a sum in perfect phase.
+
+`computeGroupAlignmentPreview()` keeps the reference as it is. Only when the target would need a negative delay does the target go to $0$ and the reference wait. Two groups of the same band that aim in opposite directions are left alone (`turned-away`). `alignGroups()` in `mcp/lib/alignment.ts` chains the same functions over more than two groups, from the one that arrives last.

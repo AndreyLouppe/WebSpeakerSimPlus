@@ -7,6 +7,7 @@ import { evaluatePointLevels, expandSceneRadiators } from '../../src/physics/sum
 import { evaluateVirtualMicFromRadiators } from '../../src/physics/virtual-mic-solver.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
 import { SILENCE_SPL_DB } from '../../src/physics/coverage-stats.js';
+import { onlyGroup } from '../../src/physics/group-sound.js';
 import type { Band } from './bands.js';
 import { earHeightAt } from './edit.js';
 import { ToolError, listForMessage } from './errors.js';
@@ -150,15 +151,6 @@ export function listActiveGroups(scene: ProjectScene): string[] {
       .map((source) => source.dspGroupId),
   );
   return scene.dspGroups.filter(({ id, dsp }) => used.has(id) && !dsp.muted).map(({ id }) => id);
-}
-
-/** The scene with the sources of one group alone. */
-export function onlyGroup(scene: ProjectScene, groupId: string): ProjectScene {
-  return {
-    ...scene,
-    pointSources: scene.pointSources.filter((source) => source.dspGroupId === groupId),
-    subArrays: scene.subArrays.filter((source) => source.dspGroupId === groupId),
-  };
 }
 
 function evaluateLevels(

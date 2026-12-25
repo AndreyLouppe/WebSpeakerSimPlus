@@ -1,0 +1,151 @@
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: MIT
+
+/** What one DSP group sounds like at one point, and how two groups share the frequency range. */
+
+import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
+import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import type { DspGroup, ProjectScene } from '../model/project-types.js';
+import { expandSceneRadiators } from './radiator-expander.js';
+import { distanceVec3, type Vec3 } from './transform3d.js';
+import { evaluateVirtualMicFromRadiators } from './virtual-mic-solver.js';
+
+/** One group seen from the point, without its own delay and polarity. */
+export interface GroupAtPoint {
+  readonly group: DspGroup;
+  readonly lowEdgeHz: number;
+  readonly highEdgeHz: number;
+  /** First direct sound. */
+  readonly arrivalMs: number;
+  /** Where the group aims on average, in the plan; short when its boxes aim in all directions. */
+  readonly aim: { readonly x: number; readonly y: number };
+  /** Complex pressure `[re, im, re, im…]` at the given frequencies. */
+  readonly pressure: (frequenciesHz: Float32Array) => Float64Array;
+  /** The same over the octave around `centerHz`, computed once for each. */
+  readonly pressureAround: (centerHz: number) => Float64Array;
+}
+
+/** Frequencies computed in a band. */
+const FREQUENCY_COUNT = 49;
+/** Two bands with more than this in common are the same band, not two sides of a crossover. */
+const MAX_OVERLAP_OCTAVES = 2;
+/** The same limit for narrow bands, as a share of the wider one. */
+const MAX_OVERLAP_SHARE = 0.5;
+
+/** Listens to one group alone at `point`. Null when it makes no sound. */
+export function observeGroup(
+  scene: ProjectScene,
+  speakers: ReadonlyMap<string, SpeakerDefinition>,
+  group: DspGroup,
+  point: Vec3,
+): GroupAtPoint | null {
+  const neutral = { ...group, dsp: { ...group.dsp, delayMs: 0, invertPolarity: false } };
+  const alone = onlyGroup({ ...scene, dspGroups: [neutral] }, group.id);
+  const radiators = expandSceneRadiators(alone, speakers);
+  if (radiators.length === 0) return null;
+  const speedMpS = computeSpeedOfSoundMpS(scene.atmosphere);
+  const passbands = radiators.map(({ speaker }) => speaker.passbandHz);
+  const { highPass, lowPass } = group.dsp;
+
+  const pressure = (frequenciesHz: Float32Array): Float64Array => {
+    const mic = { id: 'at', name: 'at', color: '#ffffff', position: point, enabled: true };
+    const response = evaluateVirtualMicFromRadiators(mic, alone, radiators, frequenciesHz);
+    const out = new Float64Array(frequenciesHz.length * 2);
+    frequenciesHz.forEach((frequencyHz, k) => {
+      const amplitude = 10 ** (response.complexMagnitudeDbSpl[k] / 20);
+      // The microphone counts its phase from the first arrival; here every group needs the same origin.
+      const phase =
+        (response.phaseDeg[k] / 180 - (2 * frequencyHz * response.referenceDelayMs) / 1000) *
+        Math.PI;
+      out[2 * k] = amplitude * Math.cos(phase);
+      out[2 * k + 1] = amplitude * Math.sin(phase);
+    });
+    return out;
+  };
+  const octaves = new Map<number, Float64Array>();
+
+  return {
+    group,
+    lowEdgeHz:
+      highPass.topology === 'off'
+        ? Math.min(...passbands.map(({ low3dB }) => low3dB))
+        : highPass.frequencyHz,
+    highEdgeHz:
+      lowPass.topology === 'off'
+        ? Math.max(...passbands.map(({ high3dB }) => high3dB))
+        : lowPass.frequencyHz,
+    arrivalMs: Math.min(
+      ...radiators.map(
+        ({ position, dspChain }) =>
+          (distanceVec3(position, point) / speedMpS + dspChain.delaySeconds) * 1000,
+      ),
+    ),
+    aim: {
+      x: average(radiators.map(({ basis }) => basis[0])),
+      y: average(radiators.map(({ basis }) => basis[3])),
+    },
+    pressure,
+    pressureAround(centerHz) {
+      let known = octaves.get(centerHz);
+      if (!known) {
+        known = pressure(octaveAround(centerHz));
+        octaves.set(centerHz, known);
+      }
+      return known;
+    },
+  };
+}
+
+/** The scene with the sources of one group alone. */
+export function onlyGroup(scene: ProjectScene, groupId: string): ProjectScene {
+  return {
+    ...scene,
+    pointSources: scene.pointSources.filter((source) => source.dspGroupId === groupId),
+    subArrays: scene.subArrays.filter((source) => source.dspGroupId === groupId),
+  };
+}
+
+/** True when two groups cover much of the same frequencies. */
+export function isSameBand(a: GroupAtPoint, b: GroupAtPoint): boolean {
+  const widest = Math.max(...[a, b].map((g) => Math.log2(g.highEdgeHz / g.lowEdgeHz)));
+  const common = Math.log2(
+    Math.min(a.highEdgeHz, b.highEdgeHz) / Math.max(a.lowEdgeHz, b.lowEdgeHz),
+  );
+  return common > MAX_OVERLAP_OCTAVES || common > widest * MAX_OVERLAP_SHARE;
+}
+
+/** True for two groups of the same band that aim in opposite directions, more or less. */
+export function isTurnedAway(a: GroupAtPoint, b: GroupAtPoint): boolean {
+  return isSameBand(a, b) && a.aim.x * b.aim.x + a.aim.y * b.aim.y < -0.5;
+}
+
+/** Frequency where the filters hand over from `low` to `high`. Null without filters, or for the same band. */
+export function findCrossover(low: GroupAtPoint, high: GroupAtPoint): number | null {
+  const filters = [low.group.dsp.lowPass, high.group.dsp.highPass].filter(
+    (filter) => filter.topology !== 'off',
+  );
+  if (filters.length === 0 || isSameBand(low, high)) return null;
+  return Math.sqrt(filters[0].frequencyHz * filters[filters.length - 1].frequencyHz);
+}
+
+/** Order of two groups, from low to high frequency. */
+export function orderByBand(a: GroupAtPoint, b: GroupAtPoint): number {
+  return a.lowEdgeHz * a.highEdgeHz - b.lowEdgeHz * b.highEdgeHz;
+}
+
+/** Frequencies of the octave around `centerHz`. */
+export function octaveAround(centerHz: number): Float32Array {
+  return spread(centerHz * Math.SQRT1_2, centerHz * Math.SQRT2);
+}
+
+/** Frequencies spread evenly on a logarithmic scale. */
+export function spread(lowHz: number, highHz: number): Float32Array {
+  return Float32Array.from(
+    { length: FREQUENCY_COUNT },
+    (_, i) => lowHz * (highHz / lowHz) ** (i / (FREQUENCY_COUNT - 1)),
+  );
+}
+
+function average(values: readonly number[]): number {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}

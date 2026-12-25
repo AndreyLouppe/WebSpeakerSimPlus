@@ -158,6 +158,10 @@ export const WSS_TEST_IDS = {
   autoTimeAlignPanel: 'auto-time-align-panel',
   alignRefSelect: 'align-ref-select',
   alignTargetSelect: 'align-target-select',
+  alignFreqInput: 'align-freq-hz',
+  alignBeforeAfter: 'align-before-after',
+  alignLoss: 'align-loss',
+  alignObstacle: 'align-obstacle',
   applyAlignmentBtn: 'btn-apply-alignment',
 
   // Environment & Venue Bounds Controls
