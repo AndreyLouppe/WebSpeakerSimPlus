@@ -160,7 +160,26 @@ test('moves both halves of a cardioid, and undoes it in one step', async ({ page
   const start = await readSettings(page);
   await page.getByTestId(ID.alignRefSelect).selectOption('grp-mains');
   await page.getByTestId(ID.alignTargetSelect).selectOption('grp-subs');
-  await expect(page.getByTestId(ID.alignBeforeAfter)).toContainText('other half of a cardioid');
+  const change = page.getByTestId(ID.alignBeforeAfter);
+  await expect(change).toContainText('other half of a cardioid');
+  await expect(change).not.toContainText('(muted)');
+  // Out of a set of sources, that half moves along all the same (F07)
+  const setFillsMuted = (muted: boolean): Promise<void> =>
+    page.evaluate((isMuted) => {
+      const app = document.querySelector('web-speaker-sim-app') as unknown as {
+        store: ProjectStore;
+      };
+      app.store.updateScene((scene: ProjectScene) => ({
+        ...scene,
+        pointSources: scene.pointSources.map((source) =>
+          source.dspGroupId === 'grp-fills' ? { ...source, muted: isMuted } : source,
+        ),
+      }));
+    }, muted);
+  await setFillsMuted(true);
+  await expect(change).toContainText('” (muted) moves along');
+  await setFillsMuted(false);
+  await expect(change).not.toContainText('(muted)');
   await page.getByTestId(ID.applyAlignmentBtn).click();
   const applied = await readSettings(page);
   expect(applied['grp-subs']).not.toEqual(start['grp-subs']);

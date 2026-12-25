@@ -2,11 +2,17 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
+import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
+import { getDemoPresetById } from '../library/demo-presets.js';
+import { activateMembers, listMemberIds } from '../model/object-sets.js';
+import type { ProjectScene } from '../model/project-types.js';
+import { evaluateLevelProfile } from '../physics/level-profile.js';
 import {
   buildLevelDistanceReadout,
   buildLevelTraces,
   computeLevelDistanceBounds,
   describeMissedSection,
+  listLevelLines,
   type LevelLine,
 } from './level-distance-chart.js';
 
@@ -65,6 +71,22 @@ describe('levels against distance: beside the reference tests', () => {
       'floor:all',
       'back:all',
     ]);
+  });
+
+  it('says "Heard" for the whole when not every source is on', () => {
+    const scene = getDemoPresetById('club-cardioid-pa').createScene();
+    const profileOf = (from: ProjectScene) =>
+      evaluateLevelProfile(from, getBuiltinSpeakerMap(), 24);
+    const nameOfWhole = (from: ProjectScene): string[] => [
+      ...new Set(
+        listLevelLines(from, profileOf(from))
+          .filter(({ groupId }) => groupId === null)
+          .map(({ name }) => name),
+      ),
+    ];
+    expect(nameOfWhole(scene)).toEqual(['All']);
+    const [first] = listMemberIds(scene, 'source');
+    expect(nameOfWhole(activateMembers(scene, 'source', [first]))).toEqual(['Heard']);
   });
 
   it('writes no minus sign before zero', () => {

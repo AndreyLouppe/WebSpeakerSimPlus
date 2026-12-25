@@ -24,6 +24,8 @@ export const COLLECTIONS = [
   'surfaces',
   'virtualMics',
   'reflectors',
+  'sourceSets',
+  'areaSets',
 ] as const;
 
 /** Name of one of these lists. */
@@ -75,7 +77,7 @@ const ROOTS = ['scene', 'colormap', 'venue'] as const;
 const SUB_ARRAY_DEFAULTS = { boxesPerColumn: 1, rowPlacement: 'centered', arrayWidthM: 0 } as const;
 
 /** Words that cannot be the ID of a new object. */
-export const RESERVED_IDS: ReadonlySet<string> = new Set(ROOTS);
+export const RESERVED_IDS: ReadonlySet<string> = new Set([...ROOTS, 'all-sources', 'all-areas']);
 
 /** Copies the parts of a project that can change. */
 export function createDraft(source: Readonly<Draft>): Draft {
@@ -183,7 +185,7 @@ export function withVenueBounds(
 /** All the objects of the scene that have an ID. */
 export function listObjects(scene: ProjectScene): SceneObject[] {
   return COLLECTIONS.flatMap((collection) =>
-    scene[collection].map((object) => ({
+    (scene[collection] ?? []).map((object) => ({
       collection,
       object: object as unknown as SceneObject['object'],
     })),

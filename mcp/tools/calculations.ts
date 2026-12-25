@@ -37,6 +37,7 @@ import {
   type SweepResult,
 } from '../lib/sweep.js';
 import { describeSummation } from '../lib/summation.js';
+import { describeWhatIsOn, readWhatIsOn, type WhatIsOn } from '../lib/switches.js';
 import { createPause, defineTool, type ToolDefinition } from '../lib/tool.js';
 import {
   DEFAULT_BANDS,
@@ -64,7 +65,7 @@ const CHANGE = 'change';
 const sweepValue = z.union([z.number(), z.string(), z.boolean()]);
 
 /** Statistics of one project. */
-interface CoverageResult {
+interface CoverageResult extends WhatIsOn {
   readonly project: string;
   readonly name: string;
   /** How separate sources add up, when it is not with their phase. */
@@ -132,7 +133,9 @@ export function createCalculationTools(root: string): ToolDefinition[] {
         const target = resolvePlace(opened.scene, at);
         const result = alignGroups(opened, target, { groupIds: groups, method, crossoverHz });
         const changes = alignmentChanges(opened, result);
+        const whatIsOn = readWhatIsOn(opened.scene);
         const text = [
+          ...listTexts(describeWhatIsOn(whatIsOn)),
           `At ${target.name} (${position(target)}):`,
           table(
             ['group', 'delay ms', 'polarity', 'before'],
@@ -161,11 +164,19 @@ export function createCalculationTools(root: string): ToolDefinition[] {
               ]
             : []),
           ...describeSameBand(result),
+          ...result.disturbed.map(
+            (pair) =>
+              `${pair.id} (muted) will no longer be in phase with ${pair.from}: loss around ${short(pair.aroundHz, 0)} Hz ${short(-pair.lossBeforeDb, 1)} -> ${short(-pair.lossAfterDb, 1)} dB. Switch it on and align again.`,
+          ),
           '',
           `Not written. To keep it, edit_project with "set": ${JSON.stringify(changes)}`,
         ].join('\n');
-        const { pairs, leftOut, facingAway } = result;
-        return { text, data: { set: changes, pairs, leftOut, facingAway } };
+        const { pairs, leftOut, facingAway, disturbed } = result;
+        const muted = disturbed.length > 0 ? { disturbed } : {};
+        return {
+          text,
+          data: { ...whatIsOn, set: changes, pairs, leftOut, facingAway, ...muted },
+        };
       },
     }),
 
@@ -202,6 +213,7 @@ export function createCalculationTools(root: string): ToolDefinition[] {
           results.push({
             project: tried.path,
             name,
+            ...readWhatIsOn(tried.scene),
             ...(summation && { summation }),
             rows,
             ...(savedRows && { savedRows }),
@@ -218,6 +230,9 @@ export function createCalculationTools(root: string): ToolDefinition[] {
           ...results.map(
             (result, i) =>
               (isComparison ? `${letter(i)}: ` : '') +
+              listTexts(describeWhatIsOn(result))
+                .map((on) => `${on}; `)
+                .join('') +
               `${result.name} (${result.project})` +
               (result.summation ? `, ${result.summation}` : ''),
           ),
@@ -334,7 +349,9 @@ export function createCalculationTools(root: string): ToolDefinition[] {
         const isWide = labels.length > MAX_BAND_COLUMNS && labels.length > cells.length;
         const [header, ...rows] = isWide ? transpose(cells) : cells;
         const summation = describeSummation(scene);
+        const whatIsOn = readWhatIsOn(scene);
         const text = [
+          ...listTexts(describeWhatIsOn(whatIsOn)),
           table(header, rows),
           ...(summation ? [`Levels with ${summation}.`] : []),
           ...describeBands(list, width),
@@ -342,6 +359,7 @@ export function createCalculationTools(root: string): ToolDefinition[] {
           ...(changes ?? []).map(describeSectionChange),
         ].join('\n');
         const data = {
+          ...whatIsOn,
           ...(summation && { summation }),
           points: results,
           ...(changes && { changes }),
@@ -443,10 +461,25 @@ export function createCalculationTools(root: string): ToolDefinition[] {
           },
           context,
         );
-        return { text: describeSweep(opened, file, result, args), data: result };
+        const whatIsOn = readWhatIsOn(scene);
+        const isSwitched = Object.keys({ ...args.vary, ...args.follow }).some((name) =>
+          /\.(muted|enabled)$/.test(name),
+        );
+        const text = [
+          ...listTexts(describeWhatIsOn(whatIsOn)).map((on) =>
+            isSwitched ? `${on}, before the values tried` : on,
+          ),
+          describeSweep(opened, file, result, args),
+        ].join('\n');
+        return { text, data: { ...whatIsOn, ...result } };
       },
     }),
   ];
+}
+
+/** The text as a list, for an answer in lines: empty for null. */
+function listTexts(text: string | null): string[] {
+  return text === null ? [] : [text];
 }
 
 /** What became of the groups that play the band of another one. */
@@ -454,9 +487,9 @@ function describeSameBand({ leftOut, facingAway }: Alignment): string[] {
   const isTurned = (id: string, from: string): boolean =>
     facingAway.some((pair) => pair.id === id && pair.from === from);
   return [
-    ...leftOut.map(({ id, sameBandAs }) =>
+    ...leftOut.map(({ id, sameBandAs, muted }) =>
       isTurned(id, sameBandAs)
-        ? `${id} is turned away from ${sameBandAs} and plays the same band: it moves with it, so what they do together stays the same.`
+        ? `${id}${muted ? ' (muted)' : ''} is turned away from ${sameBandAs} and plays the same band: it moves with it, so what they do together stays the same.`
         : `${id} plays the same band as ${sameBandAs} and is quieter here: it moves with it. To align it, where both are heard: "groups": ["${sameBandAs}", "${id}"], "method": "arrival".`,
     ),
     ...facingAway

@@ -18,6 +18,7 @@ import {
   worldToLayoutPixel,
   type LayoutPixel,
 } from '../model/layout-pictures.js';
+import { listActiveTexts } from '../model/object-sets.js';
 import { resolveEffectiveSplRange, type ProjectStore } from '../model/project-store.js';
 import { pictureBandText, pictureFileName } from '../export/picture-caption.js';
 import '../export/picture-button.js';
@@ -478,7 +479,12 @@ export class WssViewportPanel extends LitElement {
         layoutImage?.close();
         return {
           canvas,
-          fileName: pictureFileName(scene.name, mode, pictureBandText(scene, mode)),
+          fileName: pictureFileName(
+            scene.name,
+            mode,
+            pictureBandText(scene, mode),
+            listActiveTexts(scene),
+          ),
         };
       };
       return image ? decodeLayoutImage(image).then(draw) : draw(null);

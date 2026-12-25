@@ -26,6 +26,7 @@ body { margin: 0 auto; padding: 12px; max-width: 1040px; font: 11px/1.3 system-u
 h1 { font-size: 17px; margin: 0 0 8px; overflow-wrap: anywhere; }
 h2 { font-size: 13px; margin: 14px 0 4px; border-bottom: 2px solid #000; break-after: avoid; }
 p { margin: 2px 0 4px; overflow-wrap: anywhere; break-after: avoid; }
+.partial { font-weight: 700; }
 .legend { border: 1px solid #000; padding: 3px 6px; }
 table { border-collapse: collapse; width: 100%; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
 thead { display: table-header-group; }
@@ -78,11 +79,18 @@ export function renderReportHtml(model: ReportModel, pictures: readonly ReportPi
     '</head>',
     '<body>',
     `<h1>${title}</h1>`,
+    ...renderActiveTexts(model.activeTexts),
     ...renderLegend(model.legend),
     ...model.sections.map((section) => renderSection(section, pictures)),
     '</body>',
     '</html>',
   ].join('\n');
+}
+
+/** What follows is about a part of the system only. */
+function renderActiveTexts(texts: readonly string[]): string[] {
+  if (texts.length === 0) return [];
+  return [`<p class="partial">Not everything is on. ${escapeHtml(texts.join(' · '))}</p>`];
 }
 
 function renderLegend(lines: readonly string[]): string[] {

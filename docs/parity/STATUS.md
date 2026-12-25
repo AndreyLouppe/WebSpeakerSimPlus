@@ -1,15 +1,17 @@
 # Status
 
-Written on 25 December 2026, 21:25 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 23:45 UTC, and again at every merge and every stop.
 
-**Next step:** F07, sets of active sources and areas (no spec yet). Then F08 to F10, F14 to F25, by the matrix.
+**Next step:** F08, relative map: fix what the review finds, then merge (`work/f08`, `/home/user/wss-d`). Then F09, F10, F14 to F25, by the matrix.
 
 ## Open
 
-Nothing.
+Nothing in this branch.
 
 ## Merged
 
+- **F07 Sets of sources and audience areas.** Full gate and review. Not tried: Firefox, Safari, a real phone,
+  imported loudspeakers.
 - **F04 Levels against distance.** Full gate and review. Not tried: imported loudspeakers in the browser,
   Firefox, Safari, a real touch screen.
 - **F13 Layout pictures.** Full gate and review. Not tried: Firefox, Safari, a real phone, a HEIC photo.
@@ -38,7 +40,15 @@ tried on two questions, saved nothing, and was not kept.
 
 On 25 December, the user asked to correct "Auto Time-Alignment" right after F27: done, as F28.
 
+## Known, waits for the user
+
+On a phone held upright, the maps are 45 px wide and the menus of the top bar lie under other buttons.
+Sideways, all can be reached. It was so before the fork.
+
 ## Watched
+
+The browser tests run two at a time since 25 December (three runs, no failure). `parity-F13.spec.ts` once
+waited more than 6 s for a picture under load: downloads now have 20 s.
 
 `F01-speed` failed once on 25 December: 3 octaves took 428 ms instead of 185 ms, while another agent was
 working. Not seen again in 22 fresh processes and 8 runs of the test. Cause unknown. If it comes back,

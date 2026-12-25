@@ -8,6 +8,12 @@
 
 import { DEFAULT_SOURCE_DSP_CONFIG } from 'stagebus/dsp';
 import * as z from 'zod/v4';
+import {
+  MAX_SET_NAME_LENGTH,
+  cleanSetName,
+  explainRefusedName,
+  type ObjectSet,
+} from '../../src/model/object-sets.js';
 import { GROUP_PALETTE } from '../../src/model/project-store.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
 import {
@@ -121,6 +127,17 @@ const subArray = {
 const mic = { name: text, color, position: z.looseObject(xyz), enabled: z.boolean() };
 const reflector = { enabled: z.boolean(), reflectionFactor: number.min(0).max(1), offset: number };
 
+const objectSet = {
+  name: z.string().superRefine((name, context) => {
+    const message =
+      name === '' || name !== cleanSetName(name)
+        ? `must have 1 to ${MAX_SET_NAME_LENGTH} characters, without a space at either end`
+        : explainRefusedName(name);
+    if (message !== null) context.addIssue({ code: 'custom', message });
+  }),
+  memberIds: z.array(text).min(1),
+};
+
 /** Limits of the values of each kind of object. */
 export const OBJECT_RULES: Readonly<Record<CollectionName, z.ZodType>> = {
   surfaces: z.looseObject(surface).refine((s) => s.xEnd > s.xStart, {
@@ -134,6 +151,8 @@ export const OBJECT_RULES: Readonly<Record<CollectionName, z.ZodType>> = {
     .partial({ boxesPerColumn: true, rowPlacement: true, arrayWidthM: true }),
   virtualMics: z.looseObject(mic),
   reflectors: z.looseObject(reflector),
+  sourceSets: z.looseObject(objectSet),
+  areaSets: z.looseObject(objectSet),
 };
 
 const bandSelection = z.discriminatedUnion('kind', [
@@ -207,6 +226,8 @@ const speakerSpec = z
     hornControlHz: number.min(100).max(10000).optional(),
   })
   .describe('Loudspeaker built from its data sheet');
+
+const newSet = z.strictObject({ id: id.optional(), ...objectSet });
 
 /** Objects that `edit_project` can add. */
 export const additionsSchema = z
@@ -348,11 +369,21 @@ export const additionsSchema = z
       )
       .optional()
       .describe('Measuring points; without z, at ear height'),
+    sourceSets: z
+      .array(newSet)
+      .optional()
+      .describe(
+        'Named parts of the system, to listen to alone: IDs of loudspeakers and sub arrays',
+      ),
+    areaSets: z.array(newSet).optional().describe('Named choices of audience zones, by ID'),
   })
   .describe('New objects. "id" is a short name you choose, used everywhere else, e.g. "tops"');
 
 /** Objects to add, already checked. */
 export type Additions = z.output<typeof additionsSchema>;
+
+/** A new set, whose ID can be left out. */
+export type NewSet = Omit<ObjectSet, 'id'> & { readonly id?: string };
 
 type New<K extends 'groups' | 'sources' | 'subArrays' | 'zones' | 'mics'> = NonNullable<
   Additions[K]

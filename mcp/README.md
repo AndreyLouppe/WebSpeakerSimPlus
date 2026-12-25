@@ -46,12 +46,15 @@ you replace the assistant's changes.
 | `list_speakers`     | Loudspeakers built in or stored in a project, with beam widths                       |
 | `create_project`    | New project: empty, from a demo venue, or a copy                                     |
 | `describe_project`  | Everything in a project, with the IDs and the likely mistakes                        |
-| `edit_project`      | Adds, changes and removes; all or nothing; can write to another file                 |
+| `edit_project`      | Adds, changes, removes, activates a set; all or nothing; can write to another file   |
 | `align_groups`      | Delays and polarities that bring groups in phase at one place                        |
 | `evaluate_coverage` | Level and evenness on the zones, per band, for one project or several                |
 | `evaluate_points`   | Levels at microphones, points, along a line or a section; each group alone; arrivals |
 | `sweep`             | Tries many settings, ranks them, and can align the groups again for each combination |
 | `render_view`       | Plan or section picture, as in the app                                               |
+
+When a part of the sources or areas is off, every calculation and picture begins with what is on:
+`Sources on: Subs only (2 of 5) / Areas on: 1 of 2`, `sourcesOn` and `areasOn` in the data.
 
 Only `create_project`, `edit_project` and `render_view` with `saveAs` write files. A file is replaced
 only by the edit you ask for, or with `overwrite: true`.

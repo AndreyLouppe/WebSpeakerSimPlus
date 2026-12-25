@@ -294,6 +294,62 @@ describe('what an alignment does to the other groups', () => {
     expect(align(applied, reference, target).obstacle).toBe('aligned');
   });
 
+  const hide = (scene: ProjectScene, id: string, how: 'group' | 'source'): ProjectScene =>
+    how === 'group'
+      ? setGroup(scene, id, { muted: true })
+      : {
+          ...scene,
+          pointSources: scene.pointSources.map((source) =>
+            source.dspGroupId === id ? { ...source, muted: true } : source,
+          ),
+        };
+
+  describe.each(['group', 'source'] as const)('with a muted %s', (how) => {
+    it.each([
+      ['top', 'front', 8, 'rear'],
+      ['top', 'front', 0, 'rear'],
+      ['front', 'top', 0, 'rear'],
+      ['rear', 'top', 20, 'front'],
+    ])('keeps the cardioid: %s, then %s, top at %d ms', (reference, target, delayMs, hidden) => {
+      const scene = cardioid(delayMs);
+      const muted = hide(scene, hidden, how);
+      const preview = align(muted, reference, target);
+      expect(preview.obstacle).toBeNull();
+      const applied = apply(muted, preview);
+      const heard = { ...applied, pointSources: scene.pointSources };
+      const all = setGroup(heard, hidden, { muted: false });
+      expect(frontToBack(all)).toBeCloseTo(frontToBack(scene), 1);
+      expect(applied.dspGroups.every(({ dsp }) => dsp.delayMs >= 0)).toBe(true);
+      const known = align(scene, reference, target).followers.map(({ group }) => [group.id, true]);
+      expect(preview.followers.map(({ group, isMuted }) => [group.id, isMuted])).toEqual(known);
+    });
+
+    it('leaves a muted group out of the sound that is aligned', () => {
+      const muted = hide(cardioid(8), 'rear', how);
+      const without = {
+        ...muted,
+        dspGroups: muted.dspGroups.filter(({ id }) => id !== 'rear'),
+        pointSources: muted.pointSources.filter(({ dspGroupId }) => dspGroupId !== 'rear'),
+      };
+      const [a, b] = [align(muted, 'top', 'front'), align(without, 'top', 'front')];
+      expect([a.after, a.loss]).toEqual([b.after, b.loss]);
+    });
+
+    it('names a muted group that falls out of phase', () => {
+      const scene = threeWay({ top: { delayMs: 6 } });
+      const lower = apply(scene, align(scene, 'sub18', 'sub15'));
+      const [heard] = align(lower, 'top', 'sub15').disturbed;
+      const [muted] = align(hide(lower, 'sub18', how), 'top', 'sub15').disturbed;
+      expect(heard.isMuted).toBe(false);
+      expect(muted).toMatchObject({ isMuted: true, beforeDb: heard.beforeDb });
+      expect([muted.group.id, muted.afterDb]).toEqual(['sub18', heard.afterDb]);
+    });
+
+    it('still needs the two chosen groups to be heard', () => {
+      expect(align(hide(cardioid(8), 'front', how), 'top', 'front').obstacle).toBe('silent');
+    });
+  });
+
   it('names a group that falls out of phase with the one that moves', () => {
     const scene = threeWay({ top: { delayMs: 6 } });
     const lower = apply(scene, align(scene, 'sub18', 'sub15'));

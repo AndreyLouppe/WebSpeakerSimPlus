@@ -5,6 +5,13 @@
 
 import { isDeepStrictEqual } from 'node:util';
 import type { SpeakerDefinition } from '../../src/library/speaker-schema.js';
+import {
+  activateMembers,
+  describeActive,
+  listMemberIds,
+  newSetId,
+  type SetKind,
+} from '../../src/model/object-sets.js';
 import type { AudienceSurface, ProjectScene } from '../../src/model/project-types.js';
 import { resolvePlanPointSurface } from '../../src/physics/coverage-stats.js';
 import { ToolError, listForMessage } from './errors.js';
@@ -27,18 +34,24 @@ import {
   completeSubArray,
   completeZone,
   type Additions,
+  type NewSet,
 } from './objects.js';
 import { changeProject, type Project } from './project-file.js';
 import { listIssues } from './tool.js';
 
-/** What to change: removals first, then additions, then values. */
+/** What to change: removals first, then additions, then values, then what is on. */
 export interface EditRequest {
   readonly remove?: readonly string[];
   readonly add?: Omit<Additions, 'speakers'>;
   /** Loudspeakers to store in the file, already read. */
   readonly speakers?: readonly SpeakerDefinition[];
   readonly set?: Readonly<Record<string, unknown>>;
+  /** IDs of sets, `all-sources` or `all-areas`: one for the sources and one for the areas at most. */
+  readonly activate?: readonly string[];
 }
+
+const SET_FIELDS = { source: 'sourceSets', area: 'areaSets' } as const;
+const KINDS = ['source', 'area'] as const satisfies readonly SetKind[];
 
 /** The changed project and the list of what changed. */
 export interface EditOutcome {
@@ -62,6 +75,7 @@ export function editProject(project: Project, request: EditRequest): EditOutcome
   for (const id of removedSpeakerIds) speakerIds.delete(id);
   const added = [...speakers.map((s) => s.id), ...addObjects(draft, request.add ?? {})];
   const changes = applyChanges(draft, request.set ?? {});
+  const activated = activateSets(draft, request.activate ?? []);
 
   const problems = listProblems(draft.scene).filter((problem) => !known.has(problemKey(problem)));
   if (problems.length > 0) {
@@ -73,9 +87,11 @@ export function editProject(project: Project, request: EditRequest): EditOutcome
     );
   }
   assertReferences(project.scene, draft.scene, speakerIds);
+  assertSets(project.scene, draft.scene);
   const replaced = speakers.filter(({ id }) => project.storedSpeakerIds.has(id));
   const notes = [
     ...replaced.map(({ id }) => `The loudspeaker ${id} of the file was replaced.`),
+    ...activated,
     ...extendVenue(draft, project.scene.surfaces),
   ];
   return {
@@ -141,6 +157,11 @@ function removeObjects(draft: Draft, project: Project, names: readonly string[])
     surfaces: keep(scene.surfaces),
     virtualMics: keep(scene.virtualMics),
   };
+  for (const field of Object.values(SET_FIELDS)) {
+    const kept = keep(scene[field] ?? []);
+    if (kept.length > 0) draft.scene = { ...draft.scene, [field]: kept };
+    else delete (draft.scene as { sourceSets?: unknown; areaSets?: unknown })[field];
+  }
   const sources = [...draft.scene.pointSources, ...draft.scene.subArrays];
   for (const group of scene.dspGroups) {
     const users = sources.filter((source) => source.dspGroupId === group.id).map((s) => s.id);
@@ -164,7 +185,13 @@ function removeObjects(draft: Draft, project: Project, names: readonly string[])
 /** Adds the new objects to `draft`, in the order they depend on each other; returns their IDs. */
 function addObjects(draft: Draft, add: Omit<Additions, 'speakers'>): string[] {
   const { groups = [], sources = [], subArrays = [], zones = [], mics = [] } = add;
-  const added = [...groups, ...sources, ...subArrays, ...zones, ...mics].map(({ id }) => id);
+  const { sourceSets = [], areaSets = [] } = add;
+  const named = [...sourceSets, ...areaSets].flatMap(({ id }) =>
+    id === undefined ? [] : [{ id }],
+  );
+  const added = [...groups, ...sources, ...subArrays, ...zones, ...mics, ...named].map(
+    ({ id }) => id,
+  );
   const taken = new Set(listObjects(draft.scene).map(({ object }) => object.id));
   for (const id of added) {
     if (RESERVED_IDS.has(id)) throw new ToolError(`"${id}" cannot be an ID: it has a meaning.`);
@@ -202,7 +229,88 @@ function addObjects(draft: Draft, add: Omit<Additions, 'speakers'>): string[] {
       ),
     ],
   };
-  return added;
+  const generated = [
+    ...addSets(draft, 'source', sourceSets),
+    ...addSets(draft, 'area', areaSets),
+  ].filter((id) => !added.includes(id));
+  return [...added, ...generated];
+}
+
+/** Adds sets to `draft`, with an ID for those that have none; returns their IDs. */
+function addSets(draft: Draft, kind: SetKind, sets: readonly NewSet[]): string[] {
+  // Those with an ID first: a new ID must not take one of them
+  const ordered = [...sets].sort((a, b) => Number(b.id !== undefined) - Number(a.id !== undefined));
+  return ordered.map(({ id = newSetId(draft.scene), name, memberIds }) => {
+    const field = SET_FIELDS[kind];
+    const others = draft.scene[field] ?? [];
+    draft.scene = { ...draft.scene, [field]: [...others, { id, name, memberIds }] };
+    return id;
+  });
+}
+
+/** Switches on what each set holds, and the rest of its kind off; returns what to say about it. */
+function activateSets(draft: Draft, names: readonly string[]): string[] {
+  const chosen = new Map<SetKind, string>();
+  return names.map((name) => {
+    const { kind, memberIds } = findActivation(draft.scene, name);
+    const other = chosen.get(kind);
+    if (other !== undefined) {
+      throw new ToolError(`activate: "${name}" would undo "${other}". Give one of them.`);
+    }
+    chosen.set(kind, name);
+    const all = listMemberIds(draft.scene, kind);
+    if (!all.some((id) => memberIds.includes(id))) {
+      throw new ToolError(`activate: nothing that "${name}" switches on is in the project.`);
+    }
+    const mutedBefore = new Set(draft.scene.dspGroups.filter((g) => g.dsp.muted).map((g) => g.id));
+    draft.scene = activateMembers(draft.scene, kind, memberIds);
+    const unmuted = draft.scene.dspGroups.filter((g) => mutedBefore.has(g.id) && !g.dsp.muted);
+    const groups = unmuted.map(({ id }) => id).join(', ');
+    return [
+      `${kind === 'source' ? 'Sources' : 'Areas'} on: ${describeActive(draft.scene, kind) ?? 'all'}.`,
+      ...(groups === '' ? [] : [`Groups no longer muted: ${groups}.`]),
+    ].join(' ');
+  });
+}
+
+function findActivation(
+  scene: ProjectScene,
+  name: string,
+): { readonly kind: SetKind; readonly memberIds: readonly string[] } {
+  for (const kind of KINDS) {
+    if (name === `all-${kind}s`) return { kind, memberIds: listMemberIds(scene, kind) };
+    const set = scene[SET_FIELDS[kind]]?.find(({ id }) => id === name);
+    if (set) return { kind, memberIds: set.memberIds };
+  }
+  const ids = KINDS.flatMap((kind) => (scene[SET_FIELDS[kind]] ?? []).map(({ id }) => id));
+  throw new ToolError(
+    `activate: no set has the ID "${name}". Known: ${listForMessage([...ids, 'all-sources', 'all-areas'])}.`,
+  );
+}
+
+/** Fails when a new or changed set holds something of another kind, or has the name of another set. */
+function assertSets(before: ProjectScene, after: ProjectScene): void {
+  for (const kind of KINDS) {
+    const field = SET_FIELDS[kind];
+    const sets = after[field] ?? [];
+    const known = new Set(listMemberIds(after, kind));
+    for (const set of sets) {
+      const old = before[field]?.find(({ id }) => id === set.id);
+      const unknown = set.memberIds.filter((id) => !known.has(id) && !old?.memberIds.includes(id));
+      if (unknown.length > 0) {
+        const wanted = kind === 'source' ? 'loudspeaker or sub array' : 'audience zone';
+        throw new ToolError(
+          `${set.id}: no ${wanted} has the ID ${listForMessage(unknown)}. Known: ${listForMessage(known)}.`,
+        );
+      }
+      const twin = sets.find(
+        ({ id, name }) => id !== set.id && name.toLowerCase() === set.name.toLowerCase(),
+      );
+      if (twin && set.name !== old?.name) {
+        throw new ToolError(`${set.id}: the name "${set.name}" is that of the set ${twin.id}.`);
+      }
+    }
+  }
 }
 
 /** Values outside their limits, wherever they are in the scene. */

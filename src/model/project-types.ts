@@ -10,6 +10,7 @@ import type { AtmosphericConditions, FrequencyWeighting } from 'stagebus/acousti
 import type { SourceDspConfig } from 'stagebus/dsp';
 import type { EulerOrientationDeg, PlanarReflector, Vec3 } from '../physics/transform3d.js';
 import type { LayoutPictures } from './layout-pictures.js';
+import type { ObjectSet } from './object-sets.js';
 
 /** Acoustic role of a planar surface used for coverage and stage rejection statistics. */
 export type SurfaceRole = 'audience' | 'stage';
@@ -180,6 +181,10 @@ export interface ProjectScene {
   readonly virtualMics: readonly VirtualMicInstance[];
   /** Pictures behind the views, without their bytes. Read them with `resolveLayoutPicture`. */
   readonly layoutPictures?: LayoutPictures;
+  /** Sets of point sources and sub arrays. Read them with `readObjectSets`. */
+  readonly sourceSets?: readonly ObjectSet[];
+  /** Sets of audience zones. Read them with `readObjectSets`. */
+  readonly areaSets?: readonly ObjectSet[];
 }
 
 /**

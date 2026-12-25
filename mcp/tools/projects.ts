@@ -8,6 +8,12 @@ import * as z from 'zod/v4';
 import { getBuiltinSpeakerMap } from '../../src/library/builtin-speakers.js';
 import { DEMO_VENUE_PRESETS } from '../../src/library/demo-presets.js';
 import { DEFAULT_COLORMAP_CONFIG } from '../../src/model/colormap-config.js';
+import {
+  findCurrentSet,
+  listMemberIds,
+  readObjectSets,
+  type SetKind,
+} from '../../src/model/object-sets.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
 import {
   expandSubwooferArray,
@@ -160,7 +166,8 @@ export function createProjectTools(root: string): ToolDefinition[] {
       name: 'edit_project',
       title: 'Change a project',
       description:
-        'Changes a project file: first "remove" (IDs), then "add" (new objects), then "set" (values). ' +
+        'Changes a project file: first "remove" (IDs), then "add" (new objects), then "set" (values), ' +
+        'then "activate" (what is on). ' +
         'If one part is wrong, nothing is written and the message says what is possible.\n' +
         '"set" names a value by ID and field, as in the file: {"tops.position.z": 3.5, ' +
         '"tops.orientation.tiltDeg": -8, "subs.dsp.delayMs": 4.2, "subs.dsp.lowPass": {"topology": ' +
@@ -171,6 +178,9 @@ export function createProjectTools(root: string): ToolDefinition[] {
         '"subs.lowPass.frequencyHz". An object is merged, a list (dsp.eqBands) is replaced.\n' +
         '"scene.summation.mode": separate sources add with their phase ("coherent", default), as ' +
         '"power", or "hybrid": with phase up to "scene.summation.transitionHz" (250), as power above.\n' +
+        '"activate" switches on what a set holds and the rest of its kind off, to judge a part alone: ' +
+        'the ID of a set of sources or areas, "all-sources" or "all-areas". It also unmutes the ' +
+        'groups of the sources of the set. Afterwards the figures are those of that part only.\n' +
         '"saveAs" writes a variant to another file and leaves the first one as it is.',
       inputSchema: z.strictObject({
         project: projectPath,
@@ -178,11 +188,24 @@ export function createProjectTools(root: string): ToolDefinition[] {
         remove: z.array(z.string()).optional().describe('IDs of objects or stored loudspeakers'),
         add: additionsSchema.optional(),
         set: z.record(z.string(), z.unknown()).optional().describe('Name of a value -> new value'),
+        activate: z
+          .union([z.string(), z.array(z.string())])
+          .optional()
+          .describe('ID of a set, "all-sources" or "all-areas"; one for each kind at most'),
         saveAs: z.string().optional().describe('Path of the file to write instead'),
         overwrite: z.boolean().optional().describe('Allows saveAs to replace a file'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: true },
-      async handler({ project, name, remove, add = {}, set, saveAs, overwrite = false }) {
+      async handler({
+        project,
+        name,
+        remove,
+        add = {},
+        set,
+        activate = [],
+        saveAs,
+        overwrite = false,
+      }) {
         const { speakers: speakerRequests = [], ...objects } = add;
         const speakers = await loadSpeakers(root, speakerRequests);
         // No "await" from here to the write: of two edits sent together, one would be lost.
@@ -194,6 +217,7 @@ export function createProjectTools(root: string): ToolDefinition[] {
           add: objects,
           speakers,
           set: { ...set, ...(name !== undefined && { 'scene.name': name }) },
+          activate: [activate].flat(),
         });
         const edited =
           target === source.path ? outcome.project : copyProject(outcome.project, target);
@@ -337,6 +361,8 @@ export function describeProject(project: Project): string {
         position(m.position),
       ]),
     ),
+    describeSets(scene, 'source'),
+    describeSets(scene, 'area'),
     storedSpeakerIds.size > 0
       ? `Loudspeakers stored in the file\n${[...storedSpeakerIds]
           .map((id) => `${id}: ${cleanName(speakers.get(id)?.name ?? '')}`)
@@ -363,6 +389,23 @@ function listBoxes({ scene, speakers }: Project): GeneratedSubCabinet[] {
 /** A titled table, or a word when it is empty. */
 function titled(title: string, header: readonly string[], rows: readonly string[][]): string {
   return rows.length > 0 ? `${title}\n${table(header, rows)}` : `${title}: none`;
+}
+
+/** The sets of one kind, with their members; empty when there is none. */
+function describeSets(scene: ProjectScene, kind: SetKind): string {
+  const sets = readObjectSets(scene, kind);
+  if (sets.length === 0) return '';
+  const known = new Set(listMemberIds(scene, kind));
+  const current = findCurrentSet(scene, kind);
+  return titled(
+    kind === 'source' ? 'Sets of sources' : 'Sets of areas',
+    ['id', 'name', 'members'],
+    sets.map(({ id, name, memberIds }) => [
+      id,
+      cleanName(name, 60) + (id === current?.id ? ' (on now)' : ''),
+      memberIds.map((member) => member + (known.has(member) ? '' : ' (gone)')).join(', ') || '–',
+    ]),
+  );
 }
 
 function describeFilter(filter: {

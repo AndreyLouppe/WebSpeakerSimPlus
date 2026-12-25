@@ -23,6 +23,7 @@ import {
   type SimPlotType,
 } from '../charts/wss-chart-adapter.js';
 import { resolveEffectiveSplRange, type ColormapConfig } from '../model/colormap-config.js';
+import { listActiveTexts } from '../model/object-sets.js';
 import type { AnalysisBandSelection, ProjectScene } from '../model/project-types.js';
 import { resolveBandwidthOctaves } from '../physics/analysis-bands.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
@@ -52,6 +53,8 @@ export interface PictureCaption {
   readonly viewTitle: string;
   readonly bandText: string | null;
   readonly dateText: string;
+  /** Which sources and which areas are on, on a line of their own; empty when all are. */
+  readonly activeTexts: readonly string[];
   /** Null on charts. */
   readonly scale: {
     readonly minDb: number;
@@ -73,6 +76,7 @@ const LEGEND_COLUMN_WIDTH = 300;
 const LEGEND_ROW_HEIGHT = 15;
 const HEIGHT_WITH_SCALE = 91;
 const HEIGHT_WITHOUT_SCALE = 63;
+const ACTIVE_LINE_HEIGHT = 16;
 const PADDING_X = 10;
 const GAP = 12;
 const MAX_TICKS = 10;
@@ -92,6 +96,7 @@ export function buildPictureCaption(content: PictureContent, view: PictureViewId
     viewTitle: describeView(scene, view),
     bandText,
     dateText: formatPictureDate(now),
+    activeTexts: listActiveTexts(scene),
     scale: isMap(view) ? buildScale(scene.bandSelection, snapshot, colormap) : null,
     legend: buildLegend(content, view),
     note: describeReading(content, view),
@@ -228,14 +233,15 @@ export function formatPictureDate(now: Date): string {
   return `${date} ${two(now.getHours())}:${two(now.getMinutes())}`;
 }
 
-/** Name of the PNG file: project, view, then the band when the view has one. */
+/** Name of the PNG file: project, view, the band when the view has one, then what is on when not all is. */
 export function pictureFileName(
   projectName: string,
   view: PictureViewId,
   bandText: string | null,
+  activeTexts: readonly string[] = [],
 ): string {
-  const band = bandText === null ? '' : slugify(bandText);
-  return `${[slugify(projectName, 'project'), view, ...(band ? [band] : [])].join('-')}.png`;
+  const details = [bandText ?? '', ...activeTexts].map((text) => slugify(text)).filter(Boolean);
+  return `${[slugify(projectName, 'project'), view, ...details].join('-')}.png`;
 }
 
 /** Numbered levels between the ends of a colour scale: multiples of the contour step, 10 at most. */
@@ -255,9 +261,14 @@ export function scaleTicksDb(minDb: number, maxDb: number, isolineStepDb: number
 /** Height of the caption in CSS pixels, under a view of `cssWidth`. */
 export function pictureCaptionHeight(caption: PictureCaption, cssWidth: number): number {
   const { width, scale } = resolveLayout(cssWidth);
-  if (caption.scale) return HEIGHT_WITH_SCALE * scale;
+  const activeHeight = activeLineHeight(caption);
+  if (caption.scale) return (HEIGHT_WITH_SCALE + activeHeight) * scale;
   const rows = Math.ceil(caption.legend.length / countLegendColumns(width));
-  return (HEIGHT_WITHOUT_SCALE + LEGEND_ROW_HEIGHT * rows) * scale;
+  return (HEIGHT_WITHOUT_SCALE + activeHeight + LEGEND_ROW_HEIGHT * rows) * scale;
+}
+
+function activeLineHeight({ activeTexts }: PictureCaption): number {
+  return activeTexts.length > 0 ? ACTIVE_LINE_HEIGHT : 0;
 }
 
 function resolveLayout(cssWidth: number): { readonly width: number; readonly scale: number } {
@@ -305,8 +316,16 @@ export function paintPictureCaption(
   ctx.fillStyle = TEXT_SECONDARY;
   ctx.fillText(joinViewAndBand(ctx, caption, right - PADDING_X), PADDING_X, 34);
 
+  if (caption.activeTexts.length > 0) {
+    ctx.fillStyle = TEXT_PRIMARY;
+    ctx.fillText(joinActiveTexts(ctx, caption.activeTexts, right - PADDING_X), PADDING_X, 50);
+  }
+
+  ctx.save();
+  ctx.translate(0, activeLineHeight(caption));
   if (caption.scale) paintScale(ctx, caption.scale, right);
   else paintLegend(ctx, caption.legend, width);
+  ctx.restore();
 
   ctx.fillStyle = TEXT_SECONDARY;
   ctx.textAlign = 'left';
@@ -328,6 +347,28 @@ function joinViewAndBand(
   const end = comma < 0 ? '' : bandText.slice(comma);
   const nameRoom = bandRoom - ctx.measureText(end).width;
   return start + cutText(ctx, bandText.slice(0, bandText.length - end.length), nameRoom) + end;
+}
+
+/** When there is no room, the names are cut, not the counts after them. */
+function joinActiveTexts(
+  ctx: CanvasRenderingContext2D,
+  texts: readonly string[],
+  room: number,
+): string {
+  const separator = ' · ';
+  let restRoom = room - ctx.measureText(separator).width * (texts.length - 1);
+  const cut = texts.map((text, i) => {
+    // A short text leaves its room to the others
+    const needed = texts.slice(i + 1).reduce((sum, t) => sum + ctx.measureText(t).width, 0);
+    const own = Math.max(restRoom / (texts.length - i), restRoom - needed);
+    const countAt = text.lastIndexOf(' (');
+    const count = countAt < 0 ? '' : text.slice(countAt);
+    const nameRoom = own - ctx.measureText(count).width;
+    const result = cutText(ctx, text.slice(0, text.length - count.length), nameRoom) + count;
+    restRoom -= ctx.measureText(result).width;
+    return result;
+  });
+  return cut.join(separator);
 }
 
 function paintScale(

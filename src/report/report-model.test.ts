@@ -7,6 +7,7 @@ import { DEFAULT_SOURCE_DSP_CONFIG } from 'stagebus/dsp';
 import { describe, expect, it } from 'vitest';
 import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
 import { DEMO_VENUE_PRESETS } from '../library/demo-presets.js';
+import { activateMembers, saveCurrentSet } from '../model/object-sets.js';
 import type { ProjectScene } from '../model/project-types.js';
 import { expandSubwooferArray } from '../physics/sub-array-designer.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
@@ -16,6 +17,7 @@ import {
   type EulerOrientationDeg,
   type Vec3,
 } from '../physics/transform3d.js';
+import { renderReportHtml } from './report-html.js';
 import {
   REPORT_SECTIONS,
   buildReportModel,
@@ -125,6 +127,19 @@ describe('the club demo (AC1)', () => {
       '102.0 dBA',
       '3.9 dB',
     ]);
+  });
+
+  it('says which sources were on, whatever is ticked', () => {
+    expect(buildReportModel(source(club), ALL).activeTexts).toEqual([]);
+    const subs = saveCurrentSet(
+      activateMembers(club, 'source', [club.subArrays[0].id]),
+      'source',
+      'Subs & co',
+    );
+    const model = buildReportModel(source(subs), new Set());
+    expect(model.activeTexts).toEqual(['Sources: Subs & co (1 of 3)']);
+    expect(renderReportHtml(model, [])).toContain('Sources: Subs &amp; co (1 of 3)');
+    expect(renderReportHtml({ ...model, activeTexts: [] }, [])).not.toContain('class="partial"');
   });
 
   it('names itself after the project and the day', () => {

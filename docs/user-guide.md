@@ -134,7 +134,7 @@ Each view can have one picture behind it: a site plan or an aerial photo behind 
 The camera button **`Picture`**, in the header of the Plan View, of the Side Section, and of the charts, opens a menu with two entries:
 
 - **`Copy picture`:** Puts the view on the clipboard, to paste into a message or a document. When the browser refuses, a message says so: use `Save as PNG`. The entry is gray where the browser cannot copy pictures, for example on an address that starts with `http://` (`localhost` works).
-- **`Save as PNG`:** Downloads `<project>-<view>-<band>.png`.
+- **`Save as PNG`:** Downloads `<project>-<view>-<band>.png`. When not all sources or areas are on, the name also says which are.
 
 The picture shows the view as it is framed on the screen, with the ruler if there is one, or the open chart tab with its span or class width. It has `2` pixels per screen unit on every screen, so a larger view gives a larger picture. Selection marks, the chart cursor, and the EQ handles stay out. After an edit, it waits for the fine map.
 
@@ -142,6 +142,7 @@ A strip under the view makes the picture clear to someone who does not have the 
 
 - the project name, with the date and time of the export;
 - the view and, for the maps, the histogram and `Level / Distance`, the analyzed band with its width and the summation between sources, for example `63 Hz, 1/3 octave, power sum`;
+- when not all is on, which [sources and areas](#listen-to-a-part-of-the-system-sources-and-areas) are, for example `Sources: Subs only (2 of 5)`;
 - for a map, the color scale with its unit, `dBA`, `dBC`, `dBZ`, or `dB` for a single band; for a chart, the color, the level, and the arrival time of each microphone;
 - a line that explains the rest: the step between contour lines, the units of the axes, the average of the histogram, and, on the map of a single band, that the microphone labels show all bands in `dBA`.
 
@@ -153,6 +154,8 @@ The other figures beside the `SPL Histogram` (`Within ±3 dB`, `Points`…) are 
 
 **`Scene ▾` → `Report…`** opens a document with what is needed to set up the system on site: the conditions of the calculation, the plan, the section and the magnitude chart, the coverage figures, the zones, every box with its position, angles, lowest and highest point, gain, delay and polarity, the settings of the DSP groups, and the microphones. A mirrored source has its own line, and `(off)` marks what is muted or disabled. The totals of a box include its DSP group: in the processor, set the values of the group and those of the box, or the totals alone. A box at the top of the first page says how to read places and angles; `X`, `Y` and `Z` are the center of a box, and `Lowest point` is its height above the floor.
 
+When not all sources or audience areas are on, a line under the title says which are: the figures and the pictures are then those of that part only.
+
 Tick the sections at the left; the preview at the right is the document that is printed. The choice lasts until the page is reloaded. The report describes the project as it was when the dialog opened.
 
 - **`Print / Save as PDF`:** Opens the print dialog of the browser. Pages are in landscape, on the paper chosen there.
@@ -161,6 +164,23 @@ Tick the sections at the left; the preview at the right is the document that is 
 ---
 
 ## 4. Scene Tree & Property Inspectors
+
+The Scene Tree, at the top right, starts with the lists **`Sources`** and **`Areas`**, which choose what is on. Under them, it lists every object of the project, with an `On` / `Muted` or `On` / `Off` button. The inspector under it shows the selected object.
+
+### Listen to a Part of the System (`Sources` and `Areas`)
+
+Which part of the system causes what you hear at a place? Is the balcony alone evenly covered? The two lists answer in one click. `Sources` holds the point sources and the subwoofer arrays, `Areas` the audience zones; a list is there when the project has at least two of them.
+
+1. Switch objects on and off with their buttons in the tree. The list shows `Custom (3 of 5)`.
+2. Press **`Save`**, type a name such as `Subs only`, and press `Enter`. `Escape` or `Cancel` leaves without saving. With the name of an existing set, the button says `Replace`: that set takes what is on now. A combination that already has a name is not stored twice, and `All` and `Custom` cannot be names.
+3. Choose `All` or a set in the list, such as `Subs only (2 of 5)`. What it holds goes on, the rest of the list goes off, in one undo step. With the keyboard, the arrows go through the list one set after the other; press `Tab` to leave it before you use the shortcuts, `Ctrl + Z` included.
+
+- The pencil opens the list of all sets. Change a name in its field, then press `Enter` or leave the field. The bin deletes the name; what is on stays on. The pencil or `Escape` closes the list. Sets are saved with the project.
+- A set also turns on the DSP groups of its sources: a muted group would keep them silent. It mutes no group. `All` turns on everything, also what you had muted for another reason; Undo brings that back.
+- A mirrored source and its twin go on and off together. An object that you add later is in no set: `Subs (6 of 14)` tells you that the set does not hold all of them. To add it, switch it on with the others and save under the same name.
+- An area that is off is left out of `Mean`, `±3dB`, the histogram, and the other coverage figures. Stage zones and microphones never change.
+- **Before you compare two sets, fix the colors.** The automatic color range follows the areas that are on and the sources that are heard, so the same color can mean another level on each map. Choose `Manual Min / Max` under `SPL Color Window`.
+- The map, the charts, and the figures then show that part only, not the whole system. Pictures and the report say so, and in `Level / Distance` the white line is then called `Heard` instead of `All`.
 
 ### Several Objects at Once (`Arrange`)
 
@@ -246,8 +266,8 @@ description: Raked Auditorium & Balcony preset with Upper Balcony Virtual Mic se
   - **`none: first arrivals`:** The groups share no crossover, such as mains and a front fill or a delay tower. Their first sounds are brought together, and the polarity does not change.
   - **Before you apply:** The panel shows the delay and the polarity before and after, and how far the sum stays below a sum in perfect phase, such as `Loss around 90 Hz: 1.7 → 0.1 dB`: at the crossover, or in the lowest octave that both groups play.
   - **The reference waits:** A delay cannot be negative. When the target would need one, it goes to `0` and the reference gets the rest.
-  - **Cardioid in two groups:** When subwoofers that face the audience and subwoofers turned backwards have a group each, both get the same change: the cardioid stays as you set it. The panel names the group that moves along.
-  - **Other groups:** The panel names a group that will no longer be in phase with one that moves, such as the subwoofers when you align the kicks with the tops. Align it again afterwards. With three ways, start with the tops and go down, always with the group just aligned as the reference.
+  - **Cardioid in two groups:** When subwoofers that face the audience and subwoofers turned backwards have a group each, both get the same change: the cardioid stays as you set it. The panel names the group that moves along. A half that is muted moves along too, marked `(muted)`: otherwise the cardioid would be wrong once you turn it on again.
+  - **Other groups:** The panel names a group, muted or not, that will no longer be in phase with one that moves, such as the subwoofers when you align the kicks with the tops. Align it again afterwards. With three ways, start with the tops and go down, always with the group just aligned as the reference.
   - **`Apply Delay & Polarity`:** Changes all these groups in one undo step. It is disabled when the groups are already aligned, when one makes no sound, when first arrivals together would lower the sum (one group is inverted: type a frequency), and when both play the same band but are turned away from each other: a subwoofer turned backwards needs the delay of a cardioid pair, not this one.
 - **`Export Predicted .FRD`:** Downloads `<mic-slug>-predicted.frd` (`20 Hz – 20 kHz` complex response phase-referenced to earliest acoustic arrival `t₀`) for field verification in `WebSoundMeter`. The curve is always the sum with phase, whatever `Between sources` says.
 - **Chart Tabs:** `Magnitude (dB)` (with `Span: 30 / 60 / 80 dB`), `Phase (°)`, `Group Delay` (magnitude-gated within `50 dB` of peak so deep comb nulls do not distort the `ms` scale), `Arrivals` (stem plot of direct vs. dashed ground-reflection arrivals), `SPL Histogram` (with `Class: 1 / 2 / 3 / 6 dB`), and `Level / Distance` (level of each group from the first row to the last one).
@@ -257,7 +277,7 @@ description: Raked Auditorium & Balcony preset with Upper Balcony Virtual Mic se
   - **Figures:** `Average` (the `Mean` of the top bar), `Std deviation` (the smaller, the more even), `Minimum`, `Maximum`, the shares `Within ±3 dB` (green from `75%`) and `Within ±6 dB` (green from `90%`, a common goal for even coverage), the number of `Points`, and the share of them `In the graph`.
   - **Cursor:** Hover a bar to read its limits, its share, and its distance from the average.
   - **Empty graph:** The column says why: `No audience zone` (none is enabled) or `No sound in the audience` (for example when every source is muted).
-- **`Level / Distance`:** Shows how the level of the selected `Band` falls from the first row to the last one, for all sources together (`All`, white) and for each DSP group alone, in its color. Subs that lose 12 dB over the audience and tops that lose 5 are in balance at one distance only: here you see where.
+- **`Level / Distance`:** Shows how the level of the selected `Band` falls from the first row to the last one, for all sources together (`All`, white; `Heard` when some are off) and for each DSP group alone, in its color. Subs that lose 12 dB over the audience and tops that lose 5 are in balance at one distance only: here you see where.
   - **Where:** In the plane of the side section, at ear height on each enabled `Audience` zone that it cuts. Drag the `Section Y` line in the plan, or type `Slice Y (m)` in the venue settings, to look beside the axis. The horizontal axis is `X`, the distance from the stage edge, not the distance to a loudspeaker. The first zone is drawn solid, the second dashed, the third dotted: under a balcony, you see both floors.
   - **Column:** `Front (dB)` is the level at the front edge of each zone, `Change` what it gains or loses up to the rear edge, `−12.1`. A smaller change is not always better: when a group is badly delayed, `All` can lose level in the middle and fall less. Look at the line between both edges too. A group that is too quiet for the graph leaves it at the bottom; below `0 dB`, where nobody hears it, it has no figure. The column is hidden in a narrow window.
   - **Cursor:** Hover the graph, or slide a finger over it, to read each line, with its change since the front edge of its zone in brackets. To find where the balance changes, compare the brackets of two groups in one zone: when the subs have lost 6 dB more than the tops, they are 6 dB lower in the mix than in the first row. The brackets start again in each zone: from one zone to the next, compare the levels.

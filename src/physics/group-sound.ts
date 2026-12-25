@@ -100,6 +100,30 @@ export function observeGroup(
   };
 }
 
+/** A group as `observeGroup` hears it; one that is not heard, as if it and all its sources were on. */
+export function observeEvenMuted(
+  scene: ProjectScene,
+  speakers: ReadonlyMap<string, SpeakerDefinition>,
+  group: DspGroup,
+  point: Vec3,
+): GroupAtPoint | null {
+  if (listActiveGroups(scene).includes(group.id)) {
+    return observeGroup(scene, speakers, group, point);
+  }
+  const unmute = <T extends { readonly muted: boolean }>(source: T): T => ({
+    ...source,
+    muted: false,
+  });
+  const own = onlyGroup(scene, group.id);
+  const sound = observeGroup(
+    { ...own, pointSources: own.pointSources.map(unmute), subArrays: own.subArrays.map(unmute) },
+    speakers,
+    { ...group, dsp: { ...group.dsp, muted: false } },
+    point,
+  );
+  return sound && { ...sound, group };
+}
+
 /** The scene with the sources of one group alone. */
 export function onlyGroup(scene: ProjectScene, groupId: string): ProjectScene {
   return {

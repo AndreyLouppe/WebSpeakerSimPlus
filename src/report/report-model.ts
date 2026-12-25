@@ -6,6 +6,7 @@
  */
 
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import { listActiveTexts } from '../model/object-sets.js';
 import type { ProjectScene } from '../model/project-types.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
 import {
@@ -55,6 +56,8 @@ export interface ReportSection {
 export interface ReportModel {
   /** `<project name> - report 2026-12-24` */
   readonly title: string;
+  /** Which sources and which areas were on, whatever sections are ticked. Empty when all were. */
+  readonly activeTexts: readonly string[];
   /** How to read places and angles. Empty when no ticked section has any. */
   readonly legend: readonly string[];
   readonly sections: readonly ReportSection[];
@@ -104,6 +107,7 @@ export function buildReportModel(
 ): ReportModel {
   return {
     title: `${source.scene.name} - report ${formatReportDate(source.now)}`,
+    activeTexts: listActiveTexts(source.scene),
     legend: PLACED.some((id) => include.has(id)) ? LEGEND : [],
     sections: SECTIONS.filter(({ id }) => include.has(id)).map(({ id, title, build }) => ({
       id,

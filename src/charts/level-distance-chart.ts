@@ -4,6 +4,7 @@
 /** Lines, bounds and texts of the `Level / Distance` tab. No DOM. */
 
 import type { CursorReadoutModel, TraceSeries } from 'stagebus/charts';
+import { describeActive } from '../model/object-sets.js';
 import type { ProjectScene } from '../model/project-types.js';
 import { THRESHOLD_OF_HEARING_DB } from '../physics/coverage-stats.js';
 import type { LevelProfile } from '../physics/level-profile.js';
@@ -36,7 +37,7 @@ export interface LevelLine {
   readonly areaName: string;
   /** Null for the whole system. */
   readonly groupId: string | null;
-  /** `All`, or the name of the group. */
+  /** `All`, `Heard` when not every source is on, or the name of the group. */
   readonly name: string;
   readonly color: string;
   /** Empty for the first area, then `[6, 4]`, `[2, 3]`, and again. */
@@ -53,15 +54,17 @@ export interface LevelLine {
 const audibleOrNull = (levelDb: number): number | null =>
   levelDb > THRESHOLD_OF_HEARING_DB ? levelDb : null;
 
-/** Area by area, `All` first. Silent lines, and those whose zone or group is gone, are left out. */
+/** Area by area, the whole first. Silent lines, and those whose zone or group is gone, are left out. */
 export function listLevelLines(
   scene: ProjectScene,
   profile: LevelProfile | null | undefined,
 ): LevelLine[] {
+  // In the list of sources, `All` means every source
+  const nameOfWhole = describeActive(scene, 'source') === null ? 'All' : 'Heard';
   return (profile?.areas ?? []).flatMap((area, areaIndex) => {
     const zone = scene.surfaces.find(({ id }) => id === area.surfaceId);
     if (!zone) return [];
-    const all = { groupId: null, name: 'All', color: ALL_COLOR, levelsDb: area.allDb };
+    const all = { groupId: null, name: nameOfWhole, color: ALL_COLOR, levelsDb: area.allDb };
     const groups = area.groups.flatMap(({ groupId, levelsDb }) => {
       const group = scene.dspGroups.find(({ id }) => id === groupId);
       return group
@@ -128,7 +131,7 @@ export function computeLevelDistanceBounds(lines: readonly LevelLine[]): Compute
   };
 }
 
-/** Traces of the graph: the groups first, so that no group covers `All`. */
+/** Traces of the graph: the groups first, so that no group covers the whole. */
 export function buildLevelTraces(lines: readonly LevelLine[]): TraceSeries[] {
   const ordered = [
     ...lines.filter(({ groupId }) => groupId !== null),

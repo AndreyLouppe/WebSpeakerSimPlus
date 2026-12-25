@@ -23,7 +23,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  workers: 1,
+  workers: Number(process.env.WSS_E2E_WORKERS ?? 2),
   reporter: 'list',
   use: {
     baseURL: `http://localhost:${port}`,

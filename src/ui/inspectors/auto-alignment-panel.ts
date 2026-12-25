@@ -9,7 +9,7 @@
 import { css, html, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
 import type { ProjectStore } from '../../model/project-store.js';
-import type { VirtualMicInstance } from '../../model/project-types.js';
+import type { DspGroup, VirtualMicInstance } from '../../model/project-types.js';
 import {
   chooseGroups,
   computeGroupAlignmentPreview,
@@ -231,10 +231,10 @@ function renderResult(preview: GroupAlignmentPreview): TemplateResult {
                     : ''
                 }
                 ${followers.map(
-                  ({ group, after: moved }) => html`
+                  ({ group, after: moved, isMuted }) => html`
                     <div>
-                      “${group.name}” moves along, as the other half of a cardioid: ${ms(group.dsp)}
-                      → <strong>${ms(moved)} ms</strong>, ${polarity(moved)}
+                      ${quoteName(group, isMuted)} moves along, as the other half of a cardioid:
+                      ${ms(group.dsp)} → <strong>${ms(moved)} ms</strong>, ${polarity(moved)}
                     </div>
                   `,
                 )}
@@ -286,8 +286,8 @@ function renderNotes({
       loss.afterDb < -MAX_UNNOTICED_LOSS_DB &&
       'The first arrivals are together, but the sum is low: type a frequency to align in phase, or check the polarity.',
     ...disturbed.map(
-      ({ group, from, aroundHz, beforeDb, afterDb }) =>
-        `“${group.name}” will no longer be in phase with “${from.name}”: loss around ${Math.round(aroundHz)} Hz ${formatFixed(-beforeDb, 1)} → ${formatFixed(-afterDb, 1)} dB. Align it again afterwards.`,
+      ({ group, from, aroundHz, beforeDb, afterDb, isMuted }) =>
+        `${quoteName(group, isMuted)} will no longer be in phase with “${from.name}”: loss around ${Math.round(aroundHz)} Hz ${formatFixed(-beforeDb, 1)} → ${formatFixed(-afterDb, 1)} dB. Align it again afterwards.`,
     ),
   ].filter((note) => typeof note === 'string');
   return html`${
@@ -297,6 +297,11 @@ function renderNotes({
         </div>`
       : ''
   }`;
+}
+
+/** A group that is not heard now is named all the same: it is heard with the next set. */
+function quoteName({ name }: DspGroup, isMuted: boolean): string {
+  return `“${name}”${isMuted ? ' (muted)' : ''}`;
 }
 
 /** One undo step for all the groups that change. */

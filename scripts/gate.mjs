@@ -21,10 +21,10 @@ const OUT_DIR = path.join(ROOT, '.gate');
 const RECORD_PATH = path.join(OUT_DIR, 'last.json');
 const PREINSTALLED_CHROMIUM = '/opt/pw-browsers/chromium';
 const TAIL_LINES = 60;
-/** The browser tests take two minutes: an older lock was left behind by a crash or a restart. */
+/** The browser tests take three minutes, two at a time: an older lock was left behind by a crash or a restart. */
 const MAX_LOCK_AGE_MS = 10 * 60_000;
 
-/** Checks of one stage run side by side; the browser tests run alone because they are timed. */
+/** Checks of one stage run side by side; the browser tests, two at a time, run after them because they are timed. */
 const CHECKS = [
   { id: 'typecheck', stage: 1, args: ['run', 'typecheck'], fast: true },
   { id: 'lint', stage: 1, args: ['run', 'lint'], fast: true },

@@ -9,6 +9,7 @@ import { getBuiltinSpeakerMap } from '../../src/library/builtin-speakers.js';
 import { serializeSpeakerToJson } from '../../src/library/importers/frd-importer.js';
 import type { SpeakerDefinition } from '../../src/library/speaker-schema.js';
 import type { ColormapConfig } from '../../src/model/colormap-config.js';
+import { repairObjectSets } from '../../src/model/object-sets.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
 import { deserializeProjectBundle } from '../../src/model/session-storage.js';
 import { ToolError } from './errors.js';
@@ -53,7 +54,8 @@ export function readProject(absolutePath: string): Project {
     throw new ToolError(`${absolutePath} is not a WebSpeakerSim project.`);
   }
   try {
-    const { scene, colormap, customSpeakers } = deserializeProjectBundle(text);
+    const { scene: stored, colormap, customSpeakers } = deserializeProjectBundle(text);
+    const scene = repairObjectSets(stored);
     assertUsable(
       scene,
       customSpeakers.map(({ id }) => id),

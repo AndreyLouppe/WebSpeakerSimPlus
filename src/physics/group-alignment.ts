@@ -12,6 +12,8 @@ import {
   findLowestSharedOctave,
   formsCardioid,
   isSameBand,
+  listActiveGroups,
+  observeEvenMuted,
   observeGroup,
   octaveAround,
   orderByBand,
@@ -45,6 +47,8 @@ export interface DisturbedGroup extends AlignmentLoss {
   readonly group: DspGroup;
   /** The group that moves away from it. */
   readonly from: DspGroup;
+  /** Not heard now: it is out of phase once it is on again. */
+  readonly isMuted: boolean;
 }
 
 /** Settings that align a target group with a reference group. */
@@ -62,8 +66,12 @@ export interface GroupAlignmentPreview {
   readonly after: { readonly reference: GroupSetting; readonly target: GroupSetting } | null;
   /** Around the crossover, or in the lowest octave of a band in common. */
   readonly loss: AlignmentLoss | null;
-  /** The backward half of a cardioid gets the same change as the half that it belongs to. */
-  readonly followers: readonly { readonly group: DspGroup; readonly after: GroupSetting }[];
+  /** The backward half of a cardioid gets the same change as the half that it belongs to, muted or not. */
+  readonly followers: readonly {
+    readonly group: DspGroup;
+    readonly after: GroupSetting;
+    readonly isMuted: boolean;
+  }[];
   readonly disturbed: readonly DisturbedGroup[];
   /** The one that is too quiet there for its phase to matter, with its distance in dB. */
   readonly inaudible: { readonly group: DspGroup; readonly belowDb: number } | null;
@@ -121,13 +129,16 @@ export function computeGroupAlignmentPreview(
   if (!refAlone || !targetAlone) return { ...chosen, ...nothing, obstacle: 'silent' };
   const others = scene.dspGroups
     .filter((group) => group !== refGroup && group !== targetGroup)
-    .flatMap((group) => observeGroup(scene, speakerMap, group, micPosition) ?? []);
+    .flatMap((group) => observeEvenMuted(scene, speakerMap, group, micPosition) ?? []);
+  const heardIds = new Set(listActiveGroups(scene));
+  const isHeard = ({ group }: GroupAtPoint): boolean => heardIds.has(group.id);
   const refTeam = others.filter((other) => formsCardioid(other, refAlone));
   const targetTeam = others.filter(
     (other) => !refTeam.includes(other) && formsCardioid(other, targetAlone),
   );
-  const reference = joinTeam(refAlone, refTeam);
-  const target = joinTeam(targetAlone, targetTeam);
+  // Those that are muted move along, but only what is heard is aligned
+  const reference = joinTeam(refAlone, refTeam.filter(isHeard));
+  const target = joinTeam(targetAlone, targetTeam.filter(isHeard));
 
   const [low, high] = [reference, target].sort(orderByBand);
   const frequencyHz = requestedFrequencyHz ?? findCrossover(low, high);
@@ -157,13 +168,15 @@ export function computeGroupAlignmentPreview(
     target: move(before.target, targetChangeMs + waitMs, isFlipped),
   };
   const followers = [
-    ...(waitMs > 0 ? refTeam : []).map(({ group }) => ({
-      group,
-      after: move(settingOf(group), waitMs, false),
+    ...(waitMs > 0 ? refTeam : []).map((member) => ({
+      group: member.group,
+      after: move(settingOf(member.group), waitMs, false),
+      isMuted: !isHeard(member),
     })),
-    ...(isInLine ? [] : targetTeam).map(({ group }) => ({
-      group,
-      after: move(settingOf(group), targetChangeMs + waitMs, isFlipped),
+    ...(isInLine ? [] : targetTeam).map((member) => ({
+      group: member.group,
+      after: move(settingOf(member.group), targetChangeMs + waitMs, isFlipped),
+      isMuted: !isHeard(member),
     })),
   ];
   const lossHz = frequencyHz ?? (isSameBand(low, high) ? findLowestSharedOctave(low, high) : null);
@@ -190,12 +203,12 @@ export function computeGroupAlignmentPreview(
     followers,
     disturbed: others
       .filter((other) => !refTeam.includes(other) && !targetTeam.includes(other))
-      .flatMap(
-        (other) =>
+      .flatMap((other) => {
+        const disturbance =
           findDisturbance(other, target, before.target, after.target) ??
-          findDisturbance(other, reference, before.reference, after.reference) ??
-          [],
-      ),
+          findDisturbance(other, reference, before.reference, after.reference);
+        return disturbance ? [{ ...disturbance, isMuted: !isHeard(other) }] : [];
+      }),
     inaudible: frequencyHz === null ? null : findInaudible(reference, target, frequencyHz),
     obstacle: formsCardioid(refAlone, targetAlone)
       ? 'turned-away'
@@ -269,12 +282,12 @@ function compareLoss(
 }
 
 /** What `other`, which stays, loses with `moved`. Null when it is little, or when they do not meet. */
-function findDisturbance(
+export function findDisturbance(
   other: GroupAtPoint,
   moved: GroupAtPoint,
   before: GroupSetting,
   after: GroupSetting,
-): DisturbedGroup | null {
+): Omit<DisturbedGroup, 'isMuted'> | null {
   if (before.delayMs === after.delayMs && before.invertPolarity === after.invertPolarity) {
     return null;
   }

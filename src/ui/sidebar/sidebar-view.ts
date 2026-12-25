@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Scene hierarchy sidebar rendering Point Sources, Subwoofer Arrays, DSP Groups,
+ * Scene hierarchy sidebar rendering the sets of sources and areas, Point Sources, Subwoofer Arrays, DSP Groups,
  * Audience/Stage Surfaces, Virtual Microphones, Layout Pictures, and Venue Environment.
  */
 
@@ -17,6 +17,7 @@ import {
 import { isSameEntity } from '../../model/object-selection.js';
 import type { ProjectStore, SelectedEntity } from '../../model/project-store.js';
 import { formatSubArrayBoxCount } from '../../physics/sub-array-designer.js';
+import './wss-object-sets.js';
 
 /** What the section of the layout pictures needs from the application. */
 export interface LayoutPictureImportUi {
@@ -71,6 +72,7 @@ export function renderSceneSidebar(
       data-doc-region="scene-sidebar"
       @click=${readModifier}
     >
+      <wss-object-sets .store=${store}></wss-object-sets>
       ${renderEntityTreeSection({
         title: `Layout Pictures (${pictures.length})`,
         headerActions: html`${LAYOUT_PICTURE_VIEWS.map((view) => {

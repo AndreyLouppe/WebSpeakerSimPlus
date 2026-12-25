@@ -21,6 +21,7 @@ import '../export/picture-button.js';
 import type { FineMapProvider, PictureDrawer } from '../export/picture-button.js';
 import { pictureBandText, pictureFileName } from '../export/picture-caption.js';
 import { renderChartPicture } from '../export/view-picture.js';
+import { listActiveTexts } from '../model/object-sets.js';
 import type { ProjectStore } from '../model/project-store.js';
 import type { DspGroup } from '../model/project-types.js';
 import { resolveBandwidthOctaves } from '../physics/analysis-bands.js';
@@ -635,7 +636,10 @@ export class WssChartPanel extends SbusChartPanelBase {
         cssHeight,
       });
       const band = pictureBandText(scene, plotType);
-      return { canvas, fileName: pictureFileName(scene.name, plotType, band) };
+      return {
+        canvas,
+        fileName: pictureFileName(scene.name, plotType, band, listActiveTexts(scene)),
+      };
     };
   };
 

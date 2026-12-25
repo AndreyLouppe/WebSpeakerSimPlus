@@ -42,6 +42,9 @@ export {
   type WssTestId,
 };
 
+/** Drawing and encoding a picture takes seconds on a busy machine, longer than any click. */
+const DOWNLOAD_TIMEOUT_MS = 20_000;
+
 const CHART_TAB_LABELS: Record<SimPlotType, string> = {
   magnitude: 'Magnitude (dB)',
   phase: 'Phase (°)',
@@ -232,7 +235,7 @@ export class WssPageDriver extends SbusPageDriverBase<WssTestId> {
 
   async exportVirtualMicFrd(savePath: string): Promise<Download> {
     const [download] = await Promise.all([
-      this.page.waitForEvent('download'),
+      this.page.waitForEvent('download', { timeout: DOWNLOAD_TIMEOUT_MS }),
       this.byTestId(WSS_TEST_IDS.exportMicFrdBtn).click(),
     ]);
     await download.saveAs(savePath);
@@ -251,7 +254,7 @@ export class WssPageDriver extends SbusPageDriverBase<WssTestId> {
     viewId: WssTestId,
   ): Promise<{ readonly fileName: string; readonly png: Buffer }> {
     const [download] = await Promise.all([
-      this.page.waitForEvent('download'),
+      this.page.waitForEvent('download', { timeout: DOWNLOAD_TIMEOUT_MS }),
       this.choosePicture(viewId, WSS_TEST_IDS.pictureSaveBtn),
     ]);
     return { fileName: download.suggestedFilename(), png: await readFile(await download.path()) };

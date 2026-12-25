@@ -17,6 +17,13 @@ import { describe, expect, it, vi } from 'vitest';
 import * as fc from 'fast-check';
 import { getBuiltinSpeakerMap } from '../../src/library/builtin-speakers.js';
 import { DEFAULT_COLORMAP_CONFIG } from '../../src/model/colormap-config.js';
+import {
+  activateMembers,
+  findCurrentSet,
+  listActiveIds,
+  listMemberIds,
+  readObjectSets,
+} from '../../src/model/object-sets.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
 import {
   deserializeProjectBundle,
@@ -228,6 +235,24 @@ describe('laws that hold for every project', () => {
         expect(levelsOf(removed, listeners)).toEqual(levelsOf(scene, listeners));
       },
     );
+  });
+
+  it('switches on the existing members of a chosen set, and finds a set only when it is on', async () => {
+    await forRandom(anyScene, (scene) => {
+      for (const kind of ['source', 'area'] as const) {
+        const members = listMemberIds(scene, kind);
+        const existing = (ids: readonly string[]): string[] =>
+          members.filter((id) => ids.includes(id));
+        const current = findCurrentSet(scene, kind);
+        if (current) expect(existing(current.memberIds)).toEqual(listActiveIds(scene, kind));
+        for (const { memberIds } of readObjectSets(scene, kind)) {
+          const chosen = activateMembers(scene, kind, memberIds);
+          if (existing(memberIds).length === 0) expect(chosen).toBe(scene);
+          else expect(listActiveIds(chosen, kind)).toEqual(existing(memberIds));
+          expect(activateMembers(chosen, kind, memberIds)).toBe(chosen);
+        }
+      }
+    });
   });
 
   it('gives as many decibels more as all groups get, whatever delay they all get', async () => {

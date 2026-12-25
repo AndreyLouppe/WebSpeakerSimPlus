@@ -11,6 +11,7 @@ const HOSTILE = '"><script>alert(1)</script><img src=x onerror=alert(2)> & \'';
 
 const model: ReportModel = {
   title: HOSTILE,
+  activeTexts: [HOSTILE],
   legend: [HOSTILE],
   sections: [
     { id: 'pictures', title: 'Views', tables: [] },
@@ -57,7 +58,12 @@ describe('renderReportHtml', () => {
     const rows = Array.from({ length: 20 }, () => ['Front Fill R', 'Mittelhochtonlautsprecher']);
     const table = { title: 'Array', note: 'Its note.', columns: ['A', 'B'], rows };
     const long = renderReportHtml(
-      { title: 'T', legend: [], sections: [{ id: 'sources', title: 'S', tables: [table] }] },
+      {
+        title: 'T',
+        activeTexts: [],
+        legend: [],
+        sections: [{ id: 'sources', title: 'S', tables: [table] }],
+      },
       [],
     );
     expect(long).toMatch(/<thead><tr><th class="title" colspan="2">Array<span>Its note\.<\/span>/);

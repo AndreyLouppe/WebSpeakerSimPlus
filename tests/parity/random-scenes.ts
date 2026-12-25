@@ -185,6 +185,27 @@ const anyZone = fc
   })
   .map(({ lengthM, ...zone }) => ({ ...zone, xEnd: zone.xStart + lengthM }));
 
+/**
+ * Up to three sets of one kind: which of the objects each holds, and whether it also holds one that was
+ * deleted. The IDs are filled in once the project has its objects.
+ */
+const anySetChoices = fc.array(
+  fc.record({ picks: fc.array(fc.boolean(), { minLength: 6, maxLength: 6 }), gone: rarely }),
+  { maxLength: 3 },
+);
+
+function makeSets(
+  kind: 'source' | 'area',
+  choices: readonly { readonly picks: readonly boolean[]; readonly gone: boolean }[],
+  ids: readonly string[],
+): { id: string; name: string; memberIds: string[] }[] {
+  return choices.map(({ picks, gone }, i) => ({
+    id: `${kind}-set-${i + 1}`,
+    name: `${kind} set ${i + 1}`,
+    memberIds: [...ids.filter((_, k) => picks[k]), ...(gone ? [`gone-${i + 1}`] : [])],
+  }));
+}
+
 /** Every kind of band the solver knows: a tone, a band around a frequency, and broadband. */
 export const anyBand: fc.Arbitrary<AnalysisBandSelection> = fc.oneof(
   anyToneHz.map((frequencyHz) => ({ kind: 'single' as const, frequencyHz })),
@@ -223,8 +244,10 @@ export const anyScene: fc.Arbitrary<ProjectScene> = fc
     ),
     ground: anyGround,
     sliceYM: steps(-6, 6, 10),
+    sourceSets: anySetChoices,
+    areaSets: anySetChoices,
   })
-  .map(({ dsp, zones, ground, summation, sliceYM, ...parts }) => ({
+  .map(({ dsp, zones, ground, summation, sliceYM, sourceSets, areaSets, ...parts }) => ({
     id: 'random-scene',
     name: 'Random project',
     driveOffsetDb: -6,
@@ -260,6 +283,19 @@ export const anyScene: fc.Arbitrary<ProjectScene> = fc
       return { id, name: id, ...array };
     }),
     virtualMics: [],
+    ...(sourceSets.length > 0 && {
+      sourceSets: makeSets('source', sourceSets, [
+        ...parts.pointSources.map((_, i) => `box-${i + 1}`),
+        ...parts.subArrays.map((_, i) => `array-${i + 1}`),
+      ]),
+    }),
+    ...(areaSets.length > 0 && {
+      areaSets: makeSets(
+        'area',
+        areaSets,
+        zones.flatMap((zone, i) => (zone.role === 'audience' ? [`zone-${i + 1}`] : [])),
+      ),
+    }),
   }));
 
 /** The project with each symmetric pair as two separate boxes, like `Copy to other side` leaves it. */

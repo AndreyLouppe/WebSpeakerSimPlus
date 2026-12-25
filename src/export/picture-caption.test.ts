@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { SvgCanvas } from '../../mcp/render/svg-canvas.js';
 import { getDemoPresetById } from '../library/demo-presets.js';
 import { DEFAULT_COLORMAP_CONFIG } from '../model/colormap-config.js';
+import { activateMembers, saveCurrentSet } from '../model/object-sets.js';
 import { ProjectStore } from '../model/project-store.js';
 import type { AnalysisBandSelection, ProjectScene } from '../model/project-types.js';
 import { resolveGridSteps } from '../physics/grid-steps.js';
@@ -151,6 +152,7 @@ describe('AC2: caption of the club demo', () => {
     const plan = buildPictureCaption(club, 'plan');
     expect(plan).toEqual({
       projectName: club.scene.name,
+      activeTexts: [],
       viewTitle: 'Plan view',
       bandText: BAND,
       dateText: '2026-12-24 15:04',
@@ -257,6 +259,52 @@ describe('AC3: texts of the strip', () => {
     expect(cut).toHaveLength(1);
     expect(cut[0].text).toMatch(/^Venue name Venue.*…$/);
     expectNoCollision(texts, cssWidth);
+  });
+
+  it('says which sources and areas are on, on a line of its own', () => {
+    const name = 'x'.repeat(60);
+    const { pointSources, surfaces } = club.scene;
+    const extra = Array.from({ length: 3 }, (_, i) => ({ ...surfaces[0], id: `extra-${i}` }));
+    const partial = (setName: string): ProjectScene => {
+      const wide = { ...club.scene, surfaces: [...surfaces, ...extra] };
+      const less = activateMembers(wide, 'area', [surfaces[0].id]);
+      return saveCurrentSet(
+        activateMembers(less, 'source', [pointSources[0].id]),
+        'source',
+        setName,
+      );
+    };
+    const caption = buildPictureCaption({ ...club, scene: partial('Tops') }, 'plan');
+    expect(caption.activeTexts).toEqual(['Sources: Tops (1 of 3)', 'Areas: 1 of 4']);
+    expect(buildPictureCaption(club, 'plan').activeTexts).toEqual([]);
+    expect(pictureFileName('Club', 'plan', '1 kHz', caption.activeTexts)).toBe(
+      'club-plan-1-khz-sources-tops-1-of-3-areas-1-of-4.png',
+    );
+
+    for (const view of ['plan', 'phase'] as const) {
+      const before = pictureCaptionHeight(buildPictureCaption(club, view), 480);
+      for (const cssWidth of [333, 480]) {
+        const long = buildPictureCaption({ ...club, scene: partial(name) }, view);
+        const texts = recordTexts(long, cssWidth);
+        expect(texts.map(({ text }) => text)).toContainEqual(
+          expect.stringMatching(/^Sources: x+… \(1 of 3\) · Areas: 1 of 4$/),
+        );
+        expectNoCollision(texts, cssWidth);
+        const height = pictureCaptionHeight(long, cssWidth);
+        expect(height).toBeGreaterThan((before * Math.min(480, cssWidth)) / 480);
+        expect(Math.max(...texts.map(({ y }) => y))).toBeLessThan(height - 5);
+      }
+    }
+
+    const twoLong = {
+      ...caption,
+      activeTexts: [`Sources: ${name} (1 of 2)`, `Areas: ${name} (1 of 4)`],
+    };
+    const texts = recordTexts(twoLong, 480);
+    expect(texts.map(({ text }) => text)).toContainEqual(
+      expect.stringMatching(/^Sources: x+… \(1 of 2\) · Areas: x+… \(1 of 4\)$/),
+    );
+    expectNoCollision(texts, 480);
   });
 
   it('cuts the names of a band and of a microphone, never their figures', () => {

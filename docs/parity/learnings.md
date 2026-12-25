@@ -54,8 +54,8 @@ file, or "reading this file").
   hid the message. **Enforced by:** `tests/e2e/parity-F11.spec.ts`.
 
 - **L12. Say what an action does to what was not chosen.** When it changes one part of a system, compute
-  the effect on the parts that work with it, and move them along or name them. **Why:** aligning the front
-  half of a cardioid with the tops showed a gain, and sent the bass to the back. **Enforced by:**
+  the effect on the parts that work with it, also on those that are switched off now, and move them along or name them. **Why:** aligning the front
+  half of a cardioid with the tops showed a gain, and sent the bass to the back; it came back when the other half was muted. **Enforced by:**
   `group-alignment.test.ts` for alignment, the brief of the reviewer (tasks of a sound engineer) elsewhere.
 
 - **L13. A readout serves a decision: test the decision, not only the number.** Name what the reader will

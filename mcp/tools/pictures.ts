@@ -17,6 +17,7 @@ import {
 import { short } from '../lib/format.js';
 import { readProject } from '../lib/project-file.js';
 import { describeSummation } from '../lib/summation.js';
+import { describeWhatIsOn, readWhatIsOn } from '../lib/switches.js';
 import { defineTool, type ToolDefinition } from '../lib/tool.js';
 import { convertToPng, drawPicture } from '../render/picture.js';
 import { bandwidth, projectPath, trialSet } from './arguments.js';
@@ -97,12 +98,15 @@ export function createPictureTools(root: string): ToolDefinition[] {
         const slice = short(opened.scene.sectionBounds.sliceYM);
         const hasLabels = heatmap && mics && opened.scene.virtualMics.some((mic) => mic.enabled);
         const summation = describeSummation(opened.scene);
+        const whatIsOn = readWhatIsOn(opened.scene);
+        const on = describeWhatIsOn(whatIsOn);
         const text = [
           view === 'plan' ? 'Plan, from above' : `Section at y ${slice} m`,
           heatmap
             ? `${band.label}, colours from ${short(minDb)} to ${short(maxDb)} dB`
             : 'geometry',
           ...(heatmap && summation ? [summation] : []),
+          ...(heatmap && on ? [on] : []),
           ...(hasLabels && band.label !== 'dBA' ? ['labels of the microphones in dBA'] : []),
           ...(target === null ? [] : [`written: ${target}`]),
         ].join('; ');

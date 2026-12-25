@@ -234,5 +234,14 @@ export const WSS_DYNAMIC_TEST_IDS = {
   /** Change from front to back of one line; `null` for the whole system. */
   levelChange: (surfaceId: string, groupId: string | null) =>
     `level-change-${surfaceId}-${groupId ?? 'all'}` as const,
+  /** Controls of the sets of sources and audience areas. */
+  setSelect: (kind: 'source' | 'area') => `set-select-${kind}` as const,
+  saveSetBtn: (kind: 'source' | 'area') => `btn-save-set-${kind}` as const,
+  editSetsBtn: (kind: 'source' | 'area') => `btn-edit-sets-${kind}` as const,
+  deleteSetBtn: (kind: 'source' | 'area', id: string) => `btn-delete-set-${kind}-${id}` as const,
+  storedSetName: (kind: 'source' | 'area', id: string) => `set-name-${kind}-${id}` as const,
+  setName: (kind: 'source' | 'area') => `set-name-${kind}` as const,
+  confirmSetBtn: (kind: 'source' | 'area') => `btn-confirm-set-${kind}` as const,
+  cancelSetBtn: (kind: 'source' | 'area') => `btn-cancel-set-${kind}` as const,
   reportInclude: (section: string) => `report-include-${section}` as const,
 } as const;
