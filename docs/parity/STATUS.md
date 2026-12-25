@@ -1,17 +1,22 @@
 # Status
 
-Written on 25 December 2026, 13:48 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 13:56 UTC, and again at every merge and every stop.
 
-**Next step:** F11 picture export: the spec is ready and `mcp/render` already draws pictures. Then F06.
+**Next step:** finish F11 (build, review, merge), then F06, whose spec must first be cut to half.
 
 ## Open
 
-Nothing.
+### F11 Picture export
+
+Being built, short cycle. Branch `wip/F11-picture-export`.
+
+- Not verified: everything.
+- Next: review, merge.
 
 ## Paused
 
 - **F06 Group editing.** Draft of a spec, too long. Branch `wip/F06-spec`.
-- **F11, F12, F13 Pictures, report, layout picture.** Specs ready, merged.
+- **F12, F13 Report, layout picture.** Specs ready, merged.
 
 ## Merged
 
@@ -22,6 +27,13 @@ Nothing.
 - **F01 Map bandwidth.** Full gate and review. The review found narrow equaliser filters 1.9 dB off;
   fixed.
 - **F03 Distribution graph.** Full gate and review.
+
+## Found, to be decided by the user
+
+"Auto Time-Alignment" of the application (code of upstream) replaces the delay of the target group, as
+meant. But it brings first arrivals together and leaves out the delay of the filters: on a system in
+three ways, 3.9 dB lost at 175 Hz, where the phase method of the MCP server loses nothing. It also
+ignores an inverted polarity of the reference group, which is a defect.
 
 ## Where the code is
 
