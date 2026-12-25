@@ -1,12 +1,16 @@
 # Status
 
-Written on 25 December 2026, 17:08 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 17:45 UTC, and again at every merge and every stop.
 
-**Next step:** F28, the correction of Auto Time-Alignment (spec ready), then F12, F13.
+**Next step:** finish F28 on `work/f28` (worktree `wss-b`): build, review, merge. Then F12, F13.
 
 ## Open
 
-Nothing.
+### F28 Auto Time-Alignment in phase
+
+Full cycle. Branch `wip/F28-time-alignment`.
+
+- Not verified: everything.
 
 ## Paused
 
