@@ -139,8 +139,9 @@ annotations:
 1. Select **`FOH Mix Position`** (`X = 13.5 m, Y = 0 m, Z = 1.65 m`) under **Virtual Mics** and open the **`Phase (°)`** tab in the bottom chart drawer.
 2. In the **Auto Time-Alignment** section of the Virtual Mic inspector:
    - Set **`Reference`** to **`Cardioid Sub Array`** (the latest-arriving acoustic group due to low-pass crossover group delay and quarter-wave CSA delay).
-   - Set **`Target`** to **`Main L/R Tops`** and **`Align Freq (Hz)`** to **`90`** (matching the `90 Hz` `LR24` crossover).
-   - Click **`Apply Delay & Polarity`** to write the exact electronic alignment delay directly to the `Main L/R Tops` DSP Group.
+   - Set **`Target`** to **`Main L/R Tops`** and leave **`Align Freq (Hz)`** empty: it shows the `90 Hz` `LR24` crossover in gray.
+   - Read the delay and the polarity before and after, and the loss around `90 Hz`. When the tops would need a negative delay, the sub array waits instead, and the panel says so.
+   - Click **`Apply Delay & Polarity`** to write these settings to the DSP groups in one undo step.
 
 <!-- screenshot
 app: wss

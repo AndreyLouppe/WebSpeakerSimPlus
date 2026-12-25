@@ -10,13 +10,14 @@ import type { TemplateResult } from 'lit';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { SimulationSnapshot } from '../../physics/sim-controller.js';
 import { renderArrangeSection, type ArrangeUiState } from './arrange-section.js';
+import type { AlignmentUiState } from './auto-alignment-panel.js';
 import { renderDspGroupInspector } from './dsp-group-inspector.js';
 import { renderEnvironmentInspector } from './environment-inspector.js';
 import { renderGroupInspector } from './group-inspector.js';
 import { renderPointSourceInspector } from './point-source-inspector.js';
 import { renderSubArrayInspector } from './sub-array-inspector.js';
 import { renderSurfaceInspector } from './surface-inspector.js';
-import { renderVirtualMicInspector, type AlignmentUiState } from './virtual-mic-inspector.js';
+import { renderVirtualMicInspector } from './virtual-mic-inspector.js';
 
 export type { AlignmentUiState, ArrangeUiState };
 

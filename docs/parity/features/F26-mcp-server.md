@@ -60,12 +60,11 @@ For the groups listed, or for all groups that have a source, ordered from low to
 their filters. The group whose sound arrives last keeps its delay. From that one outwards, each group
 is set against its neighbour at their common crossover frequency:
 
-- `arrival`: same first arrival, polarity from the phase of the filters. Same result as the
-  "Auto-Align" button of the app for two groups. Two neighbours without a crossover, such as the mains
+- `arrival`: same first arrival, polarity from the phase of the filters. Two neighbours without a crossover, such as the mains
   and a front fill, keep their polarity against each other.
 - `phase` (default): starting from `arrival`, the delay within half a period and the polarity that
   give the highest level of the sum, over one octave around the crossover. It needs a crossover between
-  neighbours.
+  neighbours. The "Auto Time-Alignment" button of the app gives the same for two groups (F28).
 
 Two neighbours can play the same band: mains and front fill, or subwoofers of which some are turned
 backwards. When the call names no group, the quieter of the two is not aligned, as long as two groups
@@ -313,7 +312,8 @@ type D9 = {
   be disabled.
 - `align_groups` orders the groups by the band their filters leave, or the loudspeaker where a filter is
   off. Two neighbours play the same band when they have more than two octaves in common, or more than
-  half of the wider band. Otherwise they have a crossover when at least one of the two filters facing
+  half of the wider band, unless one starts and ends at least a third of an octave above the other
+  (F28). Otherwise they have a crossover when at least one of the two filters facing
   each other is on; its frequency is the geometric mean of the filters that are on. Without a
   crossover, `phase` fails and explains what to pass. The quieter of two groups is the one with the
   lower level in the common band, at the point. A group whose loudspeaker is unknown is an error.

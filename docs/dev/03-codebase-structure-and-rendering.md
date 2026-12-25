@@ -50,7 +50,8 @@ apps/WebSpeakerSim/
 │   │   ├── coverage-stats.ts                  # Audience mean SPL, ±3 dB homogeneity %, histogram & stage rejection
 │   │   ├── summation-solver.ts                # Receptor mesh complex pressure summation & IEC/spectrum weighting
 │   │   ├── virtual-mic-solver.ts              # 20 Hz - 20 kHz TF, group delay, arrivals & .FRD export
-│   │   ├── group-alignment.ts                 # Inter-group arrival delta & phase-optimal polarity solver
+│   │   ├── group-sound.ts                     # One DSP group heard at one point: pressure, arrival, band & crossover
+│   │   ├── group-alignment.ts                 # Delay & polarity that align two groups (app button & MCP server)
 │   │   └── sub-array-designer.ts              # Cardioid (CSA), End-Fire, Inline Gradient & Electronic Delay Arc
 │   ├── library/                               # Loudspeaker Schema, Spec Builder & File Importers
 │   │   ├── speaker-schema.ts                  # SpeakerDefinition, BalloonData & PresetFilterGroup types

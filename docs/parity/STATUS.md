@@ -1,19 +1,25 @@
 # Status
 
-Written on 25 December 2026, 17:08 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 18:20 UTC, and again at every merge and every stop.
 
-**Next step:** F28, the correction of Auto Time-Alignment (spec ready), then F12, F13.
+**Next step:** finish F12 on `work/f12` (worktree `wss-d`): corrections after the review, merge. Then F13.
 
 ## Open
 
-Nothing.
+### F12 Printable report
+
+Branch `wip/F12-report`. Built, full gate passed.
+
+- Not verified: the review is running. A real print dialog, Firefox, Safari.
 
 ## Paused
 
-- **F12, F13 Report, layout picture.** Specs ready, merged.
+- **F13 Layout picture.** Spec ready, merged.
 
 ## Merged
 
+- **F28 Auto Time-Alignment in phase.** Full gate and review. Not tried: imported loudspeakers with a
+  measured phase, Firefox, Safari, touch.
 - **F27 Stack, space and mirror boxes.** Full gate and review. Not tried: imported loudspeakers, Firefox,
   Safari, touch.
 - **F06 Group editing.** Full gate and review. Not tried: a real touch screen, Firefox, Safari, a Mac.
@@ -28,11 +34,7 @@ Nothing.
 
 ## Decided by the user
 
-On 25 December, the user asked to correct "Auto Time-Alignment" right after F27, as F28 (full cycle: it
-changes a computed number). It replaces the delay of the target group, as meant. But it brings first
-arrivals together and leaves out the delay of the filters: on a system in three ways, 3.9 dB lost at
-175 Hz, where the phase method of the MCP server loses nothing. It also ignores an inverted polarity of
-the reference group.
+On 25 December, the user asked to correct "Auto Time-Alignment" right after F27: done, as F28.
 
 ## Watched
 

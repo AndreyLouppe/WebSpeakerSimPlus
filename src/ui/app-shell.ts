@@ -51,6 +51,7 @@ import {
   WSS_HELP_SHORTCUTS,
   WSS_HELP_SUMMARY,
 } from './help-content.js';
+import { DEFAULT_ALIGNMENT_CHOICE } from './inspectors/auto-alignment-panel.js';
 import { renderEntityInspector } from './inspectors/index.js';
 import type { PlacementTarget } from './inspectors/placement-rows.js';
 import './inspectors/speaker-library-modal.js';
@@ -84,9 +85,7 @@ export class WebSpeakerSimApp extends LitElement {
   @state() private toastSeq = 0;
 
   // Alignment UI state for Virtual Mic inspector
-  @state() private alignRefGroupId = '';
-  @state() private alignTargetGroupId = '';
-  @state() private alignFreqHz = 80;
+  @state() private alignment = DEFAULT_ALIGNMENT_CHOICE;
 
   @state() private arrangeSteps: ArrangeSteps = DEFAULT_ARRANGE_STEPS;
   @state() private arrangeTarget: PlacementTarget | null = null;
@@ -303,6 +302,7 @@ export class WebSpeakerSimApp extends LitElement {
 
   private handleSelectPreset(presetId: string): void {
     this.activePresetId = presetId;
+    this.alignment = DEFAULT_ALIGNMENT_CHOICE;
     this.isSceneModified = false;
     this.hasUnsavedFileChanges = false;
     this.activeFileHandle = null;
@@ -359,6 +359,7 @@ export class WebSpeakerSimApp extends LitElement {
       if (res.kind === 'cancelled') return;
       if (res.kind === 'opened') {
         this.activeFileHandle = res.handle;
+        this.alignment = DEFAULT_ALIGNMENT_CHOICE;
         this.isSceneModified = true;
         this.hasUnsavedFileChanges = false;
         this.flushAutosave();
@@ -378,6 +379,7 @@ export class WebSpeakerSimApp extends LitElement {
     try {
       const importedScene = await importProjectBundleFile(file, this.store, this.repository);
       this.activeFileHandle = null;
+      this.alignment = DEFAULT_ALIGNMENT_CHOICE;
       this.isSceneModified = true;
       this.hasUnsavedFileChanges = false;
       this.scheduleAutosave();
@@ -524,14 +526,9 @@ export class WebSpeakerSimApp extends LitElement {
               this.store,
               this.snapshot,
               {
-                refGroupId: this.alignRefGroupId,
-                targetGroupId: this.alignTargetGroupId,
-                alignFreqHz: this.alignFreqHz,
+                ...this.alignment,
                 onChange: (patch) => {
-                  if (patch.refGroupId !== undefined) this.alignRefGroupId = patch.refGroupId;
-                  if (patch.targetGroupId !== undefined)
-                    this.alignTargetGroupId = patch.targetGroupId;
-                  if (patch.alignFreqHz !== undefined) this.alignFreqHz = patch.alignFreqHz;
+                  this.alignment = { ...this.alignment, ...patch };
                 },
                 onNotify: (msg) => this.showToast(msg),
               },
@@ -581,6 +578,7 @@ export class WebSpeakerSimApp extends LitElement {
           void this.repository.clearActiveFileHandle().catch(() => {});
           this.store.setColormap(proj.colormap);
           this.store.replaceProject(proj.scene, true);
+          this.alignment = DEFAULT_ALIGNMENT_CHOICE;
           this.hasUnsavedFileChanges = false;
           this.projectsModalOpen = false;
           this.showToast(`Loaded "${proj.name}".`);

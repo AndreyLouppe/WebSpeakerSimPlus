@@ -1,7 +1,7 @@
 ---
 id: F28
 title: Auto Time-Alignment in phase
-status: specified
+status: done
 guide: 'none: correction of a function of WebSpeakerSim'
 ---
 
@@ -31,19 +31,32 @@ code:
 goes back to the automatic choice. A choice of other groups empties it.
 
 **Before applying**, the panel shows the setting of the target now and after:
-`Delay 2.10 → 3.45 ms`, `Polarity Normal (+) → Invert (Ø)`, and at a crossover what is lost against a
-sum in perfect phase: `Loss around 100 Hz: 3.9 → 0.0 dB`. When the target would need a negative delay, it
-goes to 0 and the reference waits; the panel then shows the delay of the reference too, and says that the
-groups already aligned with it must follow.
+`Delay 2.10 → 3.45 ms`, `Polarity Normal (+) → Invert (Ø)`, and what is lost against a
+sum in perfect phase, at the crossover or in the lowest octave in common: `Loss around 100 Hz: 3.9 → 0.0 dB`. When the target would need a negative delay, it
+goes to 0 and the reference waits; the panel then shows the delay of the reference too.
+
+**The other groups** (added after the review):
+
+- Low groups (up to 500 Hz) of the same band, turned away from each other, are the two halves of a
+  cardioid. When one of them changes, the other gets the same change, and the calculation listens to both
+  together. A group turned away from both the reference and the target goes with the reference.
+- A group that stays and loses more than 0.5 dB against one that moves is named, with its loss before and
+  after.
+- A group more than 15 dB quieter around the frequency is named: its phase hardly matters there.
+
+**Bands that overlap** (added after the review): two groups are not of the same band when one starts and
+ends at least a third of an octave above the other. This changes `align_groups` too.
 
 **The button** is disabled, with the reason in the panel, when:
 
 - the delay (to 0.01 ms) and the polarity are already right: `Already aligned`;
-- both groups play the same band and are turned away from each other: `These groups are turned away from
+- first arrivals together would lower the sum by more than 3 dB: one group is inverted. The panel says to
+  type a frequency;
+- both groups are low ones that play the same band and are turned away from each other: `These groups are turned away from
 each other. Aligning them here would undo a cardioid setting.` A typed frequency does not change this;
 - a group makes no sound.
 
-**Applying** is one undo step, even when both groups change. The message names the groups, the new delay
+**Applying** is one undo step, even when several groups change. The message names the groups, the new delay
 and the polarity.
 
 ## Data model
@@ -52,15 +65,15 @@ No change. Old projects open as they are: nothing is applied without the button.
 
 ## Contract
 
-`src/physics/group-alignment.ts` holds the calculation, moved from `mcp/lib/alignment.ts` without a change
-of its results; the MCP server imports it. No DOM, no store, no error class of the MCP server.
+`src/physics/group-alignment.ts` holds the calculation, moved from `mcp/lib/alignment.ts` (84 calls
+compared byte for byte), and what a group sounds like is in `src/physics/group-sound.ts`; the MCP server imports it. No DOM, no store, no error class of the MCP server.
 
 ```ts
 export interface GroupSetting {
   readonly delayMs: number;
   readonly invertPolarity: boolean;
 }
-export type AlignmentObstacle = 'same-group' | 'silent' | 'turned-away' | 'aligned';
+export type AlignmentObstacle = 'same-group' | 'silent' | 'turned-away' | 'aligned' | 'worse';
 export interface GroupAlignmentPreview {
   readonly refGroup: DspGroup | undefined;
   readonly targetGroup: DspGroup | undefined;
@@ -70,8 +83,13 @@ export interface GroupAlignmentPreview {
   readonly frequencyHz: number | null;
   /** Settings after, in hundredths of a millisecond. Null when a group is missing or silent. */
   readonly after: { readonly reference: GroupSetting; readonly target: GroupSetting } | null;
-  /** Below a sum in perfect phase, in dB, 0 or less. Null without a frequency. */
-  readonly loss: { readonly beforeDb: number; readonly afterDb: number } | null;
+  /** Below a sum in perfect phase, in dB, 0 or less. */
+  readonly loss: AlignmentLoss | null; // { aroundHz, beforeDb, afterDb }
+  /** The other halves of cardioids. */
+  readonly followers: readonly { readonly group: DspGroup; readonly after: GroupSetting }[];
+  /** `{ group, from }` and the fields of `AlignmentLoss`. */
+  readonly disturbed: readonly DisturbedGroup[];
+  readonly inaudible: { readonly group: DspGroup; readonly belowDb: number } | null;
   readonly obstacle: AlignmentObstacle | null;
 }
 /** `requestedFrequencyHz` null: the crossover of the two groups, if there is one. */
@@ -87,7 +105,8 @@ export function computeGroupAlignmentPreview(
 
 Default groups as today. `computeTimeAlignmentAtPoint` stays: other tests use it.
 
-Test IDs, new: `align-freq-hz`, `align-before-after`, `align-loss`, `align-obstacle`. To update:
+Test IDs, new: `align-freq-hz`, `align-before-after`, `align-loss`, `align-obstacle`,
+`align-notes`. To update:
 `docs/user-guide.md`, `docs/dev/02-acoustic-physics-and-summation-model.md`, and what the MCP server says of
 "the button of the app".
 
@@ -103,19 +122,25 @@ Linkwitz-Riley filters.
 
 ## Acceptance criteria
 
-- [ ] AC1: on that system, both pairs: no delay and polarity of the dense search is more than 0.05 dB
+- [x] AC1: on that system, both pairs: no delay and polarity of the dense search is more than 0.05 dB
       louder than the applied one; `afterDb` agrees with the levels of the solver within 0.05 dB (unit).
-- [ ] AC2: the reference inverted by hand: the target comes out inverted, and the level is the same as
+- [x] AC2: the reference inverted by hand: the target comes out inverted, and the level is the same as
       before within 0.01 dB (unit).
-- [ ] AC3: a second run gives `aligned` and changes nothing, also after a case where the reference waits (unit).
-- [ ] AC4: main and front fill of the club demo, whose bands are the same: first arrivals within 0.01 ms, the
+- [x] AC3: a second run gives `aligned` and changes nothing, also after a case where the reference waits (unit).
+- [x] AC4: main and front fill of the club demo, whose bands are the same: first arrivals within 0.01 ms, the
       polarity against the reference unchanged (unit).
-- [ ] AC5: two subwoofers back to back, one group each: `turned-away`, with and without a frequency (unit).
-- [ ] AC6: the MCP tests pass unchanged, and `align_groups` for two groups gives the setting of the button, on
+- [x] AC5: two subwoofers back to back, one group each: `turned-away`, with and without a frequency (unit).
+- [x] AC6: the MCP tests pass unchanged, and `align_groups` for two groups gives the setting of the button, on
       the three demo venues (unit, browser).
-- [ ] AC7: the panel shows the values before and after, applying changes both groups in one undo step, and
+- [x] AC7: the panel shows the values before and after, applying changes both groups in one undo step, and
       nothing is cut at 960 px (browser).
-- [ ] AC8: the preview takes less than 20 ms on the three demo venues (unit).
+- [x] AC8: the preview takes less than 20 ms on the three demo venues (unit).
+
+- [x] AC9: a cardioid of two groups keeps its level difference between front and back within 0.05 dB,
+      whichever half is chosen, also when the reference waits (unit, browser).
+- [x] AC10: subwoofers up to 100, 90, 100 Hz with kicks from 40, 45, 50 Hz lose less than 0.1 dB (unit).
+- [x] AC11: two subwoofers of which one is inverted are not brought to cancel each other, and a group that
+      falls out of phase is named with the loss that the solver confirms (unit).
 
 ## Out of scope
 
@@ -124,10 +149,26 @@ several microphones at once.
 
 ## Cycle log
 
-| Step | Result                                                       |
-| ---- | ------------------------------------------------------------ |
-| Spec | From the code of the button and of `align_groups`, both read |
+| Step   | Result                                                                                                                                        |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Spec   | From the code of the button and of `align_groups`, both read                                                                                  |
+| Build  | 7 browser tests; found a touch test of F06 that failed once in three, for a gesture faster than any hand                                      |
+| Review | 9,400 random scenes, search right within 0.0005 dB. 3 major and 5 minor defects, all fixed; the random scenes run again after the corrections |
+| Cost   | About 1.7 units                                                                                                                               |
 
 ## Retrospective
 
-To be written at the end of the cycle.
+- The calculation was right from the start; the harm was in what it did not look at. Aligning one half of a
+  cardioid with the tops showed a gain of 3.9 dB and turned the cardioid round. The spec said "groups
+  already aligned must follow" and left that to the user. Learning L12.
+- The rule for "same band" came from F26, where the review had only tried bands of equal width. Kicks that
+  overlap the subwoofers are common, and got first arrivals: 6.7 dB lost.
+- The reviewer's brief asked for real tasks of a sound engineer. All three major defects came from there,
+  none from the random scenes.
+
+Accepted: a delay further than half a period from the first arrival is louder in 2 % of random scenes, by
+0.5 dB at most. A frequency typed in one project stays after an undo back across a project load, for the
+same two groups. A DJ monitor that faces the mains is aligned like any other top.
+
+Not verified: imported loudspeakers with a measured phase, Firefox, Safari, touch. The pictures of the
+documentation still show the old panel.

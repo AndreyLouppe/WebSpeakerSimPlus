@@ -946,7 +946,9 @@ describe('F26 AC5: align_groups', () => {
     // Octaves in common, and widths of the two bands.
     ['2.26 in common, more than 2 (5.0 and 5.3 wide)', [30, 960], [200, 8000], true],
     ['1.90 in common, under 2 and under half (5.0 and 5.0)', [30, 960], [257, 8000], false],
-    ['1.20 in common, more than half (2.0 and 2.0)', [100, 400], [174, 696], true],
+    ['1.80 in common, more than half (2.0 and 2.0)', [100, 400], [115, 460], true],
+    // F28: 0.80 higher at both ends, as a kick that overlaps the subwoofers
+    ['1.20 in common, more than half (2.0 and 2.0), staggered', [100, 400], [174, 696], false],
     ['0.80 in common, under half (2.0 and 2.0)', [100, 400], [230, 920], false],
     ['1.19 in common, under half of the wider only (4 and 2)', [100, 1600], [700, 2800], false],
   ] as const)('takes as one band: %s', async (_case, [fromA, toA], [fromB, toB], isSame) => {

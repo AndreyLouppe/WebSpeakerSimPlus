@@ -72,7 +72,8 @@ node mcp/start.mjs call evaluate_coverage '{"project": "party"}' --json
 - `tools/` holds one file per family of tools; `lib/` the work behind them; `render/` the pictures.
   `server.ts` offers the tools over the protocol, `main.ts` is the program.
 - Levels come from `src/physics/`, pictures from the painters in `src/viewport/`: the server has no
-  acoustic formula of its own, except the search for the best delay in `lib/alignment.ts`.
+  acoustic formula of its own. `align_groups` uses the calculation of the button "Auto Time-Alignment"
+  of the app (`src/physics/group-alignment.ts`); `lib/alignment.ts` chains it over several groups.
 - `start.mjs` bundles the sources at each start, in a fraction of a second. `npm run build:mcp` writes
   the single file, with the fonts, the SVG renderer and their licenses.
 - Contract and tests: `docs/parity/features/F26-mcp-server.md`, `tests/parity/F26-*.test.ts`.

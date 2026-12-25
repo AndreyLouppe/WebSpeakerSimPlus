@@ -183,6 +183,9 @@ test.describe('with touch only (AC9)', () => {
     for (let i = 1; i <= 12; i++) {
       await touch('touchMove', [{ x: from.x + (dx * i) / 12, y: from.y + (dy * i) / 12 }]);
     }
+    // Lifted at full speed, the finger starts a fling, and the browser takes a tap within the next
+    // 70 ms for the end of it: no click. No hand is that fast, so the finger stops first.
+    await new Promise((resolve) => setTimeout(resolve, 100));
     await touch('touchEnd', []);
   }
 

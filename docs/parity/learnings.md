@@ -53,6 +53,11 @@ file, or "reading this file").
   be gone. **Why:** a picture asked for on one chart tab showed the next one, and closing the charts
   hid the message. **Enforced by:** `tests/e2e/parity-F11.spec.ts`.
 
+- **L12. Say what an action does to what was not chosen.** When it changes one part of a system, compute
+  the effect on the parts that work with it, and move them along or name them. **Why:** aligning the front
+  half of a cardioid with the tops showed a gain, and sent the bass to the back. **Enforced by:**
+  `group-alignment.test.ts` for alignment, the brief of the reviewer (tasks of a sound engineer) elsewhere.
+
 ## Tools
 
 - **L03. Run checks through `npm run gate`, not one by one.** **Why:** the browser tests fail with
