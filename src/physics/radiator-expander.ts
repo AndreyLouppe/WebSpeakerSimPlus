@@ -172,7 +172,7 @@ export function expandSceneRadiators(
   }
 
   for (const sa of scene.subArrays) {
-    const cabs = expandSubwooferArray(sa, c);
+    const cabs = expandSubwooferArray(sa, c, speakerMap.get(sa.speakerId)?.dimensionsMeters);
     for (const cab of cabs) {
       pushRadiator({
         id: cab.id,

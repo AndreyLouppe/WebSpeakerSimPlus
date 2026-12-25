@@ -67,6 +67,9 @@ export interface PointSourceInstance {
 /** Supported subwoofer array geometry and electronic steering topologies. */
 export type SubArrayMode = 'broadside' | 'cardioid-csa' | 'end-fire' | 'delay-arc';
 
+/** Where a row stands relative to the array origin, seen from behind it, facing the audience. */
+export type SubArrayRowPlacement = 'centered' | 'left' | 'right';
+
 /** Parameterized subwoofer array instance expanded into individual cabinets during simulation. */
 export interface SubArrayInstance {
   readonly id: string;
@@ -74,14 +77,20 @@ export interface SubArrayInstance {
   readonly speakerId: string;
   readonly dspGroupId: string;
   readonly mode: SubArrayMode;
-  /** Total number of subwoofer enclosures in the array (1..24). */
+  /** Number of subwoofer enclosures in one layer (1..24). */
   readonly boxCount: number;
-  /** Array reference center position in world meters. */
+  /** Layers of boxes, 1 to 6. Absent: one layer, laid out exactly as before the fork. */
+  readonly boxesPerColumn?: number;
+  /** Absent or unknown: 'centered'. Ignored in end-fire mode. */
+  readonly rowPlacement?: SubArrayRowPlacement;
+  /** Array reference point in world meters: center of the row, or first place when one-sided or end-fire. */
   readonly origin: Vec3;
   /** Array throw azimuth in degrees (0 = +X). */
   readonly azimuthDeg: number;
   /** Lateral center-to-center spacing (broadside/arc/cardioid stacks) or longitudinal spacing (end-fire) in meters. */
   readonly spacingM: number;
+  /** Center of the first place to center of the last one, in meters. Replaces `spacingM`. */
+  readonly arrayWidthM?: number;
   /** Front-to-rear acoustic center offset in meters for cardioid-csa mode (e.g. 0.75 m). */
   readonly cardioidDepthOffsetM: number;
   /** Target cancellation/alignment frequency in Hz for end-fire / cardioid presets (e.g. 63 Hz). */
