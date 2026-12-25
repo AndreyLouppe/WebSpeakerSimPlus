@@ -85,6 +85,20 @@ Across a multi-band evaluation set $\{f_1, \dots, f_M\}$ with spectral program w
 
 $$L_p(\mathbf{r}) = 10 \log_{10} \left( \sum_{m=1}^{M} \left| p_{\text{total}}(\mathbf{r}, f_m) \right|^2 \cdot 10^{\left(W_{\text{prog}}(f_m) + W_{\text{IEC}}(f_m)\right) / 10} \right) \;\text{dB SPL}$$
 
+### 3.4 Single Band with a Bandwidth (`band-integral.ts`)
+
+A single band of $B$ octaves around $f_c$ (`bandwidthOctaves`) shows the mean energy of pink noise from $f_1 = f_c \cdot 2^{-B/2}$ to $f_2 = f_c \cdot 2^{B/2}$, both kept within $20\text{ Hz}$ to $20\text{ kHz}$. When nothing is left between them, the pure tone at $f_c$ is shown:
+
+$$L_p(\mathbf{r}) = 10 \log_{10} \left( \frac{1}{\ln(f_2 / f_1)} \int_{f_1}^{f_2} \left| p_{\text{total}}(\mathbf{r}, f) \right|^2 \frac{df}{f} \right) \;\text{dB SPL}$$
+
+Two arrivals $\Delta t$ apart interfere with a period of $1 / \Delta t$ in frequency, so on a large site a sampled sum needs thousands of frequencies. The solver therefore samples the **rays** (one loudspeaker heard directly or through one reflector), which are smooth once their arrival time is known, and integrates the interference between them exactly:
+
+1. **Nodes:** The band is cut at its edges, at the frequencies of the balloon data, and wherever a loudspeaker with its DSP is not log-linear (at most $0.2$ octave apart).
+2. **Rays:** Each ray is computed at the nodes by the code of a pure tone. Its phase advance from one node to the next follows from its delay and distance, so no turn is lost.
+3. **Integral:** Between two nodes, every ray scaled by $1/\sqrt{f}$ is a complex exponential. The energy of the sum is integrated either from all pairs of rays (exact, for few rays or long delays) or from the sum of the rays and its derivative (within $0.06\text{ dB}$, for many rays), whichever is cheaper.
+
+`maxBandSamples` limits the number of nodes; the coarse map during a drag uses `8`. `evaluatePointLevels` gives the same levels as the maps at any point.
+
 ---
 
 ## 4. Subwoofer Array & Alignment Mathematics (`sub-array-designer.ts`)

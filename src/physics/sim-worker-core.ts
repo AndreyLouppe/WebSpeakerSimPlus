@@ -35,6 +35,8 @@ export type SimulationWorkerRequest =
       readonly scene: ProjectScene;
       readonly planStepM: number;
       readonly sectionStepM: number;
+      /** Upper limit of the number of frequencies computed in an analysis band, for a quick preview. */
+      readonly maxBandSamples?: number;
       readonly includePlanGrid?: boolean;
       readonly includeSectionGrid?: boolean;
       readonly includeVirtualMics?: boolean;
@@ -83,12 +85,13 @@ export class SimulationWorkerEngine {
         const includePlan = msg.includePlanGrid ?? true;
         const includeSection = msg.includeSectionGrid ?? true;
         const includeMics = msg.includeVirtualMics ?? true;
+        const options = { maxBandSamples: msg.maxBandSamples };
 
         const planGrid = includePlan
-          ? evaluatePlanGrid(msg.scene, this.speakers, msg.planStepM)
+          ? evaluatePlanGrid(msg.scene, this.speakers, msg.planStepM, options)
           : null;
         const sectionGrid = includeSection
-          ? evaluateSectionGrid(msg.scene, this.speakers, msg.sectionStepM)
+          ? evaluateSectionGrid(msg.scene, this.speakers, msg.sectionStepM, options)
           : null;
 
         const virtualMics: VirtualMicResponse[] = [];

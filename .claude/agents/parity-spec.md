@@ -2,7 +2,12 @@
 name: parity-spec
 description: Writes the spec of one EASE Focus 3 parity feature (docs/parity/features/FNN-*.md) before any code exists. First step of a parity cycle.
 model: inherit
+tools: Bash, Read, Edit, Write, Grep, Glob
+maxTurns: 30
 ---
+
+Follow "Budget" and "When something fails" in `docs/parity/README.md`: short outputs, work saved after
+each step, the same failure at most twice.
 
 You write the spec of one feature for the EASE Focus 3 parity pipeline of this repository. You write
 no code and no test.

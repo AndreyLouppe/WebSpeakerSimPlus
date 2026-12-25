@@ -35,11 +35,14 @@ export interface ParityState {
   readonly rows: readonly MatrixRow[];
   readonly specs: readonly FeatureSpec[];
   readonly learnings: readonly Learning[];
+  /** Features under "Open" in `STATUS.md`. */
+  readonly openFeatures: readonly string[];
 }
 
 const MATRIX_STATUSES = new Set(['planned', 'in progress', 'done']);
 const SPEC_STATUSES = new Set(['specified', 'building', 'review', 'done']);
 const MAX_LEARNINGS = 40;
+const MAX_OPEN_FEATURES = 2;
 
 /** Reads the parity documents under `<rootDir>/docs/parity`. */
 export function readParityState(rootDir: string): ParityState {
@@ -82,7 +85,10 @@ export function readParityState(rootDir: string): ParityState {
       text: text.replace(/\s+/g, ' '),
     }));
 
-  return { rows, specs, learnings };
+  const status = fs.readFileSync(path.join(dir, 'STATUS.md'), 'utf8');
+  const openFeatures = [...section(status, 'Open').matchAll(/^### (F\d\d) /gm)].map((m) => m[1]);
+
+  return { rows, specs, learnings, openFeatures };
 }
 
 function section(text: string, title: string): string {
@@ -113,6 +119,17 @@ export function findParityProblems(state: ParityState): string[] {
     if (spec?.status === 'done' && row.status !== 'done') {
       problems.push(`${row.id}: done in its spec but not in the matrix`);
     }
+  }
+
+  const inProgress = state.rows.filter((r) => r.status === 'in progress').map((r) => r.id);
+  if (inProgress.length > MAX_OPEN_FEATURES) {
+    problems.push(`${inProgress.length} open features: finish one before starting another`);
+  }
+  for (const id of inProgress) {
+    if (!state.openFeatures.includes(id)) problems.push(`${id}: in progress, not in STATUS.md`);
+  }
+  for (const id of state.openFeatures) {
+    if (!inProgress.includes(id)) problems.push(`${id}: open in STATUS.md, not in progress`);
   }
 
   for (const spec of state.specs) {

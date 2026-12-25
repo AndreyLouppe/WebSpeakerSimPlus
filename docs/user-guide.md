@@ -55,7 +55,10 @@ description: Live Club venue analyzed at 4 kHz with stage-lip front fills muted 
 
 - **`Band`:**
   - **Broadband Weighted Spectra:** `Broadband Pink (dBA)`, `Broadband Pink (dBC)`, `Broadband Pink (dBZ)`, `Live Music Contour (dBA)`, `Live Music Contour (dBC)`, `Subband Average (31.5–100 Hz dBC)`.
-  - **Single Bands:** `31.5 Hz`, `63 Hz`, `80 Hz`, `125 Hz`, `250 Hz`, `500 Hz`, `1 kHz`, `2 kHz`, `4 kHz`, `8 kHz`, `16 kHz`.
+  - **Single Bands:** Every ISO 1/3-octave center from `25 Hz` to `20 kHz`. A frequency from a project file or a link that is not in the list appears as an extra entry with its real value.
+- **`Analysis ▾` Popover:** The button next to `Band` always shows the width in force: `Tone`, `1/3 oct`, `1 oct`, `3 oct`, or `Wide` for a broadband spectrum.
+  - **`Bandwidth`:** `Pure tone` (default), `1/3 octave`, `1 octave`, or `3 octaves` around the single band's center. A pure tone shows the interference at one exact frequency; a band shows the mean energy of pink noise over its width, so narrow comb-filter nulls fill in and the coverage itself becomes readable. The level is a mean, not a sum: a source with a flat response shows the same `dB` at every width. A band stops at `20 Hz` and `20 kHz`, where the loudspeaker data end.
+  - The width stays in force when you choose another center, also after a broadband spectrum. `Undo`, project files, and the page address keep it. With `3 octaves`, the coarse map during a drag can be `0.7 dB` off in the demo venues; the fine map that follows corrects it.
 - **`Bounce` (`G`) + Heatmap `▾` Split-Pill:** Left button toggles the 1st-order `Z = 0 m` planar image-source reflection (`+6 dB` coherent sub coupling and midband floor comb filtering); right button (or clicking the bottom-right SPL colorbar legend inside either viewport) opens the **SPL Heatmap & Contours** popover:
   - **`SPL Color Window`:** `Auto ±3 dB` (`6 dB` window), `Auto ±6 dB` (`12 dB` window), `Auto 21 dB` (default), `Auto 36 dB` (wide range for stage sub rejection), or `Manual Min / Max`. Both Plan and Section heatmaps lock to the Audience Plan grid scale so colors match across viewports.
   - **`Color Palette`:** `Rainbow` (`Turbo` high-contrast), `Thermal` (`Inferno` monotonic luminance), or `Viridis` (perceptually uniform, colorblind-safe).
@@ -220,7 +223,7 @@ description: Loudspeaker Library modal after importing a custom polar dispersion
 
 ## 6. Persistence & Keyboard Shortcuts
 
-- **Autosave & URL Sync:** Scene and colormap edits debounce-save to `localStorage` after **`220 ms`**. Unmodified built-in presets keep `?preset=<id>` in the URL for quick sharing; once you customize the scene, `?preset=` is cleared from the URL so browser reloads restore your exact `localStorage` design rather than resetting to the factory preset.
+- **Autosave & URL Sync:** Scene and colormap edits debounce-save to `localStorage` after **`220 ms`**. Unmodified built-in presets keep `?preset=<id>` in the URL for quick sharing; once you customize the scene, `?preset=` is cleared from the URL so browser reloads restore your exact `localStorage` design rather than resetting to the factory preset. The analysis band is in the URL too: `?band=1000&bw=octave` opens the `1 kHz` band one octave wide (`bw=third`, `octave`, or `three`; a pure tone without `bw`).
 
 | Shortcut                                        | Action                                                                            |
 | :---------------------------------------------- | :-------------------------------------------------------------------------------- |

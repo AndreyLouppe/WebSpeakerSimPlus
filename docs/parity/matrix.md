@@ -5,13 +5,14 @@ Reference: AFMG, _EASE Focus 3 User's Guide_, 82 pages, revision of February 201
 [upgrade history](https://www.afmg.eu/en/ease-focus-upgrade-history) up to version 3.1.321.
 Section numbers (§) are those of the guide. "Before the fork" describes upstream commit `d7132fc`.
 
-Status: **done** (merged in this fork), **planned**, **out** (not possible or not wanted here).
+Status: **done** (merged in this fork), **in progress**, **planned**, **out** (not possible or not
+wanted here). [STATUS.md](STATUS.md) says where the open ones stand.
 
 ## Gaps, in the planned order
 
 | ID  | EASE Focus 3 feature                                                                   | §            | Before the fork                                             | Status  |
 | --- | -------------------------------------------------------------------------------------- | ------------ | ----------------------------------------------------------- | ------- |
-| F01 | Map bandwidth of 1/3, 1 or 3 octaves around any 1/3-octave centre                      | 4.1          | Single frequencies are pure tones, octave centres only      | planned |
+| F01 | Map bandwidth of 1/3, 1 or 3 octaves around any 1/3-octave centre                      | 4.1          | Single frequencies are pure tones, octave centres only      | done    |
 | F02 | Hybrid summation: complex between sources below a limit, power above                   | 4.2, 4.3     | Always complex, at every frequency                          | planned |
 | F03 | Distribution graph with class width, standard deviation, share within a range, count   | 4.5          | Fixed 2 dB classes, no figures                              | done    |
 | F04 | Levels against distance along the section, on each audience area                       | 4.4          | Missing                                                     | planned |
@@ -36,6 +37,12 @@ Status: **done** (merged in this fork), **planned**, **out** (not possible or no
 | F23 | Project title, company, author, notes; ear height presets                              | 2.1          | Name only, one ear height per zone                          | planned |
 | F24 | Interface in French                                                                    | 5.3          | English                                                     | planned |
 | F25 | System definition exported as text                                                     | history      | Missing                                                     | planned |
+
+## Beyond EASE Focus 3
+
+| ID  | Feature                                                                            | §    | Before the fork | Status      |
+| --- | ---------------------------------------------------------------------------------- | ---- | --------------- | ----------- |
+| F26 | MCP server: an AI assistant builds, computes, compares and draws systems by itself | none | Missing         | in progress |
 
 ## Out of reach
 

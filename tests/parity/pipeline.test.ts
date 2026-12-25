@@ -48,12 +48,27 @@ describe('EASE Focus 3 parity pipeline', () => {
       ],
       specs: [spec],
       learnings: [{ id: 'L01', text: '**Why:** x' }],
+      openFeatures: [],
     };
     expect(findParityProblems(state)).toEqual([
       'F02: done in the matrix but not in its spec',
       'F01: done with 1 open criteria',
       'F01: done without a retrospective',
       'L01: missing **Enforced by:**',
+    ]);
+  });
+
+  it('refuses more than two open features, and a status page that disagrees with the matrix', () => {
+    const state: ParityState = {
+      rows: ['F01', 'F02', 'F03'].map((id) => ({ id, title: 'x', status: 'in progress' })),
+      specs: [],
+      learnings: [],
+      openFeatures: ['F01', 'F02', 'F04'],
+    };
+    expect(findParityProblems(state)).toEqual([
+      '3 open features: finish one before starting another',
+      'F03: in progress, not in STATUS.md',
+      'F04: open in STATUS.md, not in progress',
     ]);
   });
 });

@@ -114,6 +114,8 @@ export type AnalysisBandSelection =
   | {
       readonly kind: 'single';
       readonly frequencyHz: number;
+      /** Width in octaves of the band of pink noise centred on `frequencyHz`, up to 3; a pure tone when absent. */
+      readonly bandwidthOctaves?: number;
     }
   | {
       readonly kind: 'band-average';

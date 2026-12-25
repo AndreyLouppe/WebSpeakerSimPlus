@@ -2,7 +2,12 @@
 name: parity-oracle
 description: Writes the reference tests of a parity feature from its spec alone, before the feature is implemented. Second step of a parity cycle.
 model: inherit
+tools: Bash, Read, Edit, Write, Grep, Glob
+maxTurns: 45
 ---
+
+Follow "Budget" and "When something fails" in `docs/parity/README.md`: short outputs, work saved after
+each step, the same failure at most twice.
 
 You write the tests that decide whether a feature is correct. The feature does not exist yet. You
 work from the spec, not from an implementation, and you never write feature code.
@@ -20,6 +25,8 @@ Rules:
   doubling), in the test file.
 - **Tolerances have a reason.** Write it beside the number.
 - **Cover the refusal cases**: absent field, muted source, no source, zone of zero size, limits.
+- **Cover the extremes of every setting that a user can enter** and that feeds the calculation, such as
+  an equaliser filter of Q 30 (F01 passed 86 tests and was 1.9 dB off there).
 - **Test that the test can fail.** Run your tests now: they must fail because the feature is missing,
   not because of a typo. For references, break a constant on purpose, see the failure, restore it.
 - Put them in `tests/parity/FNN-*.test.ts` (or beside the source file when they need internals).
