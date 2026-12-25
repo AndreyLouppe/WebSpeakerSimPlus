@@ -2,11 +2,16 @@
 
 Written on 25 December 2026, 18:35 UTC, and again at every merge and every stop.
 
-**Next step:** F13, the layout picture (spec ready). Then F04, F07 to F10, F14 to F25, by the matrix.
+**Next step:** finish F13 on `work/f13` (worktree `wss-b`), then F04, F07 to F10, F14 to F25, by the matrix.
 
 ## Open
 
-Nothing.
+### F13 Layout pictures
+
+Full cycle: it changes the project file. Branch `wip/F13-layout-pictures`. Built in two parts: first the
+model, storage, project file and drawing; then the import, the inspector and the gestures.
+
+- Not verified: everything.
 
 ## Merged
 
