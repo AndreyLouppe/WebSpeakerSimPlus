@@ -551,6 +551,44 @@ describe('F01 · AC6: off-axis phase, and a crossover inside the band', () => {
     expect(gap.worstDb, gap.report).toBeLessThan(limitDb);
   });
 
+  /** Found by the review: a filter narrower than the spacing of the computed frequencies. */
+  it.each([
+    { type: 'notch', q: 20 },
+    { type: 'peaking', q: 30 },
+    { type: 'highpass', q: 10 },
+  ] as const)('follows a narrow $type filter, Q $q, on one of two boxes', ({ type, q }) => {
+    const narrowDsp: SourceDspConfig = {
+      ...DEFAULT_SOURCE_DSP_CONFIG,
+      eqBands: [{ id: 'narrow', enabled: true, type, frequencyHz: 1080, gainDb: 12, q }],
+    };
+    const flat = createTestSpeaker({ id: 'flat' });
+    const gap = comparePlanWithReference({
+      emitters: [
+        { id: 'plain', position: { x: 0, y: 3, z: 2 }, speakerId: flat.id },
+        {
+          id: 'filtered',
+          position: { x: 0, y: -3, z: 2 },
+          speakerId: flat.id,
+          dspGroupId: 'narrow',
+          response: createResponse(flat, narrowDsp),
+        },
+      ],
+      centerHz: CROSSOVER_HZ,
+      octaves: THIRD,
+      stepM: 2.5,
+      speakers: createSpeakerMap(flat),
+      prepare: (scene) => ({
+        ...scene,
+        dspGroups: [
+          ...scene.dspGroups,
+          { id: 'narrow', name: 'Narrow', color: '#38bdf8', dsp: narrowDsp },
+        ],
+      }),
+    });
+    expect(gap.compared).toBeGreaterThan(30);
+    expect(gap.worstDb, gap.report).toBeLessThan(0.15);
+  });
+
   it('adds both sides of a Linkwitz-Riley crossover to a flat response', () => {
     // At equal distance the two halves add up to an all-pass filter: the level of one flat box.
     const halves: Emitter[] = [

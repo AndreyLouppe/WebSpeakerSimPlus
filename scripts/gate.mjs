@@ -21,6 +21,8 @@ const OUT_DIR = path.join(ROOT, '.gate');
 const RECORD_PATH = path.join(OUT_DIR, 'last.json');
 const PREINSTALLED_CHROMIUM = '/opt/pw-browsers/chromium';
 const TAIL_LINES = 60;
+/** The browser tests take two minutes: an older lock was left behind by a crash or a restart. */
+const MAX_LOCK_AGE_MS = 10 * 60_000;
 
 /** Checks of one stage run side by side; the browser tests run alone because they are timed. */
 const CHECKS = [
@@ -64,19 +66,27 @@ function isProcessAlive(pid) {
 /** Runs `task` while no other worktree on this machine runs its browser tests. */
 async function withBrowserLock(task) {
   const lockPath = path.join(os.tmpdir(), 'wss-gate-browser.lock');
+  let isAnnounced = false;
   for (;;) {
     try {
       fs.writeFileSync(lockPath, String(process.pid), { flag: 'wx' });
       break;
     } catch {
       let owner = Number.NaN;
+      let ageMs = 0;
       try {
         owner = Number(fs.readFileSync(lockPath, 'utf8'));
+        ageMs = Date.now() - fs.statSync(lockPath).mtimeMs;
       } catch {
         continue;
       }
-      if (owner > 0 && !isProcessAlive(owner)) fs.rmSync(lockPath, { force: true });
-      else await new Promise((resolve) => setTimeout(resolve, 500));
+      if ((owner > 0 && !isProcessAlive(owner)) || ageMs > MAX_LOCK_AGE_MS) {
+        fs.rmSync(lockPath, { force: true });
+        continue;
+      }
+      if (!isAnnounced) console.log(`WAIT  browser tests of another worktree (process ${owner})`);
+      isAnnounced = true;
+      await new Promise((resolve) => setTimeout(resolve, 500));
     }
   }
   try {

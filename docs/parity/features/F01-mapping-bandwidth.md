@@ -1,7 +1,7 @@
 ---
 id: F01
 title: Mapping bandwidth
-status: specified
+status: done
 guide: '§4.1'
 ---
 
@@ -108,23 +108,25 @@ cases tried, while shares proportional to the width in hertz still failed with 6
 
 ## Acceptance criteria
 
-- [ ] AC1: without `bandwidthOctaves`, results are identical to upstream (legacy lock).
-- [ ] AC2: one flat source: tone, 1/3, 1 and 3 octaves give the same level within 0.05 dB at 63 Hz,
+- [x] AC1: without `bandwidthOctaves`, results are identical to upstream (legacy lock).
+- [x] AC2: one flat source: tone, 1/3, 1 and 3 octaves give the same level within 0.05 dB at 63 Hz,
       1 kHz and 8 kHz, at short distance.
-- [ ] AC3: two sources 10 m apart, 1/3 octave, at 63, 250, 1000, 4000, 8000 and 16000 Hz: every point
+- [x] AC3: two sources 10 m apart, 1/3 octave, at 63, 250, 1000, 4000, 8000 and 16000 Hz: every point
       within 25 dB of the maximum is within 0.5 dB of the reference. Same with 1 octave at 1 kHz and
       3 octaves at 100 Hz and 1 kHz.
-- [ ] AC4: same with a 20 ms electronic delay on one source, at 4 kHz, 1/3 octave.
-- [ ] AC5: sources up to 60 m apart, any width, up to 16 kHz: at least 99 % of the points within 25 dB
+- [x] AC4: same with a 20 ms electronic delay on one source, at 4 kHz, 1/3 octave.
+- [x] AC5: sources up to 60 m apart, any width, up to 16 kHz: at least 99 % of the points within 25 dB
       of the maximum are within 1 dB.
-- [ ] AC6: a loudspeaker with off-axis phase data, and a crossover inside the band, follow the
+- [x] AC6: a loudspeaker with off-axis phase data, and a crossover inside the band, follow the
       reference within 0.5 dB.
-- [ ] AC7: speed, same machine, same scene: a fine map in any band width costs at most twice the
+- [x] AC7: speed, same machine, same scene: a fine map in any band width costs at most twice the
       broadband map; a coarse map at most the broadband coarse map. For all three demo venues.
-- [ ] AC8: interface: list, extra entry, popover, button text, disabled state, memory of the width,
+- [x] AC8: interface: list, extra entry, popover, button text, disabled state, memory of the width,
       undo, reload, page address. Top bar 40 px high and on one line at 1280 px.
-- [ ] AC9: a project saved with a band opens again with the same map, and passes the
+- [x] AC9: a project saved with a band opens again with the same map, and passes the
       `wss-project-v1` validator.
+- [x] AC10: an equaliser filter as narrow as the editor allows (Q 30), on one of two sources: every
+      point within 0.15 dB of the reference.
 
 ## Out of scope
 
@@ -133,10 +135,28 @@ share of the input signal (F16).
 
 ## Cycle log
 
-| Step | Result                                         |
-| ---- | ---------------------------------------------- |
-| Spec | Sampling rule checked against a dense integral |
+| Step   | Result                                                                                                                                                 |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Spec   | Sampling rule checked against a dense integral                                                                                                         |
+| Oracle | 86 reference tests and 7 speed tests                                                                                                                   |
+| Build  | Gate passed. Worst gap 0.13 dB at 3,351 points of random scenes                                                                                        |
+| Review | Cut by the usage limit, completed from its log. 1 major defect, fixed. About 2,500 random scenes, the speed, the interface, files and links were right |
+| Cost   | About 9 units, tests of F02 included                                                                                                                   |
 
 ## Retrospective
 
-To be written at the end of the cycle.
+Found by the review, after a green gate:
+
+- A narrow equaliser filter was off by up to 1.9 dB, because the distance between two computed
+  frequencies stopped at 1/48 octave. All reference tests used ordinary filters. Now three tests with
+  narrow filters (AC10), a limit of 1/384 octave, which costs time only where a filter needs it, and a
+  line in the oracle role: test the extremes of every setting that a user can enter.
+
+Accepted:
+
+- More than 24 dB below the loudest point, behind a cardioid array whose rear boxes have an equaliser of
+  their own: up to 0.6 dB. Twice the precision would cost up to 1.8 times the time.
+- The coarse map during a drag computes 8 frequencies at most. With 3 octaves it is up to 0.7 dB off in
+  the demo venues, and up to 1.8 dB for subwoofers. The fine map that follows is right.
+- A link without `bw` means a pure tone, as before. The remembered width is lost on a reload while a
+  broadband spectrum is selected.

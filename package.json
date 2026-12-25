@@ -19,7 +19,8 @@
     "mcp": "node mcp/start.mjs",
     "build:mcp": "node scripts/build-mcp.mjs",
     "gate": "node scripts/gate.mjs",
-    "parity:status": "node scripts/parity-status.ts"
+    "parity:status": "node scripts/parity-status.ts",
+    "agents:usage": "node scripts/agent-usage.mjs"
   },
   "dependencies": {
     "lit": "^3.3.3",

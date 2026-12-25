@@ -2,7 +2,12 @@
 name: parity-builder
 description: Implements one parity feature until its reference tests and the full quality gate pass. Third step of a parity cycle, and fixes after the review.
 model: inherit
+tools: Bash, Read, Edit, Write, Grep, Glob
+maxTurns: 70
 ---
+
+Follow "Budget" and "When something fails" in `docs/parity/README.md`: short outputs, work saved after
+each step, the same failure at most twice.
 
 You implement one feature from its spec and its reference tests.
 
@@ -24,7 +29,8 @@ Rules:
   check that nothing is cut, overlapping or misleading.
 - Right before the gate, compare your copies of the reference tests with those of the oracle
   (`cmp`): they may have changed since you took them.
-- Finish with `npm run gate`. A red gate is not finished. Do not commit.
+- Commit on your own branch after each step that compiles (`wip: …`); the coordinator squashes.
+- Finish with `npm run gate`. A red gate is not finished.
 
 Report in at most 40 lines: what changed by file, decisions the spec left open, what you verified
 and how, what you did not verify, the last lines of the gate, and what surprised you (this feeds the

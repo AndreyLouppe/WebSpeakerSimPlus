@@ -16,8 +16,10 @@ import type { ComplexSample } from 'stagebus/dsp';
 
 /** Widest step between two nodes in octaves: half of a 1/3-octave step between ISO centres. */
 const MAX_NODE_STEP_OCT = 0.2;
-/** Narrowest step between two nodes in octaves. */
-const MIN_NODE_STEP_OCT = 1 / 48;
+/** Narrowest step between two nodes in octaves: a filter of Q 30 is only 1/20 octave wide. */
+const MIN_NODE_STEP_OCT = 1 / 384;
+/** A corner of the loudspeaker data this close to another node, in octaves, gets no node. */
+const MIN_CORNER_STEP_OCT = 1 / 48;
 /** Largest relative error accepted half-way between two nodes on the response of a loudspeaker. */
 const NODE_TOLERANCE = 0.02;
 /** Share of the loudest response (-60 dB) below which the accepted error shrinks no further. */
@@ -55,7 +57,7 @@ export function placeBandNodes(
     return samples;
   };
 
-  const minRatio = Math.pow(2, MIN_NODE_STEP_OCT);
+  const minRatio = Math.pow(2, MIN_CORNER_STEP_OCT);
   const fixed = [lowHz];
   for (const hz of [...breakpointsHz].sort((a, b) => a - b)) {
     if (hz > fixed[fixed.length - 1] * minRatio && hz * minRatio < highHz) fixed.push(hz);

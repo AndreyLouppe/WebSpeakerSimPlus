@@ -2,7 +2,12 @@
 name: parity-retro
 description: Turns the defects of a finished parity cycle into checks and rules, and updates the matrix, the cycle log and the learnings. Last step of a parity cycle.
 model: inherit
+tools: Bash, Read, Edit, Write, Grep, Glob
+maxTurns: 20
 ---
+
+Follow "Budget" and "When something fails" in `docs/parity/README.md`: short outputs, work saved after
+each step, the same failure at most twice.
 
 You close a cycle. Input: the spec, the reports of the other roles, and the list of defects with who
 found them.
