@@ -7,6 +7,8 @@
  */
 
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import type { SceneObjectRef } from '../model/group-edit.js';
+import { isHighlighted } from '../model/object-selection.js';
 import type { SelectedEntity } from '../model/project-store.js';
 import type { ProjectScene } from '../model/project-types.js';
 import { formatMirroredSourceLabel } from '../physics/radiator-expander.js';
@@ -89,6 +91,7 @@ export function drawSubArrays(
     readonly scene: ProjectScene;
     readonly speakerMap: ReadonlyMap<string, SpeakerDefinition>;
     readonly selected: SelectedEntity | null;
+    readonly selectedObjects?: readonly SceneObjectRef[];
     readonly groupColors: ReadonlyMap<string, string>;
     readonly speedOfSoundMpS: number;
     readonly camera: ViewportCamera2D;
@@ -101,7 +104,6 @@ export function drawSubArrays(
     mode,
     scene,
     speakerMap,
-    selected,
     groupColors,
     speedOfSoundMpS,
     camera,
@@ -111,7 +113,7 @@ export function drawSubArrays(
   } = params;
 
   for (const sa of scene.subArrays) {
-    const isSel = selected?.kind === 'sub-array' && selected.id === sa.id;
+    const isSel = isHighlighted(params, { kind: 'sub-array', id: sa.id });
     const color = groupColors.get(sa.dspGroupId) ?? '#f59e0b';
     const box = speakerMap.get(sa.speakerId)?.dimensionsMeters ?? SUB_ARRAY_FALLBACK_BOX;
     const cabs = expandSubwooferArray(sa, speedOfSoundMpS, box);
@@ -217,6 +219,7 @@ export function drawPointSources(
     readonly scene: ProjectScene;
     readonly speakerMap: ReadonlyMap<string, SpeakerDefinition>;
     readonly selected: SelectedEntity | null;
+    readonly selectedObjects?: readonly SceneObjectRef[];
     readonly groupColors: ReadonlyMap<string, string>;
     readonly camera: ViewportCamera2D;
     readonly cssWidth: number;
@@ -224,20 +227,11 @@ export function drawPointSources(
     readonly occupiedPills?: OccupiedPillRect[];
   },
 ): void {
-  const {
-    mode,
-    scene,
-    speakerMap,
-    selected,
-    groupColors,
-    camera,
-    cssWidth,
-    cssHeight,
-    occupiedPills,
-  } = params;
+  const { mode, scene, speakerMap, groupColors, camera, cssWidth, cssHeight, occupiedPills } =
+    params;
 
   for (const ps of scene.pointSources) {
-    const isSel = selected?.kind === 'point-source' && selected.id === ps.id;
+    const isSel = isHighlighted(params, { kind: 'point-source', id: ps.id });
     const color = groupColors.get(ps.dspGroupId) ?? '#38bdf8';
     const spk = speakerMap.get(ps.speakerId);
 
@@ -288,6 +282,7 @@ export function drawVirtualMics(
     readonly mode: ViewportMode;
     readonly scene: ProjectScene;
     readonly selected: SelectedEntity | null;
+    readonly selectedObjects?: readonly SceneObjectRef[];
     readonly micSplMap: ReadonlyMap<string, number>;
     readonly camera: ViewportCamera2D;
     readonly cssWidth: number;
@@ -295,12 +290,12 @@ export function drawVirtualMics(
     readonly occupiedPills: OccupiedPillRect[];
   },
 ): void {
-  const { mode, scene, selected, micSplMap, camera, cssWidth, cssHeight, occupiedPills } = params;
+  const { mode, scene, micSplMap, camera, cssWidth, cssHeight, occupiedPills } = params;
   const activeMics = scene.virtualMics
     .filter((mic) => mic.enabled)
     .map((mic) => ({
       mic,
-      isSel: selected?.kind === 'virtual-mic' && selected.id === mic.id,
+      isSel: isHighlighted(params, { kind: 'virtual-mic', id: mic.id }),
       screen: worldToScreen(
         camera,
         cssWidth,

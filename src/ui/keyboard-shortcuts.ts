@@ -25,6 +25,13 @@ export interface AppShortcutHandlers {
   readonly openSpeakerLibrary: () => void;
   readonly openHelp?: () => void;
   readonly onEscape: () => void;
+  readonly moveSelection?: (axis: 'x' | 'y' | 'z', direction: 1 | -1) => void;
+  /** 1 is counter-clockwise seen from above. */
+  readonly rotateSelection?: (direction: 1 | -1) => void;
+  readonly copySelection?: () => void;
+  readonly pasteCopies?: () => void;
+  readonly duplicateSelection?: () => void;
+  readonly deleteSelection?: () => void;
 }
 
 /** Minimal keyboard event shape accepted by shortcut dispatchers. */
@@ -35,9 +42,63 @@ export function isEditableEventTarget(ev: KeyboardEventLike): boolean {
   return isEditableShortcutTarget(ev);
 }
 
+const MOVE_KEYS: Readonly<Record<string, readonly ['x' | 'y' | 'z', 1 | -1] | undefined>> = {
+  ArrowRight: ['x', 1],
+  ArrowLeft: ['x', -1],
+  ArrowUp: ['y', 1],
+  ArrowDown: ['y', -1],
+  PageUp: ['z', 1],
+  PageDown: ['z', -1],
+};
+
+/** Arrows pressed there choose the next tab, and still reach the window as unused. */
+function isOnTab(ev: KeyboardEventLike): boolean {
+  const path = (ev.composedPath?.() ?? []) as Partial<Element>[];
+  return path.some((node) => node?.getAttribute?.('role') === 'tab');
+}
+
+/** The action of a key on the selected objects. Undefined when there is none, or nothing to do. */
+function findSelectionAction(
+  ev: KeyboardEventLike,
+  handlers: AppShortcutHandlers,
+): (() => void) | undefined {
+  const { key = '', shiftKey, altKey } = ev;
+  const { moveSelection, rotateSelection } = handlers;
+  const letter = key.toLowerCase();
+  if (altKey) return undefined;
+  if (ev.ctrlKey || ev.metaKey) {
+    if (shiftKey) return undefined;
+    if (letter === 'c') return handlers.copySelection;
+    if (letter === 'v') return handlers.pasteCopies;
+    return letter === 'd' ? handlers.duplicateSelection : undefined;
+  }
+  if (letter === 'r') return rotateSelection && (() => rotateSelection(shiftKey ? -1 : 1));
+  if (shiftKey) return undefined;
+  if (key === 'Delete' || key === 'Backspace') return handlers.deleteSelection;
+  const move = Object.hasOwn(MOVE_KEYS, key) ? MOVE_KEYS[key] : undefined;
+  if (!move || !moveSelection || isOnTab(ev)) return undefined;
+  return () => moveSelection(...move);
+}
+
+function dispatchSelectionShortcut(ev: KeyboardEventLike, handlers: AppShortcutHandlers): boolean {
+  if (ev.defaultPrevented || isEditableEventTarget(ev)) return false;
+  const action = findSelectionAction(ev, handlers);
+  if (!action) return false;
+  // Ctrl+C also stays with the browser, for the text that may be selected in the page
+  if (action !== handlers.copySelection) ev.preventDefault?.();
+  action();
+  return true;
+}
+
+/** Whether a key keeps its effect behind an open dialog: nobody would see what the others do. */
+export function worksBehindDialog(ev: KeyboardEventLike): boolean {
+  const isSave = (ev.ctrlKey || ev.metaKey) && ev.key?.toLowerCase() === 's';
+  return ev.key === 'Escape' || ev.key === '?' || Boolean(isSave);
+}
+
 /** Dispatches global WebSpeakerSim keyboard shortcuts to `handlers`. */
 export function dispatchAppShortcut(ev: KeyboardEventLike, handlers: AppShortcutHandlers): boolean {
-  return dispatchKeyboardShortcut(ev, {
+  const isHandled = dispatchKeyboardShortcut(ev, {
     onEscape: handlers.onEscape,
     onUndo: handlers.undo,
     onRedo: handlers.redo,
@@ -54,4 +115,5 @@ export function dispatchAppShortcut(ev: KeyboardEventLike, handlers: AppShortcut
       '?': handlers.openHelp,
     },
   });
+  return isHandled || dispatchSelectionShortcut(ev, handlers);
 }

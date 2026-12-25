@@ -85,6 +85,27 @@ export const WSS_TEST_IDS = {
   environmentInspector: 'inspector-environment',
   deleteEntityBtn: 'btn-delete-entity',
 
+  // Arrange Section & Several Selected Objects
+  groupInspector: 'inspector-group',
+  arrangeSection: 'arrange-section',
+  selectSeveralBtn: 'btn-select-several',
+  arrangeStepX: 'step-x',
+  arrangeStepY: 'step-y',
+  arrangeStepZ: 'step-z',
+  arrangeStepAngle: 'step-angle',
+  moveXMinusBtn: 'move-x-minus',
+  moveXPlusBtn: 'move-x-plus',
+  moveYMinusBtn: 'move-y-minus',
+  moveYPlusBtn: 'move-y-plus',
+  moveZMinusBtn: 'move-z-minus',
+  moveZPlusBtn: 'move-z-plus',
+  rotateLeftBtn: 'rotate-left',
+  rotateRightBtn: 'rotate-right',
+  duplicateBtn: 'btn-duplicate',
+  copyObjectsBtn: 'btn-copy',
+  pasteObjectsBtn: 'btn-paste',
+  flipBtn: 'btn-flip',
+
   // Point Source & Sub Array Controls
   psNameInput: 'ps-name-input',
   psSpeakerSelect: 'ps-speaker-select',

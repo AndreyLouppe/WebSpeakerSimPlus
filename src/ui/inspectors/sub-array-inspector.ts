@@ -62,7 +62,11 @@ const SCHEDULE_COLUMNS = [
 ] as const;
 
 /** Renders the property inspector and enclosure schedule for a subwoofer array. */
-export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstance): TemplateResult {
+export function renderSubArrayInspector(
+  store: ProjectStore,
+  sa: SubArrayInstance,
+  arrangeSection: TemplateResult,
+): TemplateResult {
   const scene = store.scene;
   const speedOfSound = computeSpeedOfSoundMpS(scene.atmosphere);
   const subSpeakers = store.getAllSpeakers().filter((s) => s.category === 'subwoofer');
@@ -84,6 +88,8 @@ export function renderSubArrayInspector(store: ProjectStore, sa: SubArrayInstanc
           Delete
         </button>
       </div>
+
+      ${arrangeSection}
 
       <div class="sbus-form-section">
         <div class="sbus-form-section-title">Topology & Model</div>

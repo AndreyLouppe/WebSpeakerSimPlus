@@ -164,6 +164,9 @@ describe('viewport coordinates, LUT, and hit-testing', () => {
     expect(formatMirroredSourceLabel('Main L')).toBe('Main R');
     expect(formatMirroredSourceLabel('Front Fill L')).toBe('Front Fill R');
     expect(formatMirroredSourceLabel('Proscenium Left')).toBe('Proscenium Right');
+    expect(formatMirroredSourceLabel('Main L (2)')).toBe('Main R (2)');
+    expect(formatMirroredSourceLabel('Main R (12)')).toBe('Main L (12)');
+    expect(formatMirroredSourceLabel('Delay (2)')).toBe('Delay (2) (Mirror)');
     expect(formatMirroredSourceLabel('Delay Tower')).toBe('Delay Tower (Mirror)');
 
     const store = new ProjectStore();

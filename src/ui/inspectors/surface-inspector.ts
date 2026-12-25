@@ -11,7 +11,11 @@ import type { ProjectStore } from '../../model/project-store.js';
 import type { AudienceSurface } from '../../model/project-types.js';
 
 /** Renders the property inspector for an audience listening plane or stage zone. */
-export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurface): TemplateResult {
+export function renderSurfaceInspector(
+  store: ProjectStore,
+  surf: AudienceSurface,
+  arrangeSection: TemplateResult,
+): TemplateResult {
   return html`
     <div data-testid="inspector-surface">
       <div class="sbus-insp-header">
@@ -24,6 +28,8 @@ export function renderSurfaceInspector(store: ProjectStore, surf: AudienceSurfac
           Delete
         </button>
       </div>
+
+      ${arrangeSection}
 
       <div class="sbus-form-section">
         <div class="sbus-form-section-title">Classification</div>

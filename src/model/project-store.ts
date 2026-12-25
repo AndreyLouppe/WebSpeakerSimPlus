@@ -23,6 +23,14 @@ import {
   type ColormapRangeMode,
   type IsolineStepDb,
 } from './colormap-config.js';
+import {
+  copyObjects,
+  pasteObjects,
+  type CopiedObjects,
+  type CopyResult,
+  type SceneObjectRef,
+} from './group-edit.js';
+import { isInScene, isSameEntity, isSceneObject } from './object-selection.js';
 import type {
   AnalysisBandSelection,
   AudienceSurface,
@@ -65,7 +73,11 @@ export const GROUP_PALETTE = ['#38bdf8', '#10b981', '#f59e0b', '#a855f7', '#ec48
 export class ProjectStore {
   private readonly sceneStore: ReactiveUndoStore<ProjectScene>;
 
-  private selected: SelectedEntity | null = null;
+  /** In the order of the clicks. Keeps what an undo or a deletion took away: it may come back. */
+  private selection: readonly SelectedEntity[] = [];
+  private isSelectSeveralOn = false;
+  private copied: CopiedObjects | null = null;
+  private pasteCount = 0;
   private colormapState: ColormapConfig = { ...DEFAULT_COLORMAP_CONFIG };
   private readonly customSpeakers = new Map<string, SpeakerDefinition>();
   private readonly listeners = new Set<ProjectStoreListener>();
@@ -81,7 +93,7 @@ export class ProjectStore {
       this.emit('scene', isInteractive);
     });
     if (startScene.pointSources.length > 0) {
-      this.selected = { kind: 'point-source', id: startScene.pointSources[0].id };
+      this.selection = [{ kind: 'point-source', id: startScene.pointSources[0].id }];
     }
   }
 
@@ -90,7 +102,21 @@ export class ProjectStore {
   }
 
   public get selectedEntity(): SelectedEntity | null {
-    return this.selected;
+    return this.selection.filter((entity) => isInScene(this.scene, entity)).at(-1) ?? null;
+  }
+
+  /** Existing objects in the order they were selected. `selectedEntity` is the last one. */
+  public get selectedObjects(): readonly SceneObjectRef[] {
+    return this.selection.filter(isSceneObject).filter((ref) => isInScene(this.scene, ref));
+  }
+
+  /** Whether a click adds to the selection without Ctrl. Ends with the last selected object. */
+  public get selectSeveral(): boolean {
+    return this.isSelectSeveralOn;
+  }
+
+  public get canPaste(): boolean {
+    return this.copied !== null;
   }
 
   public get colormap(): ColormapConfig {
@@ -118,6 +144,7 @@ export class ProjectStore {
   }
 
   private emit(kind: StoreChangeKind, isInteractive: boolean = false): void {
+    if (this.selectedObjects.length === 0) this.isSelectSeveralOn = false;
     for (const fn of this.listeners) {
       fn(kind, isInteractive);
     }
@@ -175,8 +202,75 @@ export class ProjectStore {
   }
 
   public setSelection(selection: SelectedEntity | null): void {
-    this.selected = selection;
+    this.selection = selection ? [selection] : [];
     this.emit('selection', false);
+  }
+
+  public setSelectedObjects(refs: readonly SceneObjectRef[]): void {
+    this.selection = refs.filter(
+      (ref, index) =>
+        isInScene(this.scene, ref) && index === refs.findIndex((r) => isSameEntity(r, ref)),
+    );
+    this.emit('selection', false);
+  }
+
+  /** Adds an object to the selection or takes it away. */
+  public toggleSelectedObject(ref: SceneObjectRef): void {
+    const others = this.selectedObjects.filter((other) => !isSameEntity(other, ref));
+    this.setSelectedObjects(
+      others.length < this.selectedObjects.length ? others : [...others, ref],
+    );
+  }
+
+  public setSelectSeveral(on: boolean): void {
+    this.isSelectSeveralOn = on;
+    this.emit('selection', false);
+  }
+
+  /**
+   * One undo step. What was created becomes the selection. False when nothing changed. As in
+   * `updateScene`, edits that share a key are one step, here as long as the selection is the same.
+   */
+  public editSelection(
+    edit: (
+      scene: ProjectScene,
+      refs: readonly SceneObjectRef[],
+    ) => ProjectScene | CopyResult | null,
+    transactionKey?: string,
+  ): boolean {
+    const refs = this.selectedObjects;
+    const result = edit(this.scene, refs);
+    if (!result) return false;
+    const created = 'created' in result ? result.created : null;
+    const scene = 'created' in result ? result.scene : result;
+    if (scene === this.scene) return false;
+
+    if (created) this.selection = created;
+    const ids = refs.map(({ kind, id }) => `${kind}/${id}`).join();
+    this.updateScene(() => scene, transactionKey && `${transactionKey}:${ids}`);
+    if (created || this.selectedObjects.length < refs.length) this.emit('selection', false);
+    return true;
+  }
+
+  public copySelection(): void {
+    if (this.selectedObjects.length === 0) return;
+    this.copied = copyObjects(this.scene, this.selectedObjects);
+    this.pasteCount = 0;
+    this.emit('selection', false);
+  }
+
+  /** The n-th paste after a copy lands n metres along X from the original. */
+  public pasteCopies(): boolean {
+    const { copied } = this;
+    if (!copied) return false;
+    const x = this.pasteCount + 1;
+    const hasPasted = this.editSelection((scene) => pasteObjects(scene, copied, { x, y: 0, z: 0 }));
+    if (hasPasted) this.pasteCount = x;
+    return hasPasted;
+  }
+
+  private isSelected(entity: SelectedEntity): boolean {
+    return this.selection.some((other) => isSameEntity(other, entity));
   }
 
   public setColormap(patch: Partial<ColormapConfig>): void {
@@ -206,12 +300,13 @@ export class ProjectStore {
   /** Replaces the entire active project (e.g. preset load or file open) and clears undo history. */
   public replaceProject(scene: ProjectScene, recordUndo: boolean = false): void {
     if (scene.pointSources.length > 0) {
-      this.selected = { kind: 'point-source', id: scene.pointSources[0].id };
+      this.selection = [{ kind: 'point-source', id: scene.pointSources[0].id }];
     } else if (scene.subArrays.length > 0) {
-      this.selected = { kind: 'sub-array', id: scene.subArrays[0].id };
+      this.selection = [{ kind: 'sub-array', id: scene.subArrays[0].id }];
     } else {
-      this.selected = null;
+      this.selection = [];
     }
+    this.isSelectSeveralOn = false;
     this.sceneStore.replace(scene, recordUndo);
   }
 
@@ -346,8 +441,7 @@ export class ProjectStore {
       dsp: partial?.dsp ?? { ...DEFAULT_SOURCE_DSP_CONFIG },
     };
     this.updateScene((s) => ({ ...s, dspGroups: [...s.dspGroups, group] }));
-    this.selected = { kind: 'dsp-group', id: group.id };
-    this.emit('selection', false);
+    this.setSelection({ kind: 'dsp-group', id: group.id });
     return group;
   }
 
@@ -386,6 +480,7 @@ export class ProjectStore {
 
   public removeDspGroup(groupId: string): void {
     if (this.scene.dspGroups.length <= 1) return;
+    const wasSelected = this.isSelected({ kind: 'dsp-group', id: groupId });
     const fallbackGroupId = this.scene.dspGroups.find((g) => g.id !== groupId)?.id ?? groupId;
     this.updateScene((s) => ({
       ...s,
@@ -397,10 +492,7 @@ export class ProjectStore {
         sa.dspGroupId === groupId ? { ...sa, dspGroupId: fallbackGroupId } : sa,
       ),
     }));
-    if (this.selected?.kind === 'dsp-group' && this.selected.id === groupId) {
-      this.selected = { kind: 'dsp-group', id: fallbackGroupId };
-      this.emit('selection', false);
-    }
+    if (wasSelected) this.setSelection({ kind: 'dsp-group', id: fallbackGroupId });
   }
 
   public addPointSource(partial?: Partial<PointSourceInstance>): PointSourceInstance {
@@ -420,8 +512,7 @@ export class ProjectStore {
       muted: partial?.muted ?? false,
     };
     this.updateScene((s) => ({ ...s, pointSources: [...s.pointSources, ps] }));
-    this.selected = { kind: 'point-source', id: ps.id };
-    this.emit('selection', false);
+    this.setSelection({ kind: 'point-source', id: ps.id });
     return ps;
   }
 
@@ -440,14 +531,12 @@ export class ProjectStore {
   }
 
   public removePointSource(id: string): void {
+    const wasSelected = this.isSelected({ kind: 'point-source', id });
     this.updateScene((s) => ({
       ...s,
       pointSources: s.pointSources.filter((ps) => ps.id !== id),
     }));
-    if (this.selected?.kind === 'point-source' && this.selected.id === id) {
-      this.selected = null;
-      this.emit('selection', false);
-    }
+    if (wasSelected) this.emit('selection', false);
   }
 
   public addSubArray(partial?: Partial<SubArrayInstance>): SubArrayInstance {
@@ -475,8 +564,7 @@ export class ProjectStore {
       muted: partial?.muted ?? false,
     };
     this.updateScene((s) => ({ ...s, subArrays: [...s.subArrays, sa] }));
-    this.selected = { kind: 'sub-array', id: sa.id };
-    this.emit('selection', false);
+    this.setSelection({ kind: 'sub-array', id: sa.id });
     return sa;
   }
 
@@ -495,14 +583,12 @@ export class ProjectStore {
   }
 
   public removeSubArray(id: string): void {
+    const wasSelected = this.isSelected({ kind: 'sub-array', id });
     this.updateScene((s) => ({
       ...s,
       subArrays: s.subArrays.filter((sa) => sa.id !== id),
     }));
-    if (this.selected?.kind === 'sub-array' && this.selected.id === id) {
-      this.selected = null;
-      this.emit('selection', false);
-    }
+    if (wasSelected) this.emit('selection', false);
   }
 
   public addSurface(partial?: Partial<AudienceSurface>): AudienceSurface {
@@ -522,8 +608,7 @@ export class ProjectStore {
       earHeightM: partial?.earHeightM ?? 1.65,
     };
     this.updateScene((s) => ({ ...s, surfaces: [...s.surfaces, surf] }));
-    this.selected = { kind: 'surface', id: surf.id };
-    this.emit('selection', false);
+    this.setSelection({ kind: 'surface', id: surf.id });
     return surf;
   }
 
@@ -542,14 +627,12 @@ export class ProjectStore {
   }
 
   public removeSurface(id: string): void {
+    const wasSelected = this.isSelected({ kind: 'surface', id });
     this.updateScene((s) => ({
       ...s,
       surfaces: s.surfaces.filter((sf) => sf.id !== id),
     }));
-    if (this.selected?.kind === 'surface' && this.selected.id === id) {
-      this.selected = null;
-      this.emit('selection', false);
-    }
+    if (wasSelected) this.emit('selection', false);
   }
 
   public addVirtualMic(partial?: Partial<VirtualMicInstance>): VirtualMicInstance {
@@ -562,8 +645,7 @@ export class ProjectStore {
       enabled: partial?.enabled ?? true,
     };
     this.updateScene((s) => ({ ...s, virtualMics: [...s.virtualMics, mic] }));
-    this.selected = { kind: 'virtual-mic', id: mic.id };
-    this.emit('selection', false);
+    this.setSelection({ kind: 'virtual-mic', id: mic.id });
     return mic;
   }
 
@@ -582,13 +664,11 @@ export class ProjectStore {
   }
 
   public removeVirtualMic(id: string): void {
+    const wasSelected = this.isSelected({ kind: 'virtual-mic', id });
     this.updateScene((s) => ({
       ...s,
       virtualMics: s.virtualMics.filter((m) => m.id !== id),
     }));
-    if (this.selected?.kind === 'virtual-mic' && this.selected.id === id) {
-      this.selected = null;
-      this.emit('selection', false);
-    }
+    if (wasSelected) this.emit('selection', false);
   }
 }

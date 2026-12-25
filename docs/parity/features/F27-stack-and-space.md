@@ -1,7 +1,7 @@
 ---
 id: F27
 title: Stack, space and mirror boxes
-status: draft
+status: specified
 guide: '§2.17'
 ---
 

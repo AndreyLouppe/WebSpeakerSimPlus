@@ -63,7 +63,7 @@ counter-clockwise and clockwise; Ctrl or Cmd with C, V, D copies, pastes, duplic
 deletes. EASE Focus 3 uses Ctrl with arrows, Page keys, + and −, which browsers keep for tabs and zoom.
 No effect in a text field, while a dialog or a popover is open, and for arrows on a chart tab.
 
-**Undo.** One step for each action. The same button or key within 0.8 s on the same selection continues
+**Undo.** One step for each action. The same move or turn within 0.8 s on the same selection continues
 the step, and so does a drag (as today, a pause of 0.8 s starts a new one).
 
 ## Data model

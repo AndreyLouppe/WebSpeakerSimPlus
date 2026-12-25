@@ -15,6 +15,13 @@ import {
   type ViewportMode,
 } from './canvas-cad-painter.js';
 import {
+  becomesDrag,
+  dragGroup,
+  finishClick,
+  pressInGroup,
+  type PendingPress,
+} from './group-gestures.js';
+import {
   panCameraByPixels,
   screenToWorld,
   worldToScreen,
@@ -122,6 +129,7 @@ export function hitTestViewport(
 }
 
 type ActiveGesture =
+  | { readonly kind: 'press'; readonly press: PendingPress; lastPx: number; lastPy: number }
   | { readonly kind: 'pan'; lastPx: number; lastPy: number }
   | { readonly kind: 'ruler'; start: WorldPoint2D }
   | {
@@ -188,6 +196,13 @@ export class ViewportGestureController {
 
     if (!hit) {
       this.gesture = { kind: 'pan', lastPx: px, lastPy: py };
+      return;
+    }
+
+    const pointer = { px, py, world: worldPt };
+    const press = pressInGroup(this.store, this.mode, hit, ev, pointer);
+    if (press) {
+      if (press !== 'done') this.gesture = { kind: 'press', press, lastPx: px, lastPy: py };
       return;
     }
 
@@ -258,7 +273,9 @@ export class ViewportGestureController {
     const g = this.gesture;
     if (!g) return;
 
-    if (g.kind === 'pan') {
+    if (g.kind === 'press' && !becomesDrag(g.press, px, py)) return;
+
+    if (g.kind === 'pan' || (g.kind === 'press' && g.press.drag === 'pan')) {
       const dx = px - g.lastPx;
       const dy = py - g.lastPy;
       g.lastPx = px;
@@ -270,6 +287,10 @@ export class ViewportGestureController {
     const worldPt = screenToWorld(camera, cssWidth, cssHeight, px, py);
 
     switch (g.kind) {
+      case 'press': {
+        dragGroup(this.store, this.mode, g.press, worldPt);
+        return;
+      }
       case 'ruler': {
         this.rulerOverlay = { start: g.start, end: worldPt };
         this.onOverlayDirty();
@@ -334,6 +355,14 @@ export class ViewportGestureController {
   }
 
   public onPointerUp(): void {
+    if (this.gesture?.kind === 'press' && !this.gesture.press.isDrag) {
+      finishClick(this.store, this.gesture.press);
+    }
+    this.onPointerCancel();
+  }
+
+  /** Ends the gesture where it is, without the click that a release would be. */
+  public onPointerCancel(): void {
     if (this.gesture) {
       this.gesture = null;
       this.store.endTransaction();
