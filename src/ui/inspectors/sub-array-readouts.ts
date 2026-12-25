@@ -28,9 +28,13 @@ const WAVELENGTH_SHARE_SYMBOLS = new Map([
   [1 / 3, '⅓'],
 ]);
 
-/** Writes a number with fixed decimals, without the minus sign of `-0.00`. */
+/**
+ * Writes a number with fixed decimals. Halves go away from zero, so that equal steps stay equal
+ * and front and rear boxes stay symmetrical. Never writes `-0.00`.
+ */
 export function formatFixed(value: number, decimals: number): string {
-  const text = value.toFixed(decimals);
+  // 0.425 is stored as a little less, and would become 0.42
+  const text = (value + Math.sign(value) * 1e-9).toFixed(decimals);
   return Number(text) === 0 ? (0).toFixed(decimals) : text;
 }
 
@@ -74,7 +78,7 @@ export function describeSubArrayFit(fit: SubArrayFit): SubArrayReadout {
     }
   }
 
-  const undersideM = Number(fit.undersideM.toFixed(2));
+  const undersideM = Number(formatFixed(fit.undersideM, 2));
   const belowGround = undersideM < 0;
   const height = Math.abs(undersideM).toFixed(2);
   const underside = `underside ${height} m ${belowGround ? 'below' : 'above'} ground`;
@@ -100,12 +104,13 @@ export function describeSubArrayLimit(
   const held = `Pattern held up to ${limit.limitHz.toFixed(0)} Hz (${distance}, ${share} of a wavelength)`;
   const tooltip = describeSubArrayLimitTooltip(subArray, speedOfSoundMpS);
 
-  const warning = lowPass.topology !== 'off' && limit.limitHz < lowPass.frequencyHz;
+  // A distance right at the limit is good, whatever its last binary digit
+  const warning = lowPass.topology !== 'off' && lowPass.frequencyHz - limit.limitHz > 1e-6;
   if (!warning) return { text: held, warning, tooltip };
 
   // Rounded down, so that typing this distance is enough
   const maxDistanceM = (limit.wavelengthShare * speedOfSoundMpS) / lowPass.frequencyHz;
-  const atMost = (Math.floor(maxDistanceM * 100) / 100).toFixed(2);
+  const atMost = (Math.floor(maxDistanceM * 100 + 1e-6) / 100).toFixed(2);
   const lowPassHz = Number(lowPass.frequencyHz.toFixed(1));
   return {
     text: `${held}, below the ${lowPassHz} Hz low-pass: ${atMost} m at most`,

@@ -1,6 +1,7 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
 // SPDX-License-Identifier: MIT
 
+import type { Locator } from '@playwright/test';
 import { expect, test } from 'stagebus/doc-tools/e2e-coverage-fixture';
 import { WssPageDriver } from './wss-page-driver.ts';
 
@@ -157,6 +158,57 @@ test.describe('WebSpeakerSim End-to-End Application Suite', () => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await expect(page.getByTestId('btn-help')).toBeInViewport();
     expect((await page.getByTestId('app-topbar').boundingBox())?.height).toBe(40);
+  });
+
+  test('takes distances typed key by key in the Subwoofer Array inspector', async ({ page }) => {
+    const wss = new WssPageDriver(page);
+    await wss.goto('/?preset=club-cardioid-pa');
+    await wss.selectBand('hz-63');
+    await wss.selectSubArray('sa-center-cardioid');
+    const depth = page.getByTestId('sa-csa-depth-m');
+    const spacing = page.getByTestId('sa-spacing-m');
+    const width = page.getByTestId('sa-array-width');
+    const limit = page.getByTestId('sa-limit-readout');
+    const undoBtn = page.getByTestId('btn-undo');
+    const type = async (field: Locator, text: string, end: 'Enter' | 'Tab') => {
+      await field.focus();
+      await field.selectText();
+      await page.keyboard.type(text);
+      await page.keyboard.press(end);
+    };
+
+    // The line asks for a distance that starts with 0, and typing it is enough
+    await type(depth, '1.6', 'Tab');
+    await expect(limit).toContainText('below the 90 Hz low-pass: 1.27 m at most');
+    await type(depth, '0.76', 'Tab');
+    await expect(depth).toHaveValue('0.76');
+    await expect(limit).toHaveAttribute('data-state', 'ok');
+    await type(page.getByTestId('sa-tuning-hz'), '80', 'Tab');
+    await expect(page.getByTestId('btn-sa-quarter-wave')).toContainText('1.07m');
+
+    // Too short is the shortest one, and an empty field shows what is in force
+    await type(spacing, '0.2', 'Enter');
+    await expect(spacing).toHaveValue('0.3');
+    await type(spacing, '1.2', 'Enter');
+    await spacing.clear();
+    await spacing.blur();
+    await expect(spacing).toHaveValue('1.2');
+
+    // The width that follows is kept once somebody types it, even if it is the same number
+    await expect(width).toHaveValue('1.2');
+    await expect(width).toHaveAttribute('data-derived', 'true');
+    await width.focus();
+    await width.blur();
+    await expect(width).toHaveAttribute('data-derived', 'true');
+    await type(width, '1.2', 'Tab');
+    await expect(spacing).toHaveAttribute('data-derived', 'true');
+    await expect(width).not.toHaveAttribute('data-derived');
+
+    // No width at all changes nothing: the next Undo takes back the one before
+    await type(width, '0', 'Enter');
+    await expect(width).toHaveValue('1.2');
+    await undoBtn.click();
+    await expect(width).toHaveAttribute('data-derived', 'true');
   });
 
   test('edits DSP Group Parametric EQ and applies Virtual Mic Auto Time-Alignment', async ({

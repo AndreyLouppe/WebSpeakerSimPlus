@@ -98,7 +98,7 @@ annotations:
 
 Select **`Center 4-Deep End-Fire Subs`** under **Subwoofer Arrays** (`Array Mode: End-Fire`, `4` dual-18" enclosures spaced `1.25 m` front-to-back along `+X`, tuned to `68 Hz`):
 
-- Unlike a `CSA` stack (which flips rear cabinets backward), **every cabinet in an End-Fire line faces forward (`+X`)** with normal polarity (`+ Norm`).
+- Unlike a `CSA` stack (which flips rear cabinets backward), **every cabinet in an End-Fire line faces forward (`+X`)** with normal polarity (`+`).
 - **WebSpeakerSim** applies progressive electronic delay $\tau_k = k \cdot d / c$ from the rear box (`0.00 ms` at `X = -1.48 m`) forward to the front box (`10.80 ms` at `X = +2.28 m`) so each rear wave catches up and **sums coherently in phase toward the field (`+X`)**, while spreading arrivals backward onto the stage into multi-tap comb cancellation (`Stage Rej` stays positive even with `4` dual-18" boxes on the downstage lip).
 
 ---

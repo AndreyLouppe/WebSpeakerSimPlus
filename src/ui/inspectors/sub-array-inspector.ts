@@ -303,7 +303,8 @@ function renderGeometry(
         ${renderNumberField({
           name: 'sa-spacing-m',
           label: 'Spacing (m)',
-          title: 'From the middle of a place to the middle of the next one',
+          title:
+            'From the middle of a box, pair or stack to the middle of the next one. In grey: follows from the width.',
           text: layout.widthIsSet
             ? formatDerivedDistance(layout.spacingM)
             : String(layout.spacingM),
@@ -329,7 +330,7 @@ function renderRowSelect(
   return html`
     <div
       class="field-row"
-      title="Seen from behind the array, facing the audience. To one side: the first place is on the origin."
+      title="Seen from behind the array, facing the audience. To one side: the first box, pair or stack is on the origin."
     >
       <label class="field-label" for="sa-row-select">Row</label>
       <select
@@ -533,14 +534,14 @@ function renderWidthField(
     const widthM = Number(input.value);
     input.value = text;
     if (widthM > 0 && widthM !== sa.arrayWidthM) {
-      store.updateSubArray(sa.id, { arrayWidthM: widthM });
+      store.updateSubArray(sa.id, { arrayWidthM: widthM }, `sa-wid-${sa.id}`);
     }
   };
 
   return html`
     <label
       class="sbus-mini-field"
-      title="From the middle of the first place to the middle of the last"
+      title="From the middle of the first box, pair or stack to the middle of the last one. In grey: follows from the spacing."
     >
       <span>Width (m)</span>
       <input

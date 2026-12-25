@@ -8,6 +8,7 @@ import {
   resolveEffectiveSplRange,
 } from '../model/project-store.js';
 import { formatMirroredSourceLabel } from '../physics/radiator-expander.js';
+import { drawSubArrays } from './cad-entity-painter.js';
 import { getAimHandleWorldPoint } from './canvas-cad-painter.js';
 import { evaluateSplLutRgb } from './gl-heatmap-renderer.js';
 import {
@@ -115,6 +116,48 @@ describe('viewport coordinates, LUT, and hit-testing', () => {
       kind: 'virtual-mic',
       id: mic.id,
     });
+  });
+
+  it('draws the front of a rear sub on the stage side, in plan and in section', () => {
+    const store = new ProjectStore();
+    const [array] = store.scene.subArrays;
+    /** For each box: does the line that marks its front lie on the side of the audience? */
+    const frontsOf = (mode: 'plan' | 'section', azimuthDeg: number): boolean[] => {
+      const fronts: boolean[] = [];
+      const saved: number[] = [];
+      let side = 1;
+      const canvas = {
+        save: () => saved.push(side),
+        restore: () => (side = saved.pop() ?? 1),
+        rotate: (rad: number) => (side *= Math.sign(Math.cos(rad))),
+        scale: (x: number) => (side *= Math.sign(x)),
+        moveTo: (x: number) => fronts.push(x * side > 0),
+        measureText: () => ({ width: 50 }),
+      };
+      const ctx = new Proxy(canvas, {
+        get: (target, key) => Reflect.get(target, key) ?? (() => undefined),
+        set: () => true,
+      }) as unknown as CanvasRenderingContext2D;
+      drawSubArrays(ctx, {
+        mode,
+        scene: {
+          ...store.scene,
+          subArrays: [{ ...array, boxCount: 2, boxesPerColumn: 2, azimuthDeg }],
+        },
+        speakerMap: store.getSpeakerMap(),
+        selected: null,
+        groupColors: new Map(),
+        speedOfSoundMpS: 343.2,
+        camera: { centerX: 0, centerV: 0, pixelsPerMeter: 100 },
+        cssWidth: 1000,
+        cssHeight: 1000,
+      });
+      return fronts;
+    };
+    for (const mode of ['plan', 'section'] as const) {
+      expect(frontsOf(mode, 0), mode).toEqual([true, true, false, false]);
+      expect(frontsOf(mode, 180), `${mode}, turned`).toEqual([false, false, true, true]);
+    }
   });
 
   it('formats mirrored L/R source labels naturally and updates venue grid bounds with clamping', () => {

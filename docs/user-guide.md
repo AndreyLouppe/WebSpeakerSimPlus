@@ -129,10 +129,22 @@ description: Quarter-wave Cardioid Stack (CSA) subwoofer array at 63 Hz steering
 
 - **Array Modes:**
   - **`Broadside Line`:** Standard floor-stacked or flown lateral line (`0 ms` inter-box delay, normal polarity).
-  - **`Cardioid Stack (CSA)`:** Front/rear directional stacks with rear enclosures physically rotated `180°`, polarity-inverted (`Ø`), and delayed by $d / c$. Clicking **`Set λ/4 (<m>)`** sets both lateral spacing and front-to-rear depth offset to $\lambda / 4$ at **`Tune Freq (Hz)`**. When **`Enclosures`** is a multiple of `3` (`3, 6, 9..`), WebSpeakerSim synthesizes 3-box CSA triplets (`2` front boxes at `-4.5 dB` trim + `1` rear inverted box at `0 dB`); otherwise it synthesizes 2-box front/rear pairs (`-1.0 dB` rear trim).
+  - **`Cardioid Stack (CSA)`:** Front/rear directional stacks with rear enclosures physically rotated `180°`, polarity-inverted (`Ø`), and delayed by $d / c$. Clicking **`Set λ/4 (<m>)`** sets both lateral spacing and front-to-rear depth offset to $\lambda / 4$ at **`Tune Freq (Hz)`**. With one layer, when **`Per layer`** is a multiple of `3` (`3, 6, 9..`), WebSpeakerSim synthesizes 3-box CSA triplets (`2` front boxes at `-4.5 dB` trim + `1` rear inverted box at `0 dB`); otherwise it synthesizes 2-box front/rear pairs (`-1.0 dB` rear trim), and an odd box stays alone, facing the audience.
   - **`End-Fire`:** Longitudinal front-to-back line along `Azimuth` with progressive electronic delay $\tau_k = k \cdot d / c$ steering constructive summation forward and multi-null comb cancellation onto the stage.
   - **`Electronic Delay Arc`:** Broadside line with symmetric convex electronic delay steering widening horizontal low-frequency coverage to **`Arc Angle (°)`** without curving cabinets physically.
-- **Generated Enclosure Schedule:** Read-only rigging table listing every synthesized cabinet's world `X / Y (m)`, electronic `Delay (ms)`, and `Pol` (`+ Norm` / `Ø Inv`).
+- **`Per layer (1–24)` and `Layers (1–6)`:** Boxes in one layer, and layers stacked on one another with the real height of the chosen loudspeaker. With two layers or more, every box of the layer becomes a column whose boxes share delay, polarity, and gain. The line below counts them, for example `2 front/rear pairs × 2 high = 8 boxes`, and the label in the drawings reads `[4×2 CSA]`.
+- **`Row`:** `Centred` on the origin, or `To the left` or `To the right` of it, seen from behind the array, facing the audience. To one side, the first box, pair, or stack stands on the origin, and the row is exactly one half of a centered row, delays included. End-Fire has no row: its first box stands on the origin.
+- **`Spacing (m)` or `Width (m)`:** Both go from the middle of a box, pair, or stack to the middle of another: the next one for the spacing, from the first to the last for the width. The one you typed last stays when the number of boxes or the mode changes; the other one follows, in gray. The width counts once you press `Enter` or leave the field. The spacing never goes below `0.30 m`.
+- **Clearance line:** The free space between boxes, and the height of the lowest underside above `Z = 0`. It turns red when boxes overlap or go below the ground. **`On ground`** puts the underside at `Z = 0`. Projects saved by earlier versions stack triplets every `0.60 m`: when the box is higher, **`Use box height`** corrects it.
+- **Frequency limit line:** Up to which frequency the distances hold the pattern. The lowest limit that applies is shown, with $c$ the speed of sound and $d$ the distance:
+  - **Spacing of a row without delay** (`Broadside`, `CSA`): $2c / (3d)$, `⅔` of a wavelength.
+  - **Spacing of an `Electronic Delay Arc`:** $c / (2d)$, `½` of a wavelength.
+  - **Spacing in `End-Fire`, and front/rear distance (`CSA Depth`):** $c / (3d)$, `⅓` of a wavelength.
+  - The line turns amber when the low-pass of the DSP group is higher, and gives the largest distance that would do. EASE Focus 3 counts half a wavelength of the spacing: hover the line to read that figure.
+- **Generated Enclosure Schedule:** Lists every box, to place and set them on site. The line above it gives the reference point, the azimuth, and what the DSP group adds to every box.
+  - **`Fwd` and `Left`:** Distances from the origin along the azimuth and to its left, so they stay the same when the whole array turns. **`Base`** is the height of the underside above `Z = 0`.
+  - **`Faces`, `Delay`, `Pol`, `Gain`:** `Front` or `Rear`, then the settings of the box itself; `Ø` is an inverted polarity.
+  - **Cardioid arrays:** The tool puts the sound source at the center of the box, so the boxes it draws are not where the grilles have to be. On site, set the front/rear distance between the grilles. Back to back, grilles are at least two box depths apart; stacked, one.
 
 ### DSP Processor Group Inspector (`+ Group`)
 
