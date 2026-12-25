@@ -9,6 +9,7 @@ import { sbusControlsCss, sbusPanelsCss, sbusTokensCss } from 'stagebus/ui';
 import { css } from 'lit';
 import { arrangeSectionStyles } from './inspectors/arrange-section.js';
 import { autoAlignmentStyles } from './inspectors/auto-alignment-panel.js';
+import { layoutPictureStyles } from './inspectors/layout-picture-inspector.js';
 
 /** Lit CSS stylesheet array for `<web-speaker-sim-app>` workspace and inspector layout. */
 export const appShellStyles = [
@@ -202,4 +203,5 @@ export const appShellStyles = [
   `,
   arrangeSectionStyles,
   autoAlignmentStyles,
+  layoutPictureStyles,
 ];

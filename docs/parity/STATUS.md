@@ -1,15 +1,17 @@
 # Status
 
-Written on 25 December 2026, 18:35 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 19:45 UTC, and again at every merge and every stop.
 
-**Next step:** F13, the layout picture (spec ready). Then F04, F07 to F10, F14 to F25, by the matrix.
+**Next step:** finish F04 on `work/f04` (worktree `wss-d`, branch `wip/F04-level-distance`): built and
+reviewed, corrections of its texts and figures left. Then F07 to F10, F14 to F25, by the matrix.
 
 ## Open
 
-Nothing.
+Nothing in this branch.
 
 ## Merged
 
+- **F13 Layout pictures.** Full gate and review. Not tried: Firefox, Safari, a real phone, a HEIC photo.
 - **F12 Printable report.** Full gate and review. Not tried: a real print dialog, Firefox, Safari,
   imported loudspeakers.
 - **F28 Auto Time-Alignment in phase.** Full gate and review. Not tried: imported loudspeakers with a

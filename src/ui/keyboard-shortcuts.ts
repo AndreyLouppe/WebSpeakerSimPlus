@@ -32,6 +32,8 @@ export interface AppShortcutHandlers {
   readonly pasteCopies?: () => void;
   readonly duplicateSelection?: () => void;
   readonly deleteSelection?: () => void;
+  /** `Backspace`, typed to correct a number after its field has closed, deletes nothing then. */
+  readonly needsDeleteKey?: boolean;
 }
 
 /** Minimal keyboard event shape accepted by shortcut dispatchers. */
@@ -79,6 +81,7 @@ function findSelectionAction(
   if (isOnTab(ev)) return undefined;
   if (letter === 'r') return rotateSelection && (() => rotateSelection(shiftKey ? -1 : 1));
   if (shiftKey) return undefined;
+  if (key === 'Backspace' && handlers.needsDeleteKey) return undefined;
   if (key === 'Delete' || key === 'Backspace') return handlers.deleteSelection;
   const move = Object.hasOwn(MOVE_KEYS, key) ? MOVE_KEYS[key] : undefined;
   if (!move || !moveSelection) return undefined;

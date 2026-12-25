@@ -75,11 +75,13 @@ apps/WebSpeakerSim/
 │   │   ├── project-io.ts                      # .wss-project.json bundle import/export & IndexedDB scene snapshots
 │   │   ├── url-state.ts                       # Tier 1 URL query parser & serializer
 │   │   ├── workspace-session.ts               # Tier 2 localStorage ('wss.workspace.v1')
-│   │   └── session-storage.ts                 # Tier 3 IndexedDB v1 ('web-speaker-sim-db') & .wss-project.json
+│   │   └── session-storage.ts                 # Tier 3 IndexedDB ('web-speaker-sim-db', 'web-speaker-sim-pictures') & .wss-project.json
 │   ├── viewport/                              # Synchronized 2D Plan & Side Section Viewports
 │   │   ├── viewport-panel.ts                  # <wss-viewport-panel> using stagebus/canvas DualCanvasController
 │   │   ├── viewport-coords.ts                 # World (m) <-> CSS pixel camera transforms
 │   │   ├── viewport-interaction.ts            # Pan/zoom, entity drag, aim-handle, slice-line & ruler gestures
+│   │   ├── layout-picture-gestures.ts         # Drag of the selected layout picture
+│   │   ├── scale-picker.ts                    # Clicks and marks of `Set scale`
 │   │   ├── gl-heatmap-renderer.ts             # WebGL2 SPL LUT & screen-space fwidth isoline shader pipeline
 │   │   ├── cad-grid-ruler.ts                  # Metric grid, axes, distance/time ruler & dB colorbar legend
 │   │   ├── cad-zone-painter.ts                # Audience/stage polygons, section cut line & pill collision guard
@@ -90,6 +92,8 @@ apps/WebSpeakerSim/
 │   └── ui/                                    # Application Shell, Topbar, Modals, Sidebar & Inspectors
 │       ├── app-shell.ts                       # <web-speaker-sim-app> root coordinator
 │       ├── app-shell-styles.ts                # Workspace layout & horizontal field-row styles extending stagebus/ui
+│       ├── layout-image-import.ts             # From a picture file to an upright JPEG of 4096 px at most
+│       ├── scale-setting.ts                   # State of `Set scale`, kept by the app shell
 │       ├── keyboard-shortcuts.ts              # Shortcut bindings via stagebus/ui shortcut-router
 │       ├── modals/                            # <wss-projects-modal> IndexedDB browser projects dialog
 │       ├── topbar/                            # <wss-topbar>, analysis-band-options, scene-popover & heatmap-popover

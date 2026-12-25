@@ -15,11 +15,13 @@ import {
 } from '../charts/wss-chart-adapter.js';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import { resolveEffectiveSplRange } from '../model/colormap-config.js';
+import { visibleLayoutPicture } from '../model/layout-pictures.js';
 import {
   paintViewportCadOverlay,
   type RulerOverlayState,
   type ViewportMode,
 } from '../viewport/canvas-cad-painter.js';
+import { drawLayoutPicture } from '../viewport/layout-picture-painter.js';
 import { renderHeatmapPixels, selectHeatmapGrid } from '../viewport/software-heatmap.js';
 import type { ViewportCamera2D } from '../viewport/viewport-coords.js';
 import {
@@ -47,6 +49,8 @@ export interface ViewPictureSource extends PictureSource {
   readonly mode: ViewportMode;
   readonly camera: ViewportCamera2D;
   readonly ruler?: RulerOverlayState | null;
+  /** Image of the layout picture of the view. Without it, only the outline of that picture is drawn. */
+  readonly layoutImage?: CanvasImageSource | null;
 }
 
 /** One tab of the charts. */
@@ -60,6 +64,8 @@ export interface ChartPictureSource extends PictureSource {
 /** Draws the plan or the section, without selection marks nor the small colour legend. */
 export function renderViewPicture(source: ViewPictureSource): HTMLCanvasElement {
   const { mode, scene, snapshot, colormap, camera, cssWidth, cssHeight } = source;
+  const layoutImage = source.layoutImage ?? null;
+  const picture = visibleLayoutPicture(scene, mode);
   return composePicture(source, mode, (ctx) => {
     const pixels = renderHeatmapPixels(
       selectHeatmapGrid(snapshot, mode),
@@ -69,8 +75,21 @@ export function renderViewPicture(source: ViewPictureSource): HTMLCanvasElement 
       cssWidth,
       cssHeight,
       PICTURE_PIXEL_RATIO,
+      picture?.mapOpacity,
     );
-    ctx.putImageData(new ImageData(pixels.data, pixels.width, pixels.height), 0, 0);
+    const map = new ImageData(pixels.data, pixels.width, pixels.height);
+    if (picture) {
+      ctx.save();
+      ctx.scale(PICTURE_PIXEL_RATIO, PICTURE_PIXEL_RATIO);
+      drawLayoutPicture(ctx, picture, layoutImage, camera, cssWidth, cssHeight);
+      ctx.restore();
+      // `putImageData` would replace the picture instead of covering it
+      const translucentMap = createCanvas(pixels.width, pixels.height);
+      getContext(translucentMap).putImageData(map, 0, 0);
+      ctx.drawImage(translucentMap, 0, 0);
+    } else {
+      ctx.putImageData(map, 0, 0);
+    }
 
     // The overlay erases its canvas before it draws
     const overlay = createCanvas(pixels.width, pixels.height);
@@ -86,6 +105,7 @@ export function renderViewPicture(source: ViewPictureSource): HTMLCanvasElement 
       cssWidth,
       cssHeight,
       ruler: source.ruler ?? null,
+      missingLayoutPicture: layoutImage ? null : picture,
     });
     ctx.drawImage(overlay, 0, 0);
   });

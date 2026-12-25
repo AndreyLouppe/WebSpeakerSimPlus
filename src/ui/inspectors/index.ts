@@ -3,10 +3,11 @@
 
 /**
  * Context-sensitive property inspector router for Point Sources, Subwoofer Arrays,
- * DSP Groups, Audience/Stage Surfaces, Virtual Microphones, and Venue Environment.
+ * DSP Groups, Audience/Stage Surfaces, Virtual Microphones, Layout Pictures, and Venue Environment.
  */
 
 import type { TemplateResult } from 'lit';
+import { resolveLayoutPicture } from '../../model/layout-pictures.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { SimulationSnapshot } from '../../physics/sim-controller.js';
 import { renderArrangeSection, type ArrangeUiState } from './arrange-section.js';
@@ -14,6 +15,10 @@ import type { AlignmentUiState } from './auto-alignment-panel.js';
 import { renderDspGroupInspector } from './dsp-group-inspector.js';
 import { renderEnvironmentInspector } from './environment-inspector.js';
 import { renderGroupInspector } from './group-inspector.js';
+import {
+  renderLayoutPictureInspector,
+  type LayoutPictureUiState,
+} from './layout-picture-inspector.js';
 import { renderPointSourceInspector } from './point-source-inspector.js';
 import { renderSubArrayInspector } from './sub-array-inspector.js';
 import { renderSurfaceInspector } from './surface-inspector.js';
@@ -27,6 +32,7 @@ export function renderEntityInspector(
   snapshot: SimulationSnapshot | null,
   alignUi: AlignmentUiState,
   arrangeUi: ArrangeUiState,
+  layoutPictureUi: LayoutPictureUiState,
 ): TemplateResult {
   const sel = store.selectedEntity;
   const scene = store.scene;
@@ -62,6 +68,12 @@ export function renderEntityInspector(
       const mic = scene.virtualMics.find((m) => m.id === sel.id);
       return mic
         ? renderVirtualMicInspector(store, snapshot, mic, alignUi, arrange)
+        : renderEnvironmentInspector(store);
+    }
+    case 'layout-picture': {
+      const picture = resolveLayoutPicture(scene, sel.id);
+      return picture
+        ? renderLayoutPictureInspector(store, sel.id, picture, layoutPictureUi)
         : renderEnvironmentInspector(store);
     }
     case 'environment':

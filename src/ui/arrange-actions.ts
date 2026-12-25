@@ -125,11 +125,12 @@ type SelectionHandlers = Pick<
   | 'pasteCopies'
   | 'duplicateSelection'
   | 'deleteSelection'
+  | 'needsDeleteKey'
 >;
 
 /**
  * Only the handlers that can act now: the browser keeps the other keys. `onDeleted` gets the number of
- * objects that a key removed.
+ * objects that a key removed. A layout picture can only be deleted: the other actions are for objects.
  */
 export function selectionHandlers(
   store: ProjectStore,
@@ -137,6 +138,14 @@ export function selectionHandlers(
   onDeleted?: (count: number) => void,
 ): SelectionHandlers {
   const paste = store.canPaste && { pasteCopies: () => void store.pasteCopies() };
+  const { selectedEntity } = store;
+  if (selectedEntity?.kind === 'layout-picture') {
+    const deletePicture = (): void => {
+      store.setLayoutPicture(selectedEntity.id, null);
+      onDeleted?.(1);
+    };
+    return { ...paste, deleteSelection: deletePicture, needsDeleteKey: true };
+  }
   if (store.selectedObjects.length === 0) return { ...paste };
   return {
     ...paste,

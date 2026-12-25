@@ -8,20 +8,18 @@ import { slugify } from 'stagebus/utils';
 import { LitElement, css, html, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { downloadBlob } from '../../export/picture-button.js';
-import type { ColormapConfig } from '../../model/colormap-config.js';
 import { renderReportHtml, type ReportPicture } from '../../report/report-html.js';
 import {
   REPORT_SECTIONS,
   buildReportModel,
   type ReportModel,
   type ReportSectionId,
-  type ReportSource,
 } from '../../report/report-model.js';
 import { renderReportPictures } from '../../report/report-pictures.js';
 import { WSS_DYNAMIC_TEST_IDS } from '../test-ids.js';
 
 /** The project as the report describes it. */
-export type ReportData = ReportSource & { readonly colormap: ColormapConfig };
+export type ReportData = Parameters<typeof renderReportPictures>[0];
 
 const PRINT_FAILURE = 'Printing is not available here. Download the .html and print it from there.';
 
@@ -126,7 +124,9 @@ export class WssReportModal extends LitElement {
     try {
       const data = await this.prepare();
       if (opening !== this.opening) return;
-      this.pictures = renderReportPictures(data);
+      const pictures = await renderReportPictures(data);
+      if (opening !== this.opening) return;
+      this.pictures = pictures;
       this.data = data;
     } catch (err) {
       this.failure = `The report failed: ${err instanceof Error ? err.message : String(err)}`;

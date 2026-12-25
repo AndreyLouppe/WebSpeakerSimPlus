@@ -26,7 +26,7 @@ wanted here). [STATUS.md](STATUS.md) says where the open ones stand.
 | F10 | Audience zones with an orientation, sector and ring shapes, several slopes, copy areas | 2.4–2.6    | One trapezoid along the throw axis, one slope               | planned |
 | F11 | Picture export and copy to the clipboard for every view                                | 4.10       | Missing                                                     | done    |
 | F12 | Printable report of the whole project                                                  | 4.11       | Missing                                                     | done    |
-| F13 | Layout picture behind the plan and the section, scaled with two points                 | 6.1        | Missing                                                     | planned |
+| F13 | Layout picture behind the plan and the section, scaled with two points                 | 6.1        | Missing                                                     | done    |
 | F14 | Line arrays: flown or ground-stacked, splay angles, presets, limits, gain grouping     | 2.10–2.14  | Missing                                                     | planned |
 | F15 | Auto-splay (conventional, arcuate, spiral) and overlap regions                         | 2.12, 2.13 | Missing                                                     | planned |
 | F16 | Standard input signals, band levels as an analyser reads them                          | 4.3        | Pink and a "music" contour, levels as if all power is there | planned |

@@ -8,6 +8,7 @@
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { SceneObjectRef } from '../model/group-edit.js';
+import type { LayoutPicture } from '../model/layout-pictures.js';
 import type { ColormapConfig, SelectedEntity } from '../model/project-store.js';
 import type { ProjectScene } from '../model/project-types.js';
 import type { VirtualMicResponse } from '../physics/virtual-mic-solver.js';
@@ -27,6 +28,7 @@ import {
   type ViewportMode,
 } from './cad-grid-ruler.js';
 import { drawSurfaces } from './cad-zone-painter.js';
+import { drawMissingLayoutPicture } from './layout-picture-painter.js';
 import type { ViewportCamera2D } from './viewport-coords.js';
 
 export { getAimHandleWorldPoint, type RulerOverlayState, type ViewportMode };
@@ -46,6 +48,8 @@ export interface CadPaintOptions {
   readonly ruler: RulerOverlayState | null;
   readonly colormap?: ColormapConfig;
   readonly effectiveSplRange?: { readonly minSplDb: number; readonly maxSplDb: number };
+  /** The layout picture of the view, when its image cannot be shown: drawn as an outline. */
+  readonly missingLayoutPicture?: LayoutPicture | null;
 }
 
 /** Paints the full 2D CAD overlay layer (grid, surfaces, sources, mics, ruler, and legend). */
@@ -78,6 +82,9 @@ export function paintViewportCadOverlay(
   }
 
   drawMetricGrid(ctx, camera, cssWidth, cssHeight, mode);
+  if (opts.missingLayoutPicture) {
+    drawMissingLayoutPicture(ctx, opts.missingLayoutPicture, camera, cssWidth, cssHeight);
+  }
 
   const occupiedPills: OccupiedPillRect[] = [];
   if (opts.colormap && opts.effectiveSplRange) {

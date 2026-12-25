@@ -101,6 +101,7 @@ Each viewport header contains its own **`Ruler`** toggle, **`Fit`** camera reset
 | **`Ctrl` / `Cmd` + Click entity**                         | Adds it to the selection or takes it away. It never moves.                                               |
 | **Drag one of several selected entities**                 | Moves them all: this one snaps to `5 cm`, the others keep their distance to it.                          |
 | **Click one of several selected entities**                | Selects it alone.                                                                                        |
+| **Drag the selected layout picture**                      | Moves it, unless it is locked (see below). A drag that starts in a zone moves the picture too.           |
 | **Drag white aim handle**                                 | Aims Point Source **Azimuth (`°`)** in Plan View or **Tilt (`°`)** in Side Section.                      |
 | **Drag empty space** / **Middle-drag** / **`Alt + Drag`** | Pans the viewport camera.                                                                                |
 | **Mouse wheel / trackpad pinch**                          | Zooms smoothly around the cursor position.                                                               |
@@ -108,6 +109,25 @@ Each viewport header contains its own **`Ruler`** toggle, **`Fit`** camera reset
 | **Double-click viewport** (or click **`Fit`**)            | Fits the camera cleanly to the venue grid bounds.                                                        |
 
 > **In-canvas Virtual Mic pills:** Badges next to Virtual Microphones in Plan and Side Section always display each mic's **broadband `dBA`** level for quick reference, while topbar `Mean` / `±3dB` / `Stage Rej` track the active `Band`.
+
+### Put a Photo or a Plan Behind the Views
+
+Each view can have one picture behind it: a site plan or an aerial photo behind the Plan View, a side drawing or a photo behind the Side Section. To place loudspeakers on an aerial photo of a field:
+
+1. In the Scene Tree, under **`Layout Pictures`**, press **`+ Plan`** and choose a `JPEG`, `PNG`, or `WebP` file. Save a page of a `PDF` as a picture first. The photo appears at half strength under the map, as wide as the venue.
+2. Press **`Set scale…`**. The Plan View shows the photo alone. Click `A`, then `B`, at both ends of a distance that you know: a long one, such as the length of a pitch or the side of a building, is more precise. The wheel zooms, and dragging moves the view. Another click moves the nearer point, and `Escape` cancels.
+3. Type the distance in meters and press **`Apply`**. `A` stays where it is, and the photo grows or shrinks around it. The view then shows the whole photo and the venue. Setting the scale again later moves a stage that is already in place.
+4. Drag the photo until the front edge of the stage is at `X = 0`, on the centerline `Y = 0`, or type the position of `A`. It snaps to `5 cm`.
+5. Turn the photo with **`Rotation`** or its slider until the audience is to the right of the stage: in the Plan View, the sound goes toward `+X`. It turns around `X = 0`, `Y = 0`, so the stage stays there.
+6. Tick **`Locked`**. Dragging now moves the view again, and the photo stays in place while you work.
+7. The map only covers the venue bounds. For a field, enlarge them under `Atmosphere, Colormap & Venue Bounds`, then place the zones and the loudspeakers.
+
+- **Dragging:** Only a picture that is selected, visible, and not locked can be dragged. Loudspeakers, microphones, and handles come first. A click never selects a picture: use its line in the Scene Tree. A picture that covers the view leaves no empty space to drag: move the view with `Alt + Drag`, or lock the picture.
+- **`Picture opacity`** and **`Map opacity`:** The map covers its zones and the whole section, so lower its opacity to see the picture through it. At `100 %`, the zones have the exact colors of the scale.
+- **`Visible`**, or the `On` / `Off` button in the Scene Tree, hides a picture without losing its scale. **`Delete`** or the `Delete` key removes it, and Undo brings it back.
+- **Side Section:** There, the picture turns around `A`.
+- **Where it is kept:** In this browser, and in the `.wss-project.json` file. The original file is not changed or needed again: the application keeps a copy of at most `4096` pixels on its longest side, without the place and time that a phone writes in its photos. When the browser cannot keep it, a message asks you to save the project file.
+- The pictures are also in the exported views and in the report. `Fit` ignores them.
 
 ### Save or Copy a Picture
 

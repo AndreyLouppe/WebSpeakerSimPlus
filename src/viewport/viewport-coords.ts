@@ -29,6 +29,24 @@ export interface WorldPoint2D {
   readonly v: number;
 }
 
+/** A part of the world plane of a view, in meters. */
+export interface WorldBox {
+  readonly uMin: number;
+  readonly uMax: number;
+  readonly vMin: number;
+  readonly vMax: number;
+}
+
+/** The smallest box that holds both. */
+export function uniteBoxes(a: WorldBox, b: WorldBox): WorldBox {
+  return {
+    uMin: Math.min(a.uMin, b.uMin),
+    uMax: Math.max(a.uMax, b.uMax),
+    vMin: Math.min(a.vMin, b.vMin),
+    vMax: Math.max(a.vMax, b.vMax),
+  };
+}
+
 /** Computes a 1:1 aspect-locked camera fitting the specified world bounding box. */
 export function fitCameraToWorldBox(
   uMin: number,
@@ -38,12 +56,13 @@ export function fitCameraToWorldBox(
   viewportWidthPx: number,
   viewportHeightPx: number,
   paddingFraction: number = 0.08,
+  minPixelsPerMeter: number = 2,
 ): ViewportCamera2D {
   const spanU = Math.max(1, uMax - uMin);
   const spanV = Math.max(1, vMax - vMin);
   const usableW = Math.max(64, viewportWidthPx * (1 - 2 * paddingFraction));
   const usableH = Math.max(64, viewportHeightPx * (1 - 2 * paddingFraction));
-  const pixelsPerMeter = Math.max(2, Math.min(usableW / spanU, usableH / spanV));
+  const pixelsPerMeter = Math.max(minPixelsPerMeter, Math.min(usableW / spanU, usableH / spanV));
 
   return {
     centerX: 0.5 * (uMin + uMax),
@@ -103,9 +122,10 @@ export function zoomCameraAtScreenPoint(
   cursorPx: number,
   cursorPy: number,
   zoomFactor: number,
+  minPixelsPerMeter: number = 1.5,
 ): ViewportCamera2D {
   const anchor = screenToWorld(cam, widthPx, heightPx, cursorPx, cursorPy);
-  const nextPpm = Math.max(1.5, Math.min(250, cam.pixelsPerMeter * zoomFactor));
+  const nextPpm = Math.max(minPixelsPerMeter, Math.min(250, cam.pixelsPerMeter * zoomFactor));
   return {
     centerX: anchor.u - (cursorPx - widthPx * 0.5) / nextPpm,
     centerV: anchor.v + (cursorPy - heightPx * 0.5) / nextPpm,
