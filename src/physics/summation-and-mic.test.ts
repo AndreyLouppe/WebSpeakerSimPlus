@@ -4,8 +4,8 @@
 import { DEFAULT_SOURCE_DSP_CONFIG } from 'stagebus/dsp';
 import { describe, expect, it } from 'vitest';
 import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
-import type { ProjectScene } from '../model/project-types.js';
-import { evaluatePlanGrid } from './summation-solver.js';
+import type { AnalysisBandSelection, ProjectScene } from '../model/project-types.js';
+import { evaluatePlanGrid, evaluatePointLevels, evaluateSectionGrid } from './summation-solver.js';
 import { DEFAULT_GROUND_REFLECTOR } from './transform3d.js';
 import { evaluateVirtualMic, exportVirtualMicToFrd } from './virtual-mic-solver.js';
 
@@ -206,5 +206,69 @@ describe('summation-solver & virtual-mic-solver', () => {
     const frd = exportVirtualMicToFrd(micRes);
     expect(frd).toContain('WebSpeakerSim Predicted Response — FOH Center');
     expect(frd).toContain('1000.00\t');
+  });
+});
+
+describe('evaluatePointLevels', () => {
+  const speakerMap = getBuiltinSpeakerMap();
+  const withBand = (bandSelection: AnalysisBandSelection): ProjectScene => ({
+    ...createBasePointScene(),
+    reflectors: [DEFAULT_GROUND_REFLECTOR],
+    bandSelection,
+  });
+
+  it.each<[string, AnalysisBandSelection]>([
+    ['a pure tone', { kind: 'single', frequencyHz: 1000 }],
+    ['a band of 1/3 octave', { kind: 'single', frequencyHz: 1000, bandwidthOctaves: 1 / 3 }],
+    ['a band of 3 octaves', { kind: 'single', frequencyHz: 1000, bandwidthOctaves: 3 }],
+    [
+      'a broadband selection',
+      {
+        kind: 'band-average',
+        label: 'Broadband',
+        minHz: 31.5,
+        maxHz: 16000,
+        weighting: 'A',
+        spectrumShape: 'pink',
+      },
+    ],
+  ])('returns the value of a map cell at the centre of that cell: %s', (_name, bandSelection) => {
+    const scene = withBand(bandSelection);
+    for (const options of [undefined, { maxBandSamples: 4 }]) {
+      const plan = evaluatePlanGrid(scene, speakerMap, 2, options);
+      const planPoints = Array.from(plan.splDb, (_, i) => ({
+        x: plan.bounds.xMin + ((i % plan.cols) / (plan.cols - 1)) * 20,
+        y: plan.bounds.yMin + (Math.floor(i / plan.cols) / (plan.rows - 1)) * 10,
+        z: 1.5,
+      }));
+      expect(evaluatePointLevels(scene, speakerMap, planPoints, options)).toEqual(plan.splDb);
+
+      const section = evaluateSectionGrid(scene, speakerMap, 1, options);
+      const sectionPoints = Array.from(section.splDb, (_, i) => ({
+        x: section.bounds.xMin + ((i % section.cols) / (section.cols - 1)) * 20,
+        y: section.bounds.sliceYM,
+        z: section.bounds.zMin + (Math.floor(i / section.cols) / (section.rows - 1)) * 5,
+      }));
+      expect(evaluatePointLevels(scene, speakerMap, sectionPoints, options)).toEqual(section.splDb);
+    }
+  });
+
+  it.each([
+    [5, 1],
+    [30000, 1 / 3],
+    // One edge misses the limit by a rounding error only
+    [14.142135623730951, 1],
+    [28284.2712474619, 1],
+  ])('shows the pure tone when nothing is left of a band: %d Hz, %d octave', (hz, octaves) => {
+    const points = [
+      { x: 8, y: 1, z: 1.5 },
+      { x: 3, y: -2, z: 1.5 },
+    ];
+    const tone = withBand({ kind: 'single', frequencyHz: hz });
+    const band = withBand({ kind: 'single', frequencyHz: hz, bandwidthOctaves: octaves });
+
+    const toneDb = evaluatePointLevels(tone, speakerMap, points);
+    expect(toneDb.every((level) => Number.isFinite(level))).toBe(true);
+    expect(evaluatePointLevels(band, speakerMap, points)).toEqual(toneDb);
   });
 });

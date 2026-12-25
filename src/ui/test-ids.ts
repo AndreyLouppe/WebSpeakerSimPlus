@@ -19,6 +19,8 @@ export const WSS_TEST_IDS = {
   undoBtn: 'btn-undo',
   redoBtn: 'btn-redo',
   bandSelect: 'band-select',
+  analysisPopoverBtn: 'btn-analysis-popover',
+  analysisBandwidthSelect: 'analysis-bandwidth-select',
   heatmapPopoverBtn: 'btn-heatmap-popover',
   colormapRangeSelect: 'colormap-range-select',
   topbarMinSpl: 'topbar-min-spl',

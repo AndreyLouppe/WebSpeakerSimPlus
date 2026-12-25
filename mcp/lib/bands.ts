@@ -6,21 +6,19 @@
 import { ISO_THIRD_OCTAVE_BANDS_HZ } from 'stagebus/acoustics';
 import type { AnalysisBandSelection } from '../../src/model/project-types.js';
 import {
+  BANDWIDTH_OCTAVES,
+  applyBandwidth,
+  matchBandwidthKey,
+  resolveBandEdgesHz,
+  resolveBandwidthOctaves,
+  type BandwidthKey,
+} from '../../src/physics/analysis-bands.js';
+import {
   ANALYSIS_BAND_OPTIONS,
   type BandOptionKey,
 } from '../../src/ui/topbar/analysis-band-options.js';
 import { ToolError } from './errors.js';
 import { short } from './format.js';
-
-/** Width of the band around a single frequency. */
-export type Bandwidth = 'tone' | 'third' | 'octave' | 'three';
-
-const BANDWIDTH_OCTAVES: Readonly<Record<Bandwidth, number>> = {
-  tone: 0,
-  third: 1 / 3,
-  octave: 1,
-  three: 3,
-};
 
 const NAMED_BANDS: ReadonlyMap<string, { readonly label: string; readonly key: BandOptionKey }> =
   new Map([
@@ -47,13 +45,14 @@ export interface Band {
 }
 
 /** Reads a list of band names. `octaves` and `thirds` stand for all the centres from 31.5 Hz to 16 kHz. */
-export function parseBands(names: readonly (string | number)[], bandwidth: Bandwidth): Band[] {
+export function parseBands(names: readonly (string | number)[], bandwidth: BandwidthKey): Band[] {
+  const octaves = BANDWIDTH_OCTAVES[bandwidth];
   const bands = names.flatMap((name) => {
     const text = String(name).trim().toLowerCase();
-    if (text === 'octaves') return OCTAVES_HZ.map((hz) => singleBand(hz, bandwidth));
+    if (text === 'octaves') return OCTAVES_HZ.map((hz) => singleBand(hz, octaves));
     if (text === 'thirds') {
       return ISO_THIRD_OCTAVE_BANDS_HZ.filter((hz) => hz >= 31.5 && hz <= 16000).map((hz) =>
-        singleBand(hz, bandwidth),
+        singleBand(hz, octaves),
       );
     }
     return [parseBand(name, bandwidth)];
@@ -62,7 +61,7 @@ export function parseBands(names: readonly (string | number)[], bandwidth: Bandw
 }
 
 /** Reads one band name. */
-export function parseBand(name: string | number, bandwidth: Bandwidth): Band {
+export function parseBand(name: string | number, bandwidth: BandwidthKey): Band {
   const text = String(name).trim().toLowerCase();
 
   const named = NAMED_BANDS.get(text) ?? NAMED_BANDS.get(text.replace(/^db\(?([acz])\)?$/, '$1'));
@@ -72,14 +71,20 @@ export function parseBand(name: string | number, bandwidth: Bandwidth): Band {
   }
 
   const single = SINGLE_PATTERN.exec(text);
-  if (single) return singleBand(toHertz(name, single[1], single[2]), bandwidth);
+  if (single) {
+    return singleBand(toHertz(name, single[1], single[2]), BANDWIDTH_OCTAVES[bandwidth]);
+  }
 
   const range = RANGE_PATTERN.exec(text);
   if (range) {
     const maxHz = toHertz(name, range[3], range[4]);
     const minHz = toHertz(name, range[1], range[2] ?? (range[4]?.startsWith('k') ? 'hz' : ''));
     if (minHz >= maxHz) throw new ToolError(`Band "${name}": the first frequency must be lower.`);
-    const label = `${formatHertz(minHz)}-${formatHertz(maxHz)}`;
+    const label = formatRange(minHz, maxHz);
+    const octaves = Math.log2(maxHz / minHz);
+    if (octaves <= BANDWIDTH_OCTAVES.three)
+      return singleBand(Math.sqrt(minHz * maxHz), octaves, label);
+    // The solver has no wider band: the average of the 1/3-octave centres in the range stands for it.
     return {
       label,
       selection: {
@@ -108,14 +113,15 @@ export function describeSelection(selection: AnalysisBandSelection): string {
     const named = [...NAMED_BANDS.values()].find(({ key }) => key === known?.key);
     return named?.label ?? selection.label;
   }
-  const width = (Object.keys(BANDWIDTH_OCTAVES) as Bandwidth[]).find(
-    (key) => Math.abs(BANDWIDTH_OCTAVES[key] - (selection.bandwidthOctaves ?? 0)) < 0.01,
-  );
-  return `${formatHertz(selection.frequencyHz)}, width ${describeBandwidth(width ?? 'tone')}`;
+  const octaves = resolveBandwidthOctaves(selection);
+  const width = matchBandwidthKey(octaves);
+  if (width) return `${formatHertz(selection.frequencyHz)}, width ${describeBandwidth(width)}`;
+  const { lowHz, highHz } = resolveBandEdgesHz(selection.frequencyHz, octaves);
+  return formatRange(lowHz, highHz);
 }
 
 /** Words for a width. */
-export function describeBandwidth(bandwidth: Bandwidth): string {
+export function describeBandwidth(bandwidth: BandwidthKey): string {
   return {
     tone: '0 (pure tone)',
     third: '1/3 octave',
@@ -129,16 +135,12 @@ export function formatHertz(hz: number): string {
   return hz >= 1000 ? `${short(hz / 1000)} kHz` : `${short(hz, 1)} Hz`;
 }
 
-function singleBand(hz: number, bandwidth: Bandwidth): Band {
-  const bandwidthOctaves = BANDWIDTH_OCTAVES[bandwidth];
-  return {
-    label: formatHertz(hz),
-    selection: {
-      kind: 'single',
-      frequencyHz: hz,
-      ...(bandwidthOctaves > 0 ? { bandwidthOctaves } : {}),
-    },
-  };
+function formatRange(lowHz: number, highHz: number): string {
+  return `${formatHertz(lowHz)}-${formatHertz(highHz)}`;
+}
+
+function singleBand(frequencyHz: number, octaves: number, label = formatHertz(frequencyHz)): Band {
+  return { label, selection: applyBandwidth({ kind: 'single', frequencyHz }, octaves) };
 }
 
 function toHertz(name: string | number, digits: string, unit: string | undefined): number {

@@ -17,6 +17,7 @@ const REQUEST: PictureRequest = {
   widthPx: 900,
   range: null,
   heatmap: true,
+  mics: true,
 };
 
 function openDemo(id: string): Project {

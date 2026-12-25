@@ -5,7 +5,8 @@
 
 import * as z from 'zod/v4';
 import { alignGroups } from '../lib/alignment.js';
-import { describeBandwidth, parseBands, type Bandwidth } from '../lib/bands.js';
+import type { BandwidthKey } from '../../src/physics/analysis-bands.js';
+import { describeBandwidth, parseBands } from '../lib/bands.js';
 import { evaluateCoverage, type CoverageRow } from '../lib/coverage.js';
 import { tryChanges } from '../lib/edit.js';
 import { ToolError, unlessRefused } from '../lib/errors.js';
@@ -385,7 +386,7 @@ export function createCalculationTools(root: string): ToolDefinition[] {
 }
 
 /** How to read the levels: the app gives each band all the power, so bands do not add up. */
-function describeBands(width: Bandwidth): string {
+function describeBands(width: BandwidthKey): string {
   return (
     `Bands around one frequency are ${describeBandwidth(width)} wide, each computed as if it received ` +
     'all the power: together they show the frequency response, but they do not compare with dBA.'
