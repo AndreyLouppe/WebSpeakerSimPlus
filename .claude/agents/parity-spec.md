@@ -23,6 +23,7 @@ What makes a spec good here:
 - **The contract is exact.** File paths, exported names, full TypeScript signatures, units in the
   names, behaviour at the limits. Someone who sees only the spec must be able to write tests that
   compile against the future code.
+- **The MCP server is part of the application.** Say which tool reads and writes the new fields (L08).
 - **Absence means yesterday.** Each new scene field is optional. State what its absence does, and
   that it is the behaviour from before the fork.
 - **The reference method does not use the solver.** Give the closed form or the brute-force sum that

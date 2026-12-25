@@ -369,10 +369,28 @@ Driving an open browser tab. Remote access: the server runs on the user's machin
 
 ## Cycle log
 
-| Step | Result                                                                    |
-| ---- | ------------------------------------------------------------------------- |
-| Spec | Drawing without a browser proved first: both views of a demo venue in 1 s |
+| Step        | Result                                                                                             |
+| ----------- | -------------------------------------------------------------------------------------------------- |
+| Spec        | Drawing without a browser proved first: both views of a demo venue in 1 s                          |
+| Oracle      | @ORACLE@                                                                                           |
+| Build       | All tests passed; start 0.75 s, six bands 0.39 s, picture 0.48 s, with other agents at work        |
+| Blind trial | An assistant that saw only the tool list: 89 calls, 6 refused, three requests answered, 14 remarks |
+| Review      | 21 defects, all corrected. One blocker: without F01, `bandwidth` did nothing                       |
+| Cost        | @COST@                                                                                             |
 
 ## Retrospective
 
-To be written at the end of the cycle.
+Found after a green build:
+
+- By the blind trial: words without a definition, a layout standing in the audience ranked first, a line
+  "now" that was not the file. The answers were rewritten, and the likely mistakes now stand next to the
+  result they spoil.
+- By the review: an edit lost when another call imported a loudspeaker at the same moment; a range of
+  frequencies without a 1/3-octave centre answered with the level at 1 kHz; a ranking decided by a zone
+  that the grid had missed; zones that overlap shown without a level; misspelt filter fields accepted. Each
+  has a reference test now. Learnings L07 and L08.
+- The assistant acts on what it reads first. An answer that needs a remark to be understood carries the
+  remark on the same line, not at the end.
+
+Accepted: real GLL and CLF files were not tried through the server, which hands them to the importer of
+the app. Windows and macOS were not tried.
