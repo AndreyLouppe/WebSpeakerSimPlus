@@ -109,6 +109,16 @@ export function onlyGroup(scene: ProjectScene, groupId: string): ProjectScene {
   };
 }
 
+/** Groups that have a source that is not muted. */
+export function listActiveGroups(scene: ProjectScene): string[] {
+  const used = new Set(
+    [...scene.pointSources, ...scene.subArrays]
+      .filter((source) => !source.muted)
+      .map((source) => source.dspGroupId),
+  );
+  return scene.dspGroups.filter(({ id, dsp }) => used.has(id) && !dsp.muted).map(({ id }) => id);
+}
+
 /** True when two groups cover much of the same frequencies. */
 export function isSameBand(a: GroupAtPoint, b: GroupAtPoint): boolean {
   const widest = Math.max(...[a, b].map((g) => Math.log2(g.highEdgeHz / g.lowEdgeHz)));

@@ -10,6 +10,7 @@
 import { getBuiltinSpeakers } from '../library/builtin-speakers.js';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { ProjectScene } from '../model/project-types.js';
+import { evaluateLevelProfile, type LevelProfile } from './level-profile.js';
 import {
   evaluatePlanGrid,
   evaluateSectionGrid,
@@ -37,6 +38,8 @@ export type SimulationWorkerRequest =
       readonly sectionStepM: number;
       /** Upper limit of the number of frequencies computed in an analysis band, for a quick preview. */
       readonly maxBandSamples?: number;
+      /** Steps of the levels against distance, shared by all areas. Without it, no profile. */
+      readonly profileSteps?: number;
       readonly includePlanGrid?: boolean;
       readonly includeSectionGrid?: boolean;
       readonly includeVirtualMics?: boolean;
@@ -50,6 +53,8 @@ export interface SimulationWorkerResponse {
   readonly planGrid: PlanGridResult | null;
   readonly sectionGrid: SectionGridResult | null;
   readonly virtualMics: readonly VirtualMicResponse[];
+  /** Null when the request has no `profileSteps`. */
+  readonly levelProfile?: LevelProfile | null;
 }
 
 /** Stateful simulation worker engine storing speaker definitions and evaluating scene grids and virtual mics. */
@@ -103,6 +108,11 @@ export class SimulationWorkerEngine {
           }
         }
 
+        const levelProfile =
+          msg.profileSteps !== undefined
+            ? evaluateLevelProfile(msg.scene, this.speakers, msg.profileSteps, options)
+            : null;
+
         return {
           type: 'SCENE_RESULT',
           requestId: msg.requestId,
@@ -110,6 +120,7 @@ export class SimulationWorkerEngine {
           planGrid,
           sectionGrid,
           virtualMics,
+          levelProfile,
         };
       }
     }
@@ -132,6 +143,11 @@ export function collectResponseTransferables(res: SimulationWorkerResponse): Arr
     buffers.add(mic.complexMagnitudeDbSpl.buffer as ArrayBuffer);
     buffers.add(mic.phaseDeg.buffer as ArrayBuffer);
     buffers.add(mic.groupDelayMs.buffer as ArrayBuffer);
+  }
+  for (const area of res.levelProfile?.areas ?? []) {
+    buffers.add(area.xM.buffer as ArrayBuffer);
+    buffers.add(area.allDb.buffer as ArrayBuffer);
+    for (const { levelsDb } of area.groups) buffers.add(levelsDb.buffer as ArrayBuffer);
   }
   return Array.from(buffers);
 }

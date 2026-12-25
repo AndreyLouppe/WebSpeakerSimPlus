@@ -58,6 +58,11 @@ file, or "reading this file").
   half of a cardioid with the tops showed a gain, and sent the bass to the back. **Enforced by:**
   `group-alignment.test.ts` for alignment, the brief of the reviewer (tasks of a sound engineer) elsewhere.
 
+- **L13. A readout serves a decision: test the decision, not only the number.** Name what the reader will
+  do with it, and try the case where a right number leads to the wrong choice. **Why:** the levels against
+  distance were exact, and the band that the guide advised hid the missing highs of the first rows.
+  **Enforced by:** the spec role asks for the decision, the brief of the reviewer for the trial.
+
 ## Tools
 
 - **L03. Run checks through `npm run gate`, not one by one.** **Why:** the browser tests fail with

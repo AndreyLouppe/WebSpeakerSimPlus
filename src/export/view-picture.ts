@@ -127,6 +127,8 @@ export function renderChartPicture(source: ChartPictureSource): HTMLCanvasElemen
       planGrid: snapshot.planGrid,
       activeDspGroup: null,
       classWidthDb: source.classWidthDb,
+      scene,
+      levelProfile: snapshot.levelProfile,
     });
     paintChartScene(
       getContext(chart),

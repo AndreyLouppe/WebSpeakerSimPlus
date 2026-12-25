@@ -59,6 +59,9 @@ export const WSS_TEST_IDS = {
   chartSummationNote: 'chart-summation-note',
   chartHistClassSelect: 'chart-hist-class-select',
   chartHistFigures: 'chart-hist-figures',
+  chartLevelFigures: 'chart-level-figures',
+  chartLevelNote: 'chart-level-note',
+  chartLevelEmpty: 'chart-level-empty',
   distAverage: 'dist-average',
   distStdDev: 'dist-std-dev',
   distMin: 'dist-min',
@@ -228,5 +231,8 @@ export const WSS_DYNAMIC_TEST_IDS = {
     `tree-${prefix}-${id}` as const,
   treeLayoutPicture: (view: 'plan' | 'section') => `tree-layout-${view}` as const,
   eqBand: (idx: number) => `eq-band-${idx}` as const,
+  /** Change from front to back of one line; `null` for the whole system. */
+  levelChange: (surfaceId: string, groupId: string | null) =>
+    `level-change-${surfaceId}-${groupId ?? 'all'}` as const,
   reportInclude: (section: string) => `report-include-${section}` as const,
 } as const;

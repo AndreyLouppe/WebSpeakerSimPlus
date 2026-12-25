@@ -3,8 +3,7 @@
 
 /** Plain text tables and numbers for the answers of the tools. */
 
-/** Threshold of hearing: below it, a figure would only be a remainder of the calculation. */
-const SILENCE_DB = 0;
+import { THRESHOLD_OF_HEARING_DB } from '../../src/physics/coverage-stats.js';
 
 /** Rounds to `digits` decimals and drops trailing zeros: `3.50` becomes `3.5`. */
 export function short(value: number, digits: number = 2): string {
@@ -16,7 +15,7 @@ export function short(value: number, digits: number = 2): string {
 /** A level in dB SPL with one decimal, `–` when there is none, `silent` when nobody hears it. */
 export function level(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '–';
-  return value <= SILENCE_DB ? 'silent' : value.toFixed(1);
+  return value <= THRESHOLD_OF_HEARING_DB ? 'silent' : value.toFixed(1);
 }
 
 /** A difference with its sign: `+3.5`, `-0.9`, `0.0`. */

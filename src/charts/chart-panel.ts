@@ -3,7 +3,7 @@
 
 /**
  * `<wss-chart-panel>` Lit 3 Web Component rendering Virtual Microphone Magnitude,
- * Phase, Group Delay, Impulse Arrivals, Audience SPL Histogram, and live draggable
+ * Phase, Group Delay, Impulse Arrivals, Audience SPL Histogram, Levels against Distance, and live draggable
  * DSP Group EQ handles via `stagebus/charts`.
  */
 
@@ -23,9 +23,20 @@ import { pictureBandText, pictureFileName } from '../export/picture-caption.js';
 import { renderChartPicture } from '../export/view-picture.js';
 import type { ProjectStore } from '../model/project-store.js';
 import type { DspGroup } from '../model/project-types.js';
+import { resolveBandwidthOctaves } from '../physics/analysis-bands.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
 import { resolveSummationSettings } from '../physics/summation-mode.js';
+import { WSS_DYNAMIC_TEST_IDS } from '../ui/test-ids.js';
 import { nameUnusualSummation } from '../ui/topbar/summation-options.js';
+import {
+  buildLevelDistanceReadout,
+  explainMissingLevelLines,
+  formatLevel,
+  formatLevelChange,
+  groupLinesByArea,
+  listLevelLines,
+  type LevelLine,
+} from './level-distance-chart.js';
 import {
   DEFAULT_DISTRIBUTION_CLASS_WIDTH_DB,
   DISTRIBUTION_CLASS_WIDTHS_DB,
@@ -45,7 +56,11 @@ const PLOT_TABS: readonly { readonly id: SimPlotType; readonly shortLabel: strin
   { id: 'group-delay', shortLabel: 'Group Delay' },
   { id: 'arrivals', shortLabel: 'Arrivals' },
   { id: 'histogram', shortLabel: 'SPL Histogram' },
+  { id: 'level-distance', shortLabel: 'Level / Distance' },
 ];
+
+/** From here on, the pattern of a pure tone is finer than the points of a line. */
+const FINE_PATTERN_HZ = 500;
 
 const formatDb = (valueDb: number): string => `${valueDb.toFixed(1)} dB`;
 /** A few points out of thousands must not read as none, nor nearly all of them as all. */
@@ -90,8 +105,60 @@ function renderDistributionFigures(d: AudienceDistribution): TemplateResult {
   `;
 }
 
+function renderLevelFigures(lines: readonly LevelLine[]): TemplateResult {
+  const areas = groupLinesByArea(lines);
+  const nameStyle = ({ lineDash }: LevelLine): string =>
+    lineDash.length === 0 ? 'solid' : lineDash[0] > 2 ? 'dashed' : 'dotted';
+  return html`
+    <div
+      class="figures levels"
+      data-testid="chart-level-figures"
+      role="group"
+      aria-label="Level change from front to back"
+    >
+      <div class="title">
+        <span>Front (dB)</span><span title="From the front edge to the rear edge">Change</span>
+      </div>
+      ${areas.map(
+        (own) => html`
+          <div class="area" title=${own[0].areaName}>
+            ${
+              areas.length > 1
+                ? html`<span
+                    class="line-style"
+                    aria-hidden="true"
+                    style="border-top-style:${nameStyle(own[0])}"
+                  ></span>`
+                : nothing
+            }
+            <span class="name">${own[0].areaName}</span>
+          </div>
+          <dl>
+            ${own.map(
+              ({ surfaceId, groupId, name, color, frontDb, rearDb, changeDb }) => html`
+                <div
+                  title="${name}: ${formatLevel(frontDb)} dB at the front edge, ${formatLevel(rearDb)} dB at the rear edge"
+                >
+                  <dt>
+                    <span class="dot" aria-hidden="true" style="background:${color}"></span>
+                    <span class="name">${name}</span>
+                  </dt>
+                  <dd>${formatLevel(frontDb)}</dd>
+                  <dd data-testid=${WSS_DYNAMIC_TEST_IDS.levelChange(surfaceId, groupId)}>
+                    ${formatLevelChange(changeDb)}
+                  </dd>
+                </div>
+              `,
+            )}
+          </dl>
+        `,
+      )}
+    </div>
+  `;
+}
+
 /**
- * Acoustic response chart panel for WebSpeakerSim with plot mode tabs, magnitude span selector, histogram figures, and interactive EQ handles.
+ * Acoustic response chart panel for WebSpeakerSim with plot mode tabs, magnitude span selector, histogram and level figures, and interactive EQ handles.
  */
 @customElement('wss-chart-panel')
 export class WssChartPanel extends SbusChartPanelBase {
@@ -137,9 +204,9 @@ export class WssChartPanel extends SbusChartPanelBase {
       }
 
       /* In the empty strip between the header and the top of the graph */
-      .summation-note {
+      .chart-note {
         position: absolute;
-        grid-area: 2 / 1;
+        grid-area: 2 / 1 / 3 / 2;
         top: 0;
         right: 18px;
         z-index: 1;
@@ -214,9 +281,100 @@ export class WssChartPanel extends SbusChartPanelBase {
         color: var(--sbus-text-muted, #94a3b8);
       }
 
+      .figures.levels {
+        display: block;
+        align-content: safe center;
+      }
+
+      /* Two figures need more room. A shadow at the edge tells that there is more to scroll to */
+      .figures.levels {
+        width: 200px;
+        background:
+          linear-gradient(var(--sbus-bg-surface, #12141a) 30%, transparent) top / 100% 24px local,
+          linear-gradient(transparent, var(--sbus-bg-surface, #12141a) 70%) bottom / 100% 24px local,
+          linear-gradient(rgb(148 163 184 / 0.35), transparent) top / 100% 8px scroll,
+          linear-gradient(transparent, rgb(148 163 184 / 0.35)) bottom / 100% 8px scroll;
+        background-repeat: no-repeat;
+      }
+
+      .levels .title {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        color: var(--sbus-text-muted, #94a3b8);
+      }
+
+      .levels .area {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 4px;
+        color: var(--sbus-text-primary, #eef0f3);
+        font-weight: 600;
+      }
+
+      .levels .line-style {
+        flex: none;
+        width: 18px;
+        border-top: 2px solid currentColor;
+      }
+
+      .levels dl {
+        margin: 0;
+      }
+
+      .levels dl > div {
+        display: flex;
+        gap: 4px;
+      }
+
+      .levels dt {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      .levels .dot {
+        flex: none;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+      }
+
+      .levels .name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .levels dd {
+        flex: none;
+        width: 40px;
+        white-space: nowrap;
+      }
+
+      /* Out of the flow: in it, the grid would give the graph another cell */
+      .level-empty {
+        position: absolute;
+        grid-area: 2 / 1 / 3 / 2;
+        inset: 0;
+        z-index: 3;
+        width: fit-content;
+        height: fit-content;
+        margin: auto;
+        padding: 0 12px;
+        text-align: center;
+        font-size: 12px;
+        color: var(--sbus-text-secondary, #cbd5e1);
+        pointer-events: none;
+      }
+
       /* Too narrow for both: the graph comes first */
       @media (max-width: 640px) {
-        .figures {
+        .figures,
+        .figures.levels {
           display: none;
         }
       }
@@ -316,10 +474,20 @@ export class WssChartPanel extends SbusChartPanelBase {
       planGrid: this.snapshot?.planGrid ?? null,
       activeDspGroup: this.getSelectedDspGroup(),
       classWidthDb: this.classWidthDb,
+      scene: this.store?.scene,
+      levelProfile: this.snapshot?.levelProfile,
     });
   }
 
+  private listLevelLines(): LevelLine[] {
+    return this.store ? listLevelLines(this.store.scene, this.snapshot?.levelProfile) : [];
+  }
+
   protected buildCursorReadout(domainX: number, scene: ChartScene): CursorReadoutModel | null {
+    if (this.plotType === 'level-distance') {
+      const lines = this.listLevelLines();
+      return lines.length > 0 ? buildLevelDistanceReadout(lines, domainX) : null;
+    }
     return buildWssCursorReadoutModel(
       this.plotType,
       domainX,
@@ -358,8 +526,9 @@ export class WssChartPanel extends SbusChartPanelBase {
   };
 
   protected renderHeader(): TemplateResult {
-    // The histogram shows no microphone, and its bars have colors of the microphones
-    const responses = this.plotType === 'histogram' ? [] : (this.snapshot?.virtualMics ?? []);
+    // These two show no microphone, and their bars and lines have colors of the microphones
+    const hidesMics = this.plotType === 'histogram' || this.plotType === 'level-distance';
+    const responses = hidesMics ? [] : (this.snapshot?.virtualMics ?? []);
     const mics = this.store?.scene.virtualMics ?? [];
 
     return html`
@@ -383,9 +552,14 @@ export class WssChartPanel extends SbusChartPanelBase {
                   data-active=${String(selected)}
                   ?focusgroupstart=${selected}
                   tabindex=${selected ? '0' : '-1'}
-                  @click=${() => {
+                  @click=${(ev: Event) => {
                     this.plotType = tab.id;
                     this.clearCursor();
+                    // In a narrow panel, brings the next tab into view: the header has no scroll bar
+                    (ev.currentTarget as HTMLElement).scrollIntoView({
+                      block: 'nearest',
+                      inline: 'center',
+                    });
                   }}
                 >
                   ${tab.shortLabel}
@@ -472,7 +646,7 @@ export class WssChartPanel extends SbusChartPanelBase {
       : null;
     if (!name) return nothing;
     return html`
-      <div class="summation-note" data-testid="chart-summation-note">
+      <div class="chart-note" data-testid="chart-summation-note">
         ${name} between sources. Phase, group delay, arrivals and .frd export: always with phase.
       </div>
     `;
@@ -505,7 +679,32 @@ export class WssChartPanel extends SbusChartPanelBase {
 
   public render(): TemplateResult<1> {
     return html`${super.render()}${this.plotType === 'histogram' ? this.renderFigures() : nothing}
-    ${this.plotType === 'magnitude' ? this.renderSummationNote() : nothing}`;
+    ${this.plotType === 'magnitude' ? this.renderSummationNote() : nothing}
+    ${this.plotType === 'level-distance' ? this.renderLevelDistance() : nothing}`;
+  }
+
+  /** Column of figures and note, or the reason why the graph is empty. */
+  private renderLevelDistance(): TemplateResult | typeof nothing {
+    if (!this.store) return nothing;
+    const { scene } = this.store;
+    const lines = this.listLevelLines();
+    if (lines.length === 0) {
+      const reason = explainMissingLevelLines(scene, this.snapshot?.levelProfile);
+      return reason
+        ? html`<div class="level-empty" data-testid="chart-level-empty">${reason}</div>`
+        : nothing;
+    }
+    const band = scene.bandSelection;
+    const note =
+      band.kind !== 'single'
+        ? 'Broadband hides missing highs: also look at 4 kHz, 1/3 octave'
+        : band.frequencyHz >= FINE_PATTERN_HZ && resolveBandwidthOctaves(band) === 0
+          ? 'Pure tone: pattern too fine to draw, 1/3 octave reads better'
+          : '';
+    return html`
+      ${renderLevelFigures(lines)}
+      ${note && html`<div class="chart-note" data-testid="chart-level-note">${note}</div>`}
+    `;
   }
 
   private renderFigures(): TemplateResult {

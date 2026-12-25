@@ -1,16 +1,17 @@
 # Status
 
-Written on 25 December 2026, 19:45 UTC, and again at every merge and every stop.
+Written on 25 December 2026, 20:10 UTC, and again at every merge and every stop.
 
-**Next step:** finish F04 on `work/f04` (worktree `wss-d`, branch `wip/F04-level-distance`): built and
-reviewed, corrections of its texts and figures left. Then F07 to F10, F14 to F25, by the matrix.
+**Next step:** F07, sets of active sources and areas (no spec yet). Then F08 to F10, F14 to F25, by the matrix.
 
 ## Open
 
-Nothing in this branch.
+Nothing.
 
 ## Merged
 
+- **F04 Levels against distance.** Full gate and review. Not tried: imported loudspeakers in the browser,
+  Firefox, Safari, a real touch screen.
 - **F13 Layout pictures.** Full gate and review. Not tried: Firefox, Safari, a real phone, a HEIC photo.
 - **F12 Printable report.** Full gate and review. Not tried: a real print dialog, Firefox, Safari,
   imported loudspeakers.

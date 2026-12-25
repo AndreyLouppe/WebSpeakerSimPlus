@@ -70,6 +70,9 @@ export function resolvePlanPointSurface(
 /** Levels at or below this are silence and count in no statistic. */
 export const SILENCE_SPL_DB = -110;
 
+/** Below it, the level of a group alone is only a remainder of the calculation. */
+export const THRESHOLD_OF_HEARING_DB = 0;
+
 /** Computes audience SPL min/max/mean, +/-3 dB coverage percentage, and stage rejection from `splDb` and `surfaceMask`. */
 export function computeCoverageStatistics(
   splDb: Float32Array,

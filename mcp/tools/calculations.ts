@@ -4,6 +4,7 @@
 /** Tools that compute levels, compare variants and align groups. None of them writes a file. */
 
 import * as z from 'zod/v4';
+import { formatLevelChange } from '../../src/charts/level-distance-chart.js';
 import type { BandwidthKey } from '../../src/physics/analysis-bands.js';
 import { CARDIOID_ADVICE, alignGroups, type Alignment } from '../lib/alignment.js';
 import { describeBandwidth, parseBands, type Band } from '../lib/bands.js';
@@ -13,12 +14,17 @@ import { ToolError, unlessRefused } from '../lib/errors.js';
 import { resolveProjectPath } from '../lib/files.js';
 import { cleanName, level, position, short, signed, table } from '../lib/format.js';
 import { createDraft, readValue } from '../lib/naming.js';
+import { meters } from '../lib/objects.js';
 import {
   evaluatePoints,
+  listSectionChanges,
   resolveLine,
   resolvePlace,
+  resolveSection,
+  subtractLevels,
   type BandLevels,
   type PointResult,
+  type SectionChange,
 } from '../lib/points.js';
 import { readProject, type Project } from '../lib/project-file.js';
 import {
@@ -48,6 +54,7 @@ const DEFAULT_LINE_COUNT = 11;
 /** With more sounds than this at a point, the reflections are left out. */
 const MAX_ARRIVALS_SHOWN = 40;
 const MAX_POINTS_WITH_ARRIVALS = 20;
+const MAX_POINTS = 500;
 /** With more bands than this, each band gets a line instead of a column. */
 const MAX_BAND_COLUMNS = 12;
 /** A result of `sweep` that loses more than this gets a remark. */
@@ -247,7 +254,8 @@ export function createCalculationTools(root: string): ToolDefinition[] {
       title: 'Compute levels at points',
       description:
         'Levels at microphones, at any point, or along a line: a neighbour, the front row, the level ' +
-        'against the distance. "perGroup" gives each group alone, and the level they would reach if ' +
+        'against the distance. "section" follows the audience from its front edge to its rear edge, as ' +
+        'the Level / Distance tab of the app, and gives the change between the two. "perGroup" gives each group alone, and the level they would reach if ' +
         'they all arrived in phase: it shows which one dominates and where they cancel. "arrivals" ' +
         'gives the time and the level of each sound, ground reflections included. With "set", the ' +
         'answer also shows the change from the file. When no point is given: all the enabled ' +
@@ -255,15 +263,31 @@ export function createCalculationTools(root: string): ToolDefinition[] {
       inputSchema: z.strictObject({
         project: projectPath,
         mics: z.array(z.string()).min(1).optional().describe('IDs of microphones'),
-        points: z.array(point).min(1).max(500).optional(),
+        points: z.array(point).min(1).max(MAX_POINTS).optional(),
         line: z
           .strictObject({
             from: point,
             to: point,
-            count: z.number().int().min(2).max(500).default(DEFAULT_LINE_COUNT),
+            count: z.number().int().min(2).max(MAX_POINTS).default(DEFAULT_LINE_COUNT),
           })
           .optional()
           .describe('Points spread evenly between two places'),
+        section: z
+          .strictObject({
+            y: meters
+              .optional()
+              .describe('Y of the plane; when absent, the section of the project'),
+            zones: zoneList,
+            count: z
+              .number()
+              .int()
+              .min(2)
+              .max(200)
+              .default(DEFAULT_LINE_COUNT)
+              .describe('Per zone'),
+          })
+          .optional()
+          .describe('Points at ear height on each audience zone that the plane Y = y cuts'),
         bands: bandList,
         bandwidth,
         perGroup: z.boolean().optional(),
@@ -271,17 +295,26 @@ export function createCalculationTools(root: string): ToolDefinition[] {
         set: trialSet,
       }),
       annotations: { readOnlyHint: true },
-      handler({ project, mics, points, line, bands, bandwidth: width, set, ...options }) {
+      handler({ project, mics, points, line, section, bands, bandwidth: width, set, ...options }) {
         const { project: opened, saved } = open(project, set);
         const { scene } = opened;
         const enabledMics = scene.virtualMics.filter((mic) => mic.enabled).map((mic) => mic.id);
-        const named = mics ?? (points || line ? [] : enabledMics);
-        const places = [
+        const named = mics ?? (points || line || section ? [] : enabledMics);
+        const areas = section ? resolveSection(scene, section) : [];
+        const others = [
           ...[...named, ...(points ?? [])].map((entry) => resolvePlace(scene, entry)),
           ...(line ? resolveLine(scene, line) : []),
         ];
+        const places = [...others, ...areas.flatMap((area) => area.points)];
         if (places.length === 0) {
-          throw new ToolError('No enabled microphone in the project: give "points" or a "line".');
+          throw new ToolError(
+            'No enabled microphone in the project: give "points", a "line" or a "section".',
+          );
+        }
+        if (section && places.length > MAX_POINTS) {
+          throw new ToolError(
+            `${places.length} points, ${MAX_POINTS} at most in all: lower "count" or name the "zones".`,
+          );
         }
         if (options.arrivals && places.length > MAX_POINTS_WITH_ARRIVALS) {
           throw new ToolError(`arrivals: for ${MAX_POINTS_WITH_ARRIVALS} points at most.`);
@@ -293,6 +326,7 @@ export function createCalculationTools(root: string): ToolDefinition[] {
           ...result,
           ...(before && { savedLevels: before[i].levels }),
         }));
+        const changes = section && listSectionChanges(areas, results.slice(others.length), list);
         const cells = [
           ['point', 'x, y, z', ...labels],
           ...results.flatMap((result) => describeLevels(result, labels)),
@@ -305,8 +339,14 @@ export function createCalculationTools(root: string): ToolDefinition[] {
           ...(summation ? [`Levels with ${summation}.`] : []),
           ...describeBands(list, width),
           ...results.flatMap(describeArrivals),
+          ...(changes ?? []).map(describeSectionChange),
         ].join('\n');
-        return { text, data: { ...(summation && { summation }), points: results } };
+        const data = {
+          ...(summation && { summation }),
+          points: results,
+          ...(changes && { changes }),
+        };
+        return { text, data };
       },
     }),
 
@@ -452,7 +492,7 @@ function describeChange(before: CoverageRow, after: CoverageRow, hasStage: boole
     ...(['within3DbPercent', 'within6DbPercent'] as const),
     ...(hasStage ? (['stageMeanDb', 'audienceMinusStageDb'] as const) : []),
   ];
-  return keys.map((key) => signed(subtract(after[key], before[key])));
+  return keys.map((key) => signed(subtractLevels(after[key], before[key])));
 }
 
 function describeLevels(
@@ -469,7 +509,7 @@ function describeLevels(
           [
             `  ${CHANGE}`,
             '',
-            ...labels.map((label) => signed(subtract(levels[label], savedLevels[label]))),
+            ...labels.map((label) => signed(subtractLevels(levels[label], savedLevels[label]))),
           ],
         ]
       : []),
@@ -478,8 +518,12 @@ function describeLevels(
   ];
 }
 
-function subtract(a: number | null, b: number | null): number | null {
-  return a === null || b === null ? null : a - b;
+/** `Front to back, floor, 63 Hz: all −9.4 dB, subs −12.1 dB` */
+function describeSectionChange({ zone, band, all, groups = {} }: SectionChange): string {
+  const changes = [['all', all] as const, ...Object.entries(groups)].map(([name, changeDb]) =>
+    changeDb === null ? `${name} —` : `${name} ${formatLevelChange(changeDb)} dB`,
+  );
+  return `Front to back, ${zone}, ${band}: ${changes.join(', ')}`;
 }
 
 function transpose(rows: readonly (readonly string[])[]): string[][] {

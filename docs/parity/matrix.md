@@ -15,7 +15,7 @@ wanted here). [STATUS.md](STATUS.md) says where the open ones stand.
 | F01 | Map bandwidth of 1/3, 1 or 3 octaves around any 1/3-octave centre                      | 4.1        | Single frequencies are pure tones, octave centres only      | done    |
 | F02 | Hybrid summation: complex between sources below a limit, power above                   | 4.2, 4.3   | Always complex, at every frequency                          | done    |
 | F03 | Distribution graph with class width, standard deviation, share within a range, count   | 4.5        | Fixed 2 dB classes, no figures                              | done    |
-| F04 | Levels against distance along the section, on each audience area                       | 4.4        | Missing                                                     | planned |
+| F04 | Levels against distance along the section, on each audience area                       | 4.4        | Missing                                                     | done    |
 | F05 | Sub arrays: stacked boxes, one-sided arrays, width or spacing, usable frequency limit  | 3.1        | One layer, centred, spacing only                            | done    |
 | F06 | Move, rotate, flip, copy and delete several objects together                           | 2.2, 2.16  | One source at a time, no copy                               | done    |
 | F27 | Stack box on box, beside, on the ground; space evenly; copy to the other side          | 2.17       | Missing                                                     | done    |

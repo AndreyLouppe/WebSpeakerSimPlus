@@ -31,6 +31,8 @@ What makes a spec good here:
 - **Each acceptance criterion can fail.** A number, a state, a visible change. Name the kind of test.
 - **The interface is thought through.** Which control, where, which default, what it shows when it
   cannot apply. The top bar is 40 px high and must not wrap at 1280 px. Reuse existing patterns.
+- **The decision is named.** What the reader does with each figure, and one case where a right figure
+  could lead to a wrong setting (L13).
 - **Speed has a budget** when the solver is involved: a coarse map during a drag must stay
   interactive.
 - **What EASE Focus 3 does is described, not guessed.** Your own words, with the section number.

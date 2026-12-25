@@ -3,17 +3,25 @@
 
 /** Levels and arrival times at microphones and at any other point. */
 
+import { describeMissedSection } from '../../src/charts/level-distance-chart.js';
 import { evaluatePointLevels, expandSceneRadiators } from '../../src/physics/summation-solver.js';
 import { evaluateVirtualMicFromRadiators } from '../../src/physics/virtual-mic-solver.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
-import { SILENCE_SPL_DB } from '../../src/physics/coverage-stats.js';
-import { onlyGroup } from '../../src/physics/group-sound.js';
+import { SILENCE_SPL_DB, THRESHOLD_OF_HEARING_DB } from '../../src/physics/coverage-stats.js';
+import { listActiveGroups, onlyGroup } from '../../src/physics/group-sound.js';
+import {
+  cutAudienceAreas,
+  spreadAlongCut,
+  type AudienceCut,
+} from '../../src/physics/level-profile.js';
 import type { Band } from './bands.js';
 import { earHeightAt } from './edit.js';
 import { ToolError, listForMessage } from './errors.js';
 import { cleanName, short } from './format.js';
 import type { Project } from './project-file.js';
 import { describeSummation } from './summation.js';
+
+export { listActiveGroups };
 
 /** A point as given by the caller; without z, at ear height. */
 export interface PointInput {
@@ -98,6 +106,95 @@ export function resolveLine(
   });
 }
 
+/** Points along the section plane on one audience zone. */
+export interface SectionArea {
+  readonly zone: string;
+  readonly points: readonly PlacedPoint[];
+}
+
+/** How the level changes from the front edge to the rear edge of a zone; `null` where one is silent. */
+export interface SectionChange {
+  readonly zone: string;
+  readonly band: string;
+  readonly all: number | null;
+  readonly groups?: Readonly<Record<string, number | null>>;
+}
+
+/** Points on each audience zone that the plane `Y = y` cuts, `count` per zone, at ear height. */
+export function resolveSection(
+  scene: ProjectScene,
+  section: {
+    readonly y?: number | undefined;
+    readonly zones?: readonly string[] | undefined;
+    readonly count: number;
+  },
+): SectionArea[] {
+  const { y = scene.sectionBounds.sliceYM, zones, count } = section;
+  const audience = scene.surfaces.filter((zone) => zone.enabled && zone.role === 'audience');
+  if (audience.length === 0) {
+    throw new ToolError('No audience zone in the project, or none is enabled.');
+  }
+  const unknown = zones?.find((id) => !audience.some((zone) => zone.id === id));
+  if (unknown !== undefined) {
+    const known = audience.map(({ id }) => id);
+    throw new ToolError(`No enabled audience zone "${unknown}". Zones: ${listForMessage(known)}.`);
+  }
+  const chosen = audience.filter(({ id }) => zones?.includes(id) ?? true);
+  const cuts = cutAudienceAreas({
+    ...scene,
+    surfaces: chosen,
+    sectionBounds: { ...scene.sectionBounds, sliceYM: y },
+  });
+  if (cuts.length === 0) {
+    const sides = chosen.flatMap(({ yCenter, widthStart, widthEnd }) => {
+      const halfWidth = Math.max(widthStart, widthEnd) / 2;
+      return [yCenter - halfWidth, yCenter + halfWidth];
+    });
+    const range = `${short(Math.min(...sides))} to ${short(Math.max(...sides))}`;
+    throw new ToolError(`${describeMissedSection(y)}: they lie between Y = ${range} m.`);
+  }
+  return cuts.map((cut) => ({ zone: cut.surfaceId, points: placeAlongCut(cut, count, y) }));
+}
+
+function placeAlongCut(cut: AudienceCut, count: number, y: number): PlacedPoint[] {
+  return spreadAlongCut(cut, count - 1, y).map((point) => ({
+    name: `${cut.surfaceId} x ${short(point.x)}`,
+    ...point,
+  }));
+}
+
+/** Change from front to back on each area, band by band. `results` holds the points of `areas` in order. */
+export function listSectionChanges(
+  areas: readonly SectionArea[],
+  results: readonly PointResult[],
+  bands: readonly Band[],
+): SectionChange[] {
+  let start = 0;
+  return areas.flatMap(({ zone, points }) => {
+    const [front, rear] = [results[start], results[start + points.length - 1]];
+    start += points.length;
+    return bands.map(({ label }) => ({
+      zone,
+      band: label,
+      all: subtractLevels(rear.levels[label], front.levels[label]),
+      ...(front.groups && {
+        groups: Object.fromEntries(
+          Object.entries(front.groups).map(([id, own]) => [
+            id,
+            subtractLevels(rear.groups?.[id]?.[label] ?? null, own[label]),
+          ]),
+        ),
+      }),
+    }));
+  });
+}
+
+/** `null` when nobody hears one of the levels. */
+export function subtractLevels(a: number | null, b: number | null): number | null {
+  const areHeard = a !== null && b !== null && Math.min(a, b) > THRESHOLD_OF_HEARING_DB;
+  return areHeard ? a - b : null;
+}
+
 /** Levels of `bands` at `points`, optionally of each group alone and with the arrivals. */
 export function evaluatePoints(
   project: Project,
@@ -141,16 +238,6 @@ function addInPhase(bands: readonly Band[], groups: readonly BandLevels[]): Band
       return [label, sum > 0 ? 20 * Math.log10(sum) : null];
     }),
   );
-}
-
-/** Groups that have a source that is not muted. */
-export function listActiveGroups(scene: ProjectScene): string[] {
-  const used = new Set(
-    [...scene.pointSources, ...scene.subArrays]
-      .filter((source) => !source.muted)
-      .map((source) => source.dspGroupId),
-  );
-  return scene.dspGroups.filter(({ id, dsp }) => used.has(id) && !dsp.muted).map(({ id }) => id);
 }
 
 function evaluateLevels(

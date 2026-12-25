@@ -25,12 +25,20 @@ import {
 import type { DspGroup, ProjectScene, VirtualMicInstance } from '../model/project-types.js';
 import { SILENCE_SPL_DB } from '../physics/coverage-stats.js';
 import { CELL_MASK_AUDIENCE, type PlanGridResult } from '../physics/summation-solver.js';
+import type { LevelProfile } from '../physics/level-profile.js';
 import type { VirtualMicResponse } from '../physics/virtual-mic-solver.js';
+import {
+  EMPTY_LEVEL_DISTANCE_BOUNDS,
+  buildLevelTraces,
+  computeLevelDistanceBounds,
+  listLevelLines,
+} from './level-distance-chart.js';
 
 export { formatFrequencyLabel, normXToValue, valueToNormX, valueToNormY, type MagnitudeSpanMode };
 
 /** Plot view identifiers supported by the WebSpeakerSim acoustic chart panel. */
-export type SimPlotType = 'magnitude' | 'phase' | 'group-delay' | 'arrivals' | 'histogram';
+export type SimPlotType =
+  'magnitude' | 'phase' | 'group-delay' | 'arrivals' | 'histogram' | 'level-distance';
 
 /** Fully specified axis bounds (`xMin`, `xMax`, `yMin`, `yMax`, `yStep`) for a chart plot. */
 export type ComputedPlotBounds = Required<ChartAxisBounds>;
@@ -39,7 +47,7 @@ export type ComputedPlotBounds = Required<ChartAxisBounds>;
 export interface SimPlotMeta {
   readonly label: string;
   readonly xLog: boolean;
-  readonly xUnit: 'Hz' | 'ms' | 'dB';
+  readonly xUnit: 'Hz' | 'ms' | 'dB' | 'm';
   readonly defaultXMin: number;
   readonly defaultXMax: number;
   readonly defaultYMin: number;
@@ -104,6 +112,17 @@ export const SIM_PLOT_METADATA: Record<SimPlotType, SimPlotMeta> = {
     defaultYMax: 45,
     yStep: 10,
     yUnit: '%',
+  },
+  'level-distance': {
+    label: 'Level / Distance',
+    xLog: false,
+    xUnit: 'm',
+    defaultXMin: EMPTY_LEVEL_DISTANCE_BOUNDS.xMin,
+    defaultXMax: EMPTY_LEVEL_DISTANCE_BOUNDS.xMax,
+    defaultYMin: EMPTY_LEVEL_DISTANCE_BOUNDS.yMin,
+    defaultYMax: EMPTY_LEVEL_DISTANCE_BOUNDS.yMax,
+    yStep: EMPTY_LEVEL_DISTANCE_BOUNDS.yStep,
+    yUnit: 'dB',
   },
 };
 
@@ -451,19 +470,22 @@ export interface WssChartSceneInput {
   readonly activeDspGroup: DspGroup | null;
   /** Class width of the histogram, 2 dB when absent. */
   readonly classWidthDb?: DistributionClassWidthDb;
+  /** Names and colors of the lines of `level-distance`; no line without it. */
+  readonly scene?: ProjectScene;
+  readonly levelProfile?: LevelProfile | null;
 }
 
 /** Builds a complete `stagebus/charts` `ChartScene` from virtual mic responses, plan grid statistics, and active DSP EQ bands. */
 export function buildWssChartScene(input: WssChartSceneInput): ChartScene {
   const { plotType, magSpanMode, mics, responses, planGrid, activeDspGroup, classWidthDb } = input;
   const meta = SIM_PLOT_METADATA[plotType];
-  const bounds = computeAdaptivePlotBounds(
-    plotType,
-    responses,
-    planGrid,
-    magSpanMode,
-    classWidthDb,
-  );
+  const levelLines =
+    plotType === 'level-distance' && input.scene
+      ? listLevelLines(input.scene, input.levelProfile)
+      : null;
+  const bounds = levelLines
+    ? computeLevelDistanceBounds(levelLines)
+    : computeAdaptivePlotBounds(plotType, responses, planGrid, magSpanMode, classWidthDb);
   const micColorMap = new Map(mics.map((m) => [m.id, m.color]));
 
   let traces: TraceSeries[] | undefined;
@@ -499,6 +521,8 @@ export function buildWssChartScene(input: WssChartSceneInput): ChartScene {
         });
       }
     }
+  } else if (plotType === 'level-distance') {
+    traces = buildLevelTraces(levelLines ?? []);
   } else {
     histogram = buildHistogramSeries(computeAudienceDistribution(planGrid, classWidthDb));
   }
@@ -514,7 +538,8 @@ export function buildWssChartScene(input: WssChartSceneInput): ChartScene {
   return {
     axis: {
       xScale: meta.xLog ? 'log' : 'linear',
-      xUnit: meta.xUnit,
+      // `stagebus` knows no meter, but its painter prints the unit as it is
+      xUnit: meta.xUnit as ChartScene['axis']['xUnit'],
       yUnit: meta.yUnit,
       bounds,
     },
@@ -550,7 +575,10 @@ function describeDistributionAt(
   };
 }
 
-/** Builds a canvas cursor readout model at `domainX` for the active WebSpeakerSim plot mode. */
+/**
+ * Builds a canvas cursor readout model at `domainX` for the active WebSpeakerSim plot mode, except
+ * `level-distance`: see `buildLevelDistanceReadout()`.
+ */
 export function buildWssCursorReadoutModel(
   plotType: SimPlotType,
   domainX: number,
