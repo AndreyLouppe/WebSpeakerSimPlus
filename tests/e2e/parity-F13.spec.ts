@@ -89,7 +89,8 @@ async function putPicture(page: Page, view: LayoutPictureView, options: NewPictu
 async function waitForPicture(page: Page, view: LayoutPictureView): Promise<void> {
   const img = image(page, view === 'plan' ? viewportPlan : viewportSection);
   await expect(img).toBeVisible();
-  await img.evaluate((element: HTMLImageElement) => element.decode());
+  // While a picture replaces another, `decode()` of the old one fails: ask again
+  await expect(() => img.evaluate((element: HTMLImageElement) => element.decode())).toPass();
 }
 
 /** Calls the store of the application. */
