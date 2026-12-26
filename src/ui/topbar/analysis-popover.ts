@@ -106,9 +106,14 @@ export function renderAnalysisPopover(props: AnalysisPopoverProps): TemplateResu
       data-doc-region="analysis-popover"
       @toggle=${(ev: Event) => {
         if (popoverRoot) syncAnchoredPopoverToggle(ev, popoverRoot);
-        // The note of an old project stood here while the panel was open
+      }}
+      @beforetoggle=${(ev: Event) => {
+        // The note of an old project stood here while the panel was open. Not at `toggle`, which comes later,
+        // when another band may be chosen already
         const isClosing = (ev as Event & { readonly newState?: string }).newState === 'closed';
-        if (isClosing && isBroadband) store.setBroadbandNoteDue(false);
+        if (isClosing && store.scene.bandSelection.kind !== 'single') {
+          store.setBroadbandNoteDue(false);
+        }
       }}
     >
       <div class="sbus-popover-title">Analysis</div>

@@ -152,12 +152,30 @@ for (const [width, height] of [
     await forgetMark(page);
     await wss.goto('/');
     await expect(page.getByTestId(ID.toastBanner)).toHaveText(/Broadband levels are finer than/);
+    const broadband = await page.evaluate(() => {
+      const app = document.querySelector('web-speaker-sim-app') as unknown as App;
+      return app.store.scene.bandSelection;
+    });
     // Not shown with a single band, so closing the panel there does not count as read
     await wss.selectBand('hz-1000');
     await openAnalysis(page);
     await expect(note).toHaveCount(0);
-    await closePanel(page);
-    await wss.selectBand('pink-A');
+    // Another band before the browser reports the closing: `toggle` comes a moment later
+    await page.evaluate((selection) => {
+      const app = document.querySelector('web-speaker-sim-app') as unknown as App;
+      const find = (root: ParentNode): HTMLElement | null => {
+        const found = root.querySelector<HTMLElement>('#wss-analysis-popover');
+        if (found) return found;
+        for (const { shadowRoot } of root.querySelectorAll('*')) {
+          const inside = shadowRoot && find(shadowRoot);
+          if (inside) return inside;
+        }
+        return null;
+      };
+      find(document)!.hidePopover();
+      app.store.setBandSelection(selection);
+    }, broadband);
+    await expect(page.getByTestId(ID.analysisSummationSelect)).toBeHidden();
     // Marked on the button, before anything is opened
     const mark = page.getByTestId(ID.broadbandNoteMark);
     await expect(mark).toBeInViewport({ ratio: 1 });

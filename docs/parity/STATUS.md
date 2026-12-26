@@ -69,6 +69,8 @@ Sideways, all can be reached. It was so before the fork.
 
 ## Watched
 
+The type check leaves out `tests/e2e/`: a wrong type there is not reported (seen on 26 December).
+
 The browser tests run two at a time since 25 December (three runs, no failure). `parity-F13.spec.ts` once
 waited more than 6 s for a picture under load: downloads now have 20 s.
 

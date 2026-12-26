@@ -228,6 +228,8 @@ test.describe('only work is put aside', () => {
   test('AC2: a preset with other colours, reloaded again and again, pushes nothing out', async ({
     context,
   }) => {
+    // Starts the application nine times
+    test.slow();
     const first = await openTab(context);
     await edit(first, 'REAL WORK');
     const second = await openTab(context);
