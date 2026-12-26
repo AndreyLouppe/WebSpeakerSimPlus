@@ -21,7 +21,7 @@ import {
   renderLayoutPictureInspector,
   type LayoutPictureUiState,
 } from './layout-picture-inspector.js';
-import { renderLineArrayInspector } from './line-array-inspector.js';
+import { renderLineArrayInspector, type LineArrayUiState } from './line-array-inspector.js';
 import { renderPointSourceInspector } from './point-source-inspector.js';
 import { renderSectionButton } from './section-rows.js';
 import { renderSubArrayInspector } from './sub-array-inspector.js';
@@ -37,6 +37,7 @@ export function renderEntityInspector(
   alignUi: AlignmentUiState,
   arrangeUi: ArrangeUiState,
   layoutPictureUi: LayoutPictureUiState,
+  lineArrayUi: LineArrayUiState,
 ): TemplateResult {
   const sel = store.selectedEntity;
   const scene = store.scene;
@@ -67,7 +68,7 @@ export function renderEntityInspector(
     case 'line-array': {
       const la = readLineArrays(scene).find((s) => s.id === sel.id);
       return la
-        ? renderLineArrayInspector(store, la, arrange)
+        ? renderLineArrayInspector(store, la, arrange, lineArrayUi)
         : renderEnvironmentInspector(store, snapshot);
     }
     case 'dsp-group': {

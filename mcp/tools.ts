@@ -5,6 +5,7 @@
 
 import type { ToolDefinition } from './lib/tool.js';
 import { createCalculationTools } from './tools/calculations.js';
+import { createLineArrayTools } from './tools/line-arrays.js';
 import { createPictureTools } from './tools/pictures.js';
 import { createProjectTools } from './tools/projects.js';
 
@@ -14,6 +15,7 @@ export function createTools(options: { readonly root: string }): readonly ToolDe
   return [
     ...createProjectTools(root),
     ...createCalculationTools(root),
+    ...createLineArrayTools(root),
     ...createPictureTools(root),
   ];
 }

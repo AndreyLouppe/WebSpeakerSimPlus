@@ -1,7 +1,7 @@
 // Copyright (C) 2026 WebSpeakerSim Contributors
 // SPDX-License-Identifier: MIT
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildSpeakerFromSpec } from '../library/spec-builder.js';
 import { ProjectStore } from './project-store.js';
 import { SimulationController } from '../physics/sim-controller.js';
@@ -107,5 +107,52 @@ describe('ProjectStore & SimulationController', () => {
 
     expect(controller.snapshot.planGrid!.stats.meanAudienceSplDb).toBeGreaterThan(80);
     controller.dispose();
+  });
+});
+
+describe('an undo step is a change of the scene', () => {
+  /** The store with a clock that the test moves. */
+  function setUp() {
+    let nowMs = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+    const store = new ProjectStore();
+    const { id } = store.scene.pointSources[0];
+    const typeY = (y: number, afterMs: number): void => {
+      nowMs += afterMs;
+      const { position } = store.scene.pointSources[0];
+      store.updatePointSource(id, { position: { ...position, y } }, 'ps-pos-y');
+    };
+    const readY = (): number => store.scene.pointSources[0].position.y;
+    return { store, typeY, readY };
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('adds none for the same value after a pause, and still tells the views', () => {
+    const { store, typeY, readY } = setUp();
+    const before = readY();
+    typeY(1.5, 100);
+    const listener = vi.fn();
+    store.subscribe(listener);
+    // As the last 0 of 1.50, typed late
+    typeY(1.5, 2000);
+    expect(listener).toHaveBeenCalled();
+    store.undo();
+    expect(readY()).toBe(before);
+    expect(store.canUndo).toBe(false);
+    // Nor is the redo lost
+    typeY(before, 2000);
+    store.redo();
+    expect(readY()).toBe(1.5);
+  });
+
+  it('keeps one step for keys in quick succession, of which one changes nothing', () => {
+    const { store, typeY, readY } = setUp();
+    const before = readY();
+    typeY(2.5, 100);
+    typeY(2.5, 500);
+    typeY(2.55, 500);
+    store.undo();
+    expect(readY()).toBe(before);
   });
 });

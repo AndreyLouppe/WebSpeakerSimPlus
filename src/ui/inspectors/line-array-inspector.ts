@@ -39,6 +39,8 @@ import {
   listUnknownSplayLimits,
 } from '../../physics/line-array-figures.js';
 import { resolveWaveguideHeightM } from '../../physics/waveguide.js';
+import type { AutoSplaySession } from '../auto-splay-session.js';
+import { renderAutoSplay } from './auto-splay-panel.js';
 
 const SETUPS: readonly { readonly value: LineArraySetup; readonly label: string }[] = [
   { value: 'flown', label: 'Flown' },
@@ -113,6 +115,13 @@ export const lineArrayStyles = css`
     padding-bottom: 5px;
   }
 
+  /* The angle whose part of the audience is pointed at in the section or in the graph */
+  .la-table .la-lit input {
+    outline: 2px solid #ffffff;
+    background: var(--_sbus-accent-bg, #272b35);
+    font-weight: 700;
+  }
+
   .la-actions {
     display: flex;
     gap: 6px;
@@ -120,11 +129,21 @@ export const lineArrayStyles = css`
   }
 `;
 
+/** Kept by the application. */
+export interface LineArrayUiState {
+  readonly autoSplay: AutoSplaySession;
+  /** The angle that is highlighted here and in the views, 0 for that between the first two boxes. */
+  readonly gap: number | null;
+  readonly onPointAtGap: (gap: number | null) => void;
+  readonly onFocusGap: (gap: number | null) => void;
+}
+
 /** Renders the property inspector of a line array. */
 export function renderLineArrayInspector(
   store: ProjectStore,
   la: LineArrayInstance,
   arrangeSection: TemplateResult,
+  ui: LineArrayUiState,
 ): TemplateResult {
   return html`
     <div data-testid="inspector-line-array">
@@ -139,7 +158,7 @@ export function renderLineArrayInspector(
         </button>
       </div>
       ${renderRouting(store, la)} ${arrangeSection} ${renderPlacement(store, la)}
-      ${renderBoxes(store, la)} ${renderFigures(store, la)}
+      ${renderBoxes(store, la, ui)} ${renderFigures(store, la)}
       ${keyed(la.id, renderCopySetup(store, la))} ${renderTrim(store, la)}
     </div>
   `;
@@ -302,7 +321,11 @@ function renderPlacement(store: ProjectStore, la: LineArrayInstance): TemplateRe
   `;
 }
 
-function renderBoxes(store: ProjectStore, la: LineArrayInstance): TemplateResult {
+function renderBoxes(
+  store: ProjectStore,
+  la: LineArrayInstance,
+  { autoSplay, gap, onPointAtGap, onFocusGap }: LineArrayUiState,
+): TemplateResult {
   const speakers = store.getSpeakerMap();
   const elements = [...speakers.values()].filter((speaker) => resolveWaveguideHeightM(speaker) > 0);
   const placed = placeLineArrayBoxes(la, speakers);
@@ -323,7 +346,7 @@ function renderBoxes(store: ProjectStore, la: LineArrayInstance): TemplateResult
   return html`
     <div class="sbus-form-section">
       <div class="sbus-form-section-title">Boxes, top to bottom (${boxes.length})</div>
-      ${renderPresetRow(boxes, setBoxes)}
+      ${renderPresetRow(boxes, setBoxes)} ${renderAutoSplay(la, autoSplay)}
       <table class="la-table" data-testid="la-boxes">
         <colgroup>
           <col style="width:16px" />
@@ -419,7 +442,15 @@ function renderBoxes(store: ProjectStore, la: LineArrayInstance): TemplateResult
                     ${renderSpeakerOptions(elements, speakers, box.speakerId)}
                   </select>
                 </td>
-                <td>
+                <td
+                  class=${i > 0 && gap === i - 1 ? 'la-lit' : ''}
+                  @pointerenter=${(ev: PointerEvent) => {
+                    if (i > 0 && ev.pointerType !== 'touch') onPointAtGap(i - 1);
+                  }}
+                  @pointerleave=${(ev: PointerEvent) => {
+                    if (ev.pointerType !== 'touch') onPointAtGap(null);
+                  }}
+                >
                   ${
                     i === 0
                       ? nothing
@@ -432,6 +463,8 @@ function renderBoxes(store: ProjectStore, la: LineArrayInstance): TemplateResult
                           step=${SPLAY_STEP_DEG}
                           data-testid="la-splay-${number}"
                           .value=${String(box.splayDeg)}
+                          @focus=${() => onFocusGap(i - 1)}
+                          @blur=${() => onFocusGap(null)}
                           @input=${(ev: Event) =>
                             setBox(
                               i,

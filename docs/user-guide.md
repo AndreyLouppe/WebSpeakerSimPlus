@@ -283,7 +283,7 @@ A line array is one source made of 1 to 24 boxes whose front edges touch. `+ Lin
 3. Lower `Tilt, top box (°)` until box 1 shows an `Aim m` a little short of the last row: `-9.5°` gives `25.6 m`.
 4. Raise `First to last (°)` until the last box aims at the first rows: `18°` gives `5.5 m`. `over` means past the last row, `below` in front of the first one.
 5. Look at the plan at `4 kHz`, then at `8 kHz`, each in `1/3 oct` (`1/3 octave` under `Analysis`; a pure tone shows interference stripes): open a box where it is too loud, close it where it is too quiet. Even out what is left with the gain (`dB`) of single boxes.
-6. Then look at `100 Hz`, `250 Hz` and `1 kHz`, each in `1/3 oct`, with `Bounce` on. At `1 kHz` the angles still count. At `100 Hz` and `250 Hz` they change almost nothing, so do not chase an even map there with the splay: what decides is elsewhere, such as the two arrays of a pair against each other, the ground reflection, and the height.
+6. Then look at `100 Hz`, `250 Hz` and `1 kHz`, each in `1/3 oct`, with `Bounce` on. At `1 kHz` the angles still count. At `100 Hz` and `250 Hz` they change little, and not always for the better, so do not chase an even map there with the splay: what decides is elsewhere, such as the two arrays of a pair against each other, the ground reflection, and the height.
 7. Clear what the inspector shows in amber: an angle wider than the box allows, or less than `2.5 m` above the audience.
 
 With these values and `Bounce` on, 96 % of the audience is within ±3 dB of the average (broadband, A-weighted). With all angles at `0°`, it is 84 %. In `1/3 oct`:
@@ -295,6 +295,21 @@ With these values and `Bounce` on, 96 % of the audience is within ±3 dB of the 
 | `1 kHz`  | 31 %            | 67 %         | Much.                                                                                                     |
 | `4 kHz`  | 28 %            | 87 %         | Most of the work.                                                                                         |
 | `8 kHz`  | 22 %            | 76 %         | Most of the work.                                                                                         |
+
+**Let the application propose the angles** (the same zone, height and eight boxes, from an array just added):
+
+1. Click `+ Line`, set `Z (m)`, and click `Add box` until there are eight boxes. Their angles do not matter yet.
+2. Click `Auto splay…` above the list of boxes. Keep a tick at each zone that this array has to cover; only zones on its axis are listed. Leave `Free angles`: no angle is then smaller than the one above it, except under a box of a mixed array that allows no more. `One angle` and `Growing angles` are easier to hang and less even, `Keep the tilt` leaves the tilt. All zones are ticked again for another array or project.
+3. Click `Calculate`. Nothing changes yet. Compare `now` and `new`, where `✓` marks the better one: `Mean` is the level, `Spread` how uneven it is, `Weakest` how far the weakest place is under the mean, `at m` where that is. **Read the level with the spread:** hung straight at `0°`, this array sounds even too (`1.6 dB` before and after), because it shoots over everybody; the proposal is `14.7 dB` louder.
+4. Click `Apply`: one step to undo. Here: tilt `-7°`, then `0.5 · 1 · 1 · 1 · 2 · 6.5 · 10°`.
+5. Judge it on the map, all sources on, `Bounce` as on site: `1 kHz`, `2 kHz`, `4 kHz` and `8 kHz`, each in `1/3 oct` (`1/3 octave` under `Analysis`). Here about 93 % of the audience is within ±3 dB at `4 kHz` and 95 % at `8 kHz`, against 87 % and 76 % with the `J` above.
+6. Then `100 Hz`, `250 Hz` and `500 Hz`, each in `1/3 oct`, before and after `Apply`. The angles change the lows too, but the calculation does not look at them: here `500 Hz` gets better (45 % to 59 %) and `250 Hz` worse (22 % to 14 %). If the lows are uneven, change the height, the distance between the arrays or the subwoofers, and calculate again after a new height.
+
+- **What it judges:** Direct sound of this array alone, muted or not, along its axis at ear height: not its symmetric counterpart, the ground, the other sources, or the seats beside the axis. It is a starting point for generic boxes, not the proposal of a manufacturer.
+- **What it says in amber:** What angles cannot do, such as `The weakest place stays 9 dB under the mean at 8 kHz, near the array (3.5 m): more boxes, or a front fill`. What may help depends on where that place is: near the array, a lower array (only one flown high enough), more boxes, or a front fill; far away, more boxes or a higher array; in between, nothing is proposed. With `Keep the tilt`, the kept tilt is named instead: calculate without it to compare.
+- **`changed: calculate again`:** The array, a zone, its DSP group, the air or a loudspeaker is no longer what the result was made for. Selecting something else stops a calculation; a finished result waits until you come back.
+
+**Find the angle that makes a peak or a hole:** open `Level / Distance` under the views and choose `Section through it`. Point at a `Splay°` field, or go to it with `Tab`: the space between the aims of its two boxes is marked in the section, with the audience that lies between them, and in the graph the distances of that audience. An aisle or the space under a balcony where nobody sits belongs to no pair of boxes, so the marks can come in several pieces. The other way round, point at the graph or between two aims in the section, or tap there: the field of that angle is framed, and scrolls into view. Saved pictures are without the marks.
 
 - **`Setup`:** `Flown` hangs from the front top edge of the top box, `Ground-stacked` stands on the front bottom edge of the lowest one. `X`, `Y`, `Z`, and the tilt are those of that box. Boxes are always counted from the top.
 - **Splay angle:** The angle between a box and the one above, `0°` to `15°`. The first line of the table sets the loudspeaker or the angle of all boxes.

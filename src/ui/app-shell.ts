@@ -36,7 +36,9 @@ import {
   type LayoutPictureView,
   type LayoutPixel,
 } from '../model/layout-pictures.js';
+import { readLineArrays } from '../model/line-arrays.js';
 import { ProjectStore } from '../model/project-store.js';
+import type { LineArrayInstance } from '../model/project-types.js';
 import { SessionStorageRepository, type SavedProjectRecord } from '../model/session-storage.js';
 import {
   parseUrlState,
@@ -51,6 +53,11 @@ import {
 import { SimulationController, type SimulationSnapshot } from '../physics/sim-controller.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
 import '../viewport/viewport-panel.js';
+import {
+  layOutSplayRegions,
+  type SplayGapEvent,
+  type SplayRegionShape,
+} from '../viewport/splay-region-overlay.js';
 import { appShellStyles } from './app-shell-styles.js';
 import { DEFAULT_ARRANGE_STEPS, selectionHandlers, type ArrangeSteps } from './arrange-actions.js';
 import {
@@ -61,6 +68,7 @@ import {
   WSS_HELP_SHORTCUTS,
   WSS_HELP_SUMMARY,
 } from './help-content.js';
+import { AutoSplaySession } from './auto-splay-session.js';
 import { DEFAULT_ALIGNMENT_CHOICE } from './inspectors/auto-alignment-panel.js';
 import { renderEntityInspector } from './inspectors/index.js';
 import type { PlacementTarget } from './inspectors/placement-rows.js';
@@ -95,6 +103,19 @@ import type { WssTopbar } from './topbar/wss-topbar.js';
 
 /** How long saving waits for the pictures to come out of the browser. */
 const IMAGE_WAIT_MS = 3000;
+/** How long the pointer rests on the audience of an angle before the inspector scrolls to it. */
+const REVEAL_DELAY_MS = 400;
+
+/** The angle between box `gap`, counted from 0, and the one below it. */
+interface ArrayGap {
+  readonly arrayId: string;
+  readonly gap: number;
+}
+interface SplayRegions {
+  readonly revision: number;
+  readonly shapes: readonly SplayRegionShape[];
+}
+const NO_SPLAY_REGIONS: SplayRegions = { revision: -1, shapes: [] };
 
 @customElement('web-speaker-sim-app')
 /** Root `<web-speaker-sim-app>` application shell custom element. */
@@ -135,6 +156,14 @@ export class WebSpeakerSimApp extends LitElement {
   @state() private importingView: LayoutPictureView | null = null;
   /** The view of the button that opened the file dialog. */
   private viewToFill: LayoutPictureView = 'plan';
+
+  private readonly autoSplay: AutoSplaySession;
+  /** The angle of a line array that the pointer is at, in the inspector, the section or the graph. */
+  @state() private pointedGap: ArrayGap | null = null;
+  /** The one whose field is being edited. */
+  @state() private focusedGap: ArrayGap | null = null;
+  private splayRegions: SplayRegions = NO_SPLAY_REGIONS;
+  private revealTimer = 0;
 
   // Counter incremented on store notifications to trigger Lit re-render & viewport sync
   @state() private storeRevision = 0;
@@ -207,6 +236,7 @@ export class WebSpeakerSimApp extends LitElement {
     }
 
     this.simController = new SimulationController(this.store);
+    this.autoSplay = new AutoSplaySession(this.store, () => void this.showAutoSplay());
   }
 
   /** On the window: a picture can be ready after its view was closed. */
@@ -220,6 +250,7 @@ export class WebSpeakerSimApp extends LitElement {
     this.unsubStore = this.store.subscribe((changeKind) => {
       this.storeRevision++;
       this.checkScaleSetting();
+      this.autoSplay.check();
       if (changeKind === 'scene' && !this.isLoadingPreset) {
         this.isSceneModified = true;
         this.hasUnsavedFileChanges = true;
@@ -249,6 +280,8 @@ export class WebSpeakerSimApp extends LitElement {
     window.removeEventListener('picture-notice', this.handlePictureNotice);
     this.unsubStore?.();
     this.unsubSim?.();
+    this.autoSplay.close();
+    window.clearTimeout(this.revealTimer);
     this.autosave.cancel();
     this.simController.dispose();
   }
@@ -430,6 +463,64 @@ export class WebSpeakerSimApp extends LitElement {
     if (!this.scaleSetting.b) return;
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLInputElement>('#lp-distance-m')?.focus();
+  };
+
+  /** Renders the panel again. Its buttons come and go: the focus moves on, and a result comes into view. */
+  private async showAutoSplay(): Promise<void> {
+    const wasDone = Boolean(this.shadowRoot?.querySelector('.as-result'));
+    const hadFocus = Boolean(this.shadowRoot?.activeElement?.closest('.as-panel'));
+    this.requestUpdate();
+    await this.updateComplete;
+    const result = this.renderRoot.querySelector<HTMLElement>('.as-result');
+    if (result && !wasDone) result.scrollIntoView({ block: 'nearest' });
+    if (!hadFocus || this.shadowRoot?.activeElement) return;
+    const next =
+      result ??
+      this.renderRoot.querySelector<HTMLElement>(
+        '[data-testid="btn-as-stop"], [data-testid="btn-as-run"]',
+      );
+    next?.focus({ preventScroll: true });
+  }
+
+  private get selectedLineArray(): LineArrayInstance | null {
+    const { selectedEntity, selectedObjects, scene } = this.store;
+    if (selectedEntity?.kind !== 'line-array' || selectedObjects.length !== 1) return null;
+    return readLineArrays(scene).find(({ id }) => id === selectedEntity.id) ?? null;
+  }
+
+  /** Laid out once for each change of the project, not for each move of the pointer. */
+  private listSplayRegions(): readonly SplayRegionShape[] {
+    const array = this.selectedLineArray;
+    if (!array) return NO_SPLAY_REGIONS.shapes;
+    if (this.splayRegions.revision !== this.storeRevision) {
+      this.splayRegions = {
+        revision: this.storeRevision,
+        shapes: layOutSplayRegions(this.store.scene, array, this.store.getSpeakerMap()),
+      };
+    }
+    return this.splayRegions.shapes;
+  }
+
+  /** The highlighted gap of the selected line array: under the pointer or, without one, in the field. */
+  private get splayGap(): number | null {
+    const shown = this.pointedGap ?? this.focusedGap;
+    return shown && shown.arrayId === this.selectedLineArray?.id ? shown.gap : null;
+  }
+
+  private toArrayGap(gap: number | null): ArrayGap | null {
+    const array = this.selectedLineArray;
+    return array && gap !== null ? { arrayId: array.id, gap } : null;
+  }
+
+  /** From the section or the graph: the field comes into view when the pointer rests, unless a proposal is read. */
+  private readonly handleSplayGap = (ev: Event): void => {
+    this.pointedGap = this.toArrayGap((ev as SplayGapEvent).detail);
+    window.clearTimeout(this.revealTimer);
+    const array = this.selectedLineArray;
+    if (!this.pointedGap || !array || this.autoSplay.isOpenFor(array.id)) return;
+    this.revealTimer = window.setTimeout(() => {
+      this.renderRoot.querySelector('.la-lit')?.scrollIntoView({ block: 'nearest' });
+    }, REVEAL_DELAY_MS);
   };
 
   private scheduleAutosave(): void {
@@ -723,6 +814,9 @@ export class WebSpeakerSimApp extends LitElement {
                       data-testid="viewport-section"
                       data-doc-region="viewport-section"
                       mode="section"
+                      .splayRegions=${this.listSplayRegions()}
+                      .splayGap=${this.splayGap}
+                      @splay-gap=${this.handleSplayGap}
                       .scalePoints=${this.scaleSetting?.view === 'section' ? this.scaleSetting : null}
                       .onScalePoint=${this.handleScalePoint}
                       .store=${this.store}
@@ -744,6 +838,9 @@ export class WebSpeakerSimApp extends LitElement {
                     data-doc-region="chart-drawer"
                   >
                     <wss-chart-panel
+                      .splayRegions=${this.listSplayRegions()}
+                      .splayGap=${this.splayGap}
+                      @splay-gap=${this.handleSplayGap}
                       .store=${this.store}
                       .snapshot=${this.snapshot}
                       .revision=${this.storeRevision}
@@ -789,6 +886,17 @@ export class WebSpeakerSimApp extends LitElement {
                 },
                 onApplyScale: () => this.applyScale(),
                 onCancelScale: () => this.cancelScale(),
+              },
+              {
+                autoSplay: this.autoSplay,
+                gap: this.splayGap,
+                onPointAtGap: (gap) => {
+                  this.pointedGap = this.toArrayGap(gap);
+                },
+                onFocusGap: (gap) => {
+                  this.pointedGap = null;
+                  this.focusedGap = this.toArrayGap(gap);
+                },
               },
             )}
           </div>

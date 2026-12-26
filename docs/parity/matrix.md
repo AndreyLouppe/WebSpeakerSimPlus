@@ -28,7 +28,7 @@ wanted here). [STATUS.md](STATUS.md) says where the open ones stand.
 | F12 | Printable report of the whole project                                                  | 4.11       | Missing                                                     | done    |
 | F13 | Layout picture behind the plan and the section, scaled with two points                 | 6.1        | Missing                                                     | done    |
 | F14 | Line arrays: flown or ground-stacked, splay angles, presets, limits, gain grouping     | 2.10–2.14  | Missing                                                     | done    |
-| F15 | Auto-splay (conventional, arcuate, spiral) and overlap regions                         | 2.12, 2.13 | Missing                                                     | planned |
+| F15 | Auto-splay (conventional, arcuate, spiral) and overlap regions                         | 2.12, 2.13 | Missing                                                     | done    |
 | F16 | Standard input signals, band levels as an analyser reads them                          | 4.3        | Pink and a "music" contour, levels as if all power is there | planned |
 | F17 | Receivers tied to an audience area; response in bands, relative to a chosen receiver   | 4.6, 4.7   | Free microphones, absolute response                         | planned |
 | F18 | Background noise per band, signal-to-noise map                                         | 6.11       | Missing                                                     | planned |

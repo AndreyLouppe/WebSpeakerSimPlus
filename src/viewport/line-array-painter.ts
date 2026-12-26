@@ -19,12 +19,7 @@ import {
 } from '../model/section-plane.js';
 import type { PlacedBox } from '../physics/line-array.js';
 import { listLineArrayTwins } from '../physics/radiator-expander.js';
-import {
-  DEG_TO_RAD,
-  buildOrientationMatrix,
-  getForwardAxis,
-  type Vec3,
-} from '../physics/transform3d.js';
+import { DEG_TO_RAD, type Vec3 } from '../physics/transform3d.js';
 import {
   FAR_OPACITY,
   FAR_TEXT_OPACITY,
@@ -32,13 +27,16 @@ import {
   nameWithDistance,
 } from './cad-entity-painter.js';
 import type { OccupiedPillRect, ViewportMode } from './cad-grid-ruler.js';
-import { layOutLineArray, type LineArrayLayout, type ScreenPoint } from './line-array-layout.js';
+import {
+  endOfAim,
+  layOutLineArray,
+  type LineArrayLayout,
+  type ScreenPoint,
+} from './line-array-layout.js';
 import { worldToScreen, type ViewportCamera2D } from './viewport-coords.js';
 
 /** Radius of the coverage in plan, as for point sources. */
 const COVERAGE_LENGTH_M = 6.5;
-/** Length of an aim that meets no ears; one that goes down ends at the ground. */
-const OPEN_AIM_LENGTH_M = 30;
 /** Two arrays nearer than this in the section cover each other. */
 const SAME_PLACE_M = 0.05;
 
@@ -216,25 +214,12 @@ function drawHandle(
 /** To the ears, with a dot there; dashed when it meets none. */
 function drawAim(
   ctx: CanvasRenderingContext2D,
-  { position, azimuthDeg, tiltDeg }: PlacedBox,
+  box: PlacedBox,
   end: AimEnd,
   toScreen: (point: Vec3) => ScreenPoint,
 ): void {
-  const aim = getForwardAxis(buildOrientationMatrix({ azimuthDeg, tiltDeg, rollDeg: 0 }));
-  const length =
-    aim.z < 0 && position.z > 0
-      ? Math.min(OPEN_AIM_LENGTH_M, -position.z / aim.z)
-      : OPEN_AIM_LENGTH_M;
-  const target =
-    end.kind === 'hit'
-      ? end.point
-      : {
-          x: position.x + aim.x * length,
-          y: position.y + aim.y * length,
-          z: position.z + aim.z * length,
-        };
-  const [fromX, fromY] = toScreen(position);
-  const [toX, toY] = toScreen(target);
+  const [fromX, fromY] = toScreen(box.position);
+  const [toX, toY] = toScreen(endOfAim(box, end));
   ctx.save();
   if (end.kind !== 'hit') ctx.setLineDash([3, 5]);
   ctx.beginPath();

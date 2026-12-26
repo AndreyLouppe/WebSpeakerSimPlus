@@ -9,6 +9,7 @@ import { sbusControlsCss, sbusPanelsCss, sbusTokensCss } from 'stagebus/ui';
 import { css } from 'lit';
 import { arrangeSectionStyles } from './inspectors/arrange-section.js';
 import { autoAlignmentStyles } from './inspectors/auto-alignment-panel.js';
+import { autoSplayStyles } from './inspectors/auto-splay-panel.js';
 import { layoutPictureStyles } from './inspectors/layout-picture-inspector.js';
 import { lineArrayStyles } from './inspectors/line-array-inspector.js';
 import { surfaceInspectorStyles } from './inspectors/surface-inspector.js';
@@ -209,6 +210,7 @@ export const appShellStyles = [
   `,
   arrangeSectionStyles,
   autoAlignmentStyles,
+  autoSplayStyles,
   layoutPictureStyles,
   lineArrayStyles,
   surfaceInspectorStyles,

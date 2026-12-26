@@ -82,6 +82,9 @@ file, or "reading this file").
   and rigs that must last stand outside the scratch folder.
 - **L17. What measures time runs alone.** **Why:** speed tests next to 80 other files failed three times in two days, and each time
   "alone it passes" ended the search. **Enforced by:** the project `speed` in `vitest.config.ts`; name such a file `*-speed.test.ts`.
+- **L18. Follow the advice before you print it.** **Why:** "more boxes, or a higher array" made the hole deeper each time in the review of
+  F15, and the values offered for saving left out the height that they were made for. **Enforced by:** for each sentence that tells the user
+  what to do, a test that does it and looks whether the figure gets better.
 
 - **L03. Run checks through `npm run gate`, not one by one.** **Why:** the browser tests fail with
   "Executable doesn't exist" when Playwright does not find its own download; the gate points it to the

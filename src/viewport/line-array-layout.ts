@@ -4,6 +4,7 @@
 /** Where a line array is on the screen: its boxes and its handle, for the painter and for the pointer. */
 
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import type { AimEnd } from '../model/aim-distance.js';
 import { readLineArrays } from '../model/line-arrays.js';
 import type { LineArrayInstance, ProjectScene } from '../model/project-types.js';
 import {
@@ -14,7 +15,12 @@ import {
 } from '../model/section-plane.js';
 import { placeLineArrayBoxes, type PlacedBox } from '../physics/line-array.js';
 import { listBoxCorners } from '../physics/line-array-figures.js';
-import { RAD_TO_DEG, type Vec3 } from '../physics/transform3d.js';
+import {
+  RAD_TO_DEG,
+  buildOrientationMatrix,
+  getForwardAxis,
+  type Vec3,
+} from '../physics/transform3d.js';
 import { getAimHandleWorldPoint, hasAimHandle } from './cad-entity-painter.js';
 import type { ViewportMode } from './cad-grid-ruler.js';
 import { worldToScreen, type ViewportCamera2D, type WorldPoint2D } from './viewport-coords.js';
@@ -54,6 +60,8 @@ const HANDLE_HIT_PX = 12;
 const REFERENCE_HIT_PX = 14;
 /** A box can be a few pixels high. */
 const BOX_MARGIN_PX = 4;
+/** Length of an aim that meets no ears; one that goes down ends at the ground. */
+const OPEN_AIM_LENGTH_M = 30;
 /** Nearer to the point that the array turns about, the pointer names no direction. */
 const MIN_ARM_M = 0.15;
 
@@ -81,6 +89,21 @@ export function layOutLineArray(array: LineArrayInstance, view: LineArrayView): 
     handle: hasAimHandle(mode, array, plane)
       ? { from: toScreen(from), to: onScreen(getAimHandleWorldPoint(mode, from, array, plane)) }
       : null,
+  };
+}
+
+/** Where the line of an aim is drawn to: the ears, or what it would go on to. */
+export function endOfAim({ position, azimuthDeg, tiltDeg }: PlacedBox, end: AimEnd): Vec3 {
+  if (end.kind === 'hit') return end.point;
+  const aim = getForwardAxis(buildOrientationMatrix({ azimuthDeg, tiltDeg, rollDeg: 0 }));
+  const length =
+    aim.z < 0 && position.z > 0
+      ? Math.min(OPEN_AIM_LENGTH_M, -position.z / aim.z)
+      : OPEN_AIM_LENGTH_M;
+  return {
+    x: position.x + aim.x * length,
+    y: position.y + aim.y * length,
+    z: position.z + aim.z * length,
   };
 }
 

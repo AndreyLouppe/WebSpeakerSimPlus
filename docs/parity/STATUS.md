@@ -2,14 +2,16 @@
 
 Written on 26 December 2026, 06:10 UTC, and again at every merge and every stop.
 
-**Next step:** F15, auto splay, in `work/f15` (`/home/user/wss-b`): spec and reference tests done, builder next. Then F16 to F25, by the matrix.
+**Next step:** F29 in `work/f29` (`/home/user/wss-d`): screen part, review, merge. Then stop: on 26 December, the user asked for no new feature after F15 and F29. F16 to F25 wait for the user's word.
 
 ## Open
 
-Nothing in this branch.
+Nothing in this branch. F29, broadband maps with a precision that can be set, is in `work/f29` (`/home/user/wss-d`).
 
 ## Merged
 
+- **F15 Auto splay.** Full gate and review. Not tried: imported loudspeakers with off-axis phase, a real touch screen, Firefox, Safari. The
+  offline start of its worker was tried by hand only.
 - **F14 Line arrays.** Full gate and review. The boxes are generic models. Not tried: printing the report with arrays, GLL and CLF
   boxes in an array, a real phone, Firefox, Safari. An imported loudspeaker file with a wrong waveguide height loses the height, but its
   stored directivity is not made again.

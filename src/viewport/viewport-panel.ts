@@ -38,6 +38,11 @@ import { GlHeatmapRenderer } from './gl-heatmap-renderer.js';
 import { decodeLayoutImage, LayoutPictureLayer } from './layout-picture-layer.js';
 import { draggablePicture } from './layout-picture-gestures.js';
 import { drawScalePoints, ScalePicker, type ScalePoints } from './scale-picker.js';
+import {
+  createSplayGapEvent,
+  findSplayGapAt,
+  type SplayRegionShape,
+} from './splay-region-overlay.js';
 import { selectHeatmapGrid, type HeatmapGridInput } from './software-heatmap.js';
 import {
   fitCameraToWorldBox,
@@ -243,6 +248,14 @@ export class WssViewportPanel extends LitElement {
   @property({ attribute: false })
   public onScalePoint: ((pixel: LayoutPixel) => void) | null = null;
 
+  /** What lies between the aims of the selected line array, for the section; empty without one. */
+  @property({ attribute: false })
+  public splayRegions: readonly SplayRegionShape[] = [];
+
+  /** The one that is highlighted here, in the graph and in the inspector. */
+  @property({ attribute: false })
+  public splayGap: number | null = null;
+
   /** Parts of the reading under the pointer. A narrow view leaves out `inVenue`, to keep the level. */
   @state()
   private hoverPlace: {
@@ -288,6 +301,8 @@ export class WssViewportPanel extends LitElement {
   private sectionPlane: SectionPlane | null = null;
   /** The pointer that drags. A second finger would make the object jump from one to the other. */
   private activePointerId: number | null = null;
+  /** The last gap that was told. */
+  private pointedGap: number | null = null;
   private pointerDownPos: { readonly x: number; readonly y: number } | null = null;
 
   private isInsideLegendBar(px: number, py: number): boolean {
@@ -614,6 +629,7 @@ export class WssViewportPanel extends LitElement {
           missingLayoutPicture: isShown ? null : picture,
           hasHandles: true,
           zoneHandles: this.gestures?.layOutZoneHandles(this.camera, cssWidth, cssHeight),
+          splayRegion: this.splayRegions.find(({ gap }) => gap === this.splayGap),
         });
         ctx.restore();
       }
@@ -638,6 +654,21 @@ export class WssViewportPanel extends LitElement {
       return;
     }
     this.gestures.onPointerDown(ev, this.camera, cssWidth, cssHeight, px, py);
+    this.pointAtSplay(screenToWorld(this.camera, cssWidth, cssHeight, px, py));
+  }
+
+  /** Tells which space between two aims is under the pointer. A finger that lifts leaves it highlighted. */
+  private pointAtSplay(point: WorldPoint2D | null): void {
+    if (this.splayRegions.length === 0) return;
+    const gap = point && findSplayGapAt(this.splayRegions, point);
+    // A field that has the focus may have changed what is highlighted
+    const known = gap === null ? this.pointedGap : this.splayGap;
+    if (gap !== known) this.dispatchEvent(createSplayGapEvent(gap));
+    this.pointedGap = gap;
+  }
+
+  private handlePointerLeave(ev: PointerEvent): void {
+    if (ev.pointerType !== 'touch') this.pointAtSplay(null);
   }
 
   private isOtherPointer({ pointerId }: PointerEvent): boolean {
@@ -659,6 +690,8 @@ export class WssViewportPanel extends LitElement {
 
     const wp = screenToWorld(this.camera, cssWidth, cssHeight, px, py);
     this.hoverPlace = this.describePlace(wp);
+    // During a drag the aims move under the pointer
+    if (this.activePointerId === null) this.pointAtSplay(wp);
     this.movedText = this.gestures?.movedText ?? '';
 
     const g = this.scalePoints ? null : this.getActiveHeatmapInput();
@@ -835,6 +868,7 @@ export class WssViewportPanel extends LitElement {
         @pointermove=${this.handlePointerMove}
         @pointerup=${this.handlePointerUp}
         @pointercancel=${this.handlePointerUp}
+        @pointerleave=${this.handlePointerLeave}
         @dblclick=${this.handleDoubleClick}
         @wheel=${this.handleWheel}
       >

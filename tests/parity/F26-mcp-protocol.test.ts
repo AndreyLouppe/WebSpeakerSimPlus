@@ -26,8 +26,10 @@ import {
 
 const START = path.resolve(import.meta.dirname, '../../mcp/start.mjs');
 const FILE = 'club.wss-project.json';
+const LINE_BOX = 'builtin-line-8-100';
 const TOOLS = [
   'align_groups',
+  'auto_splay',
   'create_project',
   'describe_project',
   'edit_project',
@@ -91,7 +93,7 @@ function crowded(): ProjectJson {
 }
 
 describe('F26 AC1, AC9: over the protocol', () => {
-  it('describes itself and its nine tools, in texts that are not cut', async () => {
+  it('describes itself and its ten tools, in texts that are not cut', async () => {
     const instructions = client.getInstructions() ?? '';
     expect(instructions.length).toBeGreaterThan(100);
     expect(instructions.length).toBeLessThan(2048);
@@ -113,7 +115,24 @@ describe('F26 AC1, AC9: over the protocol', () => {
       create_project: { project: 'new.wss-project.json' },
       list_speakers: {},
       describe_project: { project: FILE },
-      edit_project: { project: FILE, set: { 'grp-subs.delayMs': 1 } },
+      edit_project: {
+        project: FILE,
+        set: { 'grp-subs.delayMs': 1 },
+        add: {
+          lineArrays: [
+            {
+              id: 'line',
+              dspGroupId: 'grp-mains',
+              position: { x: 0, y: 0, z: 5 },
+              boxes: [0, 2, 4].map((splayDeg) => ({
+                speakerId: LINE_BOX,
+                splayDeg,
+              })),
+            },
+          ],
+        },
+      },
+      auto_splay: { project: FILE, array: 'line', strategy: 'arcuate' },
       align_groups: { project: FILE, at: 'mic-foh', groups: ['grp-subs', 'grp-mains'] },
       evaluate_coverage: { project: FILE, bands: [63] },
       evaluate_points: { project: FILE, bands: [63] },

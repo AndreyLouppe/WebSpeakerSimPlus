@@ -30,7 +30,14 @@ import { resolveSummationSettings } from '../physics/summation-mode.js';
 import { WSS_DYNAMIC_TEST_IDS } from '../ui/test-ids.js';
 import { nameUnusualSummation } from '../ui/topbar/summation-options.js';
 import {
+  createSplayGapEvent,
+  findSplayGapOver,
+  nameSplayGap,
+  type SplayRegionShape,
+} from '../viewport/splay-region-overlay.js';
+import {
   buildLevelDistanceReadout,
+  computeLevelDistanceBounds,
   explainMissingLevelLines,
   nameDistanceAxis,
   formatLevel,
@@ -238,6 +245,43 @@ export class WssChartPanel extends SbusChartPanelBase {
         pointer-events: none;
       }
 
+      .splay-area {
+        position: absolute;
+        grid-area: 2 / 1 / 3 / 2;
+        z-index: 3;
+        overflow: hidden;
+        pointer-events: none;
+      }
+
+      .splay-region {
+        position: absolute;
+        inset-block: 0;
+        box-sizing: border-box;
+        /* Two aims without an angle between them meet the ears at nearly the same place */
+        min-width: 4px;
+        border: solid #ffffff;
+        border-width: 0 2px;
+        background: rgb(255 255 255 / 0.18);
+      }
+
+      .splay-region span {
+        position: absolute;
+        bottom: 2px;
+        left: 0;
+        padding: 0 4px;
+        background: rgb(6 9 17 / 0.85);
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 16px;
+        white-space: nowrap;
+      }
+
+      .splay-region .at-right {
+        right: 0;
+        left: auto;
+      }
+
       /* Stays in view when the tabs are wider than the panel */
       wss-picture-button {
         position: sticky;
@@ -415,6 +459,14 @@ export class WssChartPanel extends SbusChartPanelBase {
   @property({ attribute: false })
   public whenFineMap!: FineMapProvider;
 
+  /** What lies between the aims of the selected line array; empty without one. */
+  @property({ attribute: false })
+  public splayRegions: readonly SplayRegionShape[] = [];
+
+  /** The one that is highlighted here, in the section and in the inspector. */
+  @property({ attribute: false })
+  public splayGap: number | null = null;
+
   @state()
   public plotType: SimPlotType = 'magnitude';
 
@@ -424,8 +476,16 @@ export class WssChartPanel extends SbusChartPanelBase {
   @state()
   private classWidthDb: DistributionClassWidthDb = DEFAULT_DISTRIBUTION_CLASS_WIDTH_DB;
 
+  /** The last gap that was told. */
+  private pointedGap: number | null = null;
   private subscribedStore: ProjectStore | null = null;
   private unsubscribeStore: (() => void) | null = null;
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    // A second tap at the same place moves no cursor
+    this.addEventListener('pointerdown', this.pointAtSplay);
+  }
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -451,6 +511,54 @@ export class WssChartPanel extends SbusChartPanelBase {
       }
     }
     super.updated(changed);
+    if (changed.has('cursorDomainX') || changed.has('plotType')) this.pointAtSplay();
+  }
+
+  /** Tells which space between two aims of the line array is at the cursor of `Level / Distance`. */
+  private readonly pointAtSplay = (): void => {
+    const d = this.plotType === 'level-distance' ? this.cursorDomainX : null;
+    const gap = d === null ? null : findSplayGapOver(this.splayRegions, d);
+    const known = gap === null ? this.pointedGap : this.splayGap;
+    if (gap !== known) this.dispatchEvent(createSplayGapEvent(gap));
+    this.pointedGap = gap;
+  };
+
+  /** On screen only: the picture of the graph is drawn elsewhere. */
+  private renderSplayRegion(lines: readonly LevelLine[]): TemplateResult | typeof nothing {
+    const region = this.splayRegions.find(({ gap }) => gap === this.splayGap);
+    if (!region) return nothing;
+    const { xMin, xMax } = computeLevelDistanceBounds(lines);
+    const shown = region.reach.filter(({ from, to }) => to >= xMin && from <= xMax);
+    if (shown.length === 0) return nothing;
+    const percent = (d: number): number =>
+      (100 * (Math.max(xMin, Math.min(xMax, d)) - xMin)) / (xMax - xMin);
+    // The name once, on the widest piece
+    const widest = shown.reduce((most, next) =>
+      next.to - next.from > most.to - most.from ? next : most,
+    );
+    const { left, right, top, bottom } = this.chartPadding;
+    return html`
+      <div class="splay-area" style="inset:${top}px ${right}px ${bottom}px ${left}px">
+        ${shown.map((span) => {
+          const [from, to] = [percent(span.from), percent(span.to)];
+          return html`
+            <div
+              class="splay-region"
+              data-testid="chart-splay-region"
+              style="left:${from}%;width:${to - from}%"
+            >
+              ${
+                span === widest
+                  ? html`<span class=${from + to > 100 ? 'at-right' : ''}
+                      >${nameSplayGap(region.gap)}</span
+                    >`
+                  : nothing
+              }
+            </div>
+          `;
+        })}
+      </div>
+    `;
   }
 
   private getSelectedDspGroup(): DspGroup | null {
@@ -729,7 +837,7 @@ export class WssChartPanel extends SbusChartPanelBase {
           ? 'Pure tone: pattern too fine to draw, 1/3 octave reads better'
           : '';
     return html`
-      ${renderLevelFigures(lines, axisName !== null)}
+      ${this.renderSplayRegion(lines)} ${renderLevelFigures(lines, axisName !== null)}
       ${axisName && html`<div class="axis-name" data-testid="chart-axis-name">${axisName}</div>`}
       ${note && html`<div class="chart-note" data-testid="chart-level-note">${note}</div>`}
     `;

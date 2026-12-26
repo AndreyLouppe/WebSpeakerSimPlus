@@ -90,6 +90,17 @@ export type ProjectStoreListener = (changeKind: StoreChangeKind, isInteractive: 
 /** Colors given in turn to new groups and microphones. */
 export const GROUP_PALETTE = ['#38bdf8', '#10b981', '#f59e0b', '#a855f7', '#ec4899', '#eab308'];
 
+/** Edits with one transaction key that follow each other within this time are one undo step. */
+const COALESCE_MS = 800;
+
+/** Whether two values of a project are alike in all they hold. What is shared is not looked into. */
+function isSameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
+  const [one, other] = [a as Record<string, unknown>, b as Record<string, unknown>];
+  return Object.keys({ ...one, ...other }).every((key) => isSameValue(one[key], other[key]));
+}
+
 /** Reactive store managing the active `ProjectScene`, undo/redo history, selection, colormap, and custom speakers. */
 export class ProjectStore {
   private readonly sceneStore: ReactiveUndoStore<ProjectScene>;
@@ -107,6 +118,8 @@ export class ProjectStore {
   private readonly layoutImages = new Map<string, LayoutImage>();
   private readonly listeners = new Set<ProjectStoreListener>();
   private heldAtMs: number | null = null;
+  /** The transaction of the last change of the scene, and its time: what the next one may join. */
+  private lastEdit: { key: string | undefined; atMs: number } | null = null;
   private replacements = 0;
   /** The last value typed into a break, and the scene it gave. */
   private breakEdit: { scene: ProjectScene; key: string; atMs: number } | null = null;
@@ -117,6 +130,7 @@ export class ProjectStore {
     const startScene = initialScene ?? getDemoPresetById('club-cardioid-pa').createScene();
     this.sceneStore = new ReactiveUndoStore<ProjectScene>(startScene, {
       maxHistory,
+      coalesceWindowMs: COALESCE_MS,
       now: () => this.heldAtMs ?? performance.now(),
     });
     this.rememberBandwidth();
@@ -368,6 +382,7 @@ export class ProjectStore {
 
   public endTransaction(): void {
     this.heldAtMs = null;
+    this.lastEdit = null;
     this.sceneStore.endTransaction();
   }
 
@@ -376,8 +391,26 @@ export class ProjectStore {
    * within 800 ms coalesce into a single Undo snapshot while firing live interactive updates.
    */
   public updateScene(updater: (prev: ProjectScene) => ProjectScene, transactionKey?: string): void {
-    // An attached section stays where it was when its object is deleted, whatever deletes it
-    this.sceneStore.update((prev) => releaseLostSection(prev, updater(prev)), transactionKey);
+    const nowMs = this.heldAtMs ?? performance.now();
+    const last = this.lastEdit;
+    const isJoining =
+      transactionKey !== undefined &&
+      transactionKey === last?.key &&
+      nowMs - last.atMs < COALESCE_MS;
+    let isSameAgain = false;
+    this.sceneStore.update((prev) => {
+      // An attached section stays where it was when its object is deleted, whatever deletes it
+      const next = releaseLostSection(prev, updater(prev));
+      // No undo step without a change: a field that is typed into can store its value once more. An edit
+      // without a key is a choice, which may change what is only kept beside the values, such as a preset
+      isSameAgain =
+        next !== prev && transactionKey !== undefined && !isJoining && isSameValue(prev, next);
+      if (isSameAgain) return prev;
+      if (next !== prev) this.lastEdit = { key: transactionKey, atMs: nowMs };
+      return next;
+    }, transactionKey);
+    // The views hear of it as of any edit: a field shows the value that was kept
+    if (isSameAgain) this.emit('scene', true);
   }
 
   /** Replaces the entire active project (e.g. preset load or file open) and clears undo history. */
@@ -394,6 +427,7 @@ export class ProjectStore {
     this.isPicked = false;
     this.origins = [];
     this.replacements++;
+    this.lastEdit = null;
     this.sceneStore.replace(scene, recordUndo);
   }
 
@@ -404,11 +438,13 @@ export class ProjectStore {
 
   public undo(): boolean {
     this.breakEdit = null;
+    this.lastEdit = null;
     return this.sceneStore.undo();
   }
 
   public redo(): boolean {
     this.breakEdit = null;
+    this.lastEdit = null;
     return this.sceneStore.redo();
   }
 

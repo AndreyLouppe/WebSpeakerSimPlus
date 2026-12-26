@@ -48,6 +48,7 @@ you replace the assistant's changes.
 | `describe_project`  | Everything in a project, with the IDs and the likely mistakes                        |
 | `edit_project`      | Adds, changes, removes, activates a set; all or nothing; can write to another file   |
 | `align_groups`      | Delays and polarities that bring groups in phase at one place                        |
+| `auto_splay`        | Proposes the tilt and the angles of a line array, with figures per band; can apply   |
 | `evaluate_coverage` | Level and evenness on the zones, per band, for one project or several                |
 | `evaluate_points`   | Levels at microphones, points, along a line or a section; each group alone; arrivals |
 | `sweep`             | Tries many settings, ranks them, and can align the groups again for each combination |
@@ -76,13 +77,20 @@ the boxes made for it; `add.speakers` takes `waveguideHeightM` and `maxSplayDeg`
 A waveguide height (`waveguideHeightM`) is in metres, 0.05 to 1. The built-in boxes are a generic model, not a
 product, and `list_speakers` says so.
 
+`auto_splay` proposes the tilt of a line array and the angles between its boxes, for an even level at ear
+height along its axis: `strategy` is `free` (no angle smaller than the one above it, unless the box of a mixed array allows no more), `arcuate` (one angle) or `spiral` (growing evenly), `keepTilt` leaves
+the tilt, `zones` limits the audience. The answer has mean, spread and weakest place at 1, 2, 4 and 8 kHz, before and
+after, says what the array cannot do, and gives a `set` for `edit_project`; `"apply": true` writes it. After a trial with `set`, the `set` of the answer
+holds the tried values too: pass it to `edit_project`. It judges
+this array alone, without its twin, the ground and the other sources: a starting point.
+
 The vertical section can lie anywhere: `render_view` takes `sectionThrough` (the ID of a loudspeaker,
 array, microphone or zone), or `sliceY`, `sectionX` and `sectionAngle`; `sliceY` alone is the section along
 x. The `section` of `evaluate_points` takes `through`, or `y`, `x` and `angleDeg`. Without them, both use
 the section of the project, which `edit_project` sets:
 `{"scene.sectionBounds.attachedTo": "main"}`, or `sliceYM`, `throughXM` and `angleDeg` there.
 
-Only `create_project`, `edit_project` and `render_view` with `saveAs` write files. A file is replaced
+Only `create_project`, `edit_project`, `auto_splay` with `apply` and `render_view` with `saveAs` write files. A file is replaced
 only by the edit you ask for, or with `overwrite: true`.
 
 ## From a terminal
@@ -103,6 +111,7 @@ node mcp/start.mjs call evaluate_coverage '{"project": "party"}' --json
 - Levels come from `src/physics/`, pictures from the painters in `src/viewport/`: the server has no
   acoustic formula of its own. `align_groups` uses the calculation of the button "Auto Time-Alignment"
   of the app (`src/physics/group-alignment.ts`); `lib/alignment.ts` chains it over several groups.
+  `auto_splay` uses `src/physics/auto-splay.ts`, the search of the app.
 - `start.mjs` bundles the sources at each start, in a fraction of a second. `npm run build:mcp` writes
   the single file, with the fonts, the SVG renderer and their licenses.
 - Contract and tests: `docs/parity/features/F26-mcp-server.md`, `tests/parity/F26-*.test.ts`.

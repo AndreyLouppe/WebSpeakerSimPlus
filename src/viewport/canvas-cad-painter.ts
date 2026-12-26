@@ -34,6 +34,7 @@ import { drawSurfaces } from './cad-zone-painter.js';
 import { drawMissingLayoutPicture } from './layout-picture-painter.js';
 import { drawLineArrays } from './line-array-painter.js';
 import { drawSectionLine } from './section-line.js';
+import { drawSplayRegion, type SplayRegionShape } from './splay-region-overlay.js';
 import type { ViewportCamera2D } from './viewport-coords.js';
 import { drawZoneHandles, drawZoneReadout, type ZoneHandleLayout } from './zone-handles.js';
 
@@ -60,6 +61,8 @@ export interface CadPaintOptions {
   readonly hasHandles?: boolean;
   /** The handles of the selected zone, as the pointer finds them: on screen only too. */
   readonly zoneHandles?: ZoneHandleLayout | null;
+  /** The space between two aims of the selected line array that is pointed at: on screen only too. */
+  readonly splayRegion?: SplayRegionShape | null;
 }
 
 /** Paints the full 2D CAD overlay layer (grid, surfaces, sources, mics, ruler, and legend). */
@@ -151,6 +154,9 @@ export function paintViewportCadOverlay(
     cssHeight,
     occupiedPills,
   });
+  if (opts.splayRegion && mode === 'section') {
+    drawSplayRegion(ctx, opts.splayRegion, camera, cssWidth, cssHeight, occupiedPills);
+  }
 
   drawPointSources(ctx, {
     mode,
