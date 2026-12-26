@@ -8,6 +8,7 @@ import { SIM_PLOT_METADATA } from '../charts/wss-chart-adapter.js';
 import type { ColormapConfig } from '../model/colormap-config.js';
 import type { LayoutImage } from '../model/layout-images.js';
 import { visibleLayoutPicture } from '../model/layout-pictures.js';
+import { describeSectionPlane, resolveSectionPlane } from '../model/section-plane.js';
 import { decodeLayoutImage } from '../viewport/layout-picture-layer.js';
 import { fitCameraToWorldBox } from '../viewport/viewport-coords.js';
 import type { ReportPicture } from './report-html.js';
@@ -26,7 +27,8 @@ export async function renderReportPictures(
     readonly layoutImages: readonly LayoutImage[];
   },
 ): Promise<ReportPicture[]> {
-  const { planBounds: plan, sectionBounds: side, virtualMics } = source.scene;
+  const { planBounds: plan, virtualMics } = source.scene;
+  const side = resolveSectionPlane(source.scene);
   const views = [
     {
       mode: 'plan' as const,
@@ -35,8 +37,8 @@ export async function renderReportPictures(
     },
     {
       mode: 'section' as const,
-      title: `Side section at Y = ${side.sliceYM.toFixed(1)} m`,
-      box: [side.xMin, side.xMax, side.zMin, side.zMax] as const,
+      title: `Side section ${describeSectionPlane(side)}`,
+      box: [side.dMin, side.dMax, side.zMin, side.zMax] as const,
     },
   ];
   const pictures: ReportPicture[] = [];

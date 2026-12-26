@@ -9,7 +9,7 @@ Beyond small standing clubs, real-world productions span multi-tier raked theate
 Every venue in **WebSpeakerSim** is built from two foundational ingredients: **Venue Grid Bounds** (the simulated 3D volume) and **Audience / Stage Zones** (trapezoidal flat, raked, or elevated listening planes).
 
 1. Click **`Atmosphere, Colormap & Venue Bounds`** at the bottom of the right-hand **Scene Tree**:
-   - Under **`Venue Grid Bounds & Section Slice (m)`**, enter your room or field dimensions: **`X Min`** (upstage wall, e.g. `-5 m`), **`X Max`** (rear wall, e.g. `28 m`), **`Y Min` / `Y Max`** (side walls, e.g. `-10` to `+10 m`), and **`Ceiling Z Max`** (`10 m`).
+   - Under **`Venue Grid Bounds (m)`**, enter your room or field dimensions: **`X Min`** (upstage wall, e.g. `-5 m`), **`X Max`** (rear wall, e.g. `28 m`), **`Y Min` / `Y Max`** (side walls, e.g. `-10` to `+10 m`), and **`Ceiling Z Max`** (`10 m`).
    - Double-click inside **Plan View** and **Side Section** (or click **`Fit`** in each viewport header) to frame the updated grid.
 
 <!-- screenshot
@@ -39,7 +39,7 @@ annotations:
      - **`Role`:** Set to **`Audience`** for seating areas (included in `Mean`, `±3dB`, and `SPL Histogram`) or **`Stage`** for the performance deck (`Stage Rej`).
      - **Splayed Trapezoid Widths:** Set **`Width Start (m)`** (`17 m`) and **`Width End (m)`** (`18 m`) around **`Y Center (m)`** (`0 m`) to model fan-shaped auditoriums.
      - **Sloped Rakes & Elevated Balconies:** Set **`Deck Z Start (m)`** and **`Deck Z End (m)`**—for example, `Raked Orchestra Seating` rises from `0.0 m` at `X = 2 m` to `2.6 m` at `X = 24 m`, while `Upper Balcony Tier` overhangs `X = 15–26 m` with deck height rising from **`4.8 m` to `7.0 m`**. Adding **`Ear Height (m)`** (`1.20 m` seated) places balcony listener ears at **`6.0–8.2 m`** (`cyan` dashed ear-line in Side Section).
-     - **Overhang Priority:** Where an elevated balcony overhangs the rear orchestra in **Plan View**, WebSpeakerSim displays the highest active audience surface at `(X, Y)`, while **Side Section** slices cleanly through both tiers at **`Slice Y (m)`** (`3.5 m`).
+     - **Overhang Priority:** Where an elevated balcony overhangs the rear orchestra in **Plan View**, WebSpeakerSim displays the highest active audience surface at `(X, Y)`, while **Side Section** slices cleanly through both tiers at **`Point Y (m)`** (`3.5 m`).
 
 <!-- screenshot
 app: wss

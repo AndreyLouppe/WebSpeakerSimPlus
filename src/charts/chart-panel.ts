@@ -32,6 +32,7 @@ import { nameUnusualSummation } from '../ui/topbar/summation-options.js';
 import {
   buildLevelDistanceReadout,
   explainMissingLevelLines,
+  nameDistanceAxis,
   formatLevel,
   formatLevelChange,
   groupLinesByArea,
@@ -106,7 +107,12 @@ function renderDistributionFigures(d: AudienceDistribution): TemplateResult {
   `;
 }
 
-function renderLevelFigures(lines: readonly LevelLine[]): TemplateResult {
+/** `isAngled`: the section can come in at any side of a zone, so that nothing is its front. */
+function renderLevelFigures(lines: readonly LevelLine[], isAngled: boolean): TemplateResult {
+  const [first, last, change] = isAngled
+    ? ['Start', 'end', 'From where the section enters the zone to where it leaves it']
+    : ['Front', 'rear', 'From the front edge to the rear edge'];
+  const edge = isAngled ? '' : ' edge';
   const areas = groupLinesByArea(lines);
   const nameStyle = ({ lineDash }: LevelLine): string =>
     lineDash.length === 0 ? 'solid' : lineDash[0] > 2 ? 'dashed' : 'dotted';
@@ -115,11 +121,9 @@ function renderLevelFigures(lines: readonly LevelLine[]): TemplateResult {
       class="figures levels"
       data-testid="chart-level-figures"
       role="group"
-      aria-label="Level change from front to back"
+      aria-label=${isAngled ? 'Level change along the section' : 'Level change from front to back'}
     >
-      <div class="title">
-        <span>Front (dB)</span><span title="From the front edge to the rear edge">Change</span>
-      </div>
+      <div class="title"><span>${first} (dB)</span><span title=${change}>Change</span></div>
       ${areas.map(
         (own) => html`
           <div class="area" title=${own[0].areaName}>
@@ -138,7 +142,7 @@ function renderLevelFigures(lines: readonly LevelLine[]): TemplateResult {
             ${own.map(
               ({ surfaceId, groupId, name, color, frontDb, rearDb, changeDb }) => html`
                 <div
-                  title="${name}: ${formatLevel(frontDb)} dB at the front edge, ${formatLevel(rearDb)} dB at the rear edge"
+                  title="${name}: ${formatLevel(frontDb)} dB at the ${first.toLowerCase()}${edge}, ${formatLevel(rearDb)} dB at the ${last}${edge}"
                 >
                   <dt>
                     <span class="dot" aria-hidden="true" style="background:${color}"></span>
@@ -214,6 +218,22 @@ export class WssChartPanel extends SbusChartPanelBase {
         color: var(--sbus-text-muted, #94a3b8);
         font-size: 10px;
         line-height: 12px;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+
+      /* Inside the graph, above the figures of the axis */
+      .axis-name {
+        position: absolute;
+        grid-area: 2 / 1 / 3 / 2;
+        right: 24px;
+        bottom: 27px;
+        z-index: 3;
+        padding: 0 3px;
+        background: rgb(11 12 14 / 0.75);
+        color: var(--sbus-text-secondary, #cbd5e1);
+        font-size: 10px;
+        line-height: 13px;
         white-space: nowrap;
         pointer-events: none;
       }
@@ -487,7 +507,9 @@ export class WssChartPanel extends SbusChartPanelBase {
   protected buildCursorReadout(domainX: number, scene: ChartScene): CursorReadoutModel | null {
     if (this.plotType === 'level-distance') {
       const lines = this.listLevelLines();
-      return lines.length > 0 ? buildLevelDistanceReadout(lines, domainX) : null;
+      if (lines.length === 0) return null;
+      const axis = nameDistanceAxis(this.store.scene) ? 'D' : 'x';
+      return buildLevelDistanceReadout(lines, domainX, axis);
     }
     return buildWssCursorReadoutModel(
       this.plotType,
@@ -698,6 +720,7 @@ export class WssChartPanel extends SbusChartPanelBase {
         ? html`<div class="level-empty" data-testid="chart-level-empty">${reason}</div>`
         : nothing;
     }
+    const axisName = nameDistanceAxis(scene);
     const band = scene.bandSelection;
     const note =
       band.kind !== 'single'
@@ -706,7 +729,8 @@ export class WssChartPanel extends SbusChartPanelBase {
           ? 'Pure tone: pattern too fine to draw, 1/3 octave reads better'
           : '';
     return html`
-      ${renderLevelFigures(lines)}
+      ${renderLevelFigures(lines, axisName !== null)}
+      ${axisName && html`<div class="axis-name" data-testid="chart-axis-name">${axisName}</div>`}
       ${note && html`<div class="chart-note" data-testid="chart-level-note">${note}</div>`}
     `;
   }

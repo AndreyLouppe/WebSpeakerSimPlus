@@ -3,7 +3,7 @@
 
 /**
  * Property inspector for ISO 9613-1 Atmosphere, Ground Reflection, SPL Colormap,
- * and Side Section Slice plane.
+ * venue bounds and the plane of the side section.
  */
 
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
@@ -19,6 +19,7 @@ import { DEFAULT_GROUND_REFLECTOR } from '../../physics/transform3d.js';
 import { resolveEffectiveSplRange } from '../../model/colormap-config.js';
 import type { SimulationSnapshot } from '../../physics/sim-controller.js';
 import { renderToleranceOptions, SET_BY_HIGHLIGHT_TITLE } from '../topbar/heatmap-popover.js';
+import { renderSectionPlaneRows } from './section-rows.js';
 
 /** Renders the atmosphere, ground reflection, colormap, and venue bounds inspector. */
 export function renderEnvironmentInspector(
@@ -298,7 +299,7 @@ export function renderEnvironmentInspector(
       </div>
 
       <div class="sbus-form-section">
-        <div class="sbus-form-section-title">Venue Grid Bounds & Section Slice (m)</div>
+        <div class="sbus-form-section-title">Venue Grid Bounds (m)</div>
         <div class="sbus-xy-grid">
           <label class="sbus-mini-field">
             <span>X Min (m)</span>
@@ -363,20 +364,9 @@ export function renderEnvironmentInspector(
                 store.setVenueBounds({ zMax: numVal(ev, scene.sectionBounds.zMax) }, 'env-bounds')}
             />
           </label>
-          <label class="sbus-mini-field">
-            <span>Slice Y (m)</span>
-            <input
-              type="number"
-              name="env-slice-y"
-              step="0.5"
-              data-testid="env-slice-y"
-              .value=${String(Number(scene.sectionBounds.sliceYM.toFixed(2)))}
-              @input=${(ev: Event) =>
-                store.setSliceYM(numVal(ev, scene.sectionBounds.sliceYM), 'env-slice')}
-            />
-          </label>
         </div>
       </div>
+      ${renderSectionPlaneRows(store)}
     </div>
   `;
 }

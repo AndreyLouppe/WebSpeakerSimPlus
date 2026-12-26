@@ -150,6 +150,12 @@ export interface ViewportBounds2D {
   readonly yMax: number;
 }
 
+/** What the section can go through. */
+export interface SectionAttachment {
+  readonly kind: 'source' | 'array' | 'mic' | 'zone';
+  readonly id: string;
+}
+
 /** Vertical X/Z extent and lateral Y slice coordinate of the Side Section view in meters. */
 export interface SectionBounds2D {
   readonly xMin: number;
@@ -158,6 +164,13 @@ export interface SectionBounds2D {
   readonly zMax: number;
   /** Lateral Y coordinate sliced by the Side Section view in meters. */
   readonly sliceYM: number;
+  // Read the optional ones with `resolveSectionPlane` only
+  /** Direction of the section seen from above: 0° along +X, positive towards +Y. */
+  readonly angleDeg?: number;
+  /** X of the point (`throughXM`, `sliceYM`) that the section goes through. */
+  readonly throughXM?: number;
+  /** The object that the section follows, instead of the point and the angle. */
+  readonly attachedTo?: SectionAttachment;
 }
 
 /** Complete serializable acoustic venue, speaker placement, DSP, and viewport state. */

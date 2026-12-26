@@ -10,6 +10,7 @@ import { DEMO_VENUE_PRESETS } from '../library/demo-presets.js';
 import { activateMembers, saveCurrentSet } from '../model/object-sets.js';
 import type { ProjectScene } from '../model/project-types.js';
 import { expandSubwooferArray } from '../physics/sub-array-designer.js';
+import { withSectionAttachment } from '../model/section-plane.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
 import {
   buildOrientationMatrix,
@@ -309,5 +310,13 @@ describe('how to read places and angles', () => {
     // Clockwise from behind: the left side (+Y) goes up
     expect(angles).toContain('Roll: positive turns clockwise, seen from behind');
     expect(turned({ rollDeg: 30 }, { x: 0, y: 1, z: 0 }).z).toBeGreaterThan(0);
+  });
+
+  it('names the plane of the section', () => {
+    const planeOf = (scene: ProjectScene) =>
+      row(tables(scene, 'conditions')[0], 'Section plane')[1];
+    expect(planeOf(club)).toBe('Y = 0.0 m');
+    const attached = withSectionAttachment(club, { kind: 'source', id: 'ps-main-l' });
+    expect(planeOf(attached)).toBe('−12° through Main L, X = 0.4 m, Y = 4.5 m');
   });
 });

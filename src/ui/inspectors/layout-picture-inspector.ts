@@ -6,6 +6,7 @@
 import { css, html, nothing, type TemplateResult } from 'lit';
 import {
   turnLayoutPicture,
+  canShowLayoutPicture,
   wrapDegrees,
   type LayoutPicture,
   type LayoutPictureView,
@@ -297,6 +298,11 @@ function renderProperties(
         )}
         ${renderCheckbox('lp-locked', 'Locked', locked, (isLocked) => update({ locked: isLocked }))}
       </div>
+      ${
+        canShowLayoutPicture(store.scene, view)
+          ? nothing
+          : html`<div class="sbus-insp-subtitle">Shown when the section is at 0°</div>`
+      }
     </div>
   `;
 }

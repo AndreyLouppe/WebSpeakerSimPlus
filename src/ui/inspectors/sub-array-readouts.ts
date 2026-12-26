@@ -6,6 +6,7 @@
  * and how to read the enclosure schedule.
  */
 
+import { formatFixed } from '../../model/format-number.js';
 import type { CrossoverFilterConfig, SourceDspConfig } from 'stagebus/dsp';
 import type { CabinetDimensionsMeters } from '../../library/speaker-schema.js';
 import type { SubArrayInstance, SubArrayMode } from '../../model/project-types.js';
@@ -36,16 +37,6 @@ const WAVELENGTH_SHARE_SYMBOLS = new Map([
   [1 / 2, '½'],
   [1 / 3, '⅓'],
 ]);
-
-/**
- * Writes a number with fixed decimals. Halves go away from zero, so that equal steps stay equal
- * and front and rear boxes stay symmetrical. Never writes `-0.00`.
- */
-export function formatFixed(value: number, decimals: number): string {
-  // 0.425 is stored as a little less, and would become 0.42
-  const text = (value + Math.sign(value) * 1e-9).toFixed(decimals);
-  return Number(text) === 0 ? (0).toFixed(decimals) : text;
-}
 
 function formatCount(count: number, one: string, many: string = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -167,3 +158,5 @@ export function describeSubArrayGrilles(box: CabinetDimensionsMeters): string {
 export function formatPolarity(inverted: boolean): string {
   return inverted ? 'Ø' : '+';
 }
+
+export { formatFixed };

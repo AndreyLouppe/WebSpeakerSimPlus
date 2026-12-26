@@ -13,6 +13,7 @@ import {
   type SetKind,
 } from '../../src/model/object-sets.js';
 import type { AudienceSurface, ProjectScene } from '../../src/model/project-types.js';
+import { releaseLostSection } from '../../src/model/section-plane.js';
 import { resolvePlanPointSurface } from '../../src/physics/coverage-stats.js';
 import { ToolError, listForMessage } from './errors.js';
 import {
@@ -37,6 +38,7 @@ import {
   type NewSet,
 } from './objects.js';
 import { changeProject, type Project } from './project-file.js';
+import { describeSection, nameSectionObject } from './section.js';
 import { listIssues } from './tool.js';
 
 /** What to change: removals first, then additions, then values, then what is on. */
@@ -92,6 +94,7 @@ export function editProject(project: Project, request: EditRequest): EditOutcome
   const notes = [
     ...replaced.map(({ id }) => `The loudspeaker ${id} of the file was replaced.`),
     ...activated,
+    ...describeFreedSection(project.scene, draft.scene),
     ...extendVenue(draft, project.scene.surfaces),
   ];
   return {
@@ -106,6 +109,12 @@ export function editProject(project: Project, request: EditRequest): EditOutcome
     removed,
     notes,
   };
+}
+
+function describeFreedSection(before: ProjectScene, after: ProjectScene): string[] {
+  const object = nameSectionObject(before);
+  if (object === '' || nameSectionObject(after) !== '') return [];
+  return [`The section no longer follows ${object}: it lies ${describeSection(after)}.`];
 }
 
 /** The project with `set` applied, for a calculation that writes nothing; itself if nothing changes. */
@@ -157,6 +166,7 @@ function removeObjects(draft: Draft, project: Project, names: readonly string[])
     surfaces: keep(scene.surfaces),
     virtualMics: keep(scene.virtualMics),
   };
+  draft.scene = releaseLostSection(scene, draft.scene);
   for (const field of Object.values(SET_FIELDS)) {
     const kept = keep(scene[field] ?? []);
     if (kept.length > 0) draft.scene = { ...draft.scene, [field]: kept };

@@ -1,8 +1,8 @@
 # Status
 
-Written on 25 December 2026, 23:52 UTC, and again at every merge and every stop.
+Written on 26 December 2026, 01:00 UTC, and again at every merge and every stop.
 
-**Next step:** F09, section at any angle (`work/f09`, `/home/user/wss-c`): review, fix, merge. Then F10, F14 to F25, by the matrix.
+**Next step:** F10, audience zones with an orientation and other shapes. Then F14 to F25, by the matrix.
 
 ## Open
 
@@ -10,6 +10,8 @@ Nothing in this branch.
 
 ## Merged
 
+- **F09 Section at any angle.** Full gate and review. Number fields of the whole application repaired with it.
+  Not tried: a phone or its keypad, decimal commas, Firefox, Safari.
 - **F08 Relative map.** Full gate and review. Not tried: paper print, Firefox, Safari, a real phone.
 - **F07 Sets of sources and audience areas.** Full gate and review. Not tried: Firefox, Safari, a real phone,
   imported loudspeakers.

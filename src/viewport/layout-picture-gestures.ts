@@ -8,7 +8,7 @@
 
 import {
   isOnLayoutPicture,
-  resolveLayoutPicture,
+  visibleLayoutPicture,
   type LayoutPicture,
   type LayoutPictureView,
 } from '../model/layout-pictures.js';
@@ -40,8 +40,8 @@ export function draggablePicture(
 ): LayoutPicture | null {
   const { selectedEntity } = store;
   if (selectedEntity?.kind !== 'layout-picture' || selectedEntity.id !== view) return null;
-  const picture = resolveLayoutPicture(store.scene, view);
-  return picture?.visible && !picture.locked ? picture : null;
+  const picture = visibleLayoutPicture(store.scene, view);
+  return picture && !picture.locked ? picture : null;
 }
 
 /** The press to follow, or null when it is not for the picture. `hit` is what else is there. */

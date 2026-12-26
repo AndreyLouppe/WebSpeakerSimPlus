@@ -10,6 +10,7 @@ import { moveObjects, type SceneObjectRef } from '../model/group-edit.js';
 import { isSameEntity } from '../model/object-selection.js';
 import type { ProjectStore } from '../model/project-store.js';
 import type { ProjectScene } from '../model/project-types.js';
+import { moveInView, placeInView, resolveSectionPlane } from '../model/section-plane.js';
 import type { Vec3 } from '../physics/transform3d.js';
 import type { ViewportMode } from './canvas-cad-painter.js';
 import type { WorldPoint2D } from './viewport-coords.js';
@@ -32,9 +33,9 @@ export interface PendingPress {
   isDrag: boolean;
 }
 
-/** The object under the pointer, whose aim handle counts too. Null for the slice line. */
+/** The object under the pointer, whose aim handle counts too. Null for the line of the section. */
 function objectOf(hit: HitTarget): SceneObjectRef | null {
-  if (hit.kind === 'slice-line') return null;
+  if (hit.kind === 'slice-line' || hit.kind === 'slice-handle') return null;
   return hit.kind === 'aim-handle' ? { kind: 'point-source', id: hit.sourceId } : hit;
 }
 
@@ -78,8 +79,8 @@ export function pressInGroup(
   const isInGroup = selected.length > 1 && selected.some((other) => isSameEntity(other, ref));
   const at = referencePoint(store.scene, ref);
   if (!isInGroup || !at || hit.kind === 'aim-handle') return null;
-  const v = mode === 'plan' ? at.y : at.z;
-  const offset = { u: at.x - pointer.world.u, v: v - pointer.world.v };
+  const shown = placeInView(mode, resolveSectionPlane(store.scene), at);
+  const offset = { u: shown.u - pointer.world.u, v: shown.v - pointer.world.v };
   return { ...press, drag: 'group', offset };
 }
 
@@ -100,9 +101,9 @@ export function dragGroup(
   if (!store.selectedObjects.some((other) => isSameEntity(other, ref))) return;
   const at = referencePoint(store.scene, ref);
   if (!at) return;
-  const u = snap(world.u + offset.u) - at.x;
-  const v = snap(world.v + offset.v);
-  const delta = mode === 'plan' ? { x: u, y: v - at.y, z: 0 } : { x: u, y: 0, z: v - at.z };
+  const to = { u: snap(world.u + offset.u), v: snap(world.v + offset.v) };
+  const moved = moveInView(mode, resolveSectionPlane(store.scene), at, to);
+  const delta = { x: moved.x - at.x, y: moved.y - at.y, z: moved.z - at.z };
   store.editSelection((scene, refs) => moveObjects(scene, refs, delta), 'drag-group');
 }
 

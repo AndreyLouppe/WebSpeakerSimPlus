@@ -3,7 +3,7 @@
 
 /** Levels and arrival times at microphones and at any other point. */
 
-import { describeMissedSection } from '../../src/charts/level-distance-chart.js';
+import { describeMissedPlane } from '../../src/charts/level-distance-chart.js';
 import { evaluatePointLevels, expandSceneRadiators } from '../../src/physics/summation-solver.js';
 import { evaluateVirtualMicFromRadiators } from '../../src/physics/virtual-mic-solver.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
@@ -14,6 +14,12 @@ import {
   spreadAlongCut,
   type AudienceCut,
 } from '../../src/physics/level-profile.js';
+import {
+  resolveSectionPlane,
+  sectionToWorld,
+  withSectionPlane,
+  type SectionPlane,
+} from '../../src/model/section-plane.js';
 import type { Band } from './bands.js';
 import { earHeightAt } from './edit.js';
 import { ToolError, listForMessage } from './errors.js';
@@ -120,16 +126,16 @@ export interface SectionChange {
   readonly groups?: Readonly<Record<string, number | null>>;
 }
 
-/** Points on each audience zone that the plane `Y = y` cuts, `count` per zone, at ear height. */
+/** Points on each audience zone that the section cuts, `count` per zone, at ear height. */
 export function resolveSection(
   scene: ProjectScene,
   section: {
-    readonly y?: number | undefined;
     readonly zones?: readonly string[] | undefined;
     readonly count: number;
   },
 ): SectionArea[] {
-  const { y = scene.sectionBounds.sliceYM, zones, count } = section;
+  const { zones, count } = section;
+  const plane = resolveSectionPlane(scene);
   const audience = scene.surfaces.filter((zone) => zone.enabled && zone.role === 'audience');
   if (audience.length === 0) {
     throw new ToolError('No audience zone in the project, or none is enabled.');
@@ -140,26 +146,25 @@ export function resolveSection(
     throw new ToolError(`No enabled audience zone "${unknown}". Zones: ${listForMessage(known)}.`);
   }
   const chosen = audience.filter(({ id }) => zones?.includes(id) ?? true);
-  const cuts = cutAudienceAreas({
-    ...scene,
-    surfaces: chosen,
-    sectionBounds: { ...scene.sectionBounds, sliceYM: y },
-  });
+  // Put down first: the plane can follow a zone that is left out
+  const cuts = cutAudienceAreas({ ...withSectionPlane(scene, {}), surfaces: chosen });
   if (cuts.length === 0) {
     const sides = chosen.flatMap(({ yCenter, widthStart, widthEnd }) => {
       const halfWidth = Math.max(widthStart, widthEnd) / 2;
       return [yCenter - halfWidth, yCenter + halfWidth];
     });
     const range = `${short(Math.min(...sides))} to ${short(Math.max(...sides))}`;
-    throw new ToolError(`${describeMissedSection(y)}: they lie between Y = ${range} m.`);
+    const where = plane.angleDeg === 0 ? `: they lie between Y = ${range} m` : '';
+    throw new ToolError(`${describeMissedPlane(plane)}${where}.`);
   }
-  return cuts.map((cut) => ({ zone: cut.surfaceId, points: placeAlongCut(cut, count, y) }));
+  return cuts.map((cut) => ({ zone: cut.surfaceId, points: placeAlongCut(cut, count, plane) }));
 }
 
-function placeAlongCut(cut: AudienceCut, count: number, y: number): PlacedPoint[] {
-  return spreadAlongCut(cut, count - 1, y).map((point) => ({
-    name: `${cut.surfaceId} x ${short(point.x)}`,
-    ...point,
+function placeAlongCut(cut: AudienceCut, count: number, plane: SectionPlane): PlacedPoint[] {
+  const axis = plane.angleDeg === 0 ? 'x' : 'D';
+  return spreadAlongCut(cut, count - 1).map(({ d, z }) => ({
+    name: `${cut.surfaceId} ${axis} ${short(d)}`,
+    ...sectionToWorld(plane, d, z),
   }));
 }
 

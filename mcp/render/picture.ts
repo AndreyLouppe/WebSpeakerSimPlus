@@ -12,6 +12,7 @@ import {
 import { levelUnit } from '../../src/export/picture-caption.js';
 import { formatRelativeReading, readRelativeMap } from '../../src/model/relative-reading.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
+import { resolveSectionPlane } from '../../src/model/section-plane.js';
 import { resolveGridSteps } from '../../src/physics/grid-steps.js';
 import {
   evaluatePlanGrid,
@@ -90,8 +91,9 @@ export async function drawPicture(project: Project, request: PictureRequest): Pr
     : project.colormap;
 
   const isPlan = view === 'plan';
-  const { planBounds: plan, sectionBounds: section } = scene;
-  const { xMin, xMax } = isPlan ? plan : section;
+  const plan = scene.planBounds;
+  const section = resolveSectionPlane(scene);
+  const [xMin, xMax] = isPlan ? [plan.xMin, plan.xMax] : [section.dMin, section.dMax];
   const [vMin, vMax] = isPlan ? [plan.yMin, plan.yMax] : [section.zMin, section.zMax];
   const cssWidth = clamp(widthPx / USUAL_PIXEL_RATIO, MIN_CSS_WIDTH, MAX_CSS_WIDTH);
   const pixelRatio = widthPx / cssWidth;

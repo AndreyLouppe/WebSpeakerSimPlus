@@ -203,7 +203,14 @@ export const WSS_TEST_IDS = {
   envBoundsYMin: 'env-bounds-ymin',
   envBoundsYMax: 'env-bounds-ymax',
   envBoundsZMax: 'env-bounds-zmax',
+  /** The label around `sectionY`, under its name from before the section could turn. */
   envSliceY: 'env-slice-y',
+  sectionThrough: 'section-through',
+  sectionX: 'section-x',
+  sectionY: 'section-y',
+  sectionAngle: 'section-angle',
+  sectionHint: 'section-hint',
+  sectionThroughBtn: 'btn-section-through',
 
   // Speaker Library Modal, Spec Builder & Importer
   speakerLibraryModal: 'speaker-library-modal',

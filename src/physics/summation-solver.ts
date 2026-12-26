@@ -21,6 +21,7 @@ import type {
   SummationSettings,
   ViewportBounds2D,
 } from '../model/project-types.js';
+import { resolveSectionPlane, sectionToWorld, type SectionPlane } from '../model/section-plane.js';
 import { resolveBandEdgesHz, resolveBandwidthOctaves } from './analysis-bands.js';
 import {
   RayBandIntegrator,
@@ -71,11 +72,13 @@ export interface PlanGridResult {
   readonly stats: CoverageStatistics;
 }
 
-/** Evaluated vertical Side Section SPL grid at `bounds.sliceYM`. */
+/** Evaluated vertical Side Section SPL grid in `plane`. */
 export interface SectionGridResult {
   readonly cols: number;
   readonly rows: number;
+  /** `xMin` and `xMax` are distances along the plane, which are those along X at 0°. */
   readonly bounds: SectionBounds2D;
+  readonly plane: SectionPlane;
   readonly stepM: number;
   /** Row-major `[row * cols + col]` SPL in dB (`row = 0` at `zMin`, `col = 0` at `xMin`). */
   readonly splDb: Float32Array;
@@ -726,7 +729,7 @@ export function evaluatePlanGrid(
   };
 }
 
-/** Evaluates the 2D Side Section SPL grid across `scene.sectionBounds` at `sliceYM`. */
+/** Evaluates the 2D Side Section SPL grid in the plane of `resolveSectionPlane`. */
 export function evaluateSectionGrid(
   scene: ProjectScene,
   speakerMap: ReadonlyMap<string, SpeakerDefinition>,
@@ -734,24 +737,30 @@ export function evaluateSectionGrid(
   options?: LevelEvaluationOptions,
 ): SectionGridResult {
   const safeStep = Math.max(0.1, stepM);
-  const { xMin, xMax, zMin, zMax, sliceYM } = scene.sectionBounds;
-  const xs = layOutAxis(xMin, xMax, safeStep);
-  const zs = layOutAxis(zMin, zMax, safeStep);
-  const [cols, rows] = [xs.length, zs.length];
+  const plane = resolveSectionPlane(scene);
+  const ds = layOutAxis(plane.dMin, plane.dMax, safeStep);
+  const zs = layOutAxis(plane.zMin, plane.zMax, safeStep);
+  const [cols, rows] = [ds.length, zs.length];
 
   const evaluateLevel = createLevelEvaluator(scene, speakerMap, options);
   const splDb = new Float32Array(rows * cols);
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      splDb[r * cols + c] = evaluateLevel({ x: xs[c], y: sliceYM, z: zs[r] });
+      splDb[r * cols + c] = evaluateLevel(sectionToWorld(plane, ds[c], zs[r]));
     }
   }
 
   return {
     cols,
     rows,
-    bounds: scene.sectionBounds,
+    bounds: {
+      ...scene.sectionBounds,
+      xMin: plane.dMin,
+      xMax: plane.dMax,
+      sliceYM: plane.yM,
+    },
+    plane,
     stepM: safeStep,
     splDb,
   };

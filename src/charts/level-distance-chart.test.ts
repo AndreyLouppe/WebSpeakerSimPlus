@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
 import { getDemoPresetById } from '../library/demo-presets.js';
 import { activateMembers, listMemberIds } from '../model/object-sets.js';
+import { withSectionPlane } from '../model/section-plane.js';
 import type { ProjectScene } from '../model/project-types.js';
 import { evaluateLevelProfile } from '../physics/level-profile.js';
 import {
@@ -12,6 +13,8 @@ import {
   buildLevelTraces,
   computeLevelDistanceBounds,
   describeMissedSection,
+  explainMissingLevelLines,
+  nameDistanceAxis,
   listLevelLines,
   type LevelLine,
 } from './level-distance-chart.js';
@@ -92,5 +95,16 @@ describe('levels against distance: beside the reference tests', () => {
   it('writes no minus sign before zero', () => {
     expect(describeMissedSection(-0.04)).toContain('Y = 0.0 m');
     expect(buildLevelDistanceReadout([], -0.04).headerText).toBe('x = 0.0 m');
+  });
+
+  it('at an angle, names the axis and the plane that cuts no zone', () => {
+    const scene = getDemoPresetById('club-cardioid-pa').createScene();
+    const across = withSectionPlane(scene, { angleDeg: 90, throughXM: 19 });
+    expect(nameDistanceAxis(scene)).toBeNull();
+    expect(nameDistanceAxis(across)).toBe('Distance along the section (m)');
+    expect(explainMissingLevelLines(across, { sliceYM: 0, areas: [] })).toBe(
+      'The section at 90° through X = 19 m, Y = 0 m cuts no audience zone',
+    );
+    expect(buildLevelDistanceReadout([], 3, 'D').headerText).toBe('D = 3.0 m');
   });
 });

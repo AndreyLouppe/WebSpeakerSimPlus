@@ -331,4 +331,25 @@ describe('AC3: texts of the strip', () => {
       expectNoCollision(phase, cssWidth);
     }
   });
+
+  it('names the angle and the object of the section, and no X for what is not X', () => {
+    const captionsOf = (scene: ProjectScene) =>
+      (['section', 'level-distance'] as const).map((view) => {
+        const { viewTitle, note } = buildPictureCaption({ ...club, scene }, view);
+        return [viewTitle, note];
+      });
+    const store = new ProjectStore(club.scene);
+    const [section, levels] = captionsOf(store.scene);
+    expect(section[0]).toBe('Side section at Y = 0.0 m');
+    expect(section[1]).not.toContain('D:');
+    expect(levels[1]).toContain('distance X in m');
+
+    store.attachSection({ kind: 'source', id: 'ps-main-l' });
+    const [angled, along] = captionsOf(store.scene);
+    expect(angled[0]).toBe('Side section at −12° through Main L');
+    expect(angled[1]).toContain('D: distance along the section');
+    expect(along[0]).toBe('Level along the section at −12° through Main L');
+    expect(along[1]).toContain('distance along the section in m');
+    expect(along.join()).not.toContain('X');
+  });
 });

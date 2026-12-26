@@ -189,7 +189,14 @@ export const SCENE_RULES = z.looseObject({
     })
     .optional(),
   planBounds: z.looseObject({ xMin: meters, xMax: meters, yMin: meters, yMax: meters }),
-  sectionBounds: z.looseObject({ xMin: meters, xMax: meters, zMin: meters, zMax: meters }),
+  sectionBounds: z.looseObject({
+    xMin: meters,
+    xMax: meters,
+    zMin: meters,
+    zMax: meters,
+    sliceYM: meters,
+    throughXM: meters.optional(),
+  }),
 });
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,60}$/, 'letters, digits, "-" and "_" only');

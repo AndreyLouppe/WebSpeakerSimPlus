@@ -103,18 +103,37 @@ Each viewport header contains its own **`Ruler`** toggle, **`Fit`** camera reset
 | Gesture                                                   | Action                                                                                                   |
 | :-------------------------------------------------------- | :------------------------------------------------------------------------------------------------------- |
 | **Click entity**                                          | Selects a Point Source, Subwoofer Array, Virtual Mic, or Zone in the Right Inspector.                    |
-| **Drag entity**                                           | Moves `(X, Y)` in Plan View or `(X, Z)` in Side Section (coalesced into one Undo step).                  |
+| **Drag entity**                                           | Moves `(X, Y)` in Plan View; in Side Section, along the section and up or down (one Undo step).          |
 | **`Ctrl` / `Cmd` + Click entity**                         | Adds it to the selection or takes it away. It never moves.                                               |
 | **Drag one of several selected entities**                 | Moves them all: this one snaps to `5 cm`, the others keep their distance to it.                          |
 | **Click one of several selected entities**                | Selects it alone.                                                                                        |
 | **Drag the selected layout picture**                      | Moves it, unless it is locked (see below). A drag that starts in a zone moves the picture too.           |
 | **Drag white aim handle**                                 | Aims Point Source **Azimuth (`°`)** in Plan View or **Tilt (`°`)** in Side Section.                      |
+| **Drag the `Section …` label** in Plan View               | Moves the section sideways, in steps of `0.1 m`. It then follows no object.                              |
+| **Drag the round handle on the section line**             | Turns the section around its point, in steps of `1°`; with `Shift`, to multiples of `15°`.               |
 | **Drag empty space** / **Middle-drag** / **`Alt + Drag`** | Pans the viewport camera.                                                                                |
 | **Mouse wheel / trackpad pinch**                          | Zooms smoothly around the cursor position.                                                               |
 | **`Shift + Drag`** (or **`Ruler`** mode + drag)           | Draws an acoustic distance & flight-time ruler (`m` and `ms` at current atmospheric speed of sound $c$). |
 | **Double-click viewport** (or click **`Fit`**)            | Fits the camera cleanly to the venue grid bounds.                                                        |
 
 > **In-canvas Virtual Mic pills:** Badges next to Virtual Microphones in Plan and Side Section always display each mic's **broadband `dBA`** level for quick reference, while topbar `Mean` / `±3dB` / `Stage Rej` track the active `Band`.
+
+### See the Section Along a Turned Loudspeaker
+
+1. Click the loudspeaker, then **`Section through it`** at the top of its inspector.
+2. The dashed line in the plan runs along its aim; the Side Section shows its beam and what it covers.
+3. Turn or move the loudspeaker: the section follows. **`Level / Distance`** follows too.
+4. Drag the handle or the label of the line for another direction: the section is then free again.
+5. To go back, click an empty place of the plan, open **`Atmosphere, Colormap & Venue Bounds`**, and under **`Section`** choose `Free position`, `Point Y` `0`, `Angle` `0`.
+
+Good to know:
+
+- **`Through`** in the venue settings lists every source, array, microphone and audience zone. Microphones and zones have no aim: the section goes through them at `0°`. If the object is deleted, the section stays where it was.
+- **`D`** is the distance along the section, from its point. At `0°` the scale shows `X` as always; at another angle, the pointer reads `D`, `X`, `Y` and `Z`.
+- Loudspeakers and microphones more than `1 m` beside the section are pale; a selected one shows its distance: `Front Fill L (2.9 m off)`. The level of a microphone is always that of its own place.
+- The aim and the coverage in the Side Section are those of the box seen from the side: a box turned away from the section has a shorter, steeper aim, and one turned backwards points backwards. A box turned almost towards you has no aim line.
+- While you drag the object that the section follows, the pointer reading also says how far it went: `moved 1.00 m along, 0.20 m up`.
+- What you drag in the Side Section keeps its distance to the section. A layout picture of the section shows at `0°` only; the list of the scene then says `Section picture: 0° only`.
 
 ### Put a Photo or a Plan Behind the Views
 
@@ -207,6 +226,8 @@ Each action is one undo step. The same move or turn repeated within `0.8 s` cont
 
 The keys are in section 6. They have no effect in a text field, or while a dialog or a menu is open. `Delete` removes only what you selected yourself, not the source that is selected when a project opens.
 
+While you type in a number field, the text stays as you type it, `-0.5` or `1.50` included, and each complete number applies at once. `Enter` or leaving the field shows the value that is stored, for example `0` for a negative delay.
+
 ### Point Source Inspector (`+ Top` / `P`)
 
 - **Enclosure & Routing:** Editable **`Name`**, **`Loudspeaker`** model selector, **`DSP Group`** assignment, **`Symmetric L/R Pair`** (`Main L` automatically generates a mirrored `Main R` across `Y = 0` with inverted `Y`, `Azimuth`, and `Roll`), and **`Mute`**.
@@ -284,7 +305,7 @@ description: Raked Auditorium & Balcony preset with Upper Balcony Virtual Mic se
   - **Cursor:** Hover a bar to read its limits, its share, and its distance from the average.
   - **Empty graph:** The column says why: `No audience zone` (none is enabled) or `No sound in the audience` (for example when every source is muted).
 - **`Level / Distance`:** Shows how the level of the selected `Band` falls from the first row to the last one, for all sources together (`All`, white; `Heard` when some are off) and for each DSP group alone, in its color. Subs that lose 12 dB over the audience and tops that lose 5 are in balance at one distance only: here you see where.
-  - **Where:** In the plane of the side section, at ear height on each enabled `Audience` zone that it cuts. Drag the `Section Y` line in the plan, or type `Slice Y (m)` in the venue settings, to look beside the axis. The horizontal axis is `X`, the distance from the stage edge, not the distance to a loudspeaker. The first zone is drawn solid, the second dashed, the third dotted: under a balcony, you see both floors.
+  - **Where:** In the plane of the side section, at ear height on each enabled `Audience` zone that it cuts. Drag the label of the section line in the plan, or type `Point Y (m)` in the venue settings, to look beside the axis. The horizontal axis is `X`, the distance from the stage edge, not the distance to a loudspeaker. When the section is turned, it is the distance `D` along the section, and `Start` replaces `Front`. The first zone is drawn solid, the second dashed, the third dotted: under a balcony, you see both floors.
   - **Column:** `Front (dB)` is the level at the front edge of each zone, `Change` what it gains or loses up to the rear edge, `−12.1`. A smaller change is not always better: when a group is badly delayed, `All` can lose level in the middle and fall less. Look at the line between both edges too. A group that is too quiet for the graph leaves it at the bottom; below `0 dB`, where nobody hears it, it has no figure. The column is hidden in a narrow window.
   - **Cursor:** Hover the graph, or slide a finger over it, to read each line, with its change since the front edge of its zone in brackets. To find where the balance changes, compare the brackets of two groups in one zone: when the subs have lost 6 dB more than the tops, they are 6 dB lower in the mix than in the first row. The brackets start again in each zone: from one zone to the next, compare the levels.
   - **Which band:** Three looks, in this order.
@@ -315,7 +336,8 @@ description: Side Section slice through raked orchestra and overhanging upper ba
   - **ISO 9613-1 Atmosphere:** `Temp (°C)`, `Humidity (%)`, and `Pressure (kPa)` with live speed-of-sound readout (`c = 343.2 m/s`).
   - **Ground-Plane Reflection (`Z = 0`):** `ReflectFactor` (`0.00` anechoic free-field to `1.00` rigid concrete acoustic mirror).
   - **SPL Colormap & Contours:** Full range, palette, contour step, manual `Min`/`Max`, `Stepped Isobar Color Bands`, and **`Show SPL Outside Audience Zones`**.
-  - **Venue Grid Bounds & Section Slice (`m`):** Editable **`X Min`**, **`X Max`**, **`Y Min`**, **`Y Max`**, **`Ceiling Z Max`**, and **`Slice Y (m)`** (lateral coordinate of the Side Section cut plane).
+  - **Venue Grid Bounds (`m`):** Editable **`X Min`**, **`X Max`**, **`Y Min`**, **`Y Max`** and **`Ceiling Z Max`**.
+  - **Section:** What the side section goes **`Through`**, or a free **`Point X (m)`**, **`Point Y (m)`** and **`Angle (°)`** (from above, like an azimuth).
 
 ---
 

@@ -72,6 +72,9 @@ file, or "reading this file").
   three of seven defects went unseen, one because the test asked the function under test where its points
   were, and failures were listed as passed because `fc.assert` was not awaited. **Enforced by:** the
   first test of `random-scenes.test.ts` for the tool, the reviewer role for the laws.
+- **L15. Type into a field key by key.** Playwright's `fill` sets the text in one go and never passes through
+  `-`, `-0` or `1.`. **Why:** every number field turned a typed `-0.5` into +0.5, and 119 browser tests were
+  green. **Enforced by:** `tests/e2e/number-fields.spec.ts`; a new field needs `keyboard.type`.
 
 - **L03. Run checks through `npm run gate`, not one by one.** **Why:** the browser tests fail with
   "Executable doesn't exist" when Playwright does not find its own download; the gate points it to the

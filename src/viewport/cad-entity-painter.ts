@@ -8,20 +8,44 @@
 
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { SceneObjectRef } from '../model/group-edit.js';
+import { formatFixed } from '../model/format-number.js';
 import { isHighlighted } from '../model/object-selection.js';
 import type { SelectedEntity } from '../model/project-store.js';
 import type { ProjectScene } from '../model/project-types.js';
+import {
+  NEAR_PLANE_M,
+  facingInSection,
+  placeInView,
+  resolveSectionPlane,
+  worldToSection,
+  type SectionPlane,
+} from '../model/section-plane.js';
 import { formatMirroredSourceLabel } from '../physics/radiator-expander.js';
 import {
   expandSubwooferArray,
   formatSubArrayBoxCount,
   SUB_ARRAY_FALLBACK_BOX,
 } from '../physics/sub-array-designer.js';
-import { DEG_TO_RAD } from '../physics/transform3d.js';
+import { DEG_TO_RAD, RAD_TO_DEG, type Vec3 } from '../physics/transform3d.js';
 import { traceRoundRect, type OccupiedPillRect, type ViewportMode } from './cad-grid-ruler.js';
 import { worldToScreen, type ViewportCamera2D, type WorldPoint2D } from './viewport-coords.js';
 
 const AIM_HANDLE_LENGTH_M = 3.2;
+/** The more a source is turned out of the plane, the shorter its aim: under this, its handle is of no use. */
+const MIN_HANDLE_FACING = 0.2;
+/** Under this share of its length, the projected aim points nowhere: it is not drawn. */
+const MIN_AIM_SHARE = 0.1;
+/** Straight pieces of the edge of a coverage that the section shows shortened. */
+const CONE_SEGMENTS = 24;
+const FAR_OPACITY = 0.5;
+/** The text keeps more of its strength than the box, to stay readable over the map. */
+const FAR_TEXT_OPACITY = 0.75;
+/** Two boxes nearer than this in the section cover each other. */
+const SAME_PLACE_M = 0.05;
+
+type AnglePart = Pick<SectionPlane, 'angleDeg'>;
+type PlanePart = Pick<SectionPlane, 'xM' | 'yM' | 'angleDeg'>;
+const AT_ZERO: PlanePart = { xM: 0, yM: 0, angleDeg: 0 };
 
 function rectOverlapArea(
   x: number,
@@ -63,24 +87,56 @@ function chooseBestRectPlacement(
   return { x: best.x, y: best.y };
 }
 
-/** Computes the world coordinates of a point-source aim handle in Plan or Section view. */
+/**
+ * A direction of a source as a view shows it: across and up, 1 long when it lies in the view. The
+ * angle is its azimuth in the plan; in the section, its height above the floor in the vertical plane
+ * of the source, which the plane of the section sees from the side.
+ */
+function directionInView(
+  mode: ViewportMode,
+  azimuthDeg: number,
+  angleDeg: number,
+  plane: AnglePart,
+): WorldPoint2D {
+  const angle = angleDeg * DEG_TO_RAD;
+  const facing = mode === 'plan' ? 1 : facingInSection(plane, azimuthDeg);
+  return { u: Math.cos(angle) * facing, v: Math.sin(angle) };
+}
+
+/** Aim of a source as a view shows it. */
+function aimInView(
+  mode: ViewportMode,
+  { azimuthDeg, tiltDeg }: { azimuthDeg: number; tiltDeg: number },
+  plane: AnglePart,
+): WorldPoint2D {
+  return directionInView(mode, azimuthDeg, mode === 'plan' ? azimuthDeg : tiltDeg, plane);
+}
+
+/** Computes the place of a point-source aim handle in Plan or Section view. */
 export function getAimHandleWorldPoint(
   mode: ViewportMode,
-  pos: { x: number; y: number; z: number },
+  pos: Vec3,
   orientation: { azimuthDeg: number; tiltDeg: number },
+  plane: PlanePart = AT_ZERO,
 ): WorldPoint2D {
-  if (mode === 'plan') {
-    const az = orientation.azimuthDeg * DEG_TO_RAD;
-    return {
-      u: pos.x + Math.cos(az) * AIM_HANDLE_LENGTH_M,
-      v: pos.y + Math.sin(az) * AIM_HANDLE_LENGTH_M,
-    };
-  }
-  const tilt = orientation.tiltDeg * DEG_TO_RAD;
-  return {
-    u: pos.x + Math.cos(tilt) * AIM_HANDLE_LENGTH_M,
-    v: pos.z + Math.sin(tilt) * AIM_HANDLE_LENGTH_M,
-  };
+  const at = placeInView(mode, plane, pos);
+  const aim = aimInView(mode, orientation, plane);
+  return { u: at.u + aim.u * AIM_HANDLE_LENGTH_M, v: at.v + aim.v * AIM_HANDLE_LENGTH_M };
+}
+
+/** Whether the aim of a source can be dragged in the view: not when it points at the reader. */
+export function hasAimHandle(
+  mode: ViewportMode,
+  { azimuthDeg }: { azimuthDeg: number },
+  plane: AnglePart,
+): boolean {
+  if (mode === 'plan') return true;
+  return Math.abs(facingInSection(plane, azimuthDeg)) >= MIN_HANDLE_FACING;
+}
+
+/** `name`, with the distance from the plane when it is not in the section. */
+function nameWithDistance(name: string, offM: number): string {
+  return Math.abs(offM) > NEAR_PLANE_M ? `${name} (${Math.abs(offM).toFixed(1)} m off)` : name;
 }
 
 /** Draws subwoofer array enclosures, acoustic origins, and mode labels on the CAD canvas. */
@@ -112,28 +168,36 @@ export function drawSubArrays(
     occupiedPills,
   } = params;
 
+  const plane = resolveSectionPlane(scene);
   for (const sa of scene.subArrays) {
     const isSel = isHighlighted(params, { kind: 'sub-array', id: sa.id });
     const color = groupColors.get(sa.dspGroupId) ?? '#f59e0b';
     const box = speakerMap.get(sa.speakerId)?.dimensionsMeters ?? SUB_ARRAY_FALLBACK_BOX;
     const cabs = expandSubwooferArray(sa, speedOfSoundMpS, box);
+    // A wide row is in the section as soon as one of its boxes is
+    const offM =
+      mode === 'plan'
+        ? 0
+        : Math.min(...cabs.map((cab) => Math.abs(worldToSection(plane, cab.position).offM)));
+    const opacity = offM > NEAR_PLANE_M ? FAR_OPACITY : 1;
 
     for (const cab of cabs) {
-      const p = worldToScreen(
-        camera,
-        cssWidth,
-        cssHeight,
-        cab.position.x,
-        mode === 'plan' ? cab.position.y : cab.position.z,
-      );
+      const at = placeInView(mode, plane, cab.position);
+      const p = worldToScreen(camera, cssWidth, cssHeight, at.u, at.v);
+      const facing = facingInSection(plane, cab.orientation.azimuthDeg);
       ctx.save();
+      ctx.globalAlpha = opacity;
       ctx.translate(p.px, p.py);
       if (mode === 'plan') {
         ctx.rotate(-cab.orientation.azimuthDeg * DEG_TO_RAD);
-      } else if (Math.cos(cab.orientation.azimuthDeg * DEG_TO_RAD) < 0) {
-        ctx.scale(-1, 1); // Seen from the side, this box faces the stage
+      } else if (facing < 0) {
+        ctx.scale(-1, 1); // Seen from the side, this box faces the other way
       }
-      const wPx = Math.max(6, box.depth * camera.pixelsPerMeter);
+      const across =
+        mode === 'plan' || plane.angleDeg === 0
+          ? box.depth
+          : box.depth * Math.abs(facing) + box.width * Math.sqrt(Math.max(0, 1 - facing ** 2));
+      const wPx = Math.max(6, across * camera.pixelsPerMeter);
       const hPx = Math.max(6, (mode === 'plan' ? box.width : box.height) * camera.pixelsPerMeter);
 
       ctx.fillStyle = cab.invertPolarity ? 'rgba(239, 68, 68, 0.4)' : 'rgba(15, 23, 42, 0.85)';
@@ -151,14 +215,10 @@ export function drawSubArrays(
       ctx.restore();
     }
 
-    const originScr = worldToScreen(
-      camera,
-      cssWidth,
-      cssHeight,
-      sa.origin.x,
-      mode === 'plan' ? sa.origin.y : sa.origin.z,
-    );
+    const originAt = placeInView(mode, plane, sa.origin);
+    const originScr = worldToScreen(camera, cssWidth, cssHeight, originAt.u, originAt.v);
     ctx.save();
+    ctx.globalAlpha = opacity;
     if (isSel) {
       ctx.strokeStyle = '#f8fafc';
       ctx.lineWidth = 2;
@@ -178,6 +238,7 @@ export function drawSubArrays(
     });
 
     ctx.font = 'bold 10px -apple-system, BlinkMacSystemFont, sans-serif';
+    if (opacity < 1) ctx.globalAlpha = FAR_TEXT_OPACITY;
     const modeTag =
       sa.mode === 'cardioid-csa'
         ? 'CSA'
@@ -186,7 +247,7 @@ export function drawSubArrays(
           : sa.mode === 'delay-arc'
             ? 'ARC'
             : 'BS';
-    const saLabel = `${sa.name} [${formatSubArrayBoxCount(sa)} ${modeTag}]${sa.muted ? ' (M)' : ''}`;
+    const saLabel = `${isSel ? nameWithDistance(sa.name, offM) : sa.name} [${formatSubArrayBoxCount(sa)} ${modeTag}]${sa.muted ? ' (M)' : ''}`;
     const saTw = ctx.measureText(saLabel).width;
     const saTh = 13;
     const clampSaX = (x: number) => Math.max(6, Math.min(cssWidth - saTw - 6, x));
@@ -230,26 +291,43 @@ export function drawPointSources(
   const { mode, scene, speakerMap, groupColors, camera, cssWidth, cssHeight, occupiedPills } =
     params;
 
+  const plane = resolveSectionPlane(scene);
   for (const ps of scene.pointSources) {
     const isSel = isHighlighted(params, { kind: 'point-source', id: ps.id });
     const color = groupColors.get(ps.dspGroupId) ?? '#38bdf8';
     const spk = speakerMap.get(ps.speakerId);
 
-    if (ps.mirrorLeftRight && Math.abs(ps.position.y) > 1e-3 && mode === 'plan') {
+    const twin = {
+      name: formatMirroredSourceLabel(ps.name),
+      position: { ...ps.position, y: -ps.position.y },
+      orientation: {
+        azimuthDeg: -ps.orientation.azimuthDeg,
+        tiltDeg: ps.orientation.tiltDeg,
+        rollDeg: -ps.orientation.rollDeg,
+      },
+    };
+    const offOf = (position: Vec3): number =>
+      mode === 'plan' ? 0 : Math.abs(worldToSection(plane, position).offM);
+    const [own, other] = [ps.position, twin.position].map((p) => placeInView(mode, plane, p));
+    const hasTwin = ps.mirrorLeftRight && Math.abs(ps.position.y) > 1e-3;
+    // At 0° the section shows both at one place: it names the one that is nearer to the plane
+    const isCovered =
+      hasTwin && mode === 'section' && Math.hypot(own.u - other.u, own.v - other.v) < SAME_PLACE_M;
+    const showsTwin = isCovered && offOf(twin.position) < offOf(ps.position) - 1e-6;
+
+    if (hasTwin && !isCovered) {
       drawSinglePointSourceGlyph(ctx, {
         mode,
+        plane,
         camera,
         cssWidth,
         cssHeight,
-        position: { x: ps.position.x, y: -ps.position.y, z: ps.position.z },
-        orientation: {
-          azimuthDeg: -ps.orientation.azimuthDeg,
-          tiltDeg: ps.orientation.tiltDeg,
-          rollDeg: -ps.orientation.rollDeg,
-        },
+        position: twin.position,
+        orientation: twin.orientation,
         speaker: spk,
         color,
-        label: formatMirroredSourceLabel(ps.name),
+        label: twin.name,
+        offM: offOf(twin.position),
         isSelected: false,
         isMirroredTwin: true,
         muted: ps.muted,
@@ -259,6 +337,7 @@ export function drawPointSources(
 
     drawSinglePointSourceGlyph(ctx, {
       mode,
+      plane,
       camera,
       cssWidth,
       cssHeight,
@@ -266,7 +345,8 @@ export function drawPointSources(
       orientation: ps.orientation,
       speaker: spk,
       color,
-      label: ps.name,
+      label: showsTwin ? twin.name : ps.name,
+      offM: offOf(showsTwin ? twin.position : ps.position),
       isSelected: isSel,
       isMirroredTwin: false,
       muted: ps.muted,
@@ -291,23 +371,26 @@ export function drawVirtualMics(
   },
 ): void {
   const { mode, scene, micSplMap, camera, cssWidth, cssHeight, occupiedPills } = params;
+  const plane = resolveSectionPlane(scene);
   const activeMics = scene.virtualMics
     .filter((mic) => mic.enabled)
-    .map((mic) => ({
-      mic,
-      isSel: isHighlighted(params, { kind: 'virtual-mic', id: mic.id }),
-      screen: worldToScreen(
-        camera,
-        cssWidth,
-        cssHeight,
-        mic.position.x,
-        mode === 'plan' ? mic.position.y : mic.position.z,
-      ),
-    }));
+    .map((mic) => {
+      const { u, v } = placeInView(mode, plane, mic.position);
+      const offM = mode === 'plan' ? 0 : worldToSection(plane, mic.position).offM;
+      const isSel = isHighlighted(params, { kind: 'virtual-mic', id: mic.id });
+      return {
+        mic,
+        isSel,
+        name: isSel ? nameWithDistance(mic.name, offM) : mic.name,
+        opacity: Math.abs(offM) > NEAR_PLANE_M ? FAR_OPACITY : 1,
+        screen: worldToScreen(camera, cssWidth, cssHeight, u, v),
+      };
+    });
 
   // Pass 1: Draw all mic dots and reserve their circles in occupiedPills so no pill covers a mic dot
-  for (const { mic, isSel, screen: p } of activeMics) {
+  for (const { mic, isSel, opacity, screen: p } of activeMics) {
     ctx.save();
+    ctx.globalAlpha = opacity;
     if (isSel) {
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
@@ -334,11 +417,11 @@ export function drawVirtualMics(
   }
 
   // Pass 2: Place and draw all mic pills against all zones, speakers, sub arrays, and mic dots
-  for (const { mic, screen: p } of activeMics) {
+  for (const { mic, name, opacity, screen: p } of activeMics) {
     ctx.save();
     const splVal = micSplMap.get(mic.id);
     const badge =
-      splVal !== undefined && splVal > -100 ? `${mic.name} · ${splVal.toFixed(1)} dBA` : mic.name;
+      splVal !== undefined && splVal > -100 ? `${name} · ${formatFixed(splVal, 1)} dBA` : name;
     ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
     const bw = ctx.measureText(badge).width + 10;
     const bh = 19;
@@ -368,14 +451,14 @@ export function drawVirtualMics(
       const ux = (nearX - p.px) / edgeDist;
       const uy = (nearY - p.py) / edgeDist;
       ctx.strokeStyle = mic.color;
-      ctx.globalAlpha = 0.72;
+      ctx.globalAlpha = 0.72 * opacity;
       ctx.lineWidth = 1.1;
       ctx.beginPath();
       ctx.moveTo(p.px + ux * 7, p.py + uy * 7);
       ctx.lineTo(nearX, nearY);
       ctx.stroke();
-      ctx.globalAlpha = 1.0;
     }
+    ctx.globalAlpha = 1.0;
 
     ctx.fillStyle = 'rgba(6, 9, 17, 0.90)';
     ctx.strokeStyle = mic.color;
@@ -385,7 +468,8 @@ export function drawVirtualMics(
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#f8fafc';
+    // Always on a dark ground: another label must not shine through
+    ctx.fillStyle = opacity < 1 ? '#94a3b8' : '#f8fafc';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(badge, bx + 5, by + bh * 0.5);
@@ -397,6 +481,7 @@ function drawSinglePointSourceGlyph(
   ctx: CanvasRenderingContext2D,
   params: {
     mode: ViewportMode;
+    plane: SectionPlane;
     camera: ViewportCamera2D;
     cssWidth: number;
     cssHeight: number;
@@ -405,6 +490,8 @@ function drawSinglePointSourceGlyph(
     speaker: SpeakerDefinition | undefined;
     color: string;
     label: string;
+    /** Distance from the plane of the section, 0 in the plan. */
+    offM: number;
     isSelected: boolean;
     isMirroredTwin: boolean;
     muted: boolean;
@@ -413,6 +500,7 @@ function drawSinglePointSourceGlyph(
 ): void {
   const {
     mode,
+    plane,
     camera,
     cssWidth,
     cssHeight,
@@ -422,14 +510,19 @@ function drawSinglePointSourceGlyph(
     color,
     occupiedPills,
   } = params;
-  const p = worldToScreen(
-    camera,
-    cssWidth,
-    cssHeight,
-    position.x,
-    mode === 'plan' ? position.y : position.z,
-  );
-  const aimAngleDeg = mode === 'plan' ? orientation.azimuthDeg : orientation.tiltDeg;
+  const at = placeInView(mode, plane, position);
+  const p = worldToScreen(camera, cssWidth, cssHeight, at.u, at.v);
+  const aim = aimInView(mode, orientation, plane);
+  const facing = mode === 'plan' ? 1 : facingInSection(plane, orientation.azimuthDeg);
+  // Seen from the side, along or against D: the angles of the view are the real ones
+  const isWhole = mode === 'plan' || Math.abs(facing) === 1;
+  const aimAngleDeg =
+    mode === 'plan'
+      ? orientation.azimuthDeg
+      : facing === 1
+        ? orientation.tiltDeg
+        : Math.atan2(aim.v, aim.u) * RAD_TO_DEG;
+  const hasAim = mode === 'plan' || Math.hypot(aim.u, aim.v) >= MIN_AIM_SHARE;
   const isRolled90 = Math.abs(Math.abs(orientation.rollDeg) - 90) < 45;
   const nominalBeamDeg = speaker
     ? mode === 'plan'
@@ -442,16 +535,28 @@ function drawSinglePointSourceGlyph(
     : 80;
 
   ctx.save();
-  ctx.globalAlpha = params.muted ? 0.4 : params.isMirroredTwin ? 0.65 : 1.0;
+  const isFar = params.offM > NEAR_PLANE_M;
+  ctx.globalAlpha =
+    (params.muted ? 0.4 : params.isMirroredTwin ? 0.65 : 1.0) * (isFar ? FAR_OPACITY : 1);
 
   if (!params.muted && nominalBeamDeg < 200) {
     const coneLenPx = 6.5 * camera.pixelsPerMeter;
-    const centerScreenRad = -aimAngleDeg * DEG_TO_RAD;
-    const halfSpread = nominalBeamDeg * 0.5 * DEG_TO_RAD;
+    const halfDeg = nominalBeamDeg * 0.5;
 
     ctx.beginPath();
     ctx.moveTo(p.px, p.py);
-    ctx.arc(p.px, p.py, coneLenPx, centerScreenRad - halfSpread, centerScreenRad + halfSpread);
+    if (isWhole) {
+      const centerScreenRad = -aimAngleDeg * DEG_TO_RAD;
+      const halfSpread = halfDeg * DEG_TO_RAD;
+      ctx.arc(p.px, p.py, coneLenPx, centerScreenRad - halfSpread, centerScreenRad + halfSpread);
+    } else {
+      // The edges at half the angle above and below the aim, as the plane sees them
+      for (let i = 0; i <= CONE_SEGMENTS; i++) {
+        const elevation = orientation.tiltDeg + halfDeg * ((2 * i) / CONE_SEGMENTS - 1);
+        const edge = directionInView(mode, orientation.azimuthDeg, elevation, plane);
+        ctx.lineTo(p.px + edge.u * coneLenPx, p.py - edge.v * coneLenPx);
+      }
+    }
     ctx.closePath();
     ctx.fillStyle = params.isSelected ? 'rgba(56, 189, 248, 0.14)' : 'rgba(248, 250, 252, 0.05)';
     ctx.fill();
@@ -462,8 +567,8 @@ function drawSinglePointSourceGlyph(
     ctx.setLineDash([]);
   }
 
-  if (!params.isMirroredTwin) {
-    const handleWorld = getAimHandleWorldPoint(mode, position, orientation);
+  if (!params.isMirroredTwin && hasAim) {
+    const handleWorld = getAimHandleWorldPoint(mode, position, orientation, plane);
     const hScr = worldToScreen(camera, cssWidth, cssHeight, handleWorld.u, handleWorld.v);
 
     ctx.strokeStyle = color;
@@ -473,13 +578,15 @@ function drawSinglePointSourceGlyph(
     ctx.lineTo(hScr.px, hScr.py);
     ctx.stroke();
 
-    ctx.fillStyle = params.isSelected ? '#ffffff' : color;
-    ctx.strokeStyle = '#060911';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(hScr.px, hScr.py, params.isSelected ? 5 : 3.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    if (hasAimHandle(mode, orientation, plane)) {
+      ctx.fillStyle = params.isSelected ? '#ffffff' : color;
+      ctx.strokeStyle = '#060911';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(hScr.px, hScr.py, params.isSelected ? 5 : 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
   }
 
   ctx.save();
@@ -510,7 +617,9 @@ function drawSinglePointSourceGlyph(
   occupiedPills?.push({ x: p.px - 9, y: p.py - 9, w: 18, h: 18 });
 
   ctx.font = 'bold 10px -apple-system, BlinkMacSystemFont, sans-serif';
-  const psLabel = `${params.label}${params.muted ? ' (M)' : ''}`;
+  const name = params.isSelected ? nameWithDistance(params.label, params.offM) : params.label;
+  const psLabel = `${name}${params.muted ? ' (M)' : ''}`;
+  if (isFar && !params.muted) ctx.globalAlpha = FAR_TEXT_OPACITY;
   const psTw = ctx.measureText(psLabel).width;
   const psTh = 13;
   const clampPsX = (x: number) => Math.max(6, Math.min(cssWidth - psTw - 6, x));

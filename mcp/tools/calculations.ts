@@ -5,6 +5,7 @@
 
 import * as z from 'zod/v4';
 import { formatLevelChange } from '../../src/charts/level-distance-chart.js';
+import { resolveSectionPlane } from '../../src/model/section-plane.js';
 import type { BandwidthKey } from '../../src/physics/analysis-bands.js';
 import { CARDIOID_ADVICE, alignGroups, type Alignment } from '../lib/alignment.js';
 import { describeBandwidth, parseBands, type Band } from '../lib/bands.js';
@@ -15,6 +16,7 @@ import { resolveProjectPath } from '../lib/files.js';
 import { cleanName, level, position, short, signed, table } from '../lib/format.js';
 import { createDraft, readValue } from '../lib/naming.js';
 import { meters } from '../lib/objects.js';
+import { chooseSection, describeSection, sectionData } from '../lib/section.js';
 import {
   evaluatePoints,
   listSectionChanges,
@@ -287,7 +289,8 @@ export function createCalculationTools(root: string): ToolDefinition[] {
       description:
         'Levels at microphones, at any point, or along a line: a neighbour, the front row, the level ' +
         'against the distance. "section" follows the audience from its front edge to its rear edge, as ' +
-        'the Level / Distance tab of the app, and gives the change between the two. "perGroup" gives each group alone, and the level they would reach if ' +
+        'the Level / Distance tab of the app, along x, an angle or the azimuth of an object, and ' +
+        'gives the change between the two. "perGroup" gives each group alone, and the level they would reach if ' +
         'they all arrived in phase: it shows which one dominates and where they cancel. "arrivals" ' +
         'gives the time and the level of each sound, ground reflections included. With "set", the ' +
         'answer also shows the change from the file. When no point is given: all the enabled ' +
@@ -308,7 +311,20 @@ export function createCalculationTools(root: string): ToolDefinition[] {
           .strictObject({
             y: meters
               .optional()
-              .describe('Y of the plane; when absent, the section of the project'),
+              .describe(
+                'y of the plane, alone along x; when nothing is given, the section of the project',
+              ),
+            x: meters.optional().describe('x of a point that the plane goes through'),
+            angleDeg: z
+              .number()
+              .min(-360)
+              .max(360)
+              .optional()
+              .describe('Direction of the plane from above, as an azimuth'),
+            through: z
+              .string()
+              .optional()
+              .describe('ID of an object that the plane goes through, along its azimuth'),
             zones: zoneList,
             count: z
               .number()
@@ -319,7 +335,7 @@ export function createCalculationTools(root: string): ToolDefinition[] {
               .describe('Per zone'),
           })
           .optional()
-          .describe('Points at ear height on each audience zone that the plane Y = y cuts'),
+          .describe('Points at ear height on each audience zone that the plane cuts'),
         bands: bandList,
         bandwidth,
         perGroup: z.boolean().optional(),
@@ -332,7 +348,9 @@ export function createCalculationTools(root: string): ToolDefinition[] {
         const { scene } = opened;
         const enabledMics = scene.virtualMics.filter((mic) => mic.enabled).map((mic) => mic.id);
         const named = mics ?? (points || line || section ? [] : enabledMics);
-        const areas = section ? resolveSection(scene, section) : [];
+        const inPlane = section ? chooseSection(scene, section) : scene;
+        const areas = section ? resolveSection(inPlane, section) : [];
+        const isAngled = resolveSectionPlane(inPlane).angleDeg !== 0;
         const others = [
           ...[...named, ...(points ?? [])].map((entry) => resolvePlace(scene, entry)),
           ...(line ? resolveLine(scene, line) : []),
@@ -373,13 +391,14 @@ export function createCalculationTools(root: string): ToolDefinition[] {
           ...(summation ? [`Levels with ${summation}.`] : []),
           ...describeBands(list, width),
           ...results.flatMap(describeArrivals),
-          ...(changes ?? []).map(describeSectionChange),
+          ...(section ? [`Section ${describeSection(inPlane)}.`] : []),
+          ...(changes ?? []).map((change) => describeSectionChange(change, isAngled)),
         ].join('\n');
         const data = {
           ...whatIsOn,
           ...(summation && { summation }),
           points: results,
-          ...(changes && { changes }),
+          ...(changes && { changes, section: sectionData(inPlane) }),
         };
         return { text, data };
       },
@@ -609,11 +628,15 @@ function describeLevels(
 }
 
 /** `Front to back, floor, 63 Hz: all −9.4 dB, subs −12.1 dB` */
-function describeSectionChange({ zone, band, all, groups = {} }: SectionChange): string {
+/** At an angle, the section can come in at any side of a zone. */
+function describeSectionChange(
+  { zone, band, all, groups = {} }: SectionChange,
+  isAngled: boolean,
+): string {
   const changes = [['all', all] as const, ...Object.entries(groups)].map(([name, changeDb]) =>
     changeDb === null ? `${name} —` : `${name} ${formatLevelChange(changeDb)} dB`,
   );
-  return `Front to back, ${zone}, ${band}: ${changes.join(', ')}`;
+  return `${isAngled ? 'Start to end' : 'Front to back'}, ${zone}, ${band}: ${changes.join(', ')}`;
 }
 
 function transpose(rows: readonly (readonly string[])[]): string[][] {

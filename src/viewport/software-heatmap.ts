@@ -10,6 +10,7 @@
 import { buildRgbaLutBytes } from 'stagebus/canvas';
 import { resolveMapColors, type ColormapConfig, type SplRange } from '../model/colormap-config.js';
 import { CELL_MASK_AUDIENCE, CELL_MASK_BACKGROUND } from '../physics/coverage-stats.js';
+import { sectionToWorld, worldToSection, type SectionPlane } from '../model/section-plane.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
 import type { ViewportMode } from './cad-grid-ruler.js';
 import { getPaletteStops } from './heatmap-palettes.js';
@@ -32,10 +33,14 @@ export interface HeatmapGridInput {
   readonly surfaceMask?: Uint8Array;
 }
 
-/** Levels that the plan or the section shows, `null` until they are computed. */
+/**
+ * Levels that the plan or the section shows, `null` until they are computed. `plane` is where the
+ * section is now: levels that come after a move are placed where they were computed.
+ */
 export function selectHeatmapGrid(
   snapshot: SimulationSnapshot | null,
   mode: ViewportMode,
+  plane?: SectionPlane,
 ): HeatmapGridInput | null {
   if (mode === 'plan' && snapshot?.planGrid) {
     const { cols, rows, bounds, splDb, surfaceMask } = snapshot.planGrid;
@@ -45,7 +50,17 @@ export function selectHeatmapGrid(
   if (mode === 'section' && snapshot?.sectionGrid) {
     const { cols, rows, bounds, splDb } = snapshot.sectionGrid;
     const { xMin, xMax, zMin, zMax } = bounds;
-    return { cols, rows, uMin: xMin, uMax: xMax, vMin: zMin, vMax: zMax, splDb };
+    const computed = snapshot.sectionGrid.plane;
+    const [from, to] = [xMin, xMax].map((d) =>
+      plane ? worldToSection(plane, sectionToWorld(computed, d, 0)).d : d,
+    );
+    // Turned by more than a right angle, the old levels would come out mirrored
+    const isMoved =
+      plane &&
+      to > from &&
+      (['xM', 'yM', 'angleDeg'] as const).some((key) => plane[key] !== computed[key]);
+    const [uMin, uMax] = isMoved ? [from, to] : [xMin, xMax];
+    return { cols, rows, uMin, uMax, vMin: zMin, vMax: zMax, splDb };
   }
   return null;
 }

@@ -43,10 +43,18 @@ import type {
   DspGroup,
   PointSourceInstance,
   ProjectScene,
+  SectionAttachment,
   SubArrayInstance,
   SummationSettings,
   VirtualMicInstance,
 } from './project-types.js';
+import {
+  releaseLostSection,
+  resolveSectionPlane,
+  withSectionAttachment,
+  withSectionPlane,
+  type SectionPlanePatch,
+} from './section-plane.js';
 
 export {
   DEFAULT_COLORMAP_CONFIG,
@@ -360,7 +368,8 @@ export class ProjectStore {
    * within 800 ms coalesce into a single Undo snapshot while firing live interactive updates.
    */
   public updateScene(updater: (prev: ProjectScene) => ProjectScene, transactionKey?: string): void {
-    this.sceneStore.update(updater, transactionKey);
+    // An attached section stays where it was when its object is deleted, whatever deletes it
+    this.sceneStore.update((prev) => releaseLostSection(prev, updater(prev)), transactionKey);
   }
 
   /** Replaces the entire active project (e.g. preset load or file open) and clears undo history. */
@@ -454,13 +463,18 @@ export class ProjectStore {
   }
 
   public setSliceYM(sliceYM: number, txKey?: string): void {
-    this.updateScene(
-      (s) => ({
-        ...s,
-        sectionBounds: { ...s.sectionBounds, sliceYM },
-      }),
-      txKey,
-    );
+    this.setSectionPlane({ sliceYM }, txKey);
+  }
+
+  /** Moves or turns the section. One that follows an object becomes free first, at its present place. */
+  public setSectionPlane(patch: SectionPlanePatch, txKey?: string): void {
+    this.updateScene((s) => withSectionPlane(s, patch), txKey);
+  }
+
+  /** Lets the section follow an object; null leaves it free where it is. */
+  public attachSection(ref: SectionAttachment | null): void {
+    if (withSectionAttachment(this.scene, ref) === this.scene) return;
+    this.updateScene((s) => withSectionAttachment(s, ref));
   }
 
   public setVenueBounds(
@@ -485,7 +499,12 @@ export class ProjectStore {
       const yMax = Math.max(rawYMax, yMin + 4);
 
       const zMax = Math.max(2, patch.zMax ?? s.sectionBounds.zMax);
-      const clampedSliceY = Math.max(yMin, Math.min(yMax, s.sectionBounds.sliceYM));
+      const { angleDeg, attachedTo } = resolveSectionPlane(s);
+      // Only a section that would leave the view moves: one at an angle still crosses the plan
+      const sliceYM =
+        attachedTo || angleDeg !== 0
+          ? s.sectionBounds.sliceYM
+          : Math.max(yMin, Math.min(yMax, s.sectionBounds.sliceYM));
 
       return {
         ...s,
@@ -495,7 +514,7 @@ export class ProjectStore {
           xMin,
           xMax,
           zMax,
-          sliceYM: clampedSliceY,
+          sliceYM,
         },
       };
     }, txKey);

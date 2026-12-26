@@ -60,6 +60,12 @@ The relative map of the app is `colormap.relativeToleranceDb` in `edit_project` 
 off); `evaluate_coverage` takes `toleranceDb` for the shares within, above and below the average of all
 audience zones, which the answer names (`rows[].tolerance.averageDb`), with their changes under `set`.
 
+The vertical section can lie anywhere: `render_view` takes `sectionThrough` (the ID of a loudspeaker,
+array, microphone or zone), or `sliceY`, `sectionX` and `sectionAngle`; `sliceY` alone is the section along
+x. The `section` of `evaluate_points` takes `through`, or `y`, `x` and `angleDeg`. Without them, both use
+the section of the project, which `edit_project` sets:
+`{"scene.sectionBounds.attachedTo": "main"}`, or `sliceYM`, `throughXM` and `angleDeg` there.
+
 Only `create_project`, `edit_project` and `render_view` with `saveAs` write files. A file is replaced
 only by the edit you ask for, or with `overwrite: true`.
 

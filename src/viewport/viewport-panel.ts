@@ -21,6 +21,13 @@ import {
 import { listActiveTexts } from '../model/object-sets.js';
 import { legendBarCorner } from './cad-grid-ruler.js';
 import { resolveEffectiveSplRange, type ProjectStore } from '../model/project-store.js';
+import {
+  describeSectionPlane,
+  resolveSectionPlane,
+  sectionToWorld,
+  worldToSection,
+  type SectionPlane,
+} from '../model/section-plane.js';
 import { pictureBandText, pictureFileName } from '../export/picture-caption.js';
 import '../export/picture-button.js';
 import type { DrawnPicture, FineMapProvider, PictureDrawer } from '../export/picture-button.js';
@@ -40,8 +47,12 @@ import {
   zoomCameraAtScreenPoint,
   type ViewportCamera2D,
   type WorldBox,
+  type WorldPoint2D,
 } from './viewport-coords.js';
+import { formatFixed, formatShort } from '../model/format-number.js';
 import { hitTestViewport, ViewportGestureController } from './viewport-interaction.js';
+
+const PLANE_KEYS = ['xM', 'yM', 'angleDeg', 'dMin', 'dMax'] as const;
 
 @customElement('wss-viewport-panel')
 /** Interactive 2D Plan/Section viewport combining a WebGL2 SPL heatmap and CAD overlay canvas. */
@@ -64,6 +75,7 @@ export class WssViewportPanel extends LitElement {
       }
 
       .vp-header {
+        container-type: inline-size;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -111,6 +123,12 @@ export class WssViewportPanel extends LitElement {
         font-family: var(--sbus-font-mono);
         font-size: 10.5px;
         color: var(--sbus-text-muted);
+      }
+
+      @container (max-width: 410px) {
+        .in-venue {
+          display: none;
+        }
       }
 
       .cursor-spl {
@@ -225,11 +243,20 @@ export class WssViewportPanel extends LitElement {
   @property({ attribute: false })
   public onScalePoint: ((pixel: LayoutPixel) => void) | null = null;
 
+  /** Parts of the reading under the pointer. A narrow view leaves out `inVenue`, to keep the level. */
   @state()
-  private hoverText = '';
+  private hoverPlace: {
+    readonly across: string;
+    readonly inVenue?: string;
+    readonly up: string;
+  } | null = null;
 
   @state()
   private hoverSplText = '';
+
+  /** While the object that the section follows is dragged in it. */
+  @state()
+  private movedText = '';
 
   @state()
   private rulerActive = false;
@@ -255,6 +282,10 @@ export class WssViewportPanel extends LitElement {
 
   private camera: ViewportCamera2D | null = null;
   private lastFittedSceneId: string | null = null;
+  /** The camera as `Fit` left it: another one was chosen by hand. */
+  private fittedCamera: ViewportCamera2D | null = null;
+  /** Where the section was at the last change. */
+  private sectionPlane: SectionPlane | null = null;
   /** The pointer that drags. A second finger would make the object jump from one to the other. */
   private activePointerId: number | null = null;
   private pointerDownPos: { readonly x: number; readonly y: number } | null = null;
@@ -348,7 +379,9 @@ export class WssViewportPanel extends LitElement {
       }
       this.subscribedStore = this.store ?? null;
       if (this.subscribedStore) {
+        this.sectionPlane = null;
         this.unsubscribeStore = this.subscribedStore.subscribe(() => {
+          this.followSection();
           this.requestUpdate();
           this.stageController.requestRepaint();
         });
@@ -362,6 +395,7 @@ export class WssViewportPanel extends LitElement {
         this.lastFittedSceneId = this.store.scene.id;
       }
     }
+    this.followSection();
     if (changed.has('scalePoints') && !changed.get('scalePoints') !== !this.scalePoints) {
       this.switchScaleFraming();
     }
@@ -412,11 +446,36 @@ export class WssViewportPanel extends LitElement {
   }
 
   private get venueBox(): WorldBox {
-    const { planBounds, sectionBounds } = this.store.scene;
-    const { xMin: uMin, xMax: uMax } = this.mode === 'plan' ? planBounds : sectionBounds;
-    return this.mode === 'plan'
-      ? { uMin, uMax, vMin: planBounds.yMin, vMax: planBounds.yMax }
-      : { uMin, uMax, vMin: sectionBounds.zMin, vMax: sectionBounds.zMax };
+    const { scene } = this.store;
+    if (this.mode === 'section') {
+      const { dMin, dMax, zMin, zMax } = resolveSectionPlane(scene);
+      return { uMin: dMin, uMax: dMax, vMin: zMin, vMax: zMax };
+    }
+    const { xMin, xMax, yMin, yMax } = scene.planBounds;
+    return { uMin: xMin, uMax: xMax, vMin: yMin, vMax: yMax };
+  }
+
+  /**
+   * Keeps the section in view when its plane moves or turns: the distances along it start at another
+   * place. A framing of `Fit` fits again; one chosen by hand, or a drag, keeps its place in the venue.
+   */
+  private followSection(): void {
+    if (this.mode !== 'section') return;
+    const before = this.sectionPlane;
+    const plane = resolveSectionPlane(this.store.scene);
+    this.sectionPlane = plane;
+    const { camera } = this;
+    if (!before || !camera || this.lastFittedSceneId !== this.store.scene.id) return;
+    if (before.angleDeg === 0 && plane.angleDeg === 0) return;
+    if (PLANE_KEYS.every((key) => before[key] === plane[key])) return;
+    const isFitted = camera === this.fittedCamera;
+    if (isFitted && !this.gestures?.isDragging && !this.scalePoints) {
+      this.fitView();
+      return;
+    }
+    const middle = sectionToWorld(before, camera.centerX, 0);
+    this.camera = { ...camera, centerX: worldToSection(plane, middle).d };
+    if (isFitted) this.fittedCamera = this.camera;
   }
 
   private fitBox({ uMin, uMax, vMin, vMax }: WorldBox): void {
@@ -432,6 +491,7 @@ export class WssViewportPanel extends LitElement {
       undefined,
       this.smallestScale(2),
     );
+    this.fittedCamera = this.camera;
     this.stageController.requestRepaint();
   }
 
@@ -455,7 +515,7 @@ export class WssViewportPanel extends LitElement {
   }
 
   private getActiveHeatmapInput(): HeatmapGridInput | null {
-    return selectHeatmapGrid(this.snapshot, this.mode);
+    return selectHeatmapGrid(this.snapshot, this.mode, resolveSectionPlane(this.store.scene));
   }
 
   private readonly preparePicture = (): PictureDrawer => {
@@ -552,6 +612,7 @@ export class WssViewportPanel extends LitElement {
           colormap: this.store.colormap,
           effectiveSplRange: effectiveRange,
           missingLayoutPicture: isShown ? null : picture,
+          hasHandles: true,
         });
         ctx.restore();
       }
@@ -592,12 +653,12 @@ export class WssViewportPanel extends LitElement {
     const py = ev.clientY - rect.top;
 
     if (this.scalePoints) this.scalePicker.onPointerMove(this.camera, px, py);
-    else this.gestures?.onPointerMove(this.camera, cssWidth, cssHeight, px, py);
+    else this.gestures?.onPointerMove(this.camera, cssWidth, cssHeight, px, py, ev);
     cadCanvas.style.cursor = this.cursorAt(px, py);
 
     const wp = screenToWorld(this.camera, cssWidth, cssHeight, px, py);
-    const vLabel = this.mode === 'plan' ? 'Y' : 'Z';
-    this.hoverText = `X ${wp.u.toFixed(1)}m  ${vLabel} ${wp.v.toFixed(1)}m`;
+    this.hoverPlace = this.describePlace(wp);
+    this.movedText = this.gestures?.movedText ?? '';
 
     const g = this.scalePoints ? null : this.getActiveHeatmapInput();
     if (g) {
@@ -612,8 +673,22 @@ export class WssViewportPanel extends LitElement {
         wp.u,
         wp.v,
       );
-      this.hoverSplText = spl !== null && spl > -105 ? `${spl.toFixed(1)} dB` : '';
+      this.hoverSplText = spl !== null && spl > -105 ? `${formatFixed(spl, 1)} dB` : '';
     }
+  }
+
+  /** At an angle, the distance along the section says little without the place in the venue. */
+  private describePlace({ u, v }: WorldPoint2D): typeof this.hoverPlace {
+    const meters = (value: number): string => `${formatFixed(value, 1)}m`;
+    const plane = resolveSectionPlane(this.store.scene);
+    if (this.mode === 'plan') return { across: `X ${meters(u)}`, up: `Y ${meters(v)}` };
+    if (plane.angleDeg === 0) return { across: `X ${meters(u)}`, up: `Z ${meters(v)}` };
+    const { x, y } = sectionToWorld(plane, u, v);
+    return {
+      across: `D ${meters(u)}`,
+      inVenue: `X ${meters(x)}  Y ${meters(y)}`,
+      up: `Z ${meters(v)}`,
+    };
   }
 
   /** Empty for the usual cross. */
@@ -622,9 +697,7 @@ export class WssViewportPanel extends LitElement {
     if (this.isInsideLegendBar(px, py)) return 'pointer';
     const { cssWidth, cssHeight } = this.stageController.dimensions;
     const picture = draggablePicture(this.store, this.mode);
-    if (!picture || this.rulerActive) return '';
-    const world = screenToWorld(this.camera, cssWidth, cssHeight, px, py);
-    if (!isOnLayoutPicture(picture, world)) return '';
+    if (this.rulerActive || (!picture && this.mode === 'section')) return '';
     const hit = hitTestViewport(
       this.mode,
       this.store.scene,
@@ -634,6 +707,10 @@ export class WssViewportPanel extends LitElement {
       px,
       py,
     );
+    if (hit?.kind === 'slice-line') return 'move';
+    if (hit?.kind === 'slice-handle') return 'grab';
+    const world = screenToWorld(this.camera, cssWidth, cssHeight, px, py);
+    if (!picture || !isOnLayoutPicture(picture, world)) return '';
     return !hit || hit.kind === 'surface' ? 'move' : '';
   }
 
@@ -665,6 +742,7 @@ export class WssViewportPanel extends LitElement {
     }
     if (ev.type === 'pointercancel') this.gestures?.onPointerCancel();
     else this.gestures?.onPointerUp();
+    this.movedText = '';
   }
 
   /** Two points that are close together make a double click too. */
@@ -697,16 +775,28 @@ export class WssViewportPanel extends LitElement {
     const title =
       this.mode === 'plan'
         ? 'Plan View (Top X–Y)'
-        : `Side Section (X–Z @ Y = ${this.store?.scene.sectionBounds.sliceYM.toFixed(1) ?? '0.0'} m)`;
+        : this.store
+          ? titleOfSection(resolveSectionPlane(this.store.scene))
+          : 'Side Section';
 
     return html`
       <div class="vp-header">
         <div class="vp-title">
           <span title=${title}>${title}</span>
           ${
-            this.hoverText
+            this.hoverPlace
               ? html`<span class="cursor-readout"
-                  >${this.hoverText}
+                  >${this.hoverPlace.across}
+                  ${
+                    this.hoverPlace.inVenue
+                      ? html`<span class="in-venue">${this.hoverPlace.inVenue} </span>`
+                      : ''
+                  }${this.hoverPlace.up}
+                  ${
+                    this.movedText
+                      ? html`· <span class="cursor-moved">${this.movedText}</span>`
+                      : ''
+                  }
                   ${
                     this.hoverSplText
                       ? html`· <span class="cursor-spl">${this.hoverSplText}</span>`
@@ -757,6 +847,15 @@ export class WssViewportPanel extends LitElement {
       </div>
     `;
   }
+}
+
+/** At 0° as ever: the distance along the section is X. */
+function titleOfSection(plane: SectionPlane): string {
+  if (plane.angleDeg !== 0) {
+    return `Side section (D–Z @ ${describeSectionPlane(plane).replace(/^at /, '')})`;
+  }
+  const through = plane.attachedTo ? ` through ${plane.attachedTo.name}` : '';
+  return `Side Section (X–Z @ Y = ${formatShort(plane.yM, 1)} m${through})`;
 }
 
 function describeScaleStep({ a, b }: ScalePoints): string {

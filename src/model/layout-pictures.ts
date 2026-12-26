@@ -6,6 +6,7 @@
 import type { WorldPoint2D } from '../viewport/viewport-coords.js';
 import { isLayoutImageId, MAX_LAYOUT_IMAGE_SIDE_PX, type LayoutImage } from './layout-images.js';
 import type { ProjectScene } from './project-types.js';
+import { resolveSectionPlane } from './section-plane.js';
 
 /** The view that a picture belongs to. */
 export type LayoutPictureView = 'plan' | 'section';
@@ -97,13 +98,18 @@ export function resolveLayoutPicture(
   };
 }
 
+/** Whether a view can show its picture. That of the section fits the plane at 0° only. */
+export function canShowLayoutPicture(scene: ProjectScene, view: LayoutPictureView): boolean {
+  return view === 'plan' || resolveSectionPlane(scene).angleDeg === 0;
+}
+
 /** The picture to draw behind a view: null when there is none, or when it is hidden. */
 export function visibleLayoutPicture(
   scene: ProjectScene,
   view: LayoutPictureView,
 ): LayoutPicture | null {
   const picture = resolveLayoutPicture(scene, view);
-  return picture?.visible ? picture : null;
+  return picture?.visible && canShowLayoutPicture(scene, view) ? picture : null;
 }
 
 /** IDs of the images that the scene uses, hidden pictures too, each of them once. */

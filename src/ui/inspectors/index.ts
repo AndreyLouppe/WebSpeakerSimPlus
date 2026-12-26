@@ -6,8 +6,9 @@
  * DSP Groups, Audience/Stage Surfaces, Virtual Microphones, Layout Pictures, and Venue Environment.
  */
 
-import type { TemplateResult } from 'lit';
+import { html, nothing, type TemplateResult } from 'lit';
 import { resolveLayoutPicture } from '../../model/layout-pictures.js';
+import { isSceneObject } from '../../model/object-selection.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { SimulationSnapshot } from '../../physics/sim-controller.js';
 import { renderArrangeSection, type ArrangeUiState } from './arrange-section.js';
@@ -20,6 +21,7 @@ import {
   type LayoutPictureUiState,
 } from './layout-picture-inspector.js';
 import { renderPointSourceInspector } from './point-source-inspector.js';
+import { renderSectionButton } from './section-rows.js';
 import { renderSubArrayInspector } from './sub-array-inspector.js';
 import { renderSurfaceInspector } from './surface-inspector.js';
 import { renderVirtualMicInspector } from './virtual-mic-inspector.js';
@@ -41,7 +43,11 @@ export function renderEntityInspector(
     return renderEnvironmentInspector(store, snapshot);
   }
   if (store.selectedObjects.length > 1) return renderGroupInspector(store, arrangeUi);
-  const arrange = renderArrangeSection(store, arrangeUi);
+  // Above the rest of each inspector: the section is changed while the object is adjusted
+  const arrange = html`
+    ${isSceneObject(sel) ? renderSectionButton(store, sel) : nothing}
+    ${renderArrangeSection(store, arrangeUi)}
+  `;
 
   switch (sel.kind) {
     case 'point-source': {

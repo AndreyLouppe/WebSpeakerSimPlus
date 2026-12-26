@@ -15,7 +15,9 @@ import {
   writeFileAtomically,
 } from '../lib/files.js';
 import { short } from '../lib/format.js';
+import { meters } from '../lib/objects.js';
 import { readProject } from '../lib/project-file.js';
+import { chooseSection, describeSection, sectionData } from '../lib/section.js';
 import { describeSummation } from '../lib/summation.js';
 import { describeWhatIsOn, readWhatIsOn } from '../lib/switches.js';
 import { defineTool, type ToolDefinition } from '../lib/tool.js';
@@ -32,7 +34,7 @@ export function createPictureTools(root: string): ToolDefinition[] {
       title: 'Draw a view',
       description:
         'Picture of the project as the app draws it: from above ("plan") or from the side ("section", ' +
-        'at sliceY), with the level of one band in colours, the zones, the loudspeakers and the ' +
+        'along x at sliceY, along an angle, or through an object), with the level of one band in colours, the zones, the loudspeakers and the ' +
         'microphones. Look at it after placing things, and to find what the statistics hide. Give the ' +
         'same "range" to pictures you compare: otherwise the colours follow the mean level.',
       inputSchema: z.strictObject({
@@ -45,7 +47,23 @@ export function createPictureTools(root: string): ToolDefinition[] {
             'As in evaluate_coverage, one only; when absent, the band chosen in the project',
           ),
         bandwidth,
-        sliceY: z.number().optional().describe('y of the section, in meters'),
+        sliceY: z
+          .number()
+          .optional()
+          .describe('y of the section, in meters; alone, the section runs along x'),
+        sectionX: meters.optional().describe('x of a point that the section goes through'),
+        sectionAngle: z
+          .number()
+          .min(-360)
+          .max(360)
+          .optional()
+          .describe('Direction of the section from above, as an azimuth: -12 toes in from y > 0'),
+        sectionThrough: z
+          .string()
+          .optional()
+          .describe(
+            'ID of a loudspeaker, array, microphone or zone: the section goes through it, along its azimuth',
+          ),
         range: z
           .strictObject({ min: z.number(), max: z.number() })
           .optional()
@@ -63,10 +81,14 @@ export function createPictureTools(root: string): ToolDefinition[] {
       annotations: { readOnlyHint: false, destructiveHint: true },
       async handler(args) {
         const { view, sliceY, range, heatmap, mics, width, saveAs, overwrite = false } = args;
-        const opened = tryChanges(readProject(resolveProjectPath(root, args.project)), {
-          ...args.set,
-          ...(sliceY !== undefined && { 'scene.sectionBounds.sliceYM': sliceY }),
+        const tried = tryChanges(readProject(resolveProjectPath(root, args.project)), args.set);
+        const scene = chooseSection(tried.scene, {
+          y: sliceY,
+          x: args.sectionX,
+          angleDeg: args.sectionAngle,
+          through: args.sectionThrough,
         });
+        const opened = { ...tried, scene };
         const { bandSelection } = opened.scene;
         const band =
           args.band === undefined
@@ -95,13 +117,12 @@ export function createPictureTools(root: string): ToolDefinition[] {
         if (target !== null) writeFileAtomically(target, extension === '.svg' ? picture.svg : png);
 
         const { minDb, maxDb, widthPx, heightPx, reading } = picture;
-        const slice = short(opened.scene.sectionBounds.sliceYM);
         const hasLabels = heatmap && mics && opened.scene.virtualMics.some((mic) => mic.enabled);
         const summation = describeSummation(opened.scene);
         const whatIsOn = readWhatIsOn(opened.scene);
         const on = describeWhatIsOn(whatIsOn);
         const text = [
-          view === 'plan' ? 'Plan, from above' : `Section at y ${slice} m`,
+          view === 'plan' ? 'Plan, from above' : `Section ${describeSection(scene)}`,
           heatmap
             ? `${band.label}, colours from ${short(minDb)} to ${short(maxDb)} dB`
             : 'geometry',
@@ -122,6 +143,7 @@ export function createPictureTools(root: string): ToolDefinition[] {
             maxDb,
             file: target,
             ...(reading && { reading }),
+            ...(view === 'section' && { section: sectionData(scene) }),
           },
           image: { mimeType: 'image/png', bytes: png },
         };

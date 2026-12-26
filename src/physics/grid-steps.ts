@@ -4,6 +4,7 @@
 /** Points of the plan and section maps, shared by the app and the MCP server. */
 
 import type { ProjectScene } from '../model/project-types.js';
+import { resolveSectionPlane } from '../model/section-plane.js';
 
 /** `coarse` while the user drags something, `fine` for the final map and all displayed figures. */
 export type GridQuality = 'coarse' | 'fine';
@@ -18,7 +19,10 @@ export function resolveGridSteps(
     scene.planBounds.xMax - scene.planBounds.xMin,
     scene.planBounds.yMax - scene.planBounds.yMin,
   );
-  const sectionSpan = Math.max(5, scene.sectionBounds.xMax - scene.sectionBounds.xMin);
+  const { dMin, dMax } = resolveSectionPlane(scene);
+  const { xMin, xMax } = scene.sectionBounds;
+  // No finer than at 0°: a short way through the plan would else take longer to compute than a long one
+  const sectionSpan = Math.max(5, xMax - xMin, dMax - dMin);
   return quality === 'coarse'
     ? { planStepM: Math.max(0.45, planSpan / 46), sectionStepM: Math.max(0.4, sectionSpan / 46) }
     : { planStepM: Math.max(0.22, planSpan / 96), sectionStepM: Math.max(0.2, sectionSpan / 92) };

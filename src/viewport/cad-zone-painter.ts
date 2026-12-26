@@ -8,9 +8,10 @@
 import type { SceneObjectRef } from '../model/group-edit.js';
 import { isHighlighted } from '../model/object-selection.js';
 import type { SelectedEntity } from '../model/project-store.js';
-import type { ProjectScene } from '../model/project-types.js';
+import type { AudienceSurface, ProjectScene } from '../model/project-types.js';
+import { cutZone, resolveSectionPlane, type ZoneCut } from '../model/section-plane.js';
 import type { OccupiedPillRect, ViewportMode } from './cad-grid-ruler.js';
-import { worldToScreen, type ViewportCamera2D } from './viewport-coords.js';
+import { worldToScreen, type ScreenPoint2D, type ViewportCamera2D } from './viewport-coords.js';
 
 /** Draws enabled audience listening planes and stage rejection zones in Plan or Section view. */
 export function drawSurfaces(
@@ -28,6 +29,7 @@ export function drawSurfaces(
 ): void {
   const { mode, scene, camera, cssWidth, cssHeight, occupiedPills } = params;
 
+  const plane = resolveSectionPlane(scene);
   for (const surf of scene.surfaces) {
     if (!surf.enabled) continue;
     const isSel = isHighlighted(params, { kind: 'surface', id: surf.id });
@@ -74,20 +76,18 @@ export function drawSurfaces(
       occupiedPills?.push({ x: lx - 2, y: ly - 1, w: tw + 4, h: 13 });
       ctx.restore();
     } else {
-      const sliceOffset = Math.abs(scene.sectionBounds.sliceYM - surf.yCenter);
+      const cut = plane.angleDeg === 0 ? outlineAtZero(surf) : cutZone(plane, surf);
+      if (!cut) continue;
+      const sliceOffset = Math.abs(plane.yM - surf.yCenter);
       const maxHalfWidth = Math.max(surf.widthStart, surf.widthEnd) * 0.5;
-      const inSlice = sliceOffset <= maxHalfWidth + 1e-4;
+      const inSlice = plane.angleDeg !== 0 || sliceOffset <= maxHalfWidth + 1e-4;
 
-      const d0 = worldToScreen(camera, cssWidth, cssHeight, surf.xStart, surf.zStart);
-      const d1 = worldToScreen(camera, cssWidth, cssHeight, surf.xEnd, surf.zEnd);
-      const e0 = worldToScreen(
-        camera,
-        cssWidth,
-        cssHeight,
-        surf.xStart,
-        surf.zStart + surf.earHeightM,
-      );
-      const e1 = worldToScreen(camera, cssWidth, cssHeight, surf.xEnd, surf.zEnd + surf.earHeightM);
+      const toScreen = (d: number, z: number): ScreenPoint2D =>
+        worldToScreen(camera, cssWidth, cssHeight, d, z);
+      const d0 = toScreen(cut.dStart, cut.zStart);
+      const d1 = toScreen(cut.dEnd, cut.zEnd);
+      const e0 = toScreen(cut.dStart, cut.zStart + surf.earHeightM);
+      const e1 = toScreen(cut.dEnd, cut.zEnd + surf.earHeightM);
 
       ctx.save();
       ctx.globalAlpha = inSlice ? 1.0 : 0.4;
@@ -125,4 +125,9 @@ export function drawSurfaces(
       ctx.restore();
     }
   }
+}
+
+/** At 0° a zone shows its whole length, also beside the plane. */
+function outlineAtZero({ xStart, xEnd, zStart, zEnd }: AudienceSurface): ZoneCut {
+  return { dStart: xStart, dEnd: xEnd, zStart, zEnd };
 }

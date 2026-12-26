@@ -11,6 +11,7 @@ import { html, type TemplateResult } from 'lit';
 import type { SceneObjectRef } from '../../model/group-edit.js';
 import {
   LAYOUT_PICTURE_VIEWS,
+  canShowLayoutPicture,
   resolveLayoutPicture,
   type LayoutPictureView,
 } from '../../model/layout-pictures.js';
@@ -110,6 +111,13 @@ export function renderSceneSidebar(
           onSelect: () => store.setSelection({ kind: 'layout-picture', id: view }),
         })),
       })}
+      ${
+        pictures.every(({ view }) => canShowLayoutPicture(scene, view))
+          ? ''
+          : html`<div class="sbus-insp-subtitle" data-testid="lp-angle-hint">
+              Section picture: 0° only
+            </div>`
+      }
       ${renderEntityTreeSection({
         title: `Point Sources (${scene.pointSources.length})`,
         headerActions: html`

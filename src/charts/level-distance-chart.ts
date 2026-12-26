@@ -6,6 +6,11 @@
 import type { CursorReadoutModel, TraceSeries } from 'stagebus/charts';
 import { describeActive } from '../model/object-sets.js';
 import type { ProjectScene } from '../model/project-types.js';
+import {
+  describeSectionPlane,
+  resolveSectionPlane,
+  type SectionPlane,
+} from '../model/section-plane.js';
 import { THRESHOLD_OF_HEARING_DB } from '../physics/coverage-stats.js';
 import type { LevelProfile } from '../physics/level-profile.js';
 import type { ComputedPlotBounds } from './wss-chart-adapter.js';
@@ -162,15 +167,16 @@ function readLevelAt({ xM, levelsDb }: LevelLine, x: number): number | null {
   return levelsDb[front] + (levelsDb[rear] - levelsDb[front]) * t;
 }
 
-/** Cursor text at `domainX`: the level of each line there, and its change since the front edge. */
+/** Cursor text at `domainX`: the level of each line there, and its change since the front edge. `D` at an angle. */
 export function buildLevelDistanceReadout(
   lines: readonly LevelLine[],
   domainX: number,
+  axis: 'x' | 'D' = 'x',
 ): CursorReadoutModel {
   const hasSeveralAreas = groupLinesByArea(lines).length > 1;
   return {
     domainX,
-    headerText: `x = ${formatMeters(domainX)} m`,
+    headerText: `${axis} = ${formatMeters(domainX)} m`,
     rows: lines.flatMap((line) => {
       const levelDb = readLevelAt(line, domainX);
       if (levelDb === null) return [];
@@ -206,9 +212,21 @@ export function formatLevelChange(changeDb: number | null): string {
   return `${changeDb < 0 ? '−' : '+'}${size}`;
 }
 
+/** Name of the horizontal axis, null at 0°: the distance is X, as everywhere else. */
+export function nameDistanceAxis(scene: ProjectScene): string | null {
+  return resolveSectionPlane(scene).angleDeg === 0 ? null : 'Distance along the section (m)';
+}
+
 /** Sentence for a plane that meets no audience area. */
 export function describeMissedSection(sliceYM: number): string {
   return `The section at Y = ${formatMeters(sliceYM)} m cuts no audience zone`;
+}
+
+/** The same for a plane at any angle. */
+export function describeMissedPlane(plane: SectionPlane): string {
+  return plane.angleDeg === 0
+    ? describeMissedSection(plane.yM)
+    : `The section ${describeSectionPlane(plane)} cuts no audience zone`;
 }
 
 /** '' before the first result, and when there are lines. */
@@ -221,6 +239,6 @@ export function explainMissingLevelLines(
     return 'No audience zone';
   }
   return profile.areas.length === 0
-    ? describeMissedSection(profile.sliceYM)
+    ? describeMissedPlane({ ...resolveSectionPlane(scene), yM: profile.sliceYM })
     : 'No sound in the audience';
 }

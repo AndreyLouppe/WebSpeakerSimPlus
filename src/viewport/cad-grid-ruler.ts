@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Metric coordinate grid, ground/slice datum lines, interactive acoustic ruler,
+ * Metric coordinate grid, the ground line, interactive acoustic ruler,
  * and SPL colorbar legend painters for the 2D CAD viewport.
  */
 
+import { formatFixed } from '../model/format-number.js';
 import { resolveMapColors, type ColormapConfig, type SplRange } from '../model/colormap-config.js';
 import type { ProjectScene } from '../model/project-types.js';
+import type { SectionPlane } from '../model/section-plane.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
 import { evaluateSplLutRgb } from './gl-heatmap-renderer.js';
 import {
@@ -58,7 +60,10 @@ export function drawMetricGrid(
   cssWidth: number,
   cssHeight: number,
   mode: ViewportMode,
+  plane?: Pick<SectionPlane, 'angleDeg'>,
 ): void {
+  // At an angle, the distance along the section is not X
+  const axis = mode === 'section' && plane && plane.angleDeg !== 0 ? 'D ' : '';
   const step = chooseMetricGridStepM(camera.pixelsPerMeter);
   const topLeft = screenToWorld(camera, cssWidth, cssHeight, 0, 0);
   const botRight = screenToWorld(camera, cssWidth, cssHeight, cssWidth, cssHeight);
@@ -84,7 +89,7 @@ export function drawMetricGrid(
     ctx.fillStyle = 'rgba(203, 213, 225, 0.72)';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(`${formatMeterTick(u)}m`, px, cssHeight - 4);
+    ctx.fillText(`${axis}${formatMeterTick(u)}m`, px, cssHeight - 4);
   }
 
   for (let v = vStart; v <= vEnd + 1e-6; v += step) {
@@ -107,59 +112,24 @@ export function drawMetricGrid(
   ctx.restore();
 }
 
-/** Draws the Z=0 ground datum in Section view or the section slice line in Plan view. */
-export function drawDatumOrSliceLine(
+/** Draws the Z=0 ground datum of the Section view. */
+export function drawGroundLine(
   ctx: CanvasRenderingContext2D,
   scene: ProjectScene,
   camera: ViewportCamera2D,
   cssWidth: number,
   cssHeight: number,
-  mode: ViewportMode,
-  occupiedPills: OccupiedPillRect[],
 ): void {
-  if (mode === 'section') {
-    const groundRef = scene.reflectors.find((r) => r.id === DEFAULT_GROUND_REFLECTOR.id);
-    const y0 = worldToScreen(camera, cssWidth, cssHeight, 0, 0).py;
-    ctx.save();
-    ctx.strokeStyle = groundRef?.enabled ? 'rgba(16, 185, 129, 0.7)' : 'rgba(148, 163, 184, 0.35)';
-    ctx.lineWidth = groundRef?.enabled ? 2 : 1;
-    if (!groundRef?.enabled) ctx.setLineDash([6, 4]);
-    ctx.beginPath();
-    ctx.moveTo(0, y0);
-    ctx.lineTo(cssWidth, y0);
-    ctx.stroke();
-    ctx.restore();
-    return;
-  }
-
-  const sliceY = scene.sectionBounds.sliceYM;
-  const pSlice = worldToScreen(camera, cssWidth, cssHeight, 0, sliceY);
+  const groundRef = scene.reflectors.find((r) => r.id === DEFAULT_GROUND_REFLECTOR.id);
+  const y0 = worldToScreen(camera, cssWidth, cssHeight, 0, 0).py;
   ctx.save();
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
-  ctx.lineWidth = 1.25;
-  ctx.setLineDash([7, 5]);
+  ctx.strokeStyle = groundRef?.enabled ? 'rgba(16, 185, 129, 0.7)' : 'rgba(148, 163, 184, 0.35)';
+  ctx.lineWidth = groundRef?.enabled ? 2 : 1;
+  if (!groundRef?.enabled) ctx.setLineDash([6, 4]);
   ctx.beginPath();
-  ctx.moveTo(0, pSlice.py);
-  ctx.lineTo(cssWidth, pSlice.py);
+  ctx.moveTo(0, y0);
+  ctx.lineTo(cssWidth, y0);
   ctx.stroke();
-  ctx.setLineDash([]);
-
-  const label = `Section Y = ${sliceY.toFixed(1)} m`;
-  ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
-  const tw = ctx.measureText(label).width + 12;
-  const sx = cssWidth - tw - 10;
-  const sy = pSlice.py - 10;
-  occupiedPills.push({ x: sx - 3, y: sy - 2, w: tw + 6, h: 24 });
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.8)';
-  ctx.beginPath();
-  traceRoundRect(ctx, sx, sy, tw, 20, 4);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#bae6fd';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, cssWidth - tw * 0.5 - 10, pSlice.py);
   ctx.restore();
 }
 
@@ -195,7 +165,7 @@ export function drawColormapSlices(
 
 /** Level at a tick of the colour scale, without decimals when it has none. */
 export function formatScaleDb(levelDb: number): string {
-  return Number.isInteger(levelDb) ? String(levelDb) : levelDb.toFixed(1);
+  return Number.isInteger(levelDb) ? String(levelDb) : formatFixed(levelDb, 1);
 }
 
 /** A level of the relative map, seen from the average: `−3`, `0`, `+3`. */
@@ -277,7 +247,7 @@ export function drawColormapLegendBar(
 
   if (relative) {
     ctx.textAlign = 'center';
-    ctx.fillText(`0 = average, ${relative.averageDb.toFixed(1)} dB`, x + pillW / 2, barY - 2);
+    ctx.fillText(`0 = average, ${formatFixed(relative.averageDb, 1)} dB`, x + pillW / 2, barY - 2);
     // At the ends and at the three borders between them; the unit goes with the last one
     for (let i = 0; i <= 4; i++) {
       const label = formatScaleOffsetDb((i - 2) * relative.toleranceDb);
@@ -342,7 +312,7 @@ export function drawRulerOverlay(
     ctx.fill();
   }
 
-  const label = `${distM.toFixed(2)} m · ${flightMs.toFixed(2)} ms · ${angleDeg.toFixed(1)}°`;
+  const label = `${distM.toFixed(2)} m · ${flightMs.toFixed(2)} ms · ${formatFixed(angleDeg, 1)}°`;
   ctx.font = 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace';
   const tw = ctx.measureText(label).width + 14;
   const midX = 0.5 * (s0.px + s1.px);
@@ -364,5 +334,5 @@ export function drawRulerOverlay(
 }
 
 function formatMeterTick(v: number): string {
-  return Number.isInteger(v) ? String(v) : v.toFixed(1);
+  return Number.isInteger(v) ? String(v) : formatFixed(v, 1);
 }

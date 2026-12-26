@@ -31,6 +31,7 @@ import {
 import { listActiveTexts } from '../model/object-sets.js';
 import type { AnalysisBandSelection, ProjectScene } from '../model/project-types.js';
 import { formatRelativeReading, readRelativeMap } from '../model/relative-reading.js';
+import { describeSectionPlane, resolveSectionPlane } from '../model/section-plane.js';
 import { resolveBandwidthOctaves } from '../physics/analysis-bands.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
 import { resolveSummationSettings } from '../physics/summation-mode.js';
@@ -142,10 +143,9 @@ export function pictureBandText(scene: ProjectScene, view: PictureViewId): strin
 
 function describeView(scene: ProjectScene, view: PictureViewId): string {
   if (view === 'plan') return 'Plan view';
-  if (view === 'section') return `Side section at Y = ${scene.sectionBounds.sliceYM.toFixed(1)} m`;
-  if (view === 'level-distance') {
-    return `Level along the section at Y = ${scene.sectionBounds.sliceYM.toFixed(1)} m`;
-  }
+  const plane = describeSectionPlane(resolveSectionPlane(scene));
+  if (view === 'section') return `Side section ${plane}`;
+  if (view === 'level-distance') return `Level along the section ${plane}`;
   return SIM_PLOT_METADATA[view].label;
 }
 
@@ -201,7 +201,14 @@ function unusualSummation(scene: ProjectScene): string[] {
 
 function describeReading(content: PictureContent, view: PictureViewId): string {
   const { scene, snapshot, colormap } = content;
-  if (isMap(view)) return describeMapReading(scene, colormap);
+  if (isMap(view)) {
+    const isAngled = view === 'section' && resolveSectionPlane(scene).angleDeg !== 0;
+    const reading = [
+      isAngled ? 'D: distance along the section' : '',
+      describeMapReading(scene, colormap),
+    ];
+    return reading.filter(Boolean).join(' · ');
+  }
   if (view === 'histogram') {
     const distribution = computeAudienceDistribution(snapshot.planGrid);
     if (!distribution) return explainMissingDistribution(scene, snapshot.planGrid);
@@ -227,8 +234,9 @@ function describeLevelLines(scene: ProjectScene, snapshot: SimulationSnapshot): 
     const names = areas.filter((l) => l.lineDash[0] === dashPx).map((l) => l.areaName);
     return names.length > 0 ? [`${style}: ${names.join(', ')}`] : [];
   };
+  const isAngled = resolveSectionPlane(scene).angleDeg !== 0;
   return [
-    `Level in ${levelUnit(scene.bandSelection)}, distance X in m`,
+    `Level in ${levelUnit(scene.bandSelection)}, distance ${isAngled ? 'along the section' : 'X'} in m`,
     ...(areas.length > 1 ? [...listAreas('dashed', 6), ...listAreas('dotted', 2)] : []),
     explainMissingLevelLines(scene, snapshot.levelProfile),
   ]

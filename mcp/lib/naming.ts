@@ -14,12 +14,14 @@ import {
   type RelativeToleranceDb,
 } from '../../src/model/colormap-config.js';
 import { ProjectStore } from '../../src/model/project-store.js';
-import type { ProjectScene } from '../../src/model/project-types.js';
+import type { ProjectScene, SectionBounds2D } from '../../src/model/project-types.js';
+import { resolveSectionPlane, withSectionPlane } from '../../src/model/section-plane.js';
 import { resolveSummationSettings } from '../../src/physics/summation-mode.js';
 import { parseBand } from './bands.js';
 import { ToolError, listForMessage } from './errors.js';
 import { completeEqBands } from './objects.js';
 import { isRecord } from './project-file.js';
+import { chooseSection, nameSectionObject } from './section.js';
 
 /** Lists of the scene whose objects have an ID. */
 export const COLLECTIONS = [
@@ -83,6 +85,8 @@ const SUB_ARRAY_DEFAULTS = { boxesPerColumn: 1, rowPlacement: 'centered', arrayW
 
 /** Absent from a file when off, and `null` here. */
 const TOLERANCE = 'colormap.relativeToleranceDb';
+/** Fields that say where a free section lies. */
+const SECTION_PLACE = ['sliceYM', 'angleDeg', 'throughXM'];
 
 /** Words that cannot be the ID of a new object. */
 export const RESERVED_IDS: ReadonlySet<string> = new Set([...ROOTS, 'all-sources', 'all-areas']);
@@ -128,6 +132,7 @@ export function applyChanges(
 
   draft.scene = withoutUnnamedFields(draft.scene, source, applied);
   draft.colormap = withoutToleranceNull(draft.colormap, colormapBefore, applied);
+  draft.scene = withNamedSection(draft.scene, source, applied);
   if (Object.keys(edges).length > 0) draft.scene = withVenueBounds(draft.scene, edges);
   const venue = describeVenue(draft.scene);
   return applied.map((change) =>
@@ -176,7 +181,41 @@ function withoutToleranceNull(
 /** The scene with the fields that a file can leave out, so that they can be named like the others. */
 function withOptionalFields(scene: ProjectScene): ProjectScene {
   const subArrays = scene.subArrays.map((subArray) => ({ ...SUB_ARRAY_DEFAULTS, ...subArray }));
-  return { ...scene, subArrays, summation: resolveSummationSettings(scene) };
+  const { xM, yM, angleDeg } = resolveSectionPlane(scene);
+  const place = { sliceYM: yM, angleDeg, throughXM: xM, attachedTo: nameSectionObject(scene) };
+  // In a draft, the object is named by its ID alone, '' for none
+  const sectionBounds = { ...scene.sectionBounds, ...place } as unknown as SectionBounds2D;
+  return { ...scene, subArrays, summation: resolveSummationSettings(scene), sectionBounds };
+}
+
+/**
+ * The scene with its section as in `source`, or as `changes` want it: through the object they name, or
+ * at the place they give. A new place frees a section that followed an object, from where it was.
+ */
+function withNamedSection(
+  scene: ProjectScene,
+  source: ProjectScene,
+  changes: readonly AppliedChange[],
+): ProjectScene {
+  const wanted = scene.sectionBounds as unknown as JsonObject;
+  const [placed, attached] = [SECTION_PLACE, ['attachedTo']].map((fields) =>
+    fields.some((key) => changes.some(({ name }) => name === `scene.sectionBounds.${key}`)),
+  );
+  const { angleDeg: _angle, throughXM: _x, attachedTo: _object, ...bounds } = scene.sectionBounds;
+  const stored = Object.entries(source.sectionBounds).filter(([key]) =>
+    [...SECTION_PLACE, 'attachedTo'].includes(key),
+  );
+  const unchanged = {
+    ...scene,
+    sectionBounds: { ...bounds, ...Object.fromEntries(stored) } as SectionBounds2D,
+  };
+  if (attached && wanted.attachedTo !== '') {
+    const through = wanted.attachedTo as string;
+    return chooseSection(unchanged, { through, ...(placed && { y: bounds.sliceYM }) });
+  }
+  if (!attached && !placed) return unchanged;
+  const { sliceYM, angleDeg, throughXM } = scene.sectionBounds;
+  return withSectionPlane({ ...scene, sectionBounds: bounds }, { sliceYM, angleDeg, throughXM });
 }
 
 /**

@@ -130,6 +130,10 @@ export const appShellStyles = [
       width: 100%;
     }
 
+    [data-testid='section-plane'] input:disabled {
+      opacity: 0.6;
+    }
+
     .field-label {
       font-size: 11px;
       color: var(--_sbus-text-secondary);

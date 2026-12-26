@@ -12,6 +12,7 @@ import type { LayoutPicture } from '../model/layout-pictures.js';
 import type { ColormapConfig, SelectedEntity } from '../model/project-store.js';
 import type { SplRange } from '../model/colormap-config.js';
 import type { ProjectScene } from '../model/project-types.js';
+import { resolveSectionPlane } from '../model/section-plane.js';
 import type { VirtualMicResponse } from '../physics/virtual-mic-solver.js';
 import {
   drawPointSources,
@@ -22,7 +23,7 @@ import {
 import {
   drawColormapLegendBar,
   legendBarCorner,
-  drawDatumOrSliceLine,
+  drawGroundLine,
   drawMetricGrid,
   drawRulerOverlay,
   type OccupiedPillRect,
@@ -31,6 +32,7 @@ import {
 } from './cad-grid-ruler.js';
 import { drawSurfaces } from './cad-zone-painter.js';
 import { drawMissingLayoutPicture } from './layout-picture-painter.js';
+import { drawSectionLine } from './section-line.js';
 import type { ViewportCamera2D } from './viewport-coords.js';
 
 export { getAimHandleWorldPoint, type RulerOverlayState, type ViewportMode };
@@ -52,6 +54,8 @@ export interface CadPaintOptions {
   readonly effectiveSplRange?: SplRange;
   /** The layout picture of the view, when its image cannot be shown: drawn as an outline. */
   readonly missingLayoutPicture?: LayoutPicture | null;
+  /** Draws the handle that turns the section: on screen only, a picture cannot be dragged. */
+  readonly hasHandles?: boolean;
 }
 
 /** Paints the full 2D CAD overlay layer (grid, surfaces, sources, mics, ruler, and legend). */
@@ -83,7 +87,8 @@ export function paintViewportCadOverlay(
     micSplMap.set(mr.micId, mr.broadbandSplADb);
   }
 
-  drawMetricGrid(ctx, camera, cssWidth, cssHeight, mode);
+  const plane = resolveSectionPlane(scene);
+  drawMetricGrid(ctx, camera, cssWidth, cssHeight, mode, plane);
   if (opts.missingLayoutPicture) {
     drawMissingLayoutPicture(ctx, opts.missingLayoutPicture, camera, cssWidth, cssHeight);
   }
@@ -98,7 +103,8 @@ export function paintViewportCadOverlay(
       h: height - 2,
     });
   }
-  drawDatumOrSliceLine(ctx, scene, camera, cssWidth, cssHeight, mode, occupiedPills);
+  if (mode === 'section') drawGroundLine(ctx, scene, camera, cssWidth, cssHeight);
+  else drawSectionLine(ctx, scene, camera, cssWidth, cssHeight, occupiedPills, opts.hasHandles);
 
   drawSurfaces(ctx, {
     mode,

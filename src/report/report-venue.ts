@@ -3,8 +3,15 @@
 
 /** Sections of the report about the venue: conditions, coverage, zones and microphones. */
 
+import { formatShort } from '../model/format-number.js';
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import { formatBandText, levelUnit } from '../export/picture-caption.js';
+import {
+  formatPlaneNumber,
+  formatSectionAngle,
+  resolveSectionPlane,
+  type SectionPlane,
+} from '../model/section-plane.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
 import {
   formatReportDate,
@@ -41,9 +48,16 @@ export function buildConditionTables({ scene }: ReportSource): ReportTable[] {
       ['Air pressure', withUnit(one(atmosphere.pressureKpa), 'kPa')],
       ['Speed of sound', withUnit(one(computeSpeedOfSoundMpS(atmosphere)), 'm/s')],
       ['Ground reflection', ground?.enabled ? `On, factor ${two(ground.reflectionFactor)}` : 'Off'],
-      ['Section plane', `Y = ${one(scene.sectionBounds.sliceYM)} m`],
+      ['Section plane', describePlane(resolveSectionPlane(scene))],
     ]),
   ];
+}
+
+function describePlane({ xM, yM, angleDeg, attachedTo }: SectionPlane): string {
+  const through = attachedTo ? ` through ${attachedTo.name}` : '';
+  if (angleDeg === 0) return `Y = ${formatShort(yM, 1)} m${through}`;
+  const [x, y] = [xM, yM].map(formatPlaneNumber);
+  return `${formatSectionAngle(angleDeg)}${through}, X = ${x} m, Y = ${y} m`;
 }
 
 /** Section `coverage`. */

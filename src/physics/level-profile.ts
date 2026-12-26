@@ -5,22 +5,20 @@
 
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { ProjectScene } from '../model/project-types.js';
+import { cutZone, resolveSectionPlane, sectionToWorld } from '../model/section-plane.js';
 import { listActiveGroups, onlyGroup } from './group-sound.js';
 import { evaluatePointLevels, type LevelEvaluationOptions } from './summation-solver.js';
-import type { Vec3 } from './transform3d.js';
 
 /** Steps shared by all areas beside the fine maps. */
 export const FINE_PROFILE_STEPS = 240;
 /** The same during a drag. */
 export const COARSE_PROFILE_STEPS = 60;
 const MIN_STEPS_PER_AREA = 8;
-const MIN_CUT_LENGTH_M = 0.1;
-/** Rounding errors must not move a plane off the edge of a zone. */
-const EDGE_TOLERANCE_M = 1e-9;
 
 /** Part of an audience area that lies in the section plane, at ear height, in meters. */
 export interface AudienceCut {
   readonly surfaceId: string;
+  // Distances along the plane, which are those along X at 0°
   /** Always less than `xEnd`, also when the zone was entered backwards. */
   readonly xStart: number;
   readonly xEnd: number;
@@ -43,24 +41,21 @@ export interface LevelProfile {
   readonly areas: readonly LevelProfileArea[];
 }
 
-/** Enabled audience zones cut by `Y = scene.sectionBounds.sliceYM`, in project order. */
+/** Enabled audience zones cut by the plane of the section, in project order. */
 export function cutAudienceAreas(scene: ProjectScene): AudienceCut[] {
-  const { sliceYM } = scene.sectionBounds;
+  const plane = resolveSectionPlane(scene);
   return scene.surfaces.flatMap((zone) => {
-    if (!zone.enabled || zone.role !== 'audience') return [];
-    // Room between the plane and the side of the zone, which changes linearly from one end to the other
-    const offset = Math.abs(sliceYM - zone.yCenter);
-    const roomStart = zone.widthStart / 2 - offset + EDGE_TOLERANCE_M;
-    const roomEnd = zone.widthEnd / 2 - offset + EDGE_TOLERANCE_M;
-    if (roomStart < 0 && roomEnd < 0) return [];
-    const crossing = roomStart / (roomStart - roomEnd);
-    const ends = [roomStart < 0 ? crossing : 0, roomEnd < 0 ? crossing : 1].map((u) => ({
-      x: zone.xStart + (zone.xEnd - zone.xStart) * u,
-      z: zone.zStart + (zone.zEnd - zone.zStart) * u + zone.earHeightM,
-    }));
-    const [front, rear] = ends[0].x <= ends[1].x ? ends : [ends[1], ends[0]];
-    if (rear.x - front.x < MIN_CUT_LENGTH_M - EDGE_TOLERANCE_M) return [];
-    return [{ surfaceId: zone.id, xStart: front.x, xEnd: rear.x, zStart: front.z, zEnd: rear.z }];
+    const cut = zone.enabled && zone.role === 'audience' ? cutZone(plane, zone) : null;
+    if (!cut) return [];
+    return [
+      {
+        surfaceId: zone.id,
+        xStart: cut.dStart,
+        xEnd: cut.dEnd,
+        zStart: cut.zStart + zone.earHeightM,
+        zEnd: cut.zEnd + zone.earHeightM,
+      },
+    ];
   });
 }
 
@@ -73,14 +68,13 @@ export function shareProfileSteps(cuts: readonly AudienceCut[], totalSteps: numb
   );
 }
 
-/** Points spread evenly along a cut, both ends included. */
-export function spreadAlongCut(cut: AudienceCut, steps: number, y: number): Vec3[] {
+/** Points spread evenly along a cut, both ends included, by their distance along the plane. */
+export function spreadAlongCut(cut: AudienceCut, steps: number): { d: number; z: number }[] {
   return Array.from({ length: steps + 1 }, (_, i) => {
     // The last point lies exactly on the edge
     const t = i / steps;
     return {
-      x: cut.xStart * (1 - t) + cut.xEnd * t,
-      y,
+      d: cut.xStart * (1 - t) + cut.xEnd * t,
       z: cut.zStart * (1 - t) + cut.zEnd * t,
     };
   });
@@ -93,14 +87,14 @@ export function evaluateLevelProfile(
   totalSteps: number = FINE_PROFILE_STEPS,
   options?: LevelEvaluationOptions,
 ): LevelProfile {
-  const { sliceYM } = scene.sectionBounds;
+  const plane = resolveSectionPlane(scene);
   const cuts = cutAudienceAreas(scene);
-  if (cuts.length === 0) return { sliceYM, areas: [] };
+  if (cuts.length === 0) return { sliceYM: plane.yM, areas: [] };
 
   const steps = shareProfileSteps(cuts, totalSteps);
-  const pointsByArea = cuts.map((cut, i) => spreadAlongCut(cut, steps[i], sliceYM));
+  const pointsByArea = cuts.map((cut, i) => spreadAlongCut(cut, steps[i]));
   // All areas at once: the tables of the solver are made once per line, not once per area
-  const points = pointsByArea.flat();
+  const points = pointsByArea.flat().map(({ d, z }) => sectionToWorld(plane, d, z));
   const starts: number[] = [];
   pointsByArea.reduce((start, own) => {
     starts.push(start);
@@ -118,10 +112,10 @@ export function evaluateLevelProfile(
     levels: evaluateByArea(onlyGroup(scene, groupId)),
   }));
   return {
-    sliceYM,
+    sliceYM: plane.yM,
     areas: cuts.map((cut, i) => ({
       ...cut,
-      xM: Float32Array.from(pointsByArea[i], ({ x }) => x),
+      xM: Float32Array.from(pointsByArea[i], ({ d }) => d),
       allDb: all[i],
       groups: groups.map(({ groupId, levels }) => ({ groupId, levelsDb: levels[i] })),
     })),
