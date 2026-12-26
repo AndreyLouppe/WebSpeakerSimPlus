@@ -7,7 +7,7 @@ import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import { buildOrientationMatrix, computeLocalDirection } from './transform3d.js';
 import {
   computeLineFactor,
-  countLinePhaseTurns,
+  fillLineFactorParts,
   fillLineFactors,
   resolveWaveguideHeightM,
 } from './waveguide.js';
@@ -56,10 +56,17 @@ describe('waveguide', () => {
     expect(towards(0, 0, 0)).toBe(0);
   });
 
-  it('counts the zeros between two arguments, above and below', () => {
-    expect(countLinePhaseTurns(3, 3.1)).toBe(0);
-    expect(countLinePhaseTurns(3, 3.2)).toBe(1);
-    expect(countLinePhaseTurns(-3, -3.2)).toBe(1);
-    expect(countLinePhaseTurns(3, 7)).toBe(2);
+  it('takes the factor apart into its argument, sine and cosine, to 1e-7', () => {
+    const wavenumbers = Float32Array.from({ length: 4001 }, (_, i) => i / 10);
+    const createParts = () => new Float64Array(wavenumbers.length).fill(Number.NaN);
+    const parts = { argument: createParts(), sine: createParts(), cosine: createParts() };
+    for (const reachM of [0.13, -0.18]) {
+      fillLineFactorParts(parts, wavenumbers, reachM);
+      wavenumbers.forEach((k, i) => {
+        expect(parts.argument[i]).toBe(k * reachM);
+        expect(Math.abs(parts.sine[i] - Math.sin(k * reachM))).toBeLessThan(1e-7);
+        expect(Math.abs(parts.cosine[i] - Math.cos(k * reachM))).toBeLessThan(1e-7);
+      });
+    }
   });
 });

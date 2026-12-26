@@ -85,6 +85,11 @@ file, or "reading this file").
 - **L18. Follow the advice before you print it.** **Why:** "more boxes, or a higher array" made the hole deeper each time in the review of
   F15, and the values offered for saving left out the height that they were made for. **Enforced by:** for each sentence that tells the user
   what to do, a test that does it and looks whether the figure gets better.
+- **L19. Random projects must also draw round numbers and every kind of filter.** **Why:** a `notch` at 4000 Hz put its zero on a frequency
+  of the calculation and the map 46 dB too high; hundreds of random projects never drew it. **Enforced by:** the law with notches in
+  `tests/parity/random-scenes.test.ts`; when a calculation has nodes, limits or thresholds, add a law that lands on them.
+- **L20. Write down the set-up of each published figure.** **Why:** the tables of F14 and F15 in the user guide could not be computed again without
+  guessing the zone and the heights. **Enforced by:** a "Set-up" line in the spec, like that of F30.
 
 - **L03. Run checks through `npm run gate`, not one by one.** **Why:** the browser tests fail with
   "Executable doesn't exist" when Playwright does not find its own download; the gate points it to the

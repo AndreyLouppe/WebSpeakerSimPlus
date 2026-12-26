@@ -16,6 +16,7 @@ import type {
   AnalysisBandSelection,
   AudienceSurface,
   DspGroup,
+  LineArrayInstance,
   PointSourceInstance,
   ProjectScene,
   SubArrayInstance,
@@ -295,6 +296,61 @@ export const anyScene: fc.Arbitrary<ProjectScene> = fc
         areaSets,
         zones.flatMap((zone, i) => (zone.role === 'audience' ? [`zone-${i + 1}`] : [])),
       ),
+    }),
+  }));
+
+const anyLineArray = fc
+  .record({
+    speakerId: fc.constantFrom('builtin-line-8-100', 'builtin-line-12-90'),
+    // The first group lets all high frequencies through, so that most arrays are heard
+    dspGroupId: fc.constantFrom('group-1', 'group-1', 'group-2'),
+    setup: fc.constantFrom('flown' as const, 'stacked' as const),
+    position: fc.record({ x: steps(-2, 4, 10), y: steps(-10, 10, 10), z: steps(0, 9, 10) }),
+    azimuthDeg: fc.integer({ min: -60, max: 60 }),
+    tiltDeg: fc.integer({ min: -15, max: 15 }),
+    mirrorLeftRight: fc.boolean(),
+    trimGainDb: steps(-6, 6, 2),
+    trimDelayMs: steps(0, 5, 100),
+    invertPolarity: fc.boolean(),
+    muted: rarely,
+    splays: fc.array(steps(0, 10, 2), { minLength: 1, maxLength: 12 }),
+  })
+  .map(({ speakerId, splays, setup, position, ...array }) => ({
+    ...array,
+    setup,
+    // A flown array hangs from its top: high enough to stay above the ground
+    position: setup === 'flown' ? { ...position, z: position.z + 5 } : position,
+    boxes: splays.map((splayDeg) => ({ speakerId, splayDeg })),
+  }));
+
+/**
+ * A project with one or two line arrays, up to two loudspeakers and one sub array, in a band of 1/3 or
+ * 1 octave from 1 to 16 kHz. Made from `anyScene`, which stays as it is so that known seeds keep their
+ * projects. Delays are a tenth of those: a dense sum needs more frequencies for long ones.
+ */
+export const anyLineArrayScene: fc.Arbitrary<ProjectScene> = fc
+  .record({
+    scene: anyScene,
+    arrays: fc.array(anyLineArray, { minLength: 1, maxLength: 2 }),
+    frequencyHz: fc.integer({ min: 1000, max: 16000 }),
+    bandwidthOctaves: fc.constantFrom(1 / 3, 1),
+  })
+  .map(({ scene, arrays, frequencyHz, bandwidthOctaves }) => ({
+    ...scene,
+    bandSelection: { kind: 'single', frequencyHz, bandwidthOctaves },
+    dspGroups: scene.dspGroups.map((group, i) => ({
+      ...group,
+      dsp: {
+        ...group.dsp,
+        delayMs: group.dsp.delayMs / 10,
+        ...(i === 0 && { lowPass: { ...group.dsp.lowPass, topology: 'off' as const } }),
+      },
+    })),
+    pointSources: scene.pointSources.slice(0, 2),
+    subArrays: scene.subArrays.slice(0, 1),
+    lineArrays: arrays.map((array, i): LineArrayInstance => {
+      const id = `line-${i + 1}`;
+      return { id, name: id, ...array };
     }),
   }));
 

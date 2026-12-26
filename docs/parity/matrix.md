@@ -42,9 +42,10 @@ wanted here). [STATUS.md](STATUS.md) says where the open ones stand.
 
 ## Beyond EASE Focus 3
 
-| ID  | Feature                                                                            | §    | Before the fork | Status |
-| --- | ---------------------------------------------------------------------------------- | ---- | --------------- | ------ |
-| F26 | MCP server: an AI assistant builds, computes, compares and draws systems by itself | none | Missing         | done   |
+| ID  | Feature                                                                            | §    | Before the fork                 | Status |
+| --- | ---------------------------------------------------------------------------------- | ---- | ------------------------------- | ------ |
+| F26 | MCP server: an AI assistant builds, computes, compares and draws systems by itself | none | Missing                         | done   |
+| F30 | Bands of line arrays right off the axis of the boxes too                           | none | None: line arrays came with F14 | done   |
 
 ## Out of reach
 

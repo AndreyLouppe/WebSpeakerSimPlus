@@ -10,6 +10,8 @@
  * the ray is a complex exponential there and the energy of the sum has an exact integral. The result
  * stays right for two rays that arrive 200 ms apart, where a sampled sum needs thousands of
  * frequencies.
+ *
+ * Scenes with a line array box take `line-band-integral.ts` instead, on the same nodes.
  */
 
 import type { ComplexSample } from 'stagebus/dsp';
@@ -22,11 +24,15 @@ const MIN_NODE_STEP_OCT = 1 / 384;
 const MIN_CORNER_STEP_OCT = 1 / 48;
 /** Largest relative error accepted half-way between two nodes on the response of a loudspeaker. */
 const NODE_TOLERANCE = 0.02;
+/** A smaller bulge, 0.02 dB in the mean, counts as none: the closed form of a lone ray is worth more. */
+const MIN_BULGE = 0.003;
+/** Above this bulge, a node lies in a notch: next to nothing there, the model says nothing about the middle. */
+const MAX_BULGE = 0.5;
 /** Share of the loudest response (-60 dB) below which the accepted error shrinks no further. */
 const NODE_TOLERANCE_FLOOR = 1e-3;
 
 /** A ray this far below the loudest one (-70 dB in energy) at both ends of a sub-band is left out. */
-const INAUDIBLE_ENERGY_RATIO = 1e-7;
+export const INAUDIBLE_ENERGY_RATIO = 1e-7;
 /** Widest spread in radians that `integrateSum` covers in one step, for an error below 0.06 dB. */
 const MAX_STEP_SPREAD_RAD = 3;
 /** Keeps the closed form defined when the phase of two rays advances by the same amount. */
@@ -120,6 +126,21 @@ export function computePhaseStepRad(a: ComplexSample, b: ComplexSample): number 
   return Math.atan2(b.im * a.re - b.re * a.im, b.re * a.re + b.im * a.im);
 }
 
+/**
+ * How far the level of a response lies above its log-linear model half-way between two nodes, as a share of
+ * the model; negative below it. 0 where the model does not hold: a notch has a zero.
+ */
+export function computeBulge(
+  start: ComplexSample,
+  middle: ComplexSample,
+  end: ComplexSample,
+): number {
+  const model = Math.sqrt(Math.hypot(start.re, start.im) * Math.hypot(end.re, end.im));
+  if (!(model > 0)) return 0;
+  const bulge = Math.hypot(middle.re, middle.im) / model - 1;
+  return Math.abs(bulge) < MIN_BULGE || bulge > MAX_BULGE ? 0 : bulge;
+}
+
 /** Rays that add with their phase inside each source, and only in part between sources. */
 export interface PartialCoherence {
   /** Index after the last ray of each source, in order; the rays of a source follow each other. */
@@ -129,43 +150,49 @@ export interface PartialCoherence {
 }
 
 /**
- * Integrates the energy of `rayCount` rays over the band covered by the nodes. The caller fills
- * `pressureRe`, `pressureIm` and `phaseStepRad` for one receptor, then calls `computeMeanEnergy`.
+ * The rays of one receptor at the nodes of a band, with the constants of each sub-band. The caller fills
+ * `pressureRe`, `pressureIm` and `phaseStepRad`, then calls `computeMeanEnergy` of the integrator.
  */
-export class RayBandIntegrator {
+export abstract class BandRays {
   /** Complex pressure of ray `r` at node `n`, at `[r * nodeCount + n]`. */
   public readonly pressureRe: Float64Array;
   public readonly pressureIm: Float64Array;
   /** Phase advance in radians of ray `r` from node `n` to node `n + 1`, at `[r * nodeCount + n]`. */
   public readonly phaseStepRad: Float64Array;
 
-  private readonly nodeCount: number;
-  private readonly rayCount: number;
+  protected readonly nodeCount: number;
+  protected readonly rayCount: number;
 
   // Constants of each sub-band. Rays are scaled by 1/√f, which turns df/f into df.
-  private readonly widthHz: Float64Array;
-  private readonly nodeScale: Float64Array;
-  private readonly logNodeScaleStep: Float64Array;
-  private readonly bandWeight: number;
+  protected readonly widthHz: Float64Array;
+  protected readonly nodeScale: Float64Array;
+  protected readonly logNodeScaleStep: Float64Array;
+  protected readonly bandWeight: number;
 
-  private readonly energy: Float64Array;
+  protected readonly energy: Float64Array;
   /** Log of the amplitude ratio of ray `r` from node `n` to node `n + 1`, at `[r * nodeCount + n]`. */
-  private readonly logGainStep: Float64Array;
-  private readonly loudestEnergy: Float64Array;
+  protected readonly logGainStep: Float64Array;
+  protected readonly loudestEnergy: Float64Array;
 
   // Audible rays of the current sub-band: value at both ends, log of their ratio, phase advance.
-  private readonly startRe: Float64Array;
-  private readonly startIm: Float64Array;
-  private readonly endRe: Float64Array;
-  private readonly endIm: Float64Array;
-  private readonly logGain: Float64Array;
-  private readonly turnRad: Float64Array;
-  private readonly rotationRe: Float64Array;
-  private readonly rotationIm: Float64Array;
+  protected readonly startRe: Float64Array;
+  protected readonly startIm: Float64Array;
+  protected readonly endRe: Float64Array;
+  protected readonly endIm: Float64Array;
+  protected readonly logGain: Float64Array;
+  protected readonly turnRad: Float64Array;
+  protected readonly rotationRe: Float64Array;
+  protected readonly rotationIm: Float64Array;
   /** Sum of the rays, then its derivative: `[re, im, dRe, dIm]`. */
-  private readonly sum = new Float64Array(4);
+  protected readonly sum = new Float64Array(4);
 
-  constructor(frequenciesHz: ArrayLike<number>, rayCount: number) {
+  /** `maxExponentials` is the most that `integrateExponentials` will get. */
+  constructor(
+    frequenciesHz: ArrayLike<number>,
+    rayCount: number,
+    maxExponentials: number = rayCount,
+    private readonly maxStepSpreadRad: number = MAX_STEP_SPREAD_RAD,
+  ) {
     const nodeCount = frequenciesHz.length;
     this.nodeCount = nodeCount;
     this.rayCount = rayCount;
@@ -195,21 +222,18 @@ export class RayBandIntegrator {
     }
     this.bandWeight = bandWeight;
 
-    this.startRe = new Float64Array(rayCount);
-    this.startIm = new Float64Array(rayCount);
-    this.endRe = new Float64Array(rayCount);
-    this.endIm = new Float64Array(rayCount);
-    this.logGain = new Float64Array(rayCount);
-    this.turnRad = new Float64Array(rayCount);
-    this.rotationRe = new Float64Array(rayCount);
-    this.rotationIm = new Float64Array(rayCount);
+    this.startRe = new Float64Array(maxExponentials);
+    this.startIm = new Float64Array(maxExponentials);
+    this.endRe = new Float64Array(maxExponentials);
+    this.endIm = new Float64Array(maxExponentials);
+    this.logGain = new Float64Array(maxExponentials);
+    this.turnRad = new Float64Array(maxExponentials);
+    this.rotationRe = new Float64Array(maxExponentials);
+    this.rotationIm = new Float64Array(maxExponentials);
   }
 
-  /**
-   * Mean of `|sum of the rays|²` over the band, for a signal with equal energy per octave. With
-   * `coherence`, part of it is replaced by the sum of the energies of each source alone.
-   */
-  public computeMeanEnergy(coherence?: PartialCoherence): number {
+  /** Energy of every ray at each node, the loudest at each node, and the change of level between nodes. */
+  protected measureRays(): void {
     const { pressureRe, pressureIm, energy, logGainStep, loudestEnergy, nodeCount, rayCount } =
       this;
     loudestEnergy.fill(0);
@@ -225,57 +249,20 @@ export class RayBandIntegrator {
         }
       }
     }
-
-    let total = 0;
-    for (let n = 0; n + 1 < nodeCount; n++) {
-      const share = coherence ? coherence.coherentShares[n] : 1;
-      let subBand = share > 0 ? share * this.integrateSubBand(n, 0, rayCount) : 0;
-      if (coherence && share < 1) {
-        let firstRay = 0;
-        for (const endRay of coherence.sourceEnds) {
-          subBand += (1 - share) * this.integrateSubBand(n, firstRay, endRay);
-          firstRay = endRay;
-        }
-      }
-      total += this.widthHz[n] * subBand;
-    }
-    return total / this.bandWeight;
   }
 
-  /** Energy of the sum of the rays `[firstRay, endRay)`, integrated from node `n` to the next one. */
-  private integrateSubBand(n: number, firstRay: number, endRay: number): number {
-    const { pressureRe, pressureIm, phaseStepRad, energy, logGainStep, nodeCount } = this;
-    const { startRe, startIm, endRe, endIm, logGain, turnRad } = this;
-    const startScale = this.nodeScale[n];
-    const endScale = this.nodeScale[n + 1];
-    const startFloor = this.loudestEnergy[n] * INAUDIBLE_ENERGY_RATIO;
-    const endFloor = this.loudestEnergy[n + 1] * INAUDIBLE_ENERGY_RATIO;
-
-    let count = 0;
-    let minTurn = Infinity;
-    let maxTurn = -Infinity;
-    let maxLogGain = 0;
-    for (let r = firstRay; r < endRay; r++) {
-      const at = r * nodeCount + n;
-      if (energy[at] < startFloor && energy[at + 1] < endFloor) continue;
-
-      const gain = logGainStep[at];
-      const turn = phaseStepRad[at];
-      startRe[count] = pressureRe[at] * startScale;
-      startIm[count] = pressureIm[at] * startScale;
-      endRe[count] = pressureRe[at + 1] * endScale;
-      endIm[count] = pressureIm[at + 1] * endScale;
-      logGain[count] = gain;
-      turnRad[count] = turn;
-      count++;
-
-      if (turn < minTurn) minTurn = turn;
-      if (turn > maxTurn) maxTurn = turn;
-      maxLogGain = Math.max(maxLogGain, Math.abs(gain));
-    }
-
+  /**
+   * Energy of the sum of the first `count` audible rays over the current sub-band. `minTurn` and `maxTurn`
+   * bound their phase advances, `maxLogGain` their changes of level.
+   */
+  protected integrateExponentials(
+    count: number,
+    minTurn: number,
+    maxTurn: number,
+    maxLogGain: number,
+  ): number {
     const spread = Math.max(maxTurn - minTurn, 2 * maxLogGain);
-    const steps = Math.max(1, Math.ceil(spread / MAX_STEP_SPREAD_RAD));
+    const steps = Math.max(1, Math.ceil(spread / this.maxStepSpreadRad));
     // Measured cost of both ways, in units of one pair
     const sumCost = count * (steps === 1 ? 2 : 4 + steps);
     return sumCost < 0.5 * count * count
@@ -419,5 +406,67 @@ export class RayBandIntegrator {
       sum[i] = re * cos - im * sin;
       sum[i + 1] = re * sin + im * cos;
     }
+  }
+}
+
+/** Integrates the energy of the rays over the band covered by the nodes, each a complex exponential between two. */
+export class RayBandIntegrator extends BandRays {
+  /**
+   * Mean of `|sum of the rays|²` over the band, for a signal with equal energy per octave. With
+   * `coherence`, part of it is replaced by the sum of the energies of each source alone.
+   */
+  public computeMeanEnergy(coherence?: PartialCoherence): number {
+    const { nodeCount, rayCount } = this;
+    this.measureRays();
+
+    let total = 0;
+    for (let n = 0; n + 1 < nodeCount; n++) {
+      const share = coherence ? coherence.coherentShares[n] : 1;
+      let subBand = share > 0 ? share * this.integrateSubBand(n, 0, rayCount) : 0;
+      if (coherence && share < 1) {
+        let firstRay = 0;
+        for (const endRay of coherence.sourceEnds) {
+          subBand += (1 - share) * this.integrateSubBand(n, firstRay, endRay);
+          firstRay = endRay;
+        }
+      }
+      total += this.widthHz[n] * subBand;
+    }
+    return total / this.bandWeight;
+  }
+
+  /** Energy of the sum of the rays `[firstRay, endRay)`, integrated from node `n` to the next one. */
+  private integrateSubBand(n: number, firstRay: number, endRay: number): number {
+    const { pressureRe, pressureIm, phaseStepRad, energy, logGainStep, nodeCount } = this;
+    const { startRe, startIm, endRe, endIm, logGain, turnRad } = this;
+    const startScale = this.nodeScale[n];
+    const endScale = this.nodeScale[n + 1];
+    const startFloor = this.loudestEnergy[n] * INAUDIBLE_ENERGY_RATIO;
+    const endFloor = this.loudestEnergy[n + 1] * INAUDIBLE_ENERGY_RATIO;
+
+    let count = 0;
+    let minTurn = Infinity;
+    let maxTurn = -Infinity;
+    let maxLogGain = 0;
+    for (let r = firstRay; r < endRay; r++) {
+      const at = r * nodeCount + n;
+      if (energy[at] < startFloor && energy[at + 1] < endFloor) continue;
+
+      const gain = logGainStep[at];
+      const turn = phaseStepRad[at];
+      startRe[count] = pressureRe[at] * startScale;
+      startIm[count] = pressureIm[at] * startScale;
+      endRe[count] = pressureRe[at + 1] * endScale;
+      endIm[count] = pressureIm[at + 1] * endScale;
+      logGain[count] = gain;
+      turnRad[count] = turn;
+      count++;
+
+      if (turn < minTurn) minTurn = turn;
+      if (turn > maxTurn) maxTurn = turn;
+      maxLogGain = Math.max(maxLogGain, Math.abs(gain));
+    }
+
+    return this.integrateExponentials(count, minTurn, maxTurn, maxLogGain);
   }
 }

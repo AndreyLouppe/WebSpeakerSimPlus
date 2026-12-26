@@ -12,7 +12,7 @@ import {
   computeFrequencyWeightingDb,
   computeSpeedOfSoundMpS,
 } from 'stagebus/acoustics';
-import { evaluateCompiledDspAtFrequency } from 'stagebus/dsp';
+import { evaluateCompiledDspAtFrequency, type ComplexSample } from 'stagebus/dsp';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type {
   AnalysisBandSelection,
@@ -25,8 +25,10 @@ import { resolveSectionPlane, sectionToWorld, type SectionPlane } from '../model
 import { resolveBandEdgesHz, resolveBandwidthOctaves } from './analysis-bands.js';
 import {
   RayBandIntegrator,
+  computeBulge,
   computePhaseStepRad,
   placeBandNodes,
+  type BandRays,
   type PartialCoherence,
 } from './band-integral.js';
 import {
@@ -39,6 +41,7 @@ import {
 } from './coverage-stats.js';
 import { sampleDirectivityBalloon } from './directivity-balloon.js';
 import { layOutAxis } from './grid-steps.js';
+import { LineBandIntegrator, type RayBundle } from './line-band-integral.js';
 import { expandSceneRadiators, type ActiveRadiator } from './radiator-expander.js';
 import {
   computeCoherentShare,
@@ -46,7 +49,7 @@ import {
   resolveSummationSettings,
 } from './summation-mode.js';
 import { computeLocalDirection, type Mat3, type Vec3 } from './transform3d.js';
-import { countLinePhaseTurns, fillLineFactors } from './waveguide.js';
+import { fillLineFactorParts, fillLineFactors, type LineFactorParts } from './waveguide.js';
 
 export {
   CELL_MASK_AUDIENCE,
@@ -59,6 +62,8 @@ export {
 };
 
 const LN10_OVER_20 = Math.LN10 / 20;
+/** Up to this argument, the factor of a waveguide is close enough to log-linear between two nodes (0.002 dB). */
+const MAX_SMOOTH_LINE_ARGUMENT = 0.5;
 
 /** Evaluated horizontal Plan view SPL grid, surface mask, and coverage statistics. */
 export interface PlanGridResult {
@@ -453,13 +458,18 @@ function resolveSourceMix(
 ): SourceMix | null {
   const settings = resolveSummationSettings(scene);
   if (settings.mode === 'coherent') return null;
+  const sources = groupBySource(radiators);
+  return sources.length > 1 ? { sources, settings } : null;
+}
+
+function groupBySource(radiators: readonly ActiveRadiator[]): ActiveRadiator[][] {
   const sources = new Map<string, ActiveRadiator[]>();
   for (const rad of radiators) {
     const source = sources.get(rad.sourceId);
     if (source) source.push(rad);
     else sources.set(rad.sourceId, [rad]);
   }
-  return sources.size > 1 ? { sources: [...sources.values()], settings } : null;
+  return [...sources.values()];
 }
 
 /** Level evaluator at the frequencies of `bands`, for sources that do not simply add with phase. */
@@ -522,6 +532,8 @@ interface BandRay {
   readonly pressureRe: Float64Array;
   readonly pressureIm: Float64Array;
   readonly phaseStepRad: Float64Array;
+  /** Takes the factor of the waveguide apart from the pressure; only in scenes with a waveguide. */
+  readonly lineFactors?: LineFactorParts;
 }
 
 /** `phaseRad` plus the whole number of turns that brings it closest to `expectedRad`. */
@@ -549,9 +561,59 @@ function computeSourcePhaseSteps(
   return steps;
 }
 
+/** One way of the sound: the loudspeaker itself, or its image behind a reflector. */
+type RayPose = Pick<BandRay, 'position' | 'basis' | 'reflectionFactor'>;
+
+function listRayPoses({ position, basis, imagePoses }: ActiveRadiator): RayPose[] {
+  return [
+    { position, basis, reflectionFactor: 1 },
+    ...imagePoses.map(({ pose, reflectionFactor }) => ({ ...pose, reflectionFactor })),
+  ];
+}
+
+/** Ray number `index` of the integrator `rays`. */
+function createBandRay(
+  entry: PrecomputedRadiatorFreqTable,
+  pose: RayPose,
+  sourcePhaseStepRad: Float64Array,
+  rays: BandRays,
+  index: number,
+): BandRay {
+  const nodeCount = sourcePhaseStepRad.length;
+  const viewOf = (values: Float64Array): Float64Array =>
+    values.subarray(index * nodeCount, (index + 1) * nodeCount);
+  return {
+    entry,
+    ...pose,
+    sourcePhaseStepRad,
+    pressureRe: viewOf(rays.pressureRe),
+    pressureIm: viewOf(rays.pressureIm),
+    phaseStepRad: viewOf(rays.phaseStepRad),
+    ...(rays instanceof LineBandIntegrator && {
+      lineFactors: {
+        argument: viewOf(rays.lineFactors.argument),
+        sine: viewOf(rays.lineFactors.sine),
+        cosine: viewOf(rays.lineFactors.cosine),
+      },
+    }),
+  };
+}
+
 function computeRayAtNodes(ray: BandRay, receptor: Vec3, bands: EvaluationBands): void {
-  const { entry, sourcePhaseStepRad, pressureRe, pressureIm, phaseStepRad } = ray;
+  const { entry, sourcePhaseStepRad, pressureRe, pressureIm, phaseStepRad, lineFactors } = ray;
   const dir = computeLocalDirection(ray.position, ray.basis, receptor);
+  const wavenumbers = bands.wavenumbersRadPerM;
+  let { sinElevation } = dir;
+  if (lineFactors) {
+    const reachM = 0.5 * entry.radiator.waveguideHeightM * sinElevation;
+    if (Math.abs(reachM) * wavenumbers[wavenumbers.length - 1] > MAX_SMOOTH_LINE_ARGUMENT) {
+      fillLineFactorParts(lineFactors, wavenumbers, reachM);
+      // On the axis the factor is 1: the pressure is then the one without it
+      sinElevation = 0;
+    } else {
+      lineFactors.argument.fill(0);
+    }
+  }
   pressureRe.fill(0);
   pressureIm.fill(0);
   accumulateRayContribution(
@@ -559,22 +621,15 @@ function computeRayAtNodes(ray: BandRay, receptor: Vec3, bands: EvaluationBands)
     dir.distanceM,
     dir.polarDeg,
     dir.meridianDeg,
-    dir.sinElevation,
+    sinElevation,
     ray.reflectionFactor,
     bands,
     pressureRe,
     pressureIm,
   );
 
-  const { waveguideHeightM } = entry.radiator;
-  const lineReachM = waveguideHeightM > 0 ? 0.5 * waveguideHeightM * dir.sinElevation : 0;
-  const wavenumbers = bands.wavenumbersRadPerM;
   for (let n = 0; n + 1 < wavenumbers.length; n++) {
-    let expected = sourcePhaseStepRad[n] - (wavenumbers[n + 1] - wavenumbers[n]) * dir.distanceM;
-    if (lineReachM !== 0) {
-      expected +=
-        Math.PI * countLinePhaseTurns(wavenumbers[n] * lineReachM, wavenumbers[n + 1] * lineReachM);
-    }
+    const expected = sourcePhaseStepRad[n] - (wavenumbers[n + 1] - wavenumbers[n]) * dir.distanceM;
     phaseStepRad[n] = entry.hasOffAxisPhase
       ? unwrapPhaseNear(
           Math.atan2(
@@ -596,60 +651,115 @@ function createBandLevelEvaluator(
   maxNodes: number,
   mix: SourceMix | null,
 ): (receptor: Vec3) => number {
+  const hasWaveguide = radiators.some((rad) => rad.waveguideHeightM > 0);
   const nodesHz = placeBandNodes(
     lowHz,
     highHz,
     new Set(radiators.flatMap((rad) => Array.from(rad.balloon.frequenciesHz))),
-    radiators.map((rad) => {
-      const undelayedDsp = { ...rad.dspChain, delaySeconds: 0 };
-      const driveLin = Math.exp(rad.drive1mDbSpl * LN10_OVER_20);
-      return (hz) => {
-        const h = evaluateCompiledDspAtFrequency(undelayedDsp, hz);
-        const onAxis = sampleDirectivityBalloon(rad.balloon, 0, 0, hz).linearComplex;
-        return {
-          re: (h.re * onAxis.re - h.im * onAxis.im) * driveLin,
-          im: (h.re * onAxis.im + h.im * onAxis.re) * driveLin,
-        };
-      };
-    }),
+    radiators.map(createUndelayedResponse),
     maxNodes,
   );
-  const nodeCount = nodesHz.length;
-  const bands = tabulateBands(nodesHz, new Float32Array(nodeCount), scene);
-  const rayCount = radiators.reduce((sum, rad) => sum + 1 + rad.imagePoses.length, 0);
-  const integrator = new RayBandIntegrator(nodesHz, rayCount);
-
-  const rays: BandRay[] = [];
-  // The integrator needs the rays of a source side by side
-  const orderedRadiators = mix ? mix.sources.flat() : radiators;
-  for (const entry of precomputeRadiatorTables(orderedRadiators, nodesHz)) {
-    const { position, basis, imagePoses } = entry.radiator;
-    const sourcePhaseStepRad = computeSourcePhaseSteps(entry, nodesHz);
-    const direct = { position, basis, reflectionFactor: 1 };
-    const images = imagePoses.map((img) => ({
-      ...img.pose,
-      reflectionFactor: img.reflectionFactor,
-    }));
-    for (const pose of [direct, ...images]) {
-      const start = rays.length * nodeCount;
-      rays.push({
-        entry,
-        ...pose,
-        sourcePhaseStepRad,
-        pressureRe: integrator.pressureRe.subarray(start, start + nodeCount),
-        pressureIm: integrator.pressureIm.subarray(start, start + nodeCount),
-        phaseStepRad: integrator.phaseStepRad.subarray(start, start + nodeCount),
-      });
-    }
-  }
-
-  const coherence = mix ? tabulateCoherence(mix, nodesHz) : undefined;
+  const bands = tabulateBands(nodesHz, new Float32Array(nodesHz.length), scene);
+  const { rays, computeMeanEnergy } = hasWaveguide
+    ? prepareLineBand(radiators, nodesHz, mix)
+    : prepareRayBand(radiators, nodesHz, mix);
   return (receptor) => {
     for (const ray of rays) {
       computeRayAtNodes(ray, receptor, bands);
     }
-    return energyToSplDb(integrator.computeMeanEnergy(coherence));
+    return energyToSplDb(computeMeanEnergy());
   };
+}
+
+/** Response of a loudspeaker on its axis with its processing, without the electronic delay. */
+function createUndelayedResponse(rad: ActiveRadiator): (frequencyHz: number) => ComplexSample {
+  const undelayedDsp = { ...rad.dspChain, delaySeconds: 0 };
+  const driveLin = Math.exp(rad.drive1mDbSpl * LN10_OVER_20);
+  return (hz) => {
+    const h = evaluateCompiledDspAtFrequency(undelayedDsp, hz);
+    const onAxis = sampleDirectivityBalloon(rad.balloon, 0, 0, hz).linearComplex;
+    return {
+      re: (h.re * onAxis.re - h.im * onAxis.im) * driveLin,
+      im: (h.re * onAxis.im + h.im * onAxis.re) * driveLin,
+    };
+  };
+}
+
+/** Rays to compute at the nodes for each receptor, then the mean energy of their sum over the band. */
+interface PreparedBand {
+  readonly rays: readonly BandRay[];
+  readonly computeMeanEnergy: () => number;
+}
+
+function prepareRayBand(
+  radiators: readonly ActiveRadiator[],
+  nodesHz: Float32Array,
+  mix: SourceMix | null,
+): PreparedBand {
+  const rayCount = radiators.reduce((sum, rad) => sum + 1 + rad.imagePoses.length, 0);
+  const integrator = new RayBandIntegrator(nodesHz, rayCount);
+  const rays: BandRay[] = [];
+  // The integrator needs the rays of a source side by side
+  const orderedRadiators = mix ? mix.sources.flat() : radiators;
+  for (const entry of precomputeRadiatorTables(orderedRadiators, nodesHz)) {
+    const phaseSteps = computeSourcePhaseSteps(entry, nodesHz);
+    for (const pose of listRayPoses(entry.radiator)) {
+      rays.push(createBandRay(entry, pose, phaseSteps, integrator, rays.length));
+    }
+  }
+  const coherence = mix ? tabulateCoherence(mix, nodesHz) : undefined;
+  return { rays, computeMeanEnergy: () => integrator.computeMeanEnergy(coherence) };
+}
+
+/** The same with the integrator for waveguides, which needs the rays of a source reflector by reflector. */
+function prepareLineBand(
+  radiators: readonly ActiveRadiator[],
+  nodesHz: Float32Array,
+  mix: SourceMix | null,
+): PreparedBand {
+  const bundles: RayBundle[] = [];
+  const ways: Array<{
+    entry: PrecomputedRadiatorFreqTable;
+    pose: RayPose;
+    phaseSteps: Float64Array;
+    bulges: readonly number[];
+  }> = [];
+  groupBySource(radiators).forEach((source, sourceIndex) => {
+    const boxes = precomputeRadiatorTables(source, nodesHz).map((entry) => ({
+      entry,
+      poses: listRayPoses(entry.radiator),
+      phaseSteps: computeSourcePhaseSteps(entry, nodesHz),
+      bulges: tabulateBulges(entry.radiator, nodesHz),
+    }));
+    const isLineArray = source.some(({ speaker }) => (speaker.waveguideHeightM ?? 0) > 0);
+    // Every loudspeaker has an image behind each reflector, in the same order
+    for (let i = 0; i < boxes[0].poses.length; i++) {
+      const firstRay = ways.length;
+      for (const { poses, ...box } of boxes) {
+        ways.push({ ...box, pose: poses[i] });
+      }
+      bundles.push({ firstRay, endRay: ways.length, sourceIndex, isLineArray });
+    }
+  });
+
+  const integrator = new LineBandIntegrator(nodesHz, bundles);
+  ways.forEach(({ bulges }, r) => integrator.bulge.set(bulges, r * nodesHz.length));
+  const shares = mix && Float64Array.from(nodesHz, (hz) => computeCoherentShare(hz, mix.settings));
+  return {
+    rays: ways.map(({ entry, pose, phaseSteps }, index) =>
+      createBandRay(entry, pose, phaseSteps, integrator, index),
+    ),
+    computeMeanEnergy: () => integrator.computeMeanEnergy(shares ?? undefined),
+  };
+}
+
+/** `computeBulge` of a loudspeaker from each node to the next one. */
+function tabulateBulges(rad: ActiveRadiator, nodesHz: Float32Array): number[] {
+  const respond = createUndelayedResponse(rad);
+  const atNodes = Array.from(nodesHz, respond);
+  return atNodes
+    .slice(1)
+    .map((end, n) => computeBulge(atNodes[n], respond(0.5 * (nodesHz[n] + nodesHz[n + 1])), end));
 }
 
 function tabulateCoherence(mix: SourceMix, nodesHz: Float32Array): PartialCoherence {

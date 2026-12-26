@@ -40,6 +40,7 @@ import type { Vec3 } from '../../src/physics/transform3d.js';
 import {
   anyEmitters,
   anyGround,
+  anyLineArrayScene,
   anyListener,
   anyListeners,
   anyScene,
@@ -50,6 +51,7 @@ import {
   splitPairs,
   withoutLoneBoxes,
 } from './random-scenes.js';
+import { meanOfTonesDb } from './line-array-tones.js';
 import {
   compareLevels,
   computeReferenceLevelsDb,
@@ -186,6 +188,116 @@ describe('random loudspeakers against the separate calculation', () => {
       },
     );
   });
+});
+
+/** Enough tones for the short delays of these projects: 6000 change no level by more than 0.002 dB. */
+const TONES = 600;
+
+describe('random line arrays against a dense sum of tones (F30)', () => {
+  // With many projects from `WSS_RANDOM_RUNS`, and for the search for the simplest case
+  const options = { timeout: 600_000 };
+
+  it('gives the mean level of a band within 0.1 dB', options, async () => {
+    await forRandom(
+      fc.record({ scene: anyLineArrayScene, listeners: anyListeners }),
+      ({ scene, listeners }) => {
+        const places = listeners.slice(0, 5);
+        const expected = meanOfTonesDb(scene, speakers, places, TONES);
+        // Filters can leave next to nothing: near the level of silence there is no sound to compare
+        if (Math.max(...expected) < SILENCE_DB + 90) return;
+        const gap = compareLevels(expected, levelsOf(scene, places), places, 30);
+        expect(gap.worstDb, gap.report).toBeLessThanOrEqual(0.1);
+      },
+    );
+  });
+
+  it(
+    'keeps that for line arrays of one or two boxes, which have a way of their own',
+    options,
+    async () => {
+      await forRandom(
+        fc.record({ scene: anyLineArrayScene, listeners: anyListeners }),
+        ({ scene, listeners }) => {
+          // Without an array that is heard, the level comes from the other calculation (F01)
+          const short: ProjectScene = {
+            ...scene,
+            lineArrays: scene.lineArrays?.map((array) => ({
+              ...array,
+              muted: false,
+              boxes: array.boxes.slice(0, 2),
+            })),
+            dspGroups: scene.dspGroups.map((group) => ({
+              ...group,
+              dsp: { ...group.dsp, muted: false },
+            })),
+          };
+          const places = listeners.slice(0, 5);
+          const expected = meanOfTonesDb(short, speakers, places, TONES);
+          if (Math.max(...expected) < SILENCE_DB + 90) return;
+          const gap = compareLevels(expected, levelsOf(short, places), places, 30);
+          expect(gap.worstDb, gap.report).toBeLessThanOrEqual(0.1);
+        },
+      );
+    },
+  );
+
+  it(
+    'keeps that with a notch on a round frequency, whose zero falls on a frequency of the calculation',
+    options,
+    async () => {
+      await forRandom(
+        fc.record({
+          scene: anyLineArrayScene,
+          listeners: anyListeners,
+          roundHz: fc.constantFrom(
+            1000,
+            1250,
+            1600,
+            2000,
+            2500,
+            3150,
+            4000,
+            5000,
+            6300,
+            8000,
+            10000,
+          ),
+          q: fc.constantFrom(1, 4, 10, 30),
+          isCentred: fc.boolean(),
+        }),
+        ({ scene, listeners, roundHz, q, isCentred }) => {
+          const notch = {
+            id: 'notch',
+            enabled: true,
+            type: 'notch',
+            frequencyHz: roundHz,
+            gainDb: 0,
+            q,
+          } as const;
+          const bandwidthOctaves = isCentred ? 1 / 3 : 1;
+          // Without an array that is heard, the level comes from the other calculation (F01)
+          const notched: ProjectScene = {
+            ...scene,
+            lineArrays: scene.lineArrays?.map((array) => ({ ...array, muted: false })),
+            bandSelection: {
+              kind: 'single',
+              frequencyHz: isCentred ? roundHz : roundHz * 1.2,
+              bandwidthOctaves,
+            },
+            dspGroups: scene.dspGroups.map((group) => ({
+              ...group,
+              dsp: { ...group.dsp, muted: false, eqBands: [notch] },
+            })),
+          };
+          const places = listeners.slice(0, 5);
+          const expected = meanOfTonesDb(notched, speakers, places, TONES);
+          if (Math.max(...expected) < SILENCE_DB + 90) return;
+          const gap = compareLevels(expected, levelsOf(notched, places), places, 30);
+          expect(gap.worstDb, gap.report).toBeLessThanOrEqual(0.1);
+        },
+      );
+    },
+  );
 });
 
 describe('laws that hold for every project', () => {

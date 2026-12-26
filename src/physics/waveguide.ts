@@ -55,19 +55,55 @@ export function computeLineFactor(u: number): number {
   if (Math.abs(u) < 1e-9) return 1;
   const halfTurns = u * (1 / Math.PI);
   const whole = Math.floor(halfTurns + 0.5);
-  const r = halfTurns - whole;
+  return (signOfHalfTurns(whole) * sineOfHalfTurn(halfTurns - whole)) / u;
+}
+
+/** Sine of `r` half turns, from −0.5 to 0.5. */
+function sineOfHalfTurn(r: number): number {
   const q = r * r;
-  const sine =
+  return (
     r *
     (3.141592653589793 +
       q *
         (-5.167712780049969 +
           q *
             (2.550164039877345 +
-              q * (-0.5992645293207919 + q * (0.08214588661112822 + q * -0.007370430945714347)))));
-  // 1 or −1 without a branch, which a processor could not foresee
-  const sign = 1 - 2 * (whole - 2 * Math.floor(whole * 0.5));
-  return (sign * sine) / u;
+              q * (-0.5992645293207919 + q * (0.08214588661112822 + q * -0.007370430945714347)))))
+  );
+}
+
+/** Cosine of `r` half turns, from −0.5 to 0.5. */
+function cosineOfHalfTurn(r: number): number {
+  const q = r * r;
+  return (
+    1 +
+    q *
+      (-4.934802200544679 +
+        q *
+          (4.058712126416768 +
+            q *
+              (-1.3352627688545893 +
+                q * (0.2353306303588935 + q * (-0.02580689139001406 + q * 0.0019295743094039231)))))
+  );
+}
+
+/** 1 for an even number, −1 for an odd one, without a branch, which a processor could not foresee. */
+function signOfHalfTurns(whole: number): number {
+  return 1 - 2 * (whole - 2 * Math.floor(whole * 0.5));
+}
+
+/** Writes sine and cosine at place `at`, right to 1e-7, in half the time of `Math.sin` and `Math.cos`. */
+export function writeSineAndCosine(
+  angleRad: number,
+  sine: Float64Array,
+  cosine: Float64Array,
+  at: number,
+): void {
+  const halfTurns = angleRad * (1 / Math.PI);
+  const whole = Math.floor(halfTurns + 0.5);
+  const sign = signOfHalfTurns(whole);
+  sine[at] = sign * sineOfHalfTurn(halfTurns - whole);
+  cosine[at] = sign * cosineOfHalfTurn(halfTurns - whole);
 }
 
 /** `computeLineFactor` of `reach · wavenumber` for each wavenumber: in a loop of its own, it takes half the time. */
@@ -81,7 +117,21 @@ export function fillLineFactors(
   }
 }
 
-/** Zeros of `sin(u) / u` between two arguments of the same sign: each turns the phase by π. */
-export function countLinePhaseTurns(fromU: number, toU: number): number {
-  return Math.floor(Math.abs(toU) / Math.PI) - Math.floor(Math.abs(fromU) / Math.PI);
+/** The factor of one ray in its parts, at the nodes of a band: the argument `u`, its sine and its cosine. */
+export interface LineFactorParts {
+  readonly argument: Float64Array;
+  readonly sine: Float64Array;
+  readonly cosine: Float64Array;
+}
+
+/** Fills in the parts for `u = reach · wavenumber`, right to 1e-7. */
+export function fillLineFactorParts(
+  { argument, sine, cosine }: LineFactorParts,
+  wavenumbersRadPerM: Float32Array,
+  reachM: number,
+): void {
+  for (let n = 0; n < argument.length; n++) {
+    argument[n] = wavenumbersRadPerM[n] * reachM;
+    writeSineAndCosine(argument[n], sine, cosine, n);
+  }
 }

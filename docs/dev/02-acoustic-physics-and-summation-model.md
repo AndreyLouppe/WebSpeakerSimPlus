@@ -85,7 +85,7 @@ Across a multi-band evaluation set $\{f_1, \dots, f_M\}$ with spectral program w
 
 $$L_p(\mathbf{r}) = 10 \log_{10} \left( \sum_{m=1}^{M} \left| p_{\text{total}}(\mathbf{r}, f_m) \right|^2 \cdot 10^{\left(W_{\text{prog}}(f_m) + W_{\text{IEC}}(f_m)\right) / 10} \right) \;\text{dB SPL}$$
 
-### 3.4 Single Band with a Bandwidth (`band-integral.ts`)
+### 3.4 Single Band with a Bandwidth (`band-integral.ts`, `line-band-integral.ts`)
 
 A single band of $B$ octaves around $f_c$ (`bandwidthOctaves`) shows the mean energy of pink noise from $f_1 = f_c \cdot 2^{-B/2}$ to $f_2 = f_c \cdot 2^{B/2}$, both kept within $20\text{ Hz}$ to $20\text{ kHz}$. When nothing is left between them, the pure tone at $f_c$ is shown:
 
@@ -96,6 +96,16 @@ Two arrivals $\Delta t$ apart interfere with a period of $1 / \Delta t$ in frequ
 1. **Nodes:** The band is cut at its edges, at the frequencies of the balloon data, and wherever a loudspeaker with its DSP is not log-linear (at most $0.2$ octave apart).
 2. **Rays:** Each ray is computed at the nodes by the code of a pure tone. Its phase advance from one node to the next follows from its delay and distance, so no turn is lost.
 3. **Integral:** Between two nodes, every ray scaled by $1/\sqrt{f}$ is a complex exponential. The energy of the sum is integrated either from all pairs of rays (exact, for few rays or long delays) or from the sum of the rays and its derivative (within $0.06\text{ dB}$, for many rays), whichever is cheaper.
+
+**With a waveguide in the scene**, step 3 is wrong: the factor $\sin(u)/u$ of a line array box, with $u = \tfrac{1}{2} k h \sin\varepsilon$, has zeros and changes its sign between two nodes. `line-band-integral.ts` replaces the integral as soon as one loudspeaker that is heard has a `waveguideHeightM`:
+
+1. **Factor apart:** The ray is computed at the nodes without the factor, and $u$, $\sin u$ and $\cos u$ beside it, since $u$ is linear in frequency. Where $|u| \le 0.5$ in the whole band, the factor stays in the ray.
+2. **Groups:** The rays of one source through one reflector arrive close together, so they are summed first, at a few regular points of the sub-band, with their slope. More rays join a group where that costs less and they add with their phase. A group is then a slow function times $e^{i\varphi t}$.
+3. **Energy:** A group alone is summed over its points, with the correction of Euler and Maclaurin at both ends. The product of two groups a phase $w$ apart is a cubic between two points, integrated against $e^{iwt}$ exactly; from $w = 20$ rad on, if that is also twice the sum of their half-spreads, the two ends are enough, by integration by parts.
+4. **Steep filters:** What lies between two nodes off the log-linear model (up to $2\%$) is a parabola, measured once per loudspeaker half-way and added at the points. Without it, a filter of $48\text{ dB}$ per octave is up to $0.17\text{ dB}$ off. A node in the zero of a `notch` gets no parabola.
+5. **Short arrays:** With at most two boxes in every line array, and no parabola of point 4 in the sub-band, there are no groups: $\sin(u)/u$ is split into two complex exponentials, and the integral of step 3 above is used.
+
+The result is within $0.1\text{ dB}$ of the sum of thousands of tones, down to $30\text{ dB}$ under the loudest place. Scenes without a waveguide keep the first integral, and their figures to the last bit.
 
 `maxBandSamples` limits the number of nodes; the coarse map during a drag uses `8`. `evaluatePointLevels` gives the same levels as the maps at any point.
 

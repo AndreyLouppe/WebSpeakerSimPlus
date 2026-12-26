@@ -1,15 +1,17 @@
 # Status
 
-Written on 26 December 2026, 06:10 UTC, and again at every merge and every stop.
+Written on 26 December 2026, 18:15 UTC, and again at every merge and every stop.
 
 **Next step:** F29 in `work/f29` (`/home/user/wss-d`): screen part, review, merge. Then stop: on 26 December, the user asked for no new feature after F15 and F29. F16 to F25 wait for the user's word.
 
 ## Open
 
-Nothing in this branch. F29, broadband maps with a precision that can be set, is in `work/f29` (`/home/user/wss-d`).
+F29, broadband maps with a precision that can be set, is in `work/f29` (`/home/user/wss-d`).
 
 ## Merged
 
+- **F30 Bands of line arrays right off the axis.** Full gate and review. Slower than the target in two unusual cases ("Known limits" of its spec). F29 changes the
+  same solver: whoever merges second must run the tests of both. Not tried: imported GLL and CLF boxes, a real phone, Firefox, Safari.
 - **F15 Auto splay.** Full gate and review. Not tried: imported loudspeakers with off-axis phase, a real touch screen, Firefox, Safari. The
   offline start of its worker was tried by hand only.
 - **F14 Line arrays.** Full gate and review. The boxes are generic models. Not tried: printing the report with arrays, GLL and CLF

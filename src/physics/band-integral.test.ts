@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { RayBandIntegrator, placeBandNodes } from './band-integral.js';
+import { RayBandIntegrator, computeBulge, placeBandNodes } from './band-integral.js';
 
 /** A ray of constant level over the band. */
 interface TestRay {
@@ -129,5 +129,17 @@ describe('band-integral', () => {
     expect(mix(1)).toBe(together);
     expect(Math.abs(10 * Math.log10(mix(0) / apart))).toBeLessThan(0.1);
     expect(mix(0.3)).toBeCloseTo(0.3 * together + 0.7 * mix(0), 9);
+  });
+
+  it('measures how far a response lies above its log-linear model half-way between two nodes', () => {
+    const at = (re: number, im = 0) => ({ re, im });
+    // The model is the geometric mean, 2, whatever the phase
+    expect(computeBulge(at(1), at(0, 2.1), at(-4))).toBeCloseTo(0.05, 12);
+    expect(computeBulge(at(1), at(1.9), at(4))).toBeCloseTo(-0.05, 12);
+    expect(computeBulge(at(1), at(2.005), at(4))).toBe(0);
+    expect(computeBulge(at(0), at(2), at(4))).toBe(0);
+    // A node in the zero of a notch
+    expect(computeBulge(at(1e-9), at(2), at(4))).toBe(0);
+    expect(computeBulge(at(4), at(1e-9), at(4))).toBeCloseTo(-1, 6);
   });
 });

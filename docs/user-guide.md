@@ -325,7 +325,7 @@ With these values and `Bounce` on, 96 % of the audience is within ±3 dB of the 
 
 - The two line array loudspeakers of the library are a `Generic model, not a product`: levels and angles of a real system differ. `GLL` and `CLF` files are read without their waveguide.
 - Each box is a flat, evenly driven vertical line. Real boxes are slightly curved, with gaps between them: levels above `8 kHz` are optimistic.
-- Close to the array, levels are less exact. Eight boxes at `8 kHz` are up to `0.6 dB` off at `8 m` and `1.7 dB` at `4 m`. They are exact from about `10 · h² · f / c` on (`h`: height of one waveguide, `c`: speed of sound), `15 m` for `0.25 m` at `8 kHz`; the inspector gives the distance for your boxes. In the nearest metres, levels can be `3 dB` off. In a band of noise, places almost under the array can be `2 dB` off.
+- Close to the array, levels are less exact. Eight boxes at `8 kHz` are up to `0.6 dB` off at `8 m` and `1.7 dB` at `4 m`. They are exact from about `10 · h² · f / c` on (`h`: height of one waveguide, `c`: speed of sound), `15 m` for `0.25 m` at `8 kHz`; the inspector gives the distance for your boxes. In the nearest metres, levels can be `3 dB` off.
 - **This is no rigging plan.** Weights, loads, and rigging points are not computed. Ask the manufacturer's software and a qualified rigger.
 
 ### DSP Processor Group Inspector (`+ Group`)
