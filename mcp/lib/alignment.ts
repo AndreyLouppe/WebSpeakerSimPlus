@@ -3,6 +3,7 @@
 
 /** Delays and polarities that bring groups in phase at one point, around their crossovers. */
 
+import { listSources, listSpeakerIds } from '../../src/model/object-sets.js';
 import type { DspGroup, ProjectScene } from '../../src/model/project-types.js';
 import {
   computeLoss,
@@ -241,7 +242,7 @@ function moveAlong(
 /** Groups with a source, none of which is heard. */
 function listMutedGroups(scene: ProjectScene): DspGroup[] {
   const active = listActiveGroups(scene);
-  const used = new Set([...scene.pointSources, ...scene.subArrays].map((s) => s.dspGroupId));
+  const used = new Set(listSources(scene).map((s) => s.dspGroupId));
   return scene.dspGroups.filter(({ id }) => used.has(id) && !active.includes(id));
 }
 
@@ -268,9 +269,9 @@ function selectGroups(scene: ProjectScene, ids: readonly string[] | undefined): 
 function listenTo({ scene, speakers }: Project, group: DspGroup, point: PlacedPoint): GroupAtPoint {
   const sound = observeGroup(scene, speakers, group, point);
   if (sound) return sound;
-  const missing = [...scene.pointSources, ...scene.subArrays]
+  const missing = listSources(scene)
     .filter(({ dspGroupId }) => dspGroupId === group.id)
-    .map(({ speakerId }) => speakerId);
+    .flatMap(listSpeakerIds);
   throw new ToolError(
     `The group ${group.id} makes no sound: ${listForMessage(new Set(missing))} is neither built in nor stored in the file.`,
   );

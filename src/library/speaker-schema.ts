@@ -55,5 +55,9 @@ export interface SpeakerDefinition {
   /** Maximum continuous broadband output level at 1 m in dB SPL (used as nominal reference drive ceiling). */
   readonly maxContinuousSpl1mDb: number;
   readonly presets?: readonly SpeakerPresetEntry[];
+  /** Height of a flat, evenly driven vertical line, whose pattern the balloon leaves out. Read it with `resolveWaveguideHeightM`. */
+  readonly waveguideHeightM?: number;
+  /** Largest angle to the next box of a line array. Read it with `resolveMaxSplayDeg`. */
+  readonly maxSplayDeg?: number;
   readonly balloon: DirectivityBalloon;
 }

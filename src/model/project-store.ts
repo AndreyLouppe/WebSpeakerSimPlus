@@ -13,6 +13,7 @@ import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
 import { getDemoPresetById } from '../library/demo-presets.js';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import { applyBandwidth, resolveBandwidthOctaves } from '../physics/analysis-bands.js';
+import { applySplayPreset, copySetup } from '../physics/line-array.js';
 import { resolveSummationSettings } from '../physics/summation-mode.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
 import {
@@ -36,12 +37,14 @@ import {
   type LayoutPicture,
   type LayoutPictureView,
 } from './layout-pictures.js';
+import { mapLineArrays, readLineArrays, withLineArrays } from './line-arrays.js';
 import { isInScene, isSameEntity, isSceneObject } from './object-selection.js';
 import type {
   AnalysisBandSelection,
   AudienceSurface,
   ZoneBreak,
   DspGroup,
+  LineArrayInstance,
   PointSourceInstance,
   ProjectScene,
   SectionAttachment,
@@ -72,6 +75,7 @@ export type SelectedEntity =
   | { readonly kind: 'surface'; readonly id: string }
   | { readonly kind: 'point-source'; readonly id: string }
   | { readonly kind: 'sub-array'; readonly id: string }
+  | { readonly kind: 'line-array'; readonly id: string }
   | { readonly kind: 'dsp-group'; readonly id: string }
   | { readonly kind: 'virtual-mic'; readonly id: string }
   | { readonly kind: 'layout-picture'; readonly id: LayoutPictureView }
@@ -383,7 +387,8 @@ export class ProjectStore {
     } else if (scene.subArrays.length > 0) {
       this.selection = [{ kind: 'sub-array', id: scene.subArrays[0].id }];
     } else {
-      this.selection = [];
+      const [first] = readLineArrays(scene);
+      this.selection = first ? [{ kind: 'line-array', id: first.id }] : [];
     }
     this.isSelectSeveralOn = false;
     this.isPicked = false;
@@ -577,7 +582,9 @@ export class ProjectStore {
     const wasSelected = this.isSelected({ kind: 'dsp-group', id: groupId });
     const fallbackGroupId = this.scene.dspGroups.find((g) => g.id !== groupId)?.id ?? groupId;
     this.updateScene((s) => ({
-      ...s,
+      ...mapLineArrays(s, (la) =>
+        la.dspGroupId === groupId ? { ...la, dspGroupId: fallbackGroupId } : la,
+      ),
       dspGroups: s.dspGroups.filter((g) => g.id !== groupId),
       pointSources: s.pointSources.map((ps) =>
         ps.dspGroupId === groupId ? { ...ps, dspGroupId: fallbackGroupId } : ps,
@@ -682,6 +689,63 @@ export class ProjectStore {
       ...s,
       subArrays: s.subArrays.filter((sa) => sa.id !== id),
     }));
+    if (wasSelected) this.emit('selection', false);
+  }
+
+  public addLineArray(partial?: Partial<LineArrayInstance>): LineArrayInstance {
+    const defaultGroup = this.scene.dspGroups[0]?.id ?? this.addDspGroup().id;
+    const box = { speakerId: 'builtin-line-8-100', splayDeg: 0 };
+    const la: LineArrayInstance = {
+      id: this.nextId('la'),
+      name: `Line Array ${readLineArrays(this.scene).length + 1}`,
+      dspGroupId: defaultGroup,
+      setup: 'flown',
+      position: { x: 0, y: 3, z: 6 },
+      azimuthDeg: 0,
+      tiltDeg: 0,
+      mirrorLeftRight: true,
+      trimGainDb: 0,
+      trimDelayMs: 0,
+      invertPolarity: false,
+      muted: false,
+      boxes: applySplayPreset(new Array<typeof box>(6).fill(box), 'curved', 10),
+      ...partial,
+    };
+    this.updateScene((s) => withLineArrays(s, [...readLineArrays(s), la]));
+    this.setSelection({ kind: 'line-array', id: la.id });
+    return la;
+  }
+
+  public updateLineArray(
+    id: string,
+    patch: Partial<Omit<LineArrayInstance, 'id'>>,
+    txKey?: string,
+  ): void {
+    this.updateScene(
+      (s) => mapLineArrays(s, (la) => (la.id === id ? { ...la, ...patch } : la)),
+      txKey,
+    );
+  }
+
+  /** Gives boxes, angles, gains, setup, tilt and height of an array to others, in one undo step. */
+  public copyLineArraySetup(id: string, targetIds: readonly string[]): void {
+    this.updateScene((s) => {
+      const from = readLineArrays(s).find((la) => la.id === id);
+      if (!from) return s;
+      return mapLineArrays(s, (la) =>
+        la.id !== id && targetIds.includes(la.id) ? copySetup(from, la) : la,
+      );
+    });
+  }
+
+  public removeLineArray(id: string): void {
+    const wasSelected = this.isSelected({ kind: 'line-array', id });
+    this.updateScene((s) =>
+      withLineArrays(
+        s,
+        readLineArrays(s).filter((la) => la.id !== id),
+      ),
+    );
     if (wasSelected) this.emit('selection', false);
   }
 

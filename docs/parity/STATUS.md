@@ -1,8 +1,8 @@
 # Status
 
-Written on 26 December 2026, 05:00 UTC, and again at every merge and every stop.
+Written on 26 December 2026, 06:10 UTC, and again at every merge and every stop.
 
-**Next step:** F14, line arrays, in `work/f14` (`/home/user/wss-d`). Then F15 to F25, by the matrix.
+**Next step:** F15, auto splay, in `work/f15` (`/home/user/wss-b`): spec and reference tests done, builder next. Then F16 to F25, by the matrix.
 
 ## Open
 
@@ -10,6 +10,9 @@ Nothing in this branch.
 
 ## Merged
 
+- **F14 Line arrays.** Full gate and review. The boxes are generic models. Not tried: printing the report with arrays, GLL and CLF
+  boxes in an array, a real phone, Firefox, Safari. An imported loudspeaker file with a wrong waveguide height loses the height, but its
+  stored directivity is not made again.
 - **F10 Audience zones that turn, with other shapes and slopes.** Full gate and review. Not tried: two fingers during
   the drag of a handle, a real phone, Firefox, Safari.
 - **F09 Section at any angle.** Full gate and review. Number fields of the whole application repaired with it.
@@ -61,10 +64,8 @@ Sideways, all can be reached. It was so before the fork.
 The browser tests run two at a time since 25 December (three runs, no failure). `parity-F13.spec.ts` once
 waited more than 6 s for a picture under load: downloads now have 20 s.
 
-`F01-speed` failed once on 25 December: 3 octaves took 428 ms instead of 185 ms, while another agent was
-working. Not seen again in 22 fresh processes and 8 runs of the test. Cause unknown. If it comes back,
-look for calculation code that the JavaScript engine leaves slow. On 26 December it failed at 2.56, again
-with another worktree at work (load 9); alone it passed three times of three, like the version before.
+The speed tests failed three times under load (`F01-speed` on 25 and 26 December, `line-array-speed` on the 26th): they ran next to
+80 other test files. Since then they run alone, after the others (`vitest.config.ts`). A failure now deserves a look.
 
 ## Where the code is
 

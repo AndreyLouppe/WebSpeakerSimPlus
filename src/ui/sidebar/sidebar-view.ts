@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Scene hierarchy sidebar rendering the sets of sources and areas, Point Sources, Subwoofer Arrays, DSP Groups,
+ * Scene hierarchy sidebar rendering the sets of sources and areas, Point Sources, Subwoofer Arrays, Line Arrays,
+ * DSP Groups,
  * Audience/Stage Surfaces, Virtual Microphones, Layout Pictures, and Venue Environment.
  */
 
@@ -15,6 +16,7 @@ import {
   resolveLayoutPicture,
   type LayoutPictureView,
 } from '../../model/layout-pictures.js';
+import { readLineArrays } from '../../model/line-arrays.js';
 import { isSameEntity } from '../../model/object-selection.js';
 import type { ProjectStore, SelectedEntity } from '../../model/project-store.js';
 import { formatSubArrayBoxCount } from '../../physics/sub-array-designer.js';
@@ -61,6 +63,7 @@ export function renderSceneSidebar(
   const groupColor = (groupId: string): string =>
     scene.dspGroups.find((g) => g.id === groupId)?.color ?? '#38bdf8';
 
+  const lineArrays = readLineArrays(scene);
   const pictures = LAYOUT_PICTURE_VIEWS.flatMap((view) => {
     const picture = resolveLayoutPicture(scene, view);
     return picture ? [{ view, picture }] : [];
@@ -176,6 +179,36 @@ export function renderSceneSidebar(
             onToggle: (nextActive) => store.updateSubArray(sa.id, { muted: !nextActive }),
           },
           onSelect: () => pick({ kind: 'sub-array', id: sa.id }),
+        })),
+      })}
+      ${renderEntityTreeSection({
+        title: `Line Arrays (${lineArrays.length})`,
+        headerActions: html`
+          <button
+            class="sbus-btn sbus-btn-xs"
+            data-testid="btn-add-line-array"
+            title="Add a flown line array of six boxes"
+            @click=${() => store.addLineArray()}
+          >
+            + Line
+          </button>
+        `,
+        items: lineArrays.map((la) => ({
+          id: la.id,
+          title: la.name,
+          selected: isSel({ kind: 'line-array', id: la.id }),
+          color: groupColor(la.dspGroupId),
+          badge: `${la.boxes.length}${la.mirrorLeftRight ? ' L/R' : ''}`,
+          testId: `tree-la-${la.id}`,
+          toggle: {
+            kind: 'button',
+            active: !la.muted,
+            activeLabel: 'On',
+            inactiveLabel: 'Muted',
+            dangerWhenInactive: true,
+            onToggle: (nextActive) => store.updateLineArray(la.id, { muted: !nextActive }),
+          },
+          onSelect: () => pick({ kind: 'line-array', id: la.id }),
         })),
       })}
       ${renderEntityTreeSection({

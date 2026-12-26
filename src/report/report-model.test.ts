@@ -273,7 +273,7 @@ describe('completeness (AC3)', () => {
 
 describe('include (AC4)', () => {
   it('decides alone which sections appear, always in the same order', () => {
-    const ids = REPORT_SECTIONS.map((s) => s.id);
+    const ids = REPORT_SECTIONS.map((s) => s.id).filter((id) => id !== 'line-arrays');
     expect(ids).toHaveLength(9);
     for (const include of [ids, [], ['microphones', 'project'], ['pictures']] as const) {
       const model = buildReportModel(source(club), new Set([...include].reverse()));

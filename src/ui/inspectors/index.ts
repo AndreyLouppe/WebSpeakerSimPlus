@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Context-sensitive property inspector router for Point Sources, Subwoofer Arrays,
+ * Context-sensitive property inspector router for Point Sources, Subwoofer Arrays, Line Arrays,
  * DSP Groups, Audience/Stage Surfaces, Virtual Microphones, Layout Pictures, and Venue Environment.
  */
 
 import { html, nothing, type TemplateResult } from 'lit';
 import { resolveLayoutPicture } from '../../model/layout-pictures.js';
+import { readLineArrays } from '../../model/line-arrays.js';
 import { isSceneObject } from '../../model/object-selection.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { SimulationSnapshot } from '../../physics/sim-controller.js';
@@ -20,6 +21,7 @@ import {
   renderLayoutPictureInspector,
   type LayoutPictureUiState,
 } from './layout-picture-inspector.js';
+import { renderLineArrayInspector } from './line-array-inspector.js';
 import { renderPointSourceInspector } from './point-source-inspector.js';
 import { renderSectionButton } from './section-rows.js';
 import { renderSubArrayInspector } from './sub-array-inspector.js';
@@ -60,6 +62,12 @@ export function renderEntityInspector(
       const sa = scene.subArrays.find((s) => s.id === sel.id);
       return sa
         ? renderSubArrayInspector(store, sa, arrange)
+        : renderEnvironmentInspector(store, snapshot);
+    }
+    case 'line-array': {
+      const la = readLineArrays(scene).find((s) => s.id === sel.id);
+      return la
+        ? renderLineArrayInspector(store, la, arrange)
         : renderEnvironmentInspector(store, snapshot);
     }
     case 'dsp-group': {

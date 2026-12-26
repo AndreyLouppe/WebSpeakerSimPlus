@@ -3,6 +3,7 @@
 
 /** The line of the section in the plan: where it, its label and its handle are, and how they look. */
 
+import { readLineArrays } from '../model/line-arrays.js';
 import type { ProjectScene } from '../model/project-types.js';
 import {
   formatSectionPlane,
@@ -131,14 +132,15 @@ export function layOutSectionLine(
 }
 
 /** Microphones, boxes and aim handles in the plan. */
-export function listDraggablePoints({
-  pointSources,
-  subArrays,
-  virtualMics,
-}: ProjectScene): (readonly [number, number])[] {
+export function listDraggablePoints(scene: ProjectScene): (readonly [number, number])[] {
+  const { pointSources, subArrays, virtualMics } = scene;
   return [
     ...virtualMics.flatMap(({ enabled, position: { x, y } }) => (enabled ? [[x, y] as const] : [])),
     ...subArrays.map(({ origin: { x, y } }) => [x, y] as const),
+    ...readLineArrays(scene).flatMap((array) => {
+      const aim = getAimHandleWorldPoint('plan', array.position, array);
+      return [[array.position.x, array.position.y] as const, [aim.u, aim.v] as const];
+    }),
     ...pointSources.flatMap(({ position, orientation }) => {
       const aim = getAimHandleWorldPoint('plan', position, orientation);
       return [[position.x, position.y] as const, [aim.u, aim.v] as const];

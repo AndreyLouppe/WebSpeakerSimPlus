@@ -5,17 +5,21 @@
 
 import { html, type TemplateResult } from 'lit';
 import { copyObjects } from '../../model/group-edit.js';
+import { readLineArrays } from '../../model/line-arrays.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import { deleteSelection } from '../arrange-actions.js';
 import { renderArrangeSection, type ArrangeUiState } from './arrange-section.js';
 
 /** Renders the number of selected objects, their names, and what can be done with all of them. */
 export function renderGroupInspector(store: ProjectStore, arrange: ArrangeUiState): TemplateResult {
-  const { pointSources, subArrays, surfaces, virtualMics } = copyObjects(
-    store.scene,
-    store.selectedObjects,
-  );
-  const names = [...pointSources, ...subArrays, ...surfaces, ...virtualMics].map((o) => o.name);
+  const selected = copyObjects(store.scene, store.selectedObjects);
+  const names = [
+    ...selected.pointSources,
+    ...selected.subArrays,
+    ...readLineArrays(selected),
+    ...selected.surfaces,
+    ...selected.virtualMics,
+  ].map((o) => o.name);
 
   return html`
     <div data-testid="inspector-group">

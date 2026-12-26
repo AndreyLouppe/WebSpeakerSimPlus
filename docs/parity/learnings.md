@@ -80,6 +80,8 @@ file, or "reading this file").
   `rm -rf <scratch>/*` at its end took the review rig, the notes and the tools of all others, in the
   middle of a review. **Enforced by:** the "Files" rule in `docs/parity/README.md`, which every brief names; tools
   and rigs that must last stand outside the scratch folder.
+- **L17. What measures time runs alone.** **Why:** speed tests next to 80 other files failed three times in two days, and each time
+  "alone it passes" ended the search. **Enforced by:** the project `speed` in `vitest.config.ts`; name such a file `*-speed.test.ts`.
 
 - **L03. Run checks through `npm run gate`, not one by one.** **Why:** the browser tests fail with
   "Executable doesn't exist" when Playwright does not find its own download; the gate points it to the

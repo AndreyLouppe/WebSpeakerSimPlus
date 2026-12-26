@@ -8,8 +8,10 @@
 
 import { formatMirroredSourceLabel } from '../physics/radiator-expander.js';
 import { DEG_TO_RAD, type Vec3 } from '../physics/transform3d.js';
+import { readLineArrays, withLineArrays } from './line-arrays.js';
 import type {
   AudienceSurface,
+  LineArrayInstance,
   PointSourceInstance,
   ProjectScene,
   SubArrayInstance,
@@ -26,19 +28,22 @@ import {
 
 /** One selected object. */
 export interface SceneObjectRef {
-  readonly kind: 'point-source' | 'sub-array' | 'surface' | 'virtual-mic';
+  readonly kind: 'point-source' | 'sub-array' | 'line-array' | 'surface' | 'virtual-mic';
   readonly id: string;
 }
 
 type Refs = readonly SceneObjectRef[];
 type Lists = 'pointSources' | 'subArrays' | 'surfaces' | 'virtualMics';
-/** The copied objects, as they were when copied. */
-export type CopiedObjects = Pick<ProjectScene, Lists>;
+/** The copied objects, as they were when copied. As in a scene, line arrays are absent when there is none. */
+export type CopiedObjects = Pick<ProjectScene, Lists | 'lineArrays'>;
+
+/** Every list, in the order in which its copies are named and selected. */
+type SceneLists = Required<CopiedObjects>;
 
 /** A scene with copies added, and which objects they are. */
 export interface CopyResult {
   readonly scene: ProjectScene;
-  /** In the order of `Lists`, then of the scene. */
+  /** Point sources, sub arrays, line arrays, zones, then microphones, in the order of the scene. */
   readonly created: Refs;
 }
 
@@ -46,6 +51,7 @@ export interface CopyResult {
 interface ObjectEdits {
   readonly source?: (source: PointSourceInstance) => PointSourceInstance;
   readonly array?: (array: SubArrayInstance) => SubArrayInstance;
+  readonly lineArray?: (array: LineArrayInstance) => LineArrayInstance;
   readonly surface?: (surface: AudienceSurface) => AudienceSurface;
   readonly mic?: (mic: VirtualMicInstance) => VirtualMicInstance;
 }
@@ -100,6 +106,7 @@ export function aimObjects(scene: ProjectScene, refs: Refs, azimuthDeg: number):
   return editObjects(scene, refs, {
     source: (s) => ({ ...s, orientation: { ...s.orientation, azimuthDeg: aimed } }),
     array: (a) => ({ ...a, azimuthDeg: aimed }),
+    lineArray: (a) => ({ ...a, azimuthDeg: aimed }),
   });
 }
 
@@ -128,6 +135,11 @@ export function rotateObjects(scene: ProjectScene, refs: Refs, angleDeg: number)
       },
     }),
     array: (a) => ({ ...a, origin: turn(a.origin), azimuthDeg: wrapDeg(a.azimuthDeg + angleDeg) }),
+    lineArray: (a) => ({
+      ...a,
+      position: turn(a.position),
+      azimuthDeg: wrapDeg(a.azimuthDeg + angleDeg),
+    }),
     surface: (s) => turnZone(s, angleDeg, turn({ ...resolveZoneShape(s).front, z: 0 })),
     mic: (m) => ({ ...m, position: turn(m.position) }),
   });
@@ -151,6 +163,11 @@ export function flipObjects(scene: ProjectScene, refs: Refs, planeY?: number): P
       },
     }),
     array: (a) => flipArray(a, mirror),
+    lineArray: (a) => ({
+      ...a,
+      position: mirror(a.position),
+      azimuthDeg: wrapDeg(-a.azimuthDeg),
+    }),
     surface: (s) => flipZone(s, plane),
     mic: (m) => ({ ...m, position: mirror(m.position) }),
   });
@@ -166,6 +183,7 @@ export function spreadObjects(scene: ProjectScene, refs: Refs): ProjectScene {
   const items = [
     ...selected.pointSources.map((s) => ({ key: `point-source:${s.id}`, at: s.position })),
     ...selected.subArrays.map((a) => ({ key: `sub-array:${a.id}`, at: a.origin })),
+    ...readLineArrays(selected).map((a) => ({ key: `line-array:${a.id}`, at: a.position })),
     ...selected.virtualMics.map((m) => ({ key: `virtual-mic:${m.id}`, at: m.position })),
   ];
   if (items.length < 3) return scene;
@@ -198,13 +216,14 @@ export function spreadObjects(scene: ProjectScene, refs: Refs): ProjectScene {
   return editObjects(scene, refs, {
     source: (s) => ({ ...s, position: { ...s.position, ...places.get(`point-source:${s.id}`) } }),
     array: (a) => ({ ...a, origin: { ...a.origin, ...places.get(`sub-array:${a.id}`) } }),
+    lineArray: (a) => ({ ...a, position: { ...a.position, ...places.get(`line-array:${a.id}`) } }),
     mic: (m) => ({ ...m, position: { ...m.position, ...places.get(`virtual-mic:${m.id}`) } }),
   });
 }
 
 /**
  * Adds a mirror image about Y = 0 of everything off the centre line. A left/right pair becomes
- * two sources: the copy takes the place of the twin, so the sound stays as it was.
+ * two sources or two line arrays: the copy takes the place of the twin, so the sound stays as it was.
  */
 export function copyToOtherSide(scene: ProjectScene, refs: Refs): CopyResult {
   const selected = copyObjects(scene, refs);
@@ -214,10 +233,12 @@ export function copyToOtherSide(scene: ProjectScene, refs: Refs): CopyResult {
     off(y) && !taken.some((p) => Math.hypot(p.x - x, p.y + y, p.z - z) <= SAME_PLACE_M);
   const sourcePlaces = scene.pointSources.map((s) => s.position);
   const arrayPlaces = scene.subArrays.map((a) => a.origin);
+  const linePlaces = readLineArrays(scene).map((a) => a.position);
   const micPlaces = scene.virtualMics.map((m) => m.position);
   const sideways: CopiedObjects = {
     pointSources: selected.pointSources.filter((s) => isFree(s.position, sourcePlaces)),
     subArrays: selected.subArrays.filter((a) => isFree(a.origin, arrayPlaces)),
+    lineArrays: readLineArrays(selected).filter((a) => isFree(a.position, linePlaces)),
     surfaces: selected.surfaces.filter((s) => {
       const image = flipZone(s, 0);
       return !scene.surfaces.some((zone) => isSameZonePlace(zone, image, SAME_PLACE_M));
@@ -234,14 +255,19 @@ export function copyToOtherSide(scene: ProjectScene, refs: Refs): CopyResult {
     {
       pointSources: mirrored.pointSources.map((s) => ({ ...renamed(s), mirrorLeftRight: false })),
       subArrays: mirrored.subArrays.map(renamed),
+      lineArrays: readLineArrays(mirrored).map((a) => ({ ...renamed(a), mirrorLeftRight: false })),
       surfaces: mirrored.surfaces.map(renamed),
       virtualMics: mirrored.virtualMics.map(renamed),
     },
     { x: 0, y: 0, z: 0 },
   );
-  const pairs: Refs = sideways.pointSources.map(({ id }) => ({ kind: 'point-source', id }));
+  const pairs: Refs = [
+    ...sideways.pointSources.map(({ id }) => ({ kind: 'point-source' as const, id })),
+    ...readLineArrays(sideways).map(({ id }) => ({ kind: 'line-array' as const, id })),
+  ];
   const unpaired = editObjects(copied.scene, pairs, {
     source: (s) => ({ ...s, mirrorLeftRight: false }),
+    lineArray: (a) => ({ ...a, mirrorLeftRight: false }),
   });
   return { scene: unpaired, created: copied.created };
 }
@@ -256,12 +282,18 @@ export function removeObjects(scene: ProjectScene, refs: Refs): ProjectScene {
     const kept = items.filter((item) => !ids.has(item.id));
     return kept.length === items.length ? items : kept;
   };
-  return withLists(scene, {
-    pointSources: keep(scene.pointSources, 'point-source'),
-    subArrays: keep(scene.subArrays, 'sub-array'),
-    surfaces: keep(scene.surfaces, 'surface'),
-    virtualMics: keep(scene.virtualMics, 'virtual-mic'),
-  });
+  const lineArrays = readLineArrays(scene);
+  return withLists(
+    scene,
+    {
+      pointSources: keep(scene.pointSources, 'point-source'),
+      subArrays: keep(scene.subArrays, 'sub-array'),
+      lineArrays: keep(lineArrays, 'line-array'),
+      surfaces: keep(scene.surfaces, 'surface'),
+      virtualMics: keep(scene.virtualMics, 'virtual-mic'),
+    },
+    lineArrays,
+  );
 }
 
 /** Collects the objects to paste later. */
@@ -273,9 +305,11 @@ export function copyObjects(scene: ProjectScene, refs: Refs): CopiedObjects {
     const ids = idsOfKind(refs, kind);
     return items.filter((item) => ids.has(item.id));
   };
+  const lineArrays = pick(readLineArrays(scene), 'line-array');
   return {
     pointSources: pick(scene.pointSources, 'point-source'),
     subArrays: pick(scene.subArrays, 'sub-array'),
+    ...(lineArrays.length > 0 && { lineArrays }),
     surfaces: pick(scene.surfaces, 'surface'),
     virtualMics: pick(scene.virtualMics, 'virtual-mic'),
   };
@@ -288,6 +322,7 @@ export function pasteObjects(scene: ProjectScene, copied: CopiedObjects, delta: 
     ...scene.dspGroups,
     ...scene.pointSources,
     ...scene.subArrays,
+    ...readLineArrays(scene),
     ...scene.surfaces,
     ...scene.virtualMics,
   ];
@@ -312,7 +347,8 @@ export function pasteObjects(scene: ProjectScene, copied: CopiedObjects, delta: 
     return [...items, ...copies];
   };
 
-  const lists: CopiedObjects = {
+  const lineArrays = readLineArrays(scene);
+  const lists: SceneLists = {
     pointSources: append(scene.pointSources, copied.pointSources, 'point-source', (s) => ({
       ...move.source(s),
       dspGroupId: keptGroupId(scene, s.dspGroupId, false),
@@ -321,10 +357,14 @@ export function pasteObjects(scene: ProjectScene, copied: CopiedObjects, delta: 
       ...move.array(a),
       dspGroupId: keptGroupId(scene, a.dspGroupId, true),
     })),
+    lineArrays: append(lineArrays, readLineArrays(copied), 'line-array', (a) => ({
+      ...move.lineArray(a),
+      dspGroupId: keptGroupId(scene, a.dspGroupId, false),
+    })),
     surfaces: append(scene.surfaces, copied.surfaces, 'surface', move.surface),
     virtualMics: append(scene.virtualMics, copied.virtualMics, 'virtual-mic', move.mic),
   };
-  return { scene: withLists(scene, lists), created };
+  return { scene: withLists(scene, lists, lineArrays), created };
 }
 
 /** `delta` is (1, 0, 0) by default. */
@@ -345,17 +385,27 @@ function translation(delta: Vec3): Required<ObjectEdits> {
   return {
     source: (s) => ({ ...s, position: shift(s.position) }),
     array: (a) => ({ ...a, origin: shift(a.origin) }),
+    lineArray: (a) => ({ ...a, position: shift(a.position) }),
     surface: (s) => moveZone(s, delta),
     mic: (m) => ({ ...m, position: shift(m.position) }),
   };
 }
 
+/** Lowest height of the reference point of a line array: that of a stack is its lowest edge, on the ground. */
+export function lowestLineArrayZ({ setup }: Pick<LineArrayInstance, 'setup'>): number {
+  return setup === 'stacked' ? 0 : MIN_HEIGHT_M;
+}
+
 /** A move down stops for all when the lowest placed object reaches the limit. */
 function limitDrop(selected: CopiedObjects, dz: number): number {
   if (dz >= 0) return dz;
-  const lowest = Math.min(...placedPoints(selected).map((p) => p.z));
+  const { lineArrays: _lines, ...others } = selected;
+  const room = Math.min(
+    ...placedPoints(others).map((p) => p.z - MIN_HEIGHT_M),
+    ...readLineArrays(selected).map((a) => a.position.z - lowestLineArrayZ(a)),
+  );
   // An object already below the limit does not go up
-  return unsignedZero(Math.max(dz, Math.min(0, MIN_HEIGHT_M - lowest)));
+  return unsignedZero(Math.max(dz, Math.min(0, -room)));
 }
 
 /** Reference points of sources, arrays and microphones; zones have none. */
@@ -363,6 +413,7 @@ function placedPoints(objects: CopiedObjects): Vec3[] {
   return [
     ...objects.pointSources.map((s) => s.position),
     ...objects.subArrays.map((a) => a.origin),
+    ...readLineArrays(objects).map((a) => a.position),
     ...objects.virtualMics.map((m) => m.position),
   ];
 }
@@ -404,18 +455,29 @@ function editObjects(scene: ProjectScene, refs: Refs, edits: ObjectEdits): Proje
     });
     return changed ? next : items;
   };
-  return withLists(scene, {
-    pointSources: apply(scene.pointSources, 'point-source', edits.source),
-    subArrays: apply(scene.subArrays, 'sub-array', edits.array),
-    surfaces: apply(scene.surfaces, 'surface', edits.surface),
-    virtualMics: apply(scene.virtualMics, 'virtual-mic', edits.mic),
-  });
+  const lineArrays = readLineArrays(scene);
+  return withLists(
+    scene,
+    {
+      pointSources: apply(scene.pointSources, 'point-source', edits.source),
+      subArrays: apply(scene.subArrays, 'sub-array', edits.array),
+      lineArrays: apply(lineArrays, 'line-array', edits.lineArray),
+      surfaces: apply(scene.surfaces, 'surface', edits.surface),
+      virtualMics: apply(scene.virtualMics, 'virtual-mic', edits.mic),
+    },
+    lineArrays,
+  );
 }
 
-/** The same scene object when every list is the one it had. */
-function withLists(scene: ProjectScene, lists: CopiedObjects): ProjectScene {
+/** The same scene object when every list is the one it had. `before`: the line arrays as they were read. */
+function withLists(
+  scene: ProjectScene,
+  { lineArrays, ...lists }: SceneLists,
+  before: SceneLists['lineArrays'],
+): ProjectScene {
+  const kept = lineArrays === before ? scene : withLineArrays(scene, lineArrays);
   const unchanged = (Object.keys(lists) as Lists[]).every((key) => lists[key] === scene[key]);
-  return unchanged ? scene : { ...scene, ...lists };
+  return unchanged ? kept : { ...kept, ...lists };
 }
 
 function idsOfKind(refs: Refs, kind: SceneObjectRef['kind']): ReadonlySet<string> {
@@ -451,9 +513,9 @@ function takeFree(
 }
 
 /** The group of the copy, or the one that a new object gets when it is not in the scene. */
-function keptGroupId(scene: ProjectScene, groupId: string, isArray: boolean): string {
+function keptGroupId(scene: ProjectScene, groupId: string, isSub: boolean): string {
   if (scene.dspGroups.some((g) => g.id === groupId)) return groupId;
-  const lowPassed = isArray
+  const lowPassed = isSub
     ? scene.dspGroups.find((g) => g.dsp.lowPass.topology !== 'off')
     : undefined;
   return (lowPassed ?? scene.dspGroups[0])?.id ?? groupId;

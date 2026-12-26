@@ -3,9 +3,15 @@
 
 /** Named combinations of the sources, or of the audience areas, that are on. No DOM. */
 
-import type { ProjectScene } from './project-types.js';
+import { mapLineArrays, readLineArrays } from './line-arrays.js';
+import type {
+  LineArrayInstance,
+  PointSourceInstance,
+  ProjectScene,
+  SubArrayInstance,
+} from './project-types.js';
 
-/** What a set switches: sources with sub arrays, or audience areas. */
+/** What a set switches: sources with sub arrays and line arrays, or audience areas. */
 export type SetKind = 'source' | 'area';
 
 /** A named combination of switches. */
@@ -25,7 +31,7 @@ const FIELDS = { source: 'sourceSets', area: 'areaSets' } as const satisfies Rec
   keyof ProjectScene
 >;
 
-/** IDs that a set of this kind can hold, in project order: point sources, then sub arrays; or audience zones. */
+/** IDs that a set of this kind can hold, in project order: point sources, sub arrays, then line arrays; or audience zones. */
 export function listMemberIds(scene: ProjectScene, kind: SetKind): string[] {
   return listSwitches(scene, kind).map(({ id }) => id);
 }
@@ -33,6 +39,20 @@ export function listMemberIds(scene: ProjectScene, kind: SetKind): string[] {
 /** Those that are on. A source is on when neither it nor its DSP group is muted; an area when enabled. */
 export function listActiveIds(scene: ProjectScene, kind: SetKind): string[] {
   return listSwitches(scene, kind).flatMap(({ id, isOn }) => (isOn ? [id] : []));
+}
+
+/** Everything that makes sound: point sources, sub arrays, then line arrays. */
+export function listSources(
+  scene: ProjectScene,
+): (PointSourceInstance | SubArrayInstance | LineArrayInstance)[] {
+  return [...scene.pointSources, ...scene.subArrays, ...readLineArrays(scene)];
+}
+
+/** The loudspeakers a source is made of: one model, or that of each box of a line array. */
+export function listSpeakerIds(
+  source: { readonly speakerId: string } | Pick<LineArrayInstance, 'boxes'>,
+): string[] {
+  return 'boxes' in source ? source.boxes.map(({ speakerId }) => speakerId) : [source.speakerId];
 }
 
 function listSwitches(
@@ -45,7 +65,7 @@ function listSwitches(
       .map(({ id, enabled }) => ({ id, isOn: enabled }));
   }
   const mutedGroups = new Set(scene.dspGroups.filter(({ dsp }) => dsp.muted).map(({ id }) => id));
-  return [...scene.pointSources, ...scene.subArrays].map(({ id, muted, dspGroupId }) => ({
+  return listSources(scene).map(({ id, muted, dspGroupId }) => ({
     id,
     isOn: !muted && !mutedGroups.has(dspGroupId),
   }));
@@ -161,7 +181,7 @@ export function activateMembers(
   }));
   // A muted group would keep the sources of the set silent
   const heardGroups = new Set(
-    [...scene.pointSources, ...scene.subArrays]
+    listSources(scene)
       .filter(({ id }) => wanted.has(id))
       .map(({ dspGroupId }) => dspGroupId),
   );
@@ -170,11 +190,15 @@ export function activateMembers(
     ({ id, dsp }) => dsp.muted && heardGroups.has(id),
     (group) => ({ ...group, dsp: { ...group.dsp, muted: false } }),
   );
+  const lined = mapLineArrays(scene, (array) =>
+    mutedIsWrong(array) ? { ...array, muted: !array.muted } : array,
+  );
   const isSame =
+    lined === scene &&
     pointSources === scene.pointSources &&
     subArrays === scene.subArrays &&
     dspGroups === scene.dspGroups;
-  return isSame ? scene : { ...scene, pointSources, subArrays, dspGroups };
+  return isSame ? scene : { ...lined, pointSources, subArrays, dspGroups };
 }
 
 /** The same list when no item needs the edit. */
@@ -263,6 +287,7 @@ export function newSetId(scene: ProjectScene): string {
     [
       ...scene.pointSources,
       ...scene.subArrays,
+      ...readLineArrays(scene),
       ...scene.surfaces,
       ...scene.dspGroups,
       ...scene.virtualMics,

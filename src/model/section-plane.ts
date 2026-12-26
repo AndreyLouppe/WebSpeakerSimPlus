@@ -9,6 +9,7 @@
 import { DEG_TO_RAD, type Vec3 } from '../physics/transform3d.js';
 import { formatShort } from './format-number.js';
 import type { SceneObjectRef } from './group-edit.js';
+import { readLineArrays } from './line-arrays.js';
 import type {
   AudienceSurface,
   ProjectScene,
@@ -71,6 +72,7 @@ const PARALLEL_SLOPE = 1e-12;
 const KIND_OF_OBJECT = {
   'point-source': 'source',
   'sub-array': 'array',
+  'line-array': 'line-array',
   'virtual-mic': 'mic',
   surface: 'zone',
 } as const satisfies Record<SceneObjectRef['kind'], SectionAttachment['kind']>;
@@ -330,6 +332,10 @@ function findAttached(scene: ProjectScene): {
     case 'array': {
       const array = byId(scene.subArrays);
       return array ? at(array, array.origin.x, array.origin.y, array.azimuthDeg) : null;
+    }
+    case 'line-array': {
+      const array = byId(readLineArrays(scene));
+      return array ? at(array, array.position.x, array.position.y, array.azimuthDeg) : null;
     }
     case 'mic': {
       const mic = byId(scene.virtualMics);

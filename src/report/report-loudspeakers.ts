@@ -6,9 +6,18 @@
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import { CROSSOVER_TOPOLOGY_OPTIONS, EQ_FILTER_TYPE_OPTIONS } from 'stagebus/audio-ui';
 import { DEFAULT_SOURCE_DSP_CONFIG, type CrossoverFilterConfig } from 'stagebus/dsp';
+import { GENERIC_MODEL_NOTE, isGenericModel } from '../library/builtin-speakers.js';
 import type { CabinetDimensionsMeters, SpeakerDefinition } from '../library/speaker-schema.js';
-import type { DspGroup, ProjectScene, SubArrayInstance } from '../model/project-types.js';
-import { formatMirroredSourceLabel } from '../physics/radiator-expander.js';
+import { readLineArrays } from '../model/line-arrays.js';
+import type {
+  DspGroup,
+  LineArrayInstance,
+  ProjectScene,
+  SubArrayInstance,
+} from '../model/project-types.js';
+import { placeLineArrayBoxes } from '../physics/line-array.js';
+import { NO_RIGGING_PLAN, computeLineArrayFigures } from '../physics/line-array-figures.js';
+import { formatMirroredSourceLabel, listLineArrayTwins } from '../physics/radiator-expander.js';
 import { expandSubwooferArray, resolveSubArrayLayout } from '../physics/sub-array-designer.js';
 import { DEG_TO_RAD, type EulerOrientationDeg, type Vec3 } from '../physics/transform3d.js';
 import { SUB_ARRAY_MODES } from '../ui/inspectors/sub-array-readouts.js';
@@ -179,6 +188,69 @@ function buildSubArrayTable(
     markOff(array.name, isOff),
     note,
   );
+}
+
+/** Section `line-arrays`: one table for each array, with the angles to set. */
+export function buildLineArrayTables(source: ReportSource): ReportTable[] {
+  return readLineArrays(source.scene).map((array) => buildLineArrayTable(source, array));
+}
+
+function buildLineArrayTable(
+  { scene, speakerMap }: ReportSource,
+  array: LineArrayInstance,
+): ReportTable {
+  const { position, boxes, setup } = array;
+  const isFlown = setup === 'flown';
+  const group = findGroup(scene, array.dspGroupId);
+  const dsp = group?.dsp ?? DEFAULT_SOURCE_DSP_CONFIG;
+  const isOff = array.muted || Boolean(group?.dsp.muted);
+  const rows = placeLineArrayBoxes(array, speakerMap).map(({ position: front, tiltDeg }, i) => {
+    const { speakerId, splayDeg, gainDb = 0 } = boxes[i];
+    return [
+      markOff(`${i + 1}`, isOff),
+      speakerName(speakerMap.get(speakerId), speakerId),
+      i === 0 ? MISSING : one(splayDeg),
+      one(tiltDeg),
+      two(front.x),
+      two(front.y),
+      two(front.z),
+      one(gainDb),
+      one(gainDb + array.trimGainDb + dsp.gainDb),
+      two(array.trimDelayMs + dsp.delayMs),
+      polarity(array.invertPolarity !== dsp.invertPolarity),
+    ];
+  });
+
+  const figures = computeLineArrayFigures(array, speakerMap, scene);
+  const edge = isFlown ? 'top edge of the top box' : 'bottom edge of the lowest box';
+  const note = [
+    `${isFlown ? 'Flown' : 'Ground-stacked'} · ${boxes.length} ${boxes.length === 1 ? 'box' : 'boxes'} · ${group?.name ?? MISSING}.`,
+    `Front ${edge}: X ${two(position.x)}, Y ${two(position.y)}, Z ${two(position.z)} m, azimuth ${one(array.azimuthDeg)}°.`,
+    `Lowest edge ${two(figures.clearanceM)} m above the floor${figures.side ? ` (${figures.side} side)` : ''}, height ${two(figures.heightM)} m, ${one(figures.totalDeg)}° from the first box to the last.`,
+    ...(listLineArrayTwins(array).length > 1
+      ? [
+          `${formatMirroredSourceLabel(array.name)}: the same boxes, with the opposite Y and azimuth.`,
+        ]
+      : []),
+    'Box 1 is the top one. The splay angle is that to the box above; the tilt is that of the box itself. X, Y and Z are those of the middle of its front.',
+    'Gain is that of the box alone. The totals include the array and its DSP group.',
+    ...figures.warnings.map((warning) => `To check: ${warning}`),
+    ...(boxes.some(({ speakerId }) => !speakerMap.has(speakerId))
+      ? [`Unknown model: ${UNKNOWN_NOTE}`]
+      : []),
+    ...(boxes.some(({ speakerId }) => {
+      const speaker = speakerMap.get(speakerId);
+      return speaker && isGenericModel(speaker);
+    })
+      ? [`${GENERIC_MODEL_NOTE}.`]
+      : []),
+    NO_RIGGING_PLAN,
+  ].join(' ');
+  const columns = [
+    ...['Box', 'Loudspeaker', 'Splay (°)', 'Tilt (°)', 'X (m)', 'Y (m)', 'Z (m)', 'Gain (dB)'],
+    ...['Total gain (dB)', 'Total delay (ms)', 'Total polarity'],
+  ];
+  return plainTable(columns, rows, markOff(array.name, isOff), note);
 }
 
 function filterText({ topology, frequencyHz }: CrossoverFilterConfig): string {

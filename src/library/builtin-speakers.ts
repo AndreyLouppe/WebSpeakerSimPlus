@@ -8,6 +8,14 @@
 import type { SpeakerDefinition } from './speaker-schema.js';
 import { buildSpeakerFromSpec } from './spec-builder.js';
 
+/** Said wherever such a loudspeaker is shown: its figures are those of no real one. */
+export const GENERIC_MODEL_NOTE = 'Generic model, not a product';
+
+/** Whether it is one of those. */
+export function isGenericModel({ description }: Pick<SpeakerDefinition, 'description'>): boolean {
+  return description?.startsWith(GENERIC_MODEL_NOTE) === true;
+}
+
 /** Parametric specifications for the built-in PA tops and subwoofers. */
 export const BUILTIN_SPEAKER_SPECS = [
   {
@@ -73,6 +81,42 @@ export const BUILTIN_SPEAKER_SPECS = [
     sensitivity1W1mDbSpl: 100,
     dimensionsMeters: { width: 0.44, height: 0.71, depth: 0.43 },
     hornControlHz: 800,
+  },
+  {
+    id: 'builtin-line-8-100',
+    name: '8" Line Array Element (100°)',
+    manufacturer: 'Built-in Library',
+    category: 'point-source' as const,
+    origin: 'builtin' as const,
+    description: `${GENERIC_MODEL_NOTE}. One box of a compact line array.`,
+    horizontalDispersionDeg: 100,
+    verticalDispersionDeg: 10,
+    low3dBHz: 65,
+    high3dBHz: 20000,
+    maxContinuousSpl1mDb: 128,
+    sensitivity1W1mDbSpl: 98,
+    dimensionsMeters: { width: 0.7, height: 0.25, depth: 0.42 },
+    hornControlHz: 1100,
+    waveguideHeightM: 0.25,
+    maxSplayDeg: 10,
+  },
+  {
+    id: 'builtin-line-12-90',
+    name: '12" Line Array Element (90°)',
+    manufacturer: 'Built-in Library',
+    category: 'point-source' as const,
+    origin: 'builtin' as const,
+    description: `${GENERIC_MODEL_NOTE}. One box of a large line array.`,
+    horizontalDispersionDeg: 90,
+    verticalDispersionDeg: 10,
+    low3dBHz: 50,
+    high3dBHz: 20000,
+    maxContinuousSpl1mDb: 134,
+    sensitivity1W1mDbSpl: 102,
+    dimensionsMeters: { width: 1.1, height: 0.36, depth: 0.55 },
+    hornControlHz: 900,
+    waveguideHeightM: 0.36,
+    maxSplayDeg: 10,
   },
   {
     id: 'builtin-sub-15-reflex',

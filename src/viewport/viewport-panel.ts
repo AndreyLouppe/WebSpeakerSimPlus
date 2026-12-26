@@ -708,6 +708,7 @@ export class WssViewportPanel extends LitElement {
       px,
       py,
       this.gestures?.layOutZoneHandles(this.camera, cssWidth, cssHeight),
+      this.store.getSpeakerMap(),
     );
     if (hit?.kind === 'zone-handle') return hit.handle.cursor;
     if (hit?.kind === 'slice-line') return 'move';

@@ -83,7 +83,11 @@ import { dispatchAppShortcut, worksBehindDialog } from './keyboard-shortcuts.js'
 import './modals/wss-projects-modal.js';
 import './modals/wss-report-modal.js';
 import type { ReportData } from './modals/wss-report-modal.js';
-import { REPORT_SECTIONS, type ReportSectionId } from '../report/report-model.js';
+import {
+  REPORT_SECTIONS,
+  listReportSections,
+  type ReportSectionId,
+} from '../report/report-model.js';
 import { renderSceneSidebar } from './sidebar/sidebar-view.js';
 import { closeOpenPopovers, hasOpenOverlay, OPEN_DIALOG } from './open-popovers.js';
 import './topbar/wss-topbar.js';
@@ -807,6 +811,7 @@ export class WebSpeakerSimApp extends LitElement {
 
       <wss-report-modal
         .open=${this.reportModalOpen}
+        .sections=${listReportSections(this.store.scene)}
         .include=${this.reportSections}
         .prepare=${this.prepareReport}
         .onIncludeChange=${(include: ReadonlySet<ReportSectionId>) => {

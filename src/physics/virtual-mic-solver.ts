@@ -22,6 +22,7 @@ import { sampleDirectivityBalloon } from './directivity-balloon.js';
 import { computeCoherentShare, resolveSummationSettings } from './summation-mode.js';
 import { expandSceneRadiators, type ActiveRadiator } from './summation-solver.js';
 import { RAD_TO_DEG, computeLocalDirection } from './transform3d.js';
+import { waveguideFactor } from './waveguide.js';
 
 /** Single direct or reflected ray arrival impulse recorded at a virtual microphone. */
 export interface DiscreteArrivalImpulse {
@@ -118,6 +119,7 @@ export function evaluateVirtualMicFromRadiators(
     readonly distanceM: number;
     readonly polarDeg: number;
     readonly meridianDeg: number;
+    readonly sinElevation: number;
     readonly scaleFactor: number;
     readonly flightSec: number;
     readonly isReflection: boolean;
@@ -125,6 +127,18 @@ export function evaluateVirtualMicFromRadiators(
   }
 
   const paths: RayPath[] = [];
+
+  /** Factor of the waveguide of `rad` towards a local direction; 1 without one. */
+  const lineFactor = (
+    rad: ActiveRadiator,
+    { sinElevation }: { readonly sinElevation: number },
+    frequencyHz: number,
+  ): number =>
+    rad.waveguideHeightM > 0
+      ? waveguideFactor(rad.waveguideHeightM, sinElevation, frequencyHz, c)
+      : 1;
+  const lineLossDb = (...args: Parameters<typeof lineFactor>): number =>
+    20 * Math.log10(Math.max(1e-6, Math.abs(lineFactor(...args))));
 
   for (const rad of radiators) {
     const dir = computeLocalDirection(rad.position, rad.basis, mic.position);
@@ -139,6 +153,7 @@ export function evaluateVirtualMicFromRadiators(
       distanceM: dir.distanceM,
       polarDeg: dir.polarDeg,
       meridianDeg: dir.meridianDeg,
+      sinElevation: dir.sinElevation,
       scaleFactor: 1 / dir.distanceM,
       flightSec,
       isReflection: false,
@@ -159,7 +174,8 @@ export function evaluateVirtualMicFromRadiators(
     const repSpl =
       rad.drive1mDbSpl +
       repBalloon.magnitudeDb +
-      repDspMagDb -
+      repDspMagDb +
+      lineLossDb(rad, dir, repFreq) -
       20 * Math.log10(dir.distanceM) -
       repAirLossDb;
 
@@ -187,6 +203,7 @@ export function evaluateVirtualMicFromRadiators(
         distanceM: imgDir.distanceM,
         polarDeg: imgDir.polarDeg,
         meridianDeg: imgDir.meridianDeg,
+        sinElevation: imgDir.sinElevation,
         scaleFactor: img.reflectionFactor / imgDir.distanceM,
         flightSec: imgFlightSec,
         isReflection: true,
@@ -203,6 +220,7 @@ export function evaluateVirtualMicFromRadiators(
         rad.drive1mDbSpl +
         imgBalloon.magnitudeDb +
         repDspMagDb +
+        lineLossDb(rad, imgDir, repFreq) +
         20 * Math.log10(img.reflectionFactor / imgDir.distanceM);
 
       arrivals.push({
@@ -246,7 +264,8 @@ export function evaluateVirtualMicFromRadiators(
         freq,
       );
       const hDsp = evaluateCompiledDspAtFrequency(path.rad.dspChain, freq);
-      const airGain = Math.pow(10, (-airAlpha[k] * path.distanceM) / 20);
+      const airGain =
+        Math.pow(10, (-airAlpha[k] * path.distanceM) / 20) * lineFactor(path.rad, path, freq);
 
       // Compensate propagation phase by earliest arrival `refSec` (equivalent to measurement delay sync!)
       // Note: hDsp already includes `-2*pi*f*delaySeconds`, so compensate flight by `(path.flightSec - refSec)`!

@@ -16,6 +16,7 @@
   - **Ground-Plane Image-Source Reflection:** Toggleable 1st-order floor boundary reflection (`Z = 0 m`) modeling half-space loading and ground-bounce interference via Householder pose reflection.
 - **Point Sources, Subwoofer Arrays & Group DSP:**
   - **Point-Source Loudspeakers:** Full 6-DOF placement `(x, y, z)` and orientation (`azimuth`, `tilt`, `roll`), per-cabinet trim (`dB`, `ms`, polarity `Ø`), and optional `Symmetric L/R Pair` mirroring (`Main L` / `Main R`).
+  - **Line Arrays:** Up to 24 boxes with their splay angles, straight, curved, or J, with the distance at which each box aims. Generic boxes, no rigging plan.
   - **Subwoofer Array Designer:** Automated geometry, delay, trim, and polarity synthesis for **Broadside Line**, **Cardioid Stack (CSA)** (`2-box` pairs and `3-box` triplets with `Set λ/4`), **End-Fire**, and **Electronic Delay Arc** deployments.
   - **DSP Processor Groups:** Group gain, delay (`ms`), polarity (`Ø`), mute, Butterworth & Linkwitz-Riley (`12`–`48 dB/oct`) high-pass and low-pass crossovers, and up to `8`-band parametric EQ (`peaking`, `lowshelf`, `highshelf`, `notch`, `allpass`) with on-chart `Freq` / `Gain` / `Shift+Q` handles.
 - **Synchronized 2D Plan & Side Section CAD Viewports:**

@@ -8,6 +8,7 @@
 
 import { slugify } from 'stagebus/utils';
 import { synthesizeParametricBalloon } from '../physics/directivity-balloon.js';
+import { resolveWaveguideHeightM } from '../physics/waveguide.js';
 import type {
   CabinetDimensionsMeters,
   SpeakerCategory,
@@ -35,6 +36,9 @@ export interface DatasheetSpecInput {
   readonly dimensionsMeters?: CabinetDimensionsMeters;
   readonly hornControlHz?: number;
   readonly presets?: readonly SpeakerPresetEntry[];
+  /** Of a line array box: its vertical pattern then comes from the waveguide, not from the dispersion. */
+  readonly waveguideHeightM?: number;
+  readonly maxSplayDeg?: number;
 }
 
 function slugifyId(name: string): string {
@@ -44,10 +48,15 @@ function slugifyId(name: string): string {
 /** Synthesizes a `SpeakerDefinition` and 3D directivity balloon from datasheet specs. */
 export function buildSpeakerFromSpec(spec: DatasheetSpecInput): SpeakerDefinition {
   const isSub = spec.category === 'subwoofer';
+  const waveguideHeightM = resolveWaveguideHeightM(spec) || undefined;
   const defaultDims: CabinetDimensionsMeters = isSub
     ? { width: 0.58, height: 0.62, depth: 0.68 }
     : { width: 0.36, height: 0.6, depth: 0.35 };
-  const dims = spec.dimensionsMeters ?? defaultDims;
+  const dims =
+    spec.dimensionsMeters ??
+    (waveguideHeightM === undefined
+      ? defaultDims
+      : { width: 0.7, height: waveguideHeightM, depth: 0.42 });
 
   const hDeg = isSub ? 360 : Math.max(15, Math.min(180, spec.horizontalDispersionDeg ?? 90));
   const vDeg = isSub ? 360 : Math.max(10, Math.min(180, spec.verticalDispersionDeg ?? 60));
@@ -66,6 +75,7 @@ export function buildSpeakerFromSpec(spec: DatasheetSpecInput): SpeakerDefinitio
     highCutHz: high3dB,
     lfPattern: spec.lfPattern ?? 'omni',
     hornControlHz: spec.hornControlHz,
+    hasWaveguide: waveguideHeightM !== undefined,
   });
 
   return {
@@ -86,6 +96,8 @@ export function buildSpeakerFromSpec(spec: DatasheetSpecInput): SpeakerDefinitio
     sensitivity1W1mDbSpl: spec.sensitivity1W1mDbSpl ?? (isSub ? 97 : 98),
     maxContinuousSpl1mDb: spec.maxContinuousSpl1mDb,
     presets: spec.presets,
+    ...(waveguideHeightM !== undefined && { waveguideHeightM }),
+    ...(spec.maxSplayDeg !== undefined && { maxSplayDeg: spec.maxSplayDeg }),
     balloon,
   };
 }

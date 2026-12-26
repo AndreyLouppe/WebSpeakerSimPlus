@@ -79,6 +79,7 @@ export const WSS_TEST_IDS = {
   // Scene Tree Action Buttons & Fixed Rows
   addPointSourceBtn: 'btn-add-point-source',
   addSubArrayBtn: 'btn-add-sub-array',
+  addLineArrayBtn: 'btn-add-line-array',
   addDspGroupBtn: 'btn-add-dsp-group',
   addSurfaceBtn: 'btn-add-surface',
   addVirtualMicBtn: 'btn-add-virtual-mic',
@@ -90,6 +91,12 @@ export const WSS_TEST_IDS = {
   // Entity Inspectors
   pointSourceInspector: 'inspector-point-source',
   subArrayInspector: 'inspector-sub-array',
+  lineArrayInspector: 'inspector-line-array',
+  lineArraySetup: 'la-setup',
+  lineArrayPreset: 'la-preset',
+  lineArrayPresetAngle: 'la-preset-angle',
+  lineArrayFigures: 'la-figures',
+  copyLineArraySetupBtn: 'btn-la-copy-setup',
   dspGroupInspector: 'inspector-dsp-group',
   surfaceInspector: 'inspector-surface',
   surfaceShape: 'surf-shape',

@@ -9,6 +9,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import 'stagebus/audio-ui';
 import { buildAcousticProfileSummary } from 'stagebus/contracts';
+import { GENERIC_MODEL_NOTE, isGenericModel } from '../../library/builtin-speakers.js';
 import { toWssSpeakerJson } from '../../library/importers/frd-importer.js';
 import type { SpeakerDefinition } from '../../library/speaker-schema.js';
 
@@ -40,6 +41,11 @@ export function renderCatalogTab(params: {
                   ${spk.passbandHz.low3dB}–${spk.passbandHz.high3dB} Hz · Max 1m:
                   ${spk.maxContinuousSpl1mDb} dB SPL
                 </div>
+                ${
+                  isGenericModel(spk)
+                    ? html`<div class="spk-meta">${GENERIC_MODEL_NOTE}</div>`
+                    : nothing
+                }
               </div>
               <div style="display:flex;gap:6px">
                 ${

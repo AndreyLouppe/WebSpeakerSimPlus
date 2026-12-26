@@ -6,6 +6,7 @@
  * (`src/library/importers/frd-importer.ts`).
  */
 
+import { resolveWaveguideHeightM } from '../../physics/waveguide.js';
 import { FrdCurve, interpolateFrdCurveLogFreq, parseFrdCurveText } from 'stagebus/acoustics';
 import type { WssSpeakerJson } from 'stagebus/contracts';
 import { createId, slugify } from 'stagebus/utils';
@@ -182,6 +183,10 @@ export function deserializeSpeakerFromJson(
       typeof raw.sensitivity1W1mDbSpl === 'number' ? raw.sensitivity1W1mDbSpl : 98,
     maxContinuousSpl1mDb:
       typeof raw.maxContinuousSpl1mDb === 'number' ? raw.maxContinuousSpl1mDb : 130,
+    ...(resolveWaveguideHeightM(raw as Pick<SpeakerDefinition, 'waveguideHeightM'>) > 0 && {
+      waveguideHeightM: raw.waveguideHeightM as number,
+    }),
+    ...(typeof raw.maxSplayDeg === 'number' && { maxSplayDeg: raw.maxSplayDeg }),
     balloon,
   };
 }

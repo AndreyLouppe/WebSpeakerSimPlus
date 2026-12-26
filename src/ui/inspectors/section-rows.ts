@@ -6,6 +6,7 @@
 import { numVal } from 'stagebus/ui';
 import { html, nothing, type TemplateResult } from 'lit';
 import type { SceneObjectRef } from '../../model/group-edit.js';
+import { readLineArrays } from '../../model/line-arrays.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { ProjectScene, SectionAttachment } from '../../model/project-types.js';
 import {
@@ -36,6 +37,7 @@ function listTargets(
   return [
     { label: 'Point sources', targets: of('source', scene.pointSources) },
     { label: 'Sub arrays', targets: of('array', scene.subArrays) },
+    { label: 'Line arrays', targets: of('line-array', readLineArrays(scene)) },
     { label: 'Microphones', targets: of('mic', scene.virtualMics) },
     { label: 'Audience zones', targets: of('zone', zones) },
   ].filter(({ targets }) => targets.length > 0);
@@ -158,7 +160,7 @@ export function renderSectionPlaneRows(store: ProjectStore): TemplateResult {
 export function renderSectionButton(store: ProjectStore, object: SceneObjectRef): TemplateResult {
   const ref = toSectionAttachment(object);
   const isThrough = isSameAttachment(resolveSectionPlane(store.scene).attachedTo, ref);
-  const isAimed = object.kind === 'point-source' || object.kind === 'sub-array';
+  const isAimed = object.kind !== 'virtual-mic' && object.kind !== 'surface';
   return html`
     <button
       type="button"

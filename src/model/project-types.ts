@@ -122,6 +122,38 @@ export interface SubArrayInstance {
   readonly muted: boolean;
 }
 
+/** How a line array hangs or stands, and which edge its position means. */
+export type LineArraySetup = 'flown' | 'stacked';
+
+/** One box of a line array. */
+export interface LineArrayBox {
+  readonly speakerId: string;
+  /** Angle to the box above, 0 to 15 degrees: it always opens the array. Ignored for the top box. */
+  readonly splayDeg: number;
+  readonly gainDb?: number;
+}
+
+/** A flown or ground-stacked line array: one source, whose boxes share their front edges. */
+export interface LineArrayInstance {
+  readonly id: string;
+  readonly name: string;
+  readonly dspGroupId: string;
+  readonly setup: LineArraySetup;
+  /** Flown: front top edge of the top box. Stacked: front bottom edge of the lowest box. */
+  readonly position: Vec3;
+  readonly azimuthDeg: number;
+  /** Of the top box (flown) or of the lowest box (stacked); positive is up. */
+  readonly tiltDeg: number;
+  /** When true, adds a symmetric counterpart across Y = 0. */
+  readonly mirrorLeftRight: boolean;
+  readonly trimGainDb: number;
+  readonly trimDelayMs: number;
+  readonly invertPolarity: boolean;
+  readonly muted: boolean;
+  /** From top to bottom, 1 to 24. */
+  readonly boxes: readonly LineArrayBox[];
+}
+
 /** Virtual measurement microphone position used for transfer function and arrival analysis. */
 export interface VirtualMicInstance {
   readonly id: string;
@@ -172,7 +204,7 @@ export interface ViewportBounds2D {
 
 /** What the section can go through. */
 export interface SectionAttachment {
-  readonly kind: 'source' | 'array' | 'mic' | 'zone';
+  readonly kind: 'source' | 'array' | 'line-array' | 'mic' | 'zone';
   readonly id: string;
 }
 
@@ -212,9 +244,11 @@ export interface ProjectScene {
   readonly pointSources: readonly PointSourceInstance[];
   readonly subArrays: readonly SubArrayInstance[];
   readonly virtualMics: readonly VirtualMicInstance[];
+  /** Absent without any. Read them with `readLineArrays`. */
+  readonly lineArrays?: readonly LineArrayInstance[];
   /** Pictures behind the views, without their bytes. Read them with `resolveLayoutPicture`. */
   readonly layoutPictures?: LayoutPictures;
-  /** Sets of point sources and sub arrays. Read them with `readObjectSets`. */
+  /** Sets of point sources, sub arrays and line arrays. Read them with `readObjectSets`. */
   readonly sourceSets?: readonly ObjectSet[];
   /** Sets of audience zones. Read them with `readObjectSets`. */
   readonly areaSets?: readonly ObjectSet[];

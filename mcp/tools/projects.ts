@@ -17,7 +17,12 @@ import {
   readObjectSets,
   type SetKind,
 } from '../../src/model/object-sets.js';
+import { prepareAimEnd, type AimEnd } from '../../src/model/aim-distance.js';
+import { MAX_SPLAY_DEG, readLineArrays } from '../../src/model/line-arrays.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
+import { placeLineArrayBoxes } from '../../src/physics/line-array.js';
+import { NO_RIGGING_PLAN, computeLineArrayFigures } from '../../src/physics/line-array-figures.js';
+import { listLineArrayTwins } from '../../src/physics/radiator-expander.js';
 import { isArcZone, resolveZoneShape } from '../../src/model/zone-geometry.js';
 import { describeOutline, describeSpecialShape, describeZone } from '../../src/model/zone-text.js';
 import {
@@ -50,6 +55,13 @@ import { describeSummation } from '../lib/summation.js';
 import { defineTool, type ToolDefinition } from '../lib/tool.js';
 import { findWarnings } from '../lib/warnings.js';
 import { projectPath, trialSet } from './arguments.js';
+
+/** What the axis of a box does that does not meet the ears of an audience. */
+const AIM_TEXTS = {
+  over: 'over the audience',
+  below: 'below the ears, in front of the audience',
+  beside: 'beside the audience',
+} as const;
 
 const EMPTY = 'empty';
 
@@ -89,7 +101,13 @@ export function createProjectTools(root: string): ToolDefinition[] {
         const found = speakers
           .map((speaker) => describeSpeaker(speaker, isStored(speaker.id)))
           .filter((info) => {
-            const haystack = [info.id, info.name, info.manufacturer, info.category]
+            const haystack = [
+              info.id,
+              info.name,
+              info.manufacturer,
+              info.category,
+              info.waveguideHeightM === undefined ? '' : 'line array',
+            ]
               .join(' ')
               .toLowerCase();
             return words.every((word) => haystack.includes(word));
@@ -110,7 +128,9 @@ export function createProjectTools(root: string): ToolDefinition[] {
                 found.map((s) => [
                   s.id,
                   s.name,
-                  s.category,
+                  s.category +
+                    (s.waveguideHeightM === undefined ? '' : ', line array') +
+                    (s.note === undefined ? '' : `. ${s.note}`),
                   `${short(s.horizontalDeg, 0)} x ${short(s.verticalDeg, 0)}`,
                   short(s.low3dBHz, 0),
                   short(s.high3dBHz, 0),
@@ -157,7 +177,8 @@ export function createProjectTools(root: string): ToolDefinition[] {
       title: 'Describe a project',
       description:
         'Everything a project holds: groups with their filters, loudspeakers, sub arrays with the ' +
-        'place, delay, gain and polarity of each box, zones and microphones, with the IDs and fields ' +
+        'place, delay, gain and polarity of each box, line arrays with the tilt and the aim of each box, ' +
+        'zones and microphones, with the IDs and fields ' +
         'that the other tools take, and a list of likely mistakes (silent loudspeakers, zones cut by ' +
         'the venue, missing filters).',
       inputSchema: z.strictObject({ project: projectPath, set: trialSet }),
@@ -196,6 +217,8 @@ export function createProjectTools(root: string): ToolDefinition[] {
         'another "shape" (trapezoid, right-trapezoid, sector, ring), and follows a floor with "breaks": ' +
         '[{"d": 6, "z": 0}] between zStart and zEnd, d from the front. Its depth is xEnd - xStart: to move ' +
         'it, set both.\n' +
+        'Of a line array, "main.boxes.2.splayDeg" is the angle between its second and third box, from the ' +
+        'top; "main.boxes" replaces the whole list.\n' +
         '"saveAs" writes a variant to another file and leaves the first one as it is.',
       inputSchema: z.strictObject({
         project: projectPath,
@@ -363,6 +386,7 @@ export function describeProject(project: Project): string {
           ]),
         )
       : '',
+    ...describeLineArrays(project),
     titled(
       'Zones',
       ['id', 'name', 'role', 'x', 'width', 'y centre', 'floor z', 'ear height'],
@@ -416,6 +440,76 @@ function listBoxes({ scene, speakers }: Project): GeneratedSubCabinet[] {
   );
 }
 
+/** Every line array as the app places it: tilt, front and aim of each box, from top to bottom. */
+function listLineArrays({ scene, speakers }: Project) {
+  const aimEnd = prepareAimEnd(scene);
+  return readLineArrays(scene).map((array) => {
+    const { warnings: _said, ...figures } = computeLineArrayFigures(array, speakers, scene);
+    const boxes = placeLineArrayBoxes(array, speakers).map((box, i) => {
+      const { speakerId, splayDeg, gainDb = 0 } = array.boxes[i];
+      const { position: front, azimuthDeg, tiltDeg } = box;
+      const aim = aimEnd(front, azimuthDeg, tiltDeg);
+      return { speakerId, splayDeg, gainDb, tiltDeg, position: front, aim };
+    });
+    return { id: array.id, ...figures, boxes };
+  });
+}
+
+/** The line arrays and their boxes; nothing in a project without any. */
+function describeLineArrays(project: Project): string[] {
+  const arrays = readLineArrays(project.scene);
+  if (arrays.length === 0) return [];
+  const placed = listLineArrays(project);
+  return [
+    titled(
+      'Line arrays',
+      [
+        ...['id', 'name', 'group', 'setup', 'boxes', 'x, y, z', 'azimuth', 'tilt'],
+        ...['twin at -y', 'trim'],
+      ],
+      arrays.map((s) => [
+        s.id,
+        cleanName(s.name, 40),
+        s.dspGroupId,
+        s.setup,
+        String(s.boxes.length),
+        position(s.position),
+        short(s.azimuthDeg),
+        short(s.tiltDeg),
+        listLineArrayTwins(s).length > 1 ? 'yes' : 'no',
+        describeTrim(s),
+      ]),
+    ),
+    titled(
+      'Boxes of the line arrays, from top to bottom: middle of the front, and where its axis meets the ears',
+      ['box', 'speakerId', 'splayDeg', 'tilt', 'x, y, z', 'gainDb', 'aim'],
+      placed.flatMap(({ id, boxes }) =>
+        boxes.map((box, i) => [
+          `${id}.boxes.${i}`,
+          box.speakerId,
+          i === 0 ? '–' : short(box.splayDeg),
+          short(box.tiltDeg),
+          position(box.position),
+          short(box.gainDb),
+          describeAim(box.aim),
+        ]),
+      ),
+    ),
+    [
+      ...placed.map(
+        ({ id, clearanceM, heightM, totalDeg }) =>
+          `${id}: lowest edge ${short(clearanceM)} m above the floor, ${short(heightM)} m high, ${short(totalDeg)}° from the first box to the last.`,
+      ),
+      NO_RIGGING_PLAN,
+    ].join('\n'),
+  ];
+}
+
+function describeAim(aim: AimEnd): string {
+  if (aim.kind !== 'hit') return AIM_TEXTS[aim.kind];
+  return `${short(aim.distanceM)} m, ${cleanName(aim.zoneName, 40)} at x ${short(aim.point.x)}`;
+}
+
 /** A titled table, or a word when it is empty. */
 function titled(title: string, header: readonly string[], rows: readonly string[][]): string {
   return rows.length > 0 ? `${title}\n${table(header, rows)}` : `${title}: none`;
@@ -445,7 +539,12 @@ function describeFilter(filter: {
   return filter.topology === 'off' ? '–' : `${filter.topology} ${formatHertz(filter.frequencyHz)}`;
 }
 
-function describeTrim(source: ProjectScene['pointSources'][0]): string {
+function describeTrim(
+  source: Pick<
+    ProjectScene['pointSources'][0],
+    'trimGainDb' | 'trimDelayMs' | 'invertPolarity' | 'muted'
+  >,
+): string {
   const parts = [
     source.trimGainDb !== 0 ? `${short(source.trimGainDb)} dB` : '',
     source.trimDelayMs !== 0 ? `${short(source.trimDelayMs)} ms` : '',
@@ -459,8 +558,14 @@ function describeSpeakerInDetail(info: SpeakerInfo): string {
   const { width, height, depth } = info.dimensionsMeters;
   return [
     `${info.name} (${info.id}), ${info.manufacturer}, ${info.category}`,
+    ...(info.note === undefined ? [] : [`${info.note}.`]),
     `${short(info.low3dBHz, 0)} Hz to ${short(info.high3dBHz, 0)} Hz at -3 dB, ${short(info.maxContinuousSpl1mDb, 1)} dB continuous at 1 m, ${short(info.sensitivity1W1mDbSpl, 1)} dB for 1 W at 1 m`,
     `Nominal ${short(info.horizontalDeg, 0)} x ${short(info.verticalDeg, 0)} degrees; ${short(width)} x ${short(height)} x ${short(depth)} m (width, height, depth)`,
+    ...(info.waveguideHeightM === undefined
+      ? []
+      : [
+          `Box of a line array: waveguide height ${short(info.waveguideHeightM)} m, up to ${short(info.maxSplayDeg ?? MAX_SPLAY_DEG)}° between two boxes. The vertical degrees below leave the waveguide out.`,
+        ]),
     '',
     table(
       ['Hz', 'horizontal deg', 'vertical deg', 'on axis dB'],
@@ -481,6 +586,7 @@ function infoOf(project: Project): Record<string, unknown> {
     scene: project.scene,
     colormap: project.colormap,
     boxes: listBoxes(project),
+    lineArrays: listLineArrays(project),
     storedSpeakers: [...project.storedSpeakerIds],
     warnings: findWarnings(project),
   };

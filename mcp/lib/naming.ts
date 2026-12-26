@@ -13,9 +13,11 @@ import {
   type ColormapConfig,
   type RelativeToleranceDb,
 } from '../../src/model/colormap-config.js';
+import { mapLineArrays, readLineArrays, withLineArrays } from '../../src/model/line-arrays.js';
 import { ProjectStore } from '../../src/model/project-store.js';
 import type {
   AudienceSurface,
+  LineArrayInstance,
   ProjectScene,
   SectionBounds2D,
 } from '../../src/model/project-types.js';
@@ -24,7 +26,7 @@ import { DEFAULT_INNER_RADIUS_M, DEFAULT_SWEEP_DEG } from '../../src/model/zone-
 import { resolveSummationSettings } from '../../src/physics/summation-mode.js';
 import { parseBand } from './bands.js';
 import { ToolError, listForMessage } from './errors.js';
-import { completeEqBands } from './objects.js';
+import { completeBoxes, completeEqBands } from './objects.js';
 import { isRecord } from './project-file.js';
 import { chooseSection, nameSectionObject } from './section.js';
 
@@ -33,6 +35,7 @@ export const COLLECTIONS = [
   'dspGroups',
   'pointSources',
   'subArrays',
+  'lineArrays',
   'surfaces',
   'virtualMics',
   'reflectors',
@@ -204,12 +207,41 @@ function withOptionalFields(scene: ProjectScene): ProjectScene {
   // In a draft, the object is named by its ID alone, '' for none
   const sectionBounds = { ...scene.sectionBounds, ...place } as unknown as SectionBounds2D;
   return {
-    ...scene,
+    ...mapLineArrays(scene, withBoxGains),
     subArrays,
     surfaces,
     summation: resolveSummationSettings(scene),
     sectionBounds,
   };
+}
+
+/** A line array whose boxes all have a gain, so that it can be named. */
+function withBoxGains(array: LineArrayInstance): LineArrayInstance {
+  return { ...array, boxes: array.boxes.map((box) => ({ gainDb: 0, ...box })) };
+}
+
+/** Line arrays whose boxes have a gain only where `source` has one or where `names` name it. */
+function withoutUnnamedGains(
+  scene: ProjectScene,
+  source: ProjectScene,
+  names: ReadonlySet<string>,
+): ProjectScene {
+  const before = new Map(readLineArrays(source).map((array) => [array.id, array]));
+  const isNamed = (field: string): boolean => names.has(field) || names.has(`lineArrays:${field}`);
+  // Not by `mapLineArrays`, that repairs: a wrong value must reach the check of the limits
+  return withLineArrays(
+    scene,
+    (scene.lineArrays ?? []).map((array) => {
+      if (isNamed(`${array.id}.boxes`)) return array;
+      const boxes = array.boxes.map((box, i) => {
+        const { gainDb: _default, ...rest } = box;
+        const had = before.get(array.id)?.boxes[i];
+        const keeps = (had && 'gainDb' in had) || isNamed(`${array.id}.boxes.${i}.gainDb`);
+        return keeps ? box : rest;
+      });
+      return { ...array, boxes };
+    }),
+  );
 }
 
 /**
@@ -247,11 +279,12 @@ function withNamedSection(
  * count of 1 is not the same as none: stacks of three then follow the height of their box.
  */
 function withoutUnnamedFields(
-  scene: ProjectScene,
+  edited: ProjectScene,
   source: ProjectScene,
   changes: readonly AppliedChange[],
 ): ProjectScene {
   const names = new Set(changes.map(({ name }) => name));
+  const scene = withoutUnnamedGains(edited, source, names);
   const subArrays = scene.subArrays.map((subArray, i) => {
     const entries = Object.entries(subArray).filter(([key, value]) => {
       if (
@@ -495,7 +528,9 @@ function assign(
   if (!isSameType || value === null || (typeof value === 'number' && !Number.isFinite(value))) {
     throw typeError(name, current, value);
   }
-  replace(keys.at(-1) === 'eqBands' ? completeEqBands(value as unknown[]) : value);
+  if (keys.at(-1) === 'eqBands') replace(completeEqBands(value as unknown[]));
+  else if (keys.at(-1) === 'boxes') replace(completeBoxes(value as unknown[]));
+  else replace(value);
 
   function replace(next: unknown): void {
     const before = structuredClone(current);

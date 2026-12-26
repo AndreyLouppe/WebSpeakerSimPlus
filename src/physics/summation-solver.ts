@@ -46,6 +46,7 @@ import {
   resolveSummationSettings,
 } from './summation-mode.js';
 import { computeLocalDirection, type Mat3, type Vec3 } from './transform3d.js';
+import { countLinePhaseTurns, fillLineFactors } from './waveguide.js';
 
 export {
   CELL_MASK_AUDIENCE,
@@ -154,6 +155,8 @@ interface PrecomputedRadiatorFreqTable {
   readonly onAxisDriveReIm: Float64Array;
   readonly offAxisLinGain: Float32Array;
   readonly hasOffAxisPhase: boolean;
+  /** Factors of the waveguide towards the present point, one for each frequency. */
+  readonly lineFactors: Float64Array;
 }
 
 function precomputeRadiatorTables(
@@ -223,6 +226,7 @@ function precomputeRadiatorTables(
       onAxisDriveReIm,
       offAxisLinGain,
       hasOffAxisPhase: Boolean(balloon.offAxisPhaseRad),
+      lineFactors: new Float64Array(fCount),
     };
   });
 }
@@ -258,6 +262,7 @@ function accumulateRayContribution(
   distanceM: number,
   polarDeg: number,
   meridianDeg: number,
+  sinElevation: number,
   reflectionScale: number,
   bands: EvaluationBands,
   sumScratchRe: Float64Array,
@@ -267,6 +272,10 @@ function accumulateRayContribution(
   const balloon = rad.balloon;
   const fCount = bands.frequenciesHz.length;
   const invDist = reflectionScale / distanceM;
+  // Times the wavenumber, the argument of the factor of the waveguide; 0 without one
+  const lineReachM = rad.waveguideHeightM > 0 ? 0.5 * rad.waveguideHeightM * sinElevation : 0;
+  const { lineFactors } = entry;
+  if (lineReachM !== 0) fillLineFactors(lineFactors, bands.wavenumbersRadPerM, lineReachM);
 
   if (entry.hasOffAxisPhase) {
     const driveLin = Math.exp(rad.drive1mDbSpl * LN10_OVER_20);
@@ -275,7 +284,10 @@ function accumulateRayContribution(
       const bSample = sampleDirectivityBalloon(balloon, polarDeg, meridianDeg, freq);
       const hDsp = evaluateCompiledDspAtFrequency(rad.dspChain, freq);
       const airGain = Math.exp(-bands.airAbsorptionDbPerM[k] * distanceM * LN10_OVER_20);
-      const pathScale = invDist * airGain * driveLin;
+      let pathScale = invDist * airGain * driveLin;
+      if (lineReachM !== 0) {
+        pathScale *= lineFactors[k];
+      }
 
       const kDist = -bands.wavenumbersRadPerM[k] * distanceM;
       const propRe = Math.cos(kDist) * pathScale;
@@ -344,7 +356,10 @@ function accumulateRayContribution(
       w11 * offLin[base + off11];
 
     const airGain = Math.exp(-bands.airAbsorptionDbPerM[k] * distanceM * LN10_OVER_20);
-    const scale = invDist * airGain * dirGain;
+    let scale = invDist * airGain * dirGain;
+    if (lineReachM !== 0) {
+      scale *= lineFactors[k];
+    }
 
     const phase = -bands.wavenumbersRadPerM[k] * distanceM;
     const propRe = Math.cos(phase) * scale;
@@ -372,6 +387,7 @@ function accumulateRadiator(
     dir.distanceM,
     dir.polarDeg,
     dir.meridianDeg,
+    dir.sinElevation,
     1.0,
     bands,
     sumRe,
@@ -386,6 +402,7 @@ function accumulateRadiator(
       imgDir.distanceM,
       imgDir.polarDeg,
       imgDir.meridianDeg,
+      imgDir.sinElevation,
       img.reflectionFactor,
       bands,
       sumRe,
@@ -542,15 +559,22 @@ function computeRayAtNodes(ray: BandRay, receptor: Vec3, bands: EvaluationBands)
     dir.distanceM,
     dir.polarDeg,
     dir.meridianDeg,
+    dir.sinElevation,
     ray.reflectionFactor,
     bands,
     pressureRe,
     pressureIm,
   );
 
+  const { waveguideHeightM } = entry.radiator;
+  const lineReachM = waveguideHeightM > 0 ? 0.5 * waveguideHeightM * dir.sinElevation : 0;
   const wavenumbers = bands.wavenumbersRadPerM;
   for (let n = 0; n + 1 < wavenumbers.length; n++) {
-    const expected = sourcePhaseStepRad[n] - (wavenumbers[n + 1] - wavenumbers[n]) * dir.distanceM;
+    let expected = sourcePhaseStepRad[n] - (wavenumbers[n + 1] - wavenumbers[n]) * dir.distanceM;
+    if (lineReachM !== 0) {
+      expected +=
+        Math.PI * countLinePhaseTurns(wavenumbers[n] * lineReachM, wavenumbers[n + 1] * lineReachM);
+    }
     phaseStepRad[n] = entry.hasOffAxisPhase
       ? unwrapPhaseNear(
           Math.atan2(

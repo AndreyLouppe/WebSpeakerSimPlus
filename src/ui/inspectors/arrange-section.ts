@@ -7,6 +7,8 @@
  */
 
 import { css, html, type TemplateResult } from 'lit';
+import { copyObjects } from '../../model/group-edit.js';
+import { readLineArrays } from '../../model/line-arrays.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import { placementStyles, renderPlacementRows, type PlacementTarget } from './placement-rows.js';
 import {
@@ -100,10 +102,9 @@ export function renderArrangeSection(
   { steps, isOpen, target, onChange }: ArrangeUiState,
   forGroup = false,
 ): TemplateResult {
-  const hasPair = store.scene.pointSources.some(
-    (ps) =>
-      ps.mirrorLeftRight &&
-      store.selectedObjects.some(({ kind, id }) => kind === 'point-source' && id === ps.id),
+  const selected = copyObjects(store.scene, store.selectedObjects);
+  const hasPair = [...selected.pointSources, ...readLineArrays(selected)].some(
+    ({ mirrorLeftRight }) => mirrorLeftRight,
   );
 
   const actionButton = (

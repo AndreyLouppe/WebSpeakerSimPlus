@@ -5,10 +5,13 @@
 
 import { isDeepStrictEqual } from 'node:util';
 import type { SpeakerDefinition } from '../../src/library/speaker-schema.js';
+import { readLineArrays, withLineArrays } from '../../src/model/line-arrays.js';
 import {
   activateMembers,
   describeActive,
   listMemberIds,
+  listSources,
+  listSpeakerIds,
   newSetId,
   type SetKind,
 } from '../../src/model/object-sets.js';
@@ -33,6 +36,7 @@ import {
   OBJECT_RULES,
   SCENE_RULES,
   completeGroup,
+  completeLineArray,
   completeMic,
   completeSource,
   completeSubArray,
@@ -210,13 +214,14 @@ function removeObjects(draft: Draft, project: Project, names: readonly string[])
     surfaces: keep(scene.surfaces),
     virtualMics: keep(scene.virtualMics),
   };
+  draft.scene = withLineArrays(draft.scene, keep(readLineArrays(scene)));
   draft.scene = releaseLostSection(scene, draft.scene);
   for (const field of Object.values(SET_FIELDS)) {
     const kept = keep(scene[field] ?? []);
     if (kept.length > 0) draft.scene = { ...draft.scene, [field]: kept };
     else delete (draft.scene as { sourceSets?: unknown; areaSets?: unknown })[field];
   }
-  const sources = [...draft.scene.pointSources, ...draft.scene.subArrays];
+  const sources = listSources(draft.scene);
   for (const group of scene.dspGroups) {
     const users = sources.filter((source) => source.dspGroupId === group.id).map((s) => s.id);
     if (doomed.has(group) && users.length > 0) {
@@ -226,7 +231,7 @@ function removeObjects(draft: Draft, project: Project, names: readonly string[])
     }
   }
   for (const id of storedSpeakers) {
-    const users = sources.filter((source) => source.speakerId === id).map((s) => s.id);
+    const users = sources.filter((source) => listSpeakerIds(source).includes(id)).map((s) => s.id);
     if (users.length > 0) {
       throw new ToolError(
         `Cannot remove the loudspeaker "${id}": used by ${listForMessage(users)}.`,
@@ -238,14 +243,14 @@ function removeObjects(draft: Draft, project: Project, names: readonly string[])
 
 /** Adds the new objects to `draft`, in the order they depend on each other; returns their IDs. */
 function addObjects(draft: Draft, add: Omit<Additions, 'speakers'>): string[] {
-  const { groups = [], sources = [], subArrays = [], zones = [], mics = [] } = add;
+  const { groups = [], sources = [], subArrays = [], lineArrays = [], zones = [], mics = [] } = add;
   const { sourceSets = [], areaSets = [] } = add;
   const named = [...sourceSets, ...areaSets].flatMap(({ id }) =>
     id === undefined ? [] : [{ id }],
   );
-  const added = [...groups, ...sources, ...subArrays, ...zones, ...mics, ...named].map(
-    ({ id }) => id,
-  );
+  const added = [
+    ...[...groups, ...sources, ...subArrays, ...lineArrays, ...zones, ...mics, ...named],
+  ].map(({ id }) => id);
   const taken = new Set(listObjects(draft.scene).map(({ object }) => object.id));
   for (const id of added) {
     if (RESERVED_IDS.has(id)) throw new ToolError(`"${id}" cannot be an ID: it has a meaning.`);
@@ -274,8 +279,12 @@ function addObjects(draft: Draft, add: Omit<Additions, 'speakers'>): string[] {
       ...zones.map((zone) => completeZone(zone, scene.defaultListenerHeightM)),
     ],
   };
+  const withLines = withLineArrays(withZones, [
+    ...readLineArrays(scene),
+    ...lineArrays.map((s) => completeLineArray(s, groupOf(s))),
+  ]);
   draft.scene = {
-    ...withZones,
+    ...withLines,
     virtualMics: [
       ...scene.virtualMics,
       ...mics.map((mic, i) =>
@@ -352,7 +361,7 @@ function assertSets(before: ProjectScene, after: ProjectScene): void {
       const old = before[field]?.find(({ id }) => id === set.id);
       const unknown = set.memberIds.filter((id) => !known.has(id) && !old?.memberIds.includes(id));
       if (unknown.length > 0) {
-        const wanted = kind === 'source' ? 'loudspeaker or sub array' : 'audience zone';
+        const wanted = kind === 'source' ? 'loudspeaker, sub array or line array' : 'audience zone';
         throw new ToolError(
           `${set.id}: no ${wanted} has the ID ${listForMessage(unknown)}. Known: ${listForMessage(known)}.`,
         );
@@ -399,11 +408,16 @@ function assertReferences(
 ): void {
   if (after.dspGroups.length === 0) throw new ToolError('A project needs at least one group.');
   const groupIds = new Set(after.dspGroups.map(({ id }) => id));
-  for (const list of ['pointSources', 'subArrays'] as const) {
-    const previous = new Map(before[list].map((source) => [source.id, source]));
-    for (const { id, speakerId, dspGroupId } of after[list]) {
+  for (const list of ['pointSources', 'subArrays', 'lineArrays'] as const) {
+    const previous = new Map((before[list] ?? []).map((source) => [source.id, source]));
+    for (const source of after[list] ?? []) {
+      const { id, dspGroupId } = source;
       const old = previous.get(id);
-      if (!speakerIds.has(speakerId) && speakerId !== old?.speakerId) {
+      const oldSpeakerIds = old ? listSpeakerIds(old) : [];
+      const speakerId = listSpeakerIds(source).find(
+        (wanted) => !speakerIds.has(wanted) && !oldSpeakerIds.includes(wanted),
+      );
+      if (speakerId !== undefined) {
         throw new ToolError(
           `${id}: unknown loudspeaker "${speakerId}". Known: ${listForMessage(speakerIds)}.`,
         );

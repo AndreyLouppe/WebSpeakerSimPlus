@@ -7,9 +7,9 @@ import { buildSpeakerFromSpec } from '../library/spec-builder.js';
 import { sampleDirectivityBalloon } from './directivity-balloon.js';
 
 describe('directivity-balloon & speaker library', () => {
-  it('loads all 7 built-in parametric tops and subwoofers with valid 3D balloons', () => {
+  it('loads all 9 built-in parametric tops and subwoofers with valid 3D balloons', () => {
     const speakers = getBuiltinSpeakers();
-    expect(speakers.length).toBe(7);
+    expect(speakers.length).toBe(9);
     for (const spk of speakers) {
       expect(spk.balloon.frequenciesHz.length).toBeGreaterThanOrEqual(20);
       const onAxis = sampleDirectivityBalloon(spk.balloon, 0, 0, 80);

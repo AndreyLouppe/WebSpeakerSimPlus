@@ -6,8 +6,12 @@
  * Plan and Side Section viewports (`src/viewport/viewport-interaction.ts`).
  */
 
+import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
+import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import { lowestLineArrayZ } from '../model/group-edit.js';
+import { readLineArrays } from '../model/line-arrays.js';
 import type { ProjectStore } from '../model/project-store.js';
-import type { ProjectScene } from '../model/project-types.js';
+import type { LineArrayInstance, ProjectScene } from '../model/project-types.js';
 import { formatFixed } from '../model/format-number.js';
 import {
   facingInSection,
@@ -39,6 +43,7 @@ import {
   pressOnPicture,
   type PicturePress,
 } from './layout-picture-gestures.js';
+import { hitLineArray, pointerAngleDeg } from './line-array-layout.js';
 import { hitSectionLine, layOutSectionLine } from './section-line.js';
 import {
   directionFrom,
@@ -65,6 +70,8 @@ export type HitTarget =
   | { readonly kind: 'aim-handle'; readonly sourceId: string }
   | { readonly kind: 'point-source'; readonly id: string }
   | { readonly kind: 'sub-array'; readonly id: string }
+  | { readonly kind: 'line-array'; readonly id: string }
+  | { readonly kind: 'line-array-handle'; readonly id: string }
   | { readonly kind: 'virtual-mic'; readonly id: string }
   | { readonly kind: 'zone-handle'; readonly zoneId: string; readonly handle: ZoneHandle }
   | { readonly kind: 'slice-line' }
@@ -73,7 +80,7 @@ export type HitTarget =
 
 /**
  * Hit-tests CAD handles, entities, section slice line, and surfaces at `(px, py)`. `zoneHandles`: those of the
- * selected zone, as they are drawn.
+ * selected zone, as they are drawn. `speakerMap`: the loudspeakers that set the size of the line arrays.
  */
 export function hitTestViewport(
   mode: ViewportMode,
@@ -84,6 +91,7 @@ export function hitTestViewport(
   px: number,
   py: number,
   zoneHandles: ZoneHandleLayout | null = null,
+  speakerMap: ReadonlyMap<string, SpeakerDefinition> = getBuiltinSpeakerMap(),
 ): HitTarget | null {
   const hitRadiusPx = 12;
   const plane = resolveSectionPlane(scene);
@@ -92,7 +100,9 @@ export function hitTestViewport(
     return worldToScreen(camera, cssWidth, cssHeight, u, v);
   };
 
-  // 1. Point Source Aim Handles (highest priority for easy aiming)
+  const view = { mode, speakerMap, camera, cssWidth, cssHeight };
+
+  // 1. Aim Handles of Point Sources and Line Arrays (highest priority for easy aiming)
   for (const ps of scene.pointSources) {
     if (!hasAimHandle(mode, ps.orientation, plane)) continue;
     const hw = getAimHandleWorldPoint(mode, ps.position, ps.orientation, plane);
@@ -101,6 +111,9 @@ export function hitTestViewport(
       return { kind: 'aim-handle', sourceId: ps.id };
     }
   }
+
+  const turned = hitLineArray(scene, view, px, py, 'handle');
+  if (turned) return { kind: 'line-array-handle', id: turned.id };
 
   // 2. Virtual Microphones
   for (const mic of scene.virtualMics) {
@@ -119,7 +132,11 @@ export function hitTestViewport(
     }
   }
 
-  // 4. Subwoofer Array Origins
+  // 4. Line Arrays, by any of their boxes, which are drawn over the subwoofers
+  const lineArray = hitLineArray(scene, view, px, py, 'box');
+  if (lineArray) return { kind: 'line-array', id: lineArray.id };
+
+  // 5. Subwoofer Array Origins
   for (const sa of scene.subArrays) {
     const sas = onScreen(sa.origin);
     if (Math.hypot(px - sas.px, py - sas.py) <= hitRadiusPx + 2) {
@@ -127,18 +144,18 @@ export function hitTestViewport(
     }
   }
 
-  // 5. Handles of the selected Zone (Plan View)
+  // 6. Handles of the selected Zone (Plan View)
   const handle = hitZoneHandle(zoneHandles, px, py);
   if (zoneHandles && handle) return { kind: 'zone-handle', zoneId: zoneHandles.zoneId, handle };
 
-  // 6. Line of the Section (Plan View)
+  // 7. Line of the Section (Plan View)
   if (mode === 'plan') {
     const layout = layOutSectionLine(scene, camera, cssWidth, cssHeight);
     const part = hitSectionLine(layout, px, py);
     if (part) return { kind: part === 'handle' ? 'slice-handle' : 'slice-line' };
   }
 
-  // 7. Audience / Stage Surfaces (Plan View interior click)
+  // 8. Audience / Stage Surfaces (Plan View interior click)
   if (mode === 'plan') {
     const wp = screenToWorld(camera, cssWidth, cssHeight, px, py);
     for (let i = scene.surfaces.length - 1; i >= 0; i--) {
@@ -171,6 +188,21 @@ type ActiveGesture =
       readonly offsetV: number;
     }
   | {
+      readonly kind: 'drag-line-array';
+      readonly id: string;
+      readonly offsetU: number;
+      readonly offsetV: number;
+      readonly press: ShortPress;
+    }
+  | {
+      readonly kind: 'turn-line-array';
+      readonly id: string;
+      /** The angle at the press, and the direction of the pointer seen from the reference point. */
+      readonly angleDeg: number;
+      readonly pointerDeg: number;
+      readonly press: ShortPress;
+    }
+  | {
       readonly kind: 'drag-mic';
       readonly id: string;
       readonly offsetU: number;
@@ -181,7 +213,7 @@ type ActiveGesture =
       readonly start: WorldPoint2D;
       /** The plane at the press: the line moves away from there at right angles to itself. */
       readonly plane: SectionPlane;
-      readonly press: LinePress;
+      readonly press: ShortPress;
     }
   /** `offsetDeg`: from the direction of the pointer, seen from the point of the plane, to the angle. */
   | {
@@ -189,18 +221,18 @@ type ActiveGesture =
       /** The angle at the press, and the direction of the pointer seen from the point of the plane. */
       readonly angleDeg: number;
       readonly pointerDeg: number;
-      readonly press: LinePress;
+      readonly press: ShortPress;
     };
 
-/** A press on the line, its label or its handle, which is no drag until the pointer has moved. */
-interface LinePress {
+/** A press on the line of the section or on a line array, which is no drag until the pointer has moved. */
+interface ShortPress {
   readonly px: number;
   readonly py: number;
   isDrag: boolean;
 }
 
-/** A smaller way is the wobble of a press, which would free an attached section. */
-const MIN_LINE_DRAG_PX = 3;
+/** A smaller way is the wobble of a press, which would free an attached section or move an array. */
+const MIN_DRAG_PX = 3;
 
 /** Stateful pointer gesture controller for panning, entity dragging, aiming, and ruler measurement. */
 export class ViewportGestureController {
@@ -274,6 +306,7 @@ export class ViewportGestureController {
       px,
       py,
       isAdding ? null : this.layOutZoneHandles(camera, cssWidth, cssHeight),
+      this.store.getSpeakerMap(),
     );
 
     // Shift is for the ruler, except on a handle that turns, which it does in larger steps
@@ -338,6 +371,25 @@ export class ViewportGestureController {
         };
         return;
       }
+      case 'line-array':
+      case 'line-array-handle': {
+        this.store.setSelection({ kind: 'line-array', id: hit.id });
+        const la = readLineArrays(this.store.scene).find(({ id }) => id === hit.id);
+        if (!la) return;
+        const press = { px, py, isDrag: false };
+        if (hit.kind === 'line-array') {
+          const offset = this.offsetFrom(worldPt, la.position);
+          this.gesture = { kind: 'drag-line-array', id: hit.id, ...offset, press };
+        } else {
+          const plane = resolveSectionPlane(this.store.scene);
+          const pointerDeg = pointerAngleDeg(this.mode, plane, la, worldPt);
+          if (pointerDeg === null) return;
+          const angleDeg = this.mode === 'plan' ? la.azimuthDeg : la.tiltDeg;
+          this.gesture = { kind: 'turn-line-array', id: hit.id, angleDeg, pointerDeg, press };
+        }
+        this.store.holdTransaction();
+        return;
+      }
       case 'virtual-mic': {
         this.store.setSelection({ kind: 'virtual-mic', id: hit.id });
         const mic = this.store.scene.virtualMics.find((m) => m.id === hit.id);
@@ -392,13 +444,14 @@ export class ViewportGestureController {
     position: Vec3,
     pointer: WorldPoint2D,
     { offsetU, offsetV }: { readonly offsetU: number; readonly offsetV: number },
+    lowestZ = 0.05,
   ): Vec3 {
     const u = roundStep(pointer.u + offsetU, 0.05);
     const v = roundStep(pointer.v + offsetV, 0.05);
     const isSection = this.mode === 'section';
     return moveInView(this.mode, resolveSectionPlane(this.store.scene), position, {
       u,
-      v: isSection ? Math.max(0.05, v) : v,
+      v: isSection ? Math.max(lowestZ, v) : v,
     });
   }
 
@@ -430,8 +483,13 @@ export class ViewportGestureController {
     }
 
     const worldPt = screenToWorld(camera, cssWidth, cssHeight, px, py);
-    if (g.kind === 'drag-slice' || g.kind === 'turn-slice') {
-      g.press.isDrag ||= Math.hypot(px - g.press.px, py - g.press.py) >= MIN_LINE_DRAG_PX;
+    if (
+      g.kind === 'drag-slice' ||
+      g.kind === 'turn-slice' ||
+      g.kind === 'drag-line-array' ||
+      g.kind === 'turn-line-array'
+    ) {
+      g.press.isDrag ||= Math.hypot(px - g.press.px, py - g.press.py) >= MIN_DRAG_PX;
       if (!g.press.isDrag) return;
     }
 
@@ -510,6 +568,18 @@ export class ViewportGestureController {
         this.store.updateSubArray(g.id, { origin }, `drag-sa-${g.id}`);
         return;
       }
+      case 'drag-line-array': {
+        const la = readLineArrays(this.store.scene).find(({ id }) => id === g.id);
+        if (!la) return;
+        const position = this.dragTo(la.position, worldPt, g, lowestLineArrayZ(la));
+        this.store.updateLineArray(g.id, { position }, `drag-la-${g.id}`);
+        return;
+      }
+      case 'turn-line-array': {
+        const la = readLineArrays(this.store.scene).find(({ id }) => id === g.id);
+        if (la) this.turnLineArray(la, g, worldPt);
+        return;
+      }
       case 'drag-mic': {
         const mic = this.store.scene.virtualMics.find((m) => m.id === g.id);
         if (!mic) return;
@@ -518,6 +588,24 @@ export class ViewportGestureController {
         return;
       }
     }
+  }
+
+  /** Turns with the pointer, from the angle at the press: the array does not leap to a pointer beside its handle. */
+  private turnLineArray(
+    la: LineArrayInstance,
+    from: { readonly angleDeg: number; readonly pointerDeg: number },
+    pointer: WorldPoint2D,
+  ): void {
+    const plane = resolveSectionPlane(this.store.scene);
+    const pointerDeg = pointerAngleDeg(this.mode, plane, la, pointer);
+    if (pointerDeg === null) return;
+    const by = wrapSectionAngle(pointerDeg - from.pointerDeg);
+    const turned = roundStep(from.angleDeg + by, 0.5);
+    const patch =
+      this.mode === 'plan'
+        ? { azimuthDeg: wrapSectionAngle(turned) }
+        : { tiltDeg: Math.max(-90, Math.min(90, turned)) };
+    this.store.updateLineArray(la.id, patch, `turn-la-${la.id}`);
   }
 
   public onPointerUp(): void {
@@ -551,6 +639,7 @@ function findFollowed(scene: ProjectScene): Vec3 | null {
     items.find(({ id }) => id === attachedTo?.id);
   if (attachedTo?.kind === 'source') return byId(scene.pointSources)?.position ?? null;
   if (attachedTo?.kind === 'array') return byId(scene.subArrays)?.origin ?? null;
+  if (attachedTo?.kind === 'line-array') return byId(readLineArrays(scene))?.position ?? null;
   if (attachedTo?.kind === 'mic') return byId(scene.virtualMics)?.position ?? null;
   return null;
 }

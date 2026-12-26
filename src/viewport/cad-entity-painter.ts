@@ -37,9 +37,10 @@ const MIN_HANDLE_FACING = 0.2;
 const MIN_AIM_SHARE = 0.1;
 /** Straight pieces of the edge of a coverage that the section shows shortened. */
 const CONE_SEGMENTS = 24;
-const FAR_OPACITY = 0.5;
+/** Strength of what is not in the plane of the section. */
+export const FAR_OPACITY = 0.5;
 /** The text keeps more of its strength than the box, to stay readable over the map. */
-const FAR_TEXT_OPACITY = 0.75;
+export const FAR_TEXT_OPACITY = 0.75;
 /** Two boxes nearer than this in the section cover each other. */
 const SAME_PLACE_M = 0.05;
 
@@ -65,7 +66,8 @@ function rectOverlapArea(
   return area;
 }
 
-function chooseBestRectPlacement(
+/** The first place without an overlap, or the one with the least. */
+export function chooseBestRectPlacement(
   candidates: ReadonlyArray<{ readonly x: number; readonly y: number; readonly penalty?: number }>,
   w: number,
   h: number,
@@ -135,7 +137,7 @@ export function hasAimHandle(
 }
 
 /** `name`, with the distance from the plane when it is not in the section. */
-function nameWithDistance(name: string, offM: number): string {
+export function nameWithDistance(name: string, offM: number): string {
   return Math.abs(offM) > NEAR_PLANE_M ? `${name} (${Math.abs(offM).toFixed(1)} m off)` : name;
 }
 

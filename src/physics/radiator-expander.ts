@@ -2,15 +2,17 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * Expands scene point sources (including L/R symmetric twins) and subwoofer arrays
+ * Expands scene point sources and line arrays (including L/R symmetric twins) and subwoofer arrays
  * into 3D radiators with precomputed orientation matrices, image-source poses, and compiled DSP chains.
  */
 
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import { DEFAULT_SOURCE_DSP_CONFIG, compileDspChain, type CompiledDspChain } from 'stagebus/dsp';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
-import type { DspGroup, ProjectScene } from '../model/project-types.js';
+import { readLineArrays } from '../model/line-arrays.js';
+import type { DspGroup, LineArrayInstance, ProjectScene } from '../model/project-types.js';
 import type { DirectivityBalloon } from './directivity-balloon.js';
+import { placeLineArrayBoxes } from './line-array.js';
 import { expandSubwooferArray } from './sub-array-designer.js';
 import {
   buildOrientationMatrix,
@@ -21,11 +23,12 @@ import {
   type ReflectedPose,
   type Vec3,
 } from './transform3d.js';
+import { resolveWaveguideHeightM } from './waveguide.js';
 
 /** Expanded 3D acoustic radiator with world pose, planar image-source poses, and compiled DSP chain. */
 export interface ActiveRadiator {
   readonly id: string;
-  /** Shared by all radiators that always add with their phase, such as the boxes of a sub array. */
+  /** Shared by all radiators that always add with their phase, such as the boxes of an array. */
   readonly sourceId: string;
   readonly label: string;
   readonly dspGroupId: string;
@@ -43,6 +46,8 @@ export interface ActiveRadiator {
   /** Reference 1-meter nominal drive SPL in dB (`maxContinuousSpl1mDb + scene.driveOffsetDb`). */
   readonly drive1mDbSpl: number;
   readonly dspChain: CompiledDspChain;
+  /** Height of the flat vertical line that multiplies the balloon by `waveguideFactor`; 0 without one. */
+  readonly waveguideHeightM: number;
 }
 
 /** Derives the display label for a left/right mirrored counterpart of a point source. */
@@ -64,7 +69,23 @@ export function formatMirroredSourceLabel(name: string): string {
   return `${trimmed} (Mirror)`;
 }
 
-/** Expands all unmuted point sources (plus L/R mirrors) and subwoofer arrays into active 3D radiators. */
+/** The array itself and, for a symmetric pair off the centre line, its counterpart across Y = 0. */
+export function listLineArrayTwins(array: LineArrayInstance): LineArrayInstance[] {
+  if (!array.mirrorLeftRight || Math.abs(array.position.y) <= 1e-3) return [array];
+  const { x, y, z } = array.position;
+  return [
+    array,
+    {
+      ...array,
+      id: `${array.id}-mirror`,
+      name: formatMirroredSourceLabel(array.name),
+      position: { x, y: -y, z },
+      azimuthDeg: -array.azimuthDeg,
+    },
+  ];
+}
+
+/** Expands all unmuted point sources and line arrays (plus L/R mirrors) and subwoofer arrays into active 3D radiators. */
 export function expandSceneRadiators(
   scene: ProjectScene,
   speakerMap: ReadonlyMap<string, SpeakerDefinition>,
@@ -95,6 +116,8 @@ export function expandSceneRadiators(
     trimDelayMs: number;
     invertPolarity: boolean;
     muted: boolean;
+    /** True for a box whose position is the acoustic centre already. */
+    isAtFront?: boolean;
   }): void => {
     if (params.muted) return;
     const speaker = speakerMap.get(params.speakerId);
@@ -115,11 +138,13 @@ export function expandSceneRadiators(
       rollDeg: params.rollDeg,
     });
     const offsetWorld = localToWorldVec3(basis, speaker.acousticCenterOffset);
-    const position: Vec3 = {
-      x: params.rawPosition.x + offsetWorld.x,
-      y: params.rawPosition.y + offsetWorld.y,
-      z: params.rawPosition.z + offsetWorld.z,
-    };
+    const position: Vec3 = params.isAtFront
+      ? params.rawPosition
+      : {
+          x: params.rawPosition.x + offsetWorld.x,
+          y: params.rawPosition.y + offsetWorld.y,
+          z: params.rawPosition.z + offsetWorld.z,
+        };
 
     const imagePoses = activeReflectors.map((ref) => ({
       reflectorId: ref.id,
@@ -139,6 +164,7 @@ export function expandSceneRadiators(
       imagePoses,
       drive1mDbSpl: speaker.maxContinuousSpl1mDb + scene.driveOffsetDb,
       dspChain,
+      waveguideHeightM: resolveWaveguideHeightM(speaker),
     });
   };
 
@@ -195,6 +221,30 @@ export function expandSceneRadiators(
         trimDelayMs: cab.trimDelayMs,
         invertPolarity: cab.invertPolarity,
         muted: cab.muted,
+      });
+    }
+  }
+
+  for (const lineArray of readLineArrays(scene)) {
+    for (const twin of listLineArrayTwins(lineArray)) {
+      placeLineArrayBoxes(twin, speakerMap).forEach((placed, i) => {
+        const box = twin.boxes[i];
+        pushRadiator({
+          id: `${twin.id}:box-${i + 1}`,
+          sourceId: twin.id,
+          label: `${twin.name} · ${i + 1}`,
+          speakerId: box.speakerId,
+          dspGroupId: twin.dspGroupId,
+          rawPosition: placed.position,
+          azimuthDeg: placed.azimuthDeg,
+          tiltDeg: placed.tiltDeg,
+          rollDeg: 0,
+          trimGainDb: twin.trimGainDb + (box.gainDb ?? 0),
+          trimDelayMs: twin.trimDelayMs,
+          invertPolarity: twin.invertPolarity,
+          muted: twin.muted,
+          isAtFront: true,
+        });
       });
     }
   }

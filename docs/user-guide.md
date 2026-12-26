@@ -272,6 +272,47 @@ description: Quarter-wave Cardioid Stack (CSA) subwoofer array at 63 Hz steering
   - **`Faces`, `Delay`, `Pol`, `Gain`:** `Front` or `Rear`, then the settings of the box itself; `Ø` is an inverted polarity.
   - **Cardioid arrays:** The tool puts the sound source at the center of the box, so the boxes it draws are not where the grilles have to be. On site, set the front/rear distance between the grilles. Back to back, grilles are at least two box depths apart; stacked, one.
 
+### Line Arrays (`+ Line`)
+
+A line array is one source made of 1 to 24 boxes whose front edges touch. `+ Line` hangs a pair of six boxes. The section draws every box to scale and, for the selected array, its aim down to the ears.
+
+**Set the angles of a flown array for an audience 25 m deep** (a zone from `X = 3 m` to `28 m`, `14 m` wide, a pair at `X = 0`, `Z = 6 m`):
+
+1. Click `+ Line`, set the height in `Z (m)`, and click `Add box` until there are eight boxes.
+2. In `Splay preset`, choose `J`: the upper boxes stay together for the far rows, the lower ones open towards the front. The preset stays while you change `First to last (°)` or add a box, until you change an angle by hand or remove a box.
+3. Lower `Tilt, top box (°)` until box 1 shows an `Aim m` a little short of the last row: `-9.5°` gives `25.6 m`.
+4. Raise `First to last (°)` until the last box aims at the first rows: `18°` gives `5.5 m`. `over` means past the last row, `below` in front of the first one.
+5. Look at the plan at `4 kHz`, then at `8 kHz`, each in `1/3 oct` (`1/3 octave` under `Analysis`; a pure tone shows interference stripes): open a box where it is too loud, close it where it is too quiet. Even out what is left with the gain (`dB`) of single boxes.
+6. Then look at `100 Hz`, `250 Hz` and `1 kHz`, each in `1/3 oct`, with `Bounce` on. At `1 kHz` the angles still count. At `100 Hz` and `250 Hz` they change almost nothing, so do not chase an even map there with the splay: what decides is elsewhere, such as the two arrays of a pair against each other, the ground reflection, and the height.
+7. Clear what the inspector shows in amber: an angle wider than the box allows, or less than `2.5 m` above the audience.
+
+With these values and `Bounce` on, 96 % of the audience is within ±3 dB of the average (broadband, A-weighted). With all angles at `0°`, it is 84 %. In `1/3 oct`:
+
+| Band     | All angles `0°` | These angles | What the angles can do                                                                                    |
+| -------- | --------------- | ------------ | --------------------------------------------------------------------------------------------------------- |
+| `100 Hz` | 41 %            | 40 %         | Nothing. One array alone gives 86 %: the two of the pair interfere.                                       |
+| `250 Hz` | 16 %            | 15 %         | Nothing. With `Bounce` off it is 45 %: the ground reflection decides. `Z` at `8 m` gives 39 % with it on. |
+| `1 kHz`  | 31 %            | 67 %         | Much.                                                                                                     |
+| `4 kHz`  | 28 %            | 87 %         | Most of the work.                                                                                         |
+| `8 kHz`  | 22 %            | 76 %         | Most of the work.                                                                                         |
+
+- **`Setup`:** `Flown` hangs from the front top edge of the top box, `Ground-stacked` stands on the front bottom edge of the lowest one. `X`, `Y`, `Z`, and the tilt are those of that box. Boxes are always counted from the top.
+- **Splay angle:** The angle between a box and the one above, `0°` to `15°`. The first line of the table sets the loudspeaker or the angle of all boxes.
+- **In the views:** Click any box to select the array, and drag it to move the whole array in steps of `5 cm`. The round handle turns it: the direction in the plan, the tilt of the whole array in the section. The angles between the boxes stay.
+- **`Section through it`:** Turns the section along the array, where you see the aim of every box: solid down to the ears, dashed where it goes past the audience. Lines that spread further and further apart are the gaps you open with the splay angles.
+- **`Arrange` and groups:** Line arrays move, turn, flip, and copy like other sources, alone or in a group. `On top`, `Next to`, and the ground use the real outline of the curved array, not its reference point.
+- **Alignment:** A DSP group of line arrays can be the reference or the target in `Auto Time-Alignment` of a microphone, such as with the subwoofers at `90 Hz`.
+- **`Copy setup to…`:** Gives the setup, boxes, angles, gains, tilt, and height of this array to others. They keep `X`, `Y`, and their direction.
+- **A box of your own:** Enter `Waveguide height (m)` in the `Datasheet Spec Builder`, in metres from `0.05` to `1` (`25 cm` is `0.25`), and `Largest splay (°)` if you know it; left empty, the inspector says that no largest angle is known. A loudspeaker without a waveguide height is not offered in line arrays: the height gives a box its vertical pattern. One that a project puts in an array plays like a point source, and the inspector says so.
+- **`Symmetric L/R Pair` over uneven ground:** the lowest edge and the warning under `2.5 m` are those of the lower of the two arrays, and name its side.
+
+**What the model can and cannot say:**
+
+- The two line array loudspeakers of the library are a `Generic model, not a product`: levels and angles of a real system differ. `GLL` and `CLF` files are read without their waveguide.
+- Each box is a flat, evenly driven vertical line. Real boxes are slightly curved, with gaps between them: levels above `8 kHz` are optimistic.
+- Close to the array, levels are less exact. Eight boxes at `8 kHz` are up to `0.6 dB` off at `8 m` and `1.7 dB` at `4 m`. They are exact from about `10 · h² · f / c` on (`h`: height of one waveguide, `c`: speed of sound), `15 m` for `0.25 m` at `8 kHz`; the inspector gives the distance for your boxes. In the nearest metres, levels can be `3 dB` off. In a band of noise, places almost under the array can be `2 dB` off.
+- **This is no rigging plan.** Weights, loads, and rigging points are not computed. Ask the manufacturer's software and a qualified rigger.
+
 ### DSP Processor Group Inspector (`+ Group`)
 
 - **Group Output:** `Gain (dB)`, `Delay (ms)`, `Invert Polarity (Ø)`, and `Mute Group`.

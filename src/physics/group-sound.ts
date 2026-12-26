@@ -5,6 +5,8 @@
 
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import { mapLineArrays, readLineArrays, withLineArrays } from '../model/line-arrays.js';
+import { listSources } from '../model/object-sets.js';
 import type { DspGroup, ProjectScene } from '../model/project-types.js';
 import { expandSceneRadiators } from './radiator-expander.js';
 import { distanceVec3, type Vec3 } from './transform3d.js';
@@ -116,7 +118,11 @@ export function observeEvenMuted(
   });
   const own = onlyGroup(scene, group.id);
   const sound = observeGroup(
-    { ...own, pointSources: own.pointSources.map(unmute), subArrays: own.subArrays.map(unmute) },
+    {
+      ...mapLineArrays(own, unmute),
+      pointSources: own.pointSources.map(unmute),
+      subArrays: own.subArrays.map(unmute),
+    },
     speakers,
     { ...group, dsp: { ...group.dsp, muted: false } },
     point,
@@ -126,8 +132,9 @@ export function observeEvenMuted(
 
 /** The scene with the sources of one group alone. */
 export function onlyGroup(scene: ProjectScene, groupId: string): ProjectScene {
+  const lineArrays = readLineArrays(scene).filter((source) => source.dspGroupId === groupId);
   return {
-    ...scene,
+    ...withLineArrays(scene, lineArrays),
     pointSources: scene.pointSources.filter((source) => source.dspGroupId === groupId),
     subArrays: scene.subArrays.filter((source) => source.dspGroupId === groupId),
   };
@@ -136,7 +143,7 @@ export function onlyGroup(scene: ProjectScene, groupId: string): ProjectScene {
 /** Groups that have a source that is not muted. */
 export function listActiveGroups(scene: ProjectScene): string[] {
   const used = new Set(
-    [...scene.pointSources, ...scene.subArrays]
+    listSources(scene)
       .filter((source) => !source.muted)
       .map((source) => source.dspGroupId),
   );

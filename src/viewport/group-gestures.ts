@@ -7,6 +7,7 @@
  */
 
 import { moveObjects, type SceneObjectRef } from '../model/group-edit.js';
+import { readLineArrays } from '../model/line-arrays.js';
 import { isSameEntity } from '../model/object-selection.js';
 import type { ProjectStore } from '../model/project-store.js';
 import type { ProjectScene } from '../model/project-types.js';
@@ -38,6 +39,7 @@ function objectOf(hit: HitTarget): SceneObjectRef | null {
   if (hit.kind === 'slice-line' || hit.kind === 'slice-handle' || hit.kind === 'zone-handle') {
     return null;
   }
+  if (hit.kind === 'line-array-handle') return { kind: 'line-array', id: hit.id };
   return hit.kind === 'aim-handle' ? { kind: 'point-source', id: hit.sourceId } : hit;
 }
 
@@ -47,6 +49,8 @@ function referencePoint(scene: ProjectScene, { kind, id }: SceneObjectRef): Vec3
       return scene.pointSources.find((ps) => ps.id === id)?.position;
     case 'sub-array':
       return scene.subArrays.find((sa) => sa.id === id)?.origin;
+    case 'line-array':
+      return readLineArrays(scene).find((la) => la.id === id)?.position;
     case 'virtual-mic':
       return scene.virtualMics.find((mic) => mic.id === id)?.position;
     case 'surface':
@@ -80,7 +84,8 @@ export function pressInGroup(
   }
   const isInGroup = selected.length > 1 && selected.some((other) => isSameEntity(other, ref));
   const at = referencePoint(store.scene, ref);
-  if (!isInGroup || !at || hit.kind === 'aim-handle') return null;
+  const isHandle = hit.kind === 'aim-handle' || hit.kind === 'line-array-handle';
+  if (!isInGroup || !at || isHandle) return null;
   const shown = placeInView(mode, resolveSectionPlane(store.scene), at);
   const offset = { u: shown.u - pointer.world.u, v: shown.v - pointer.world.v };
   return { ...press, drag: 'group', offset };

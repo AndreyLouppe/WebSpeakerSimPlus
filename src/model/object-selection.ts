@@ -5,6 +5,7 @@
 
 import type { SceneObjectRef } from './group-edit.js';
 import { resolveLayoutPicture } from './layout-pictures.js';
+import { readLineArrays } from './line-arrays.js';
 import type { SelectedEntity } from './project-store.js';
 import type { ProjectScene } from './project-types.js';
 
@@ -27,6 +28,7 @@ export function isInScene(scene: ProjectScene, entity: SelectedEntity): boolean 
   const lists = {
     'point-source': scene.pointSources,
     'sub-array': scene.subArrays,
+    'line-array': readLineArrays(scene),
     surface: scene.surfaces,
     'virtual-mic': scene.virtualMics,
     'dsp-group': scene.dspGroups,

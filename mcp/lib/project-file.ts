@@ -9,6 +9,7 @@ import { getBuiltinSpeakerMap } from '../../src/library/builtin-speakers.js';
 import { serializeSpeakerToJson } from '../../src/library/importers/frd-importer.js';
 import type { SpeakerDefinition } from '../../src/library/speaker-schema.js';
 import type { ColormapConfig } from '../../src/model/colormap-config.js';
+import { readLineArrays, withLineArrays } from '../../src/model/line-arrays.js';
 import { repairObjectSets } from '../../src/model/object-sets.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
 import { deserializeProjectBundle } from '../../src/model/session-storage.js';
@@ -55,7 +56,7 @@ export function readProject(absolutePath: string): Project {
   }
   try {
     const { scene: stored, colormap, customSpeakers } = deserializeProjectBundle(text);
-    const scene = repairObjectSets(stored);
+    const scene = withLineArrays(repairObjectSets(stored), readLineArrays(stored));
     assertUsable(
       scene,
       customSpeakers.map(({ id }) => id),

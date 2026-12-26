@@ -4,6 +4,8 @@
 /** Likely mistakes in a project: things the app accepts without a word and that spoil the figures. */
 
 import type { SpeakerDefinition } from '../../src/library/speaker-schema.js';
+import { readLineArrays } from '../../src/model/line-arrays.js';
+import { listSources, listSpeakerIds } from '../../src/model/object-sets.js';
 import {
   evaluateSurfaceListenerZ,
   type DspGroup,
@@ -17,6 +19,7 @@ import {
   worldToZone,
 } from '../../src/model/zone-geometry.js';
 import { describeVenueCut } from '../../src/model/zone-text.js';
+import { computeLineArrayFigures } from '../../src/physics/line-array-figures.js';
 import { expandSceneRadiators } from '../../src/physics/radiator-expander.js';
 import { checkSubArrayFit } from '../../src/physics/sub-array-designer.js';
 import type { Vec3 } from '../../src/physics/transform3d.js';
@@ -40,10 +43,12 @@ interface SourceBoxes {
 export function findWarnings(project: Project): string[] {
   const { scene, speakers } = project;
   const boxes = expandSceneRadiators({ ...scene, reflectors: [] }, speakers);
-  const sources = [...scene.pointSources, ...scene.subArrays].map(({ id }) => ({
+  const sources = listSources(scene).map(({ id }) => ({
     id,
     places: boxes
-      .filter((box) => box.id === id || box.id.startsWith(`${id}:`))
+      .filter(
+        (box) => box.id === id || box.id.startsWith(`${id}:`) || box.id.startsWith(`${id}-mirror:`),
+      )
       .map(({ position }) => position),
   }));
   return [
@@ -51,6 +56,7 @@ export function findWarnings(project: Project): string[] {
     ...findZoneProblems(scene),
     ...findPlacementProblems(scene, speakers),
     ...findSubArrayProblems(scene, speakers),
+    ...findLineArrayProblems(scene, speakers),
     ...findBoxesInOnePlace(sources),
     ...findBoxesAmongListeners(scene, sources),
     ...findFilterProblems(scene, speakers),
@@ -61,14 +67,16 @@ function findSilentSources(
   scene: ProjectScene,
   speakers: ReadonlyMap<string, SpeakerDefinition>,
 ): string[] {
-  const sources = [...scene.pointSources, ...scene.subArrays];
+  const sources = listSources(scene);
   if (sources.length === 0) return ['No loudspeaker in the project yet.'];
 
   const groups = new Map(scene.dspGroups.map((group) => [group.id, group]));
   return sources.flatMap((source) => {
     const group = groups.get(source.dspGroupId);
-    if (!speakers.has(source.speakerId)) {
-      return `${source.id} makes no sound: the loudspeaker "${source.speakerId}" is neither built in nor stored in the file.`;
+    const speakerIds = listSpeakerIds(source);
+    // Of a line array that lacks some of its loudspeakers, the others play
+    if (!speakerIds.some((id) => speakers.has(id))) {
+      return `${source.id} makes no sound: the loudspeaker "${speakerIds[0]}" is neither built in nor stored in the file.`;
     }
     if (source.muted) return `${source.id} is muted.`;
     if (!group)
@@ -169,6 +177,18 @@ function findSubArrayProblems(
   });
 }
 
+/** What the inspector of the app says about a line array, with its ID. */
+function findLineArrayProblems(
+  scene: ProjectScene,
+  speakers: ReadonlyMap<string, SpeakerDefinition>,
+): string[] {
+  return readLineArrays(scene).flatMap((array) =>
+    computeLineArrayFigures(array, speakers, scene).warnings.map(
+      (warning) => `${array.id}: ${warning}`,
+    ),
+  );
+}
+
 /** Boxes on the floor of the audience, lower than the ears: a wrong origin or orientation, mostly. */
 function findBoxesAmongListeners(scene: ProjectScene, sources: readonly SourceBoxes[]): string[] {
   const zones = scene.surfaces.filter((zone) => zone.enabled && zone.role === 'audience');
@@ -196,6 +216,7 @@ function findPlacementProblems(
   const places = [
     ...scene.pointSources.map(({ id, position }) => ({ id, position })),
     ...scene.subArrays.map(({ id, origin }) => ({ id, position: origin })),
+    ...readLineArrays(scene).map(({ id, position }) => ({ id, position })),
     ...scene.virtualMics.map(({ id, position }) => ({ id, position })),
   ];
   for (const { id, position: p } of places) {
@@ -206,16 +227,24 @@ function findPlacementProblems(
       warnings.push(`${id} is higher than the venue (venue.zMax ${short(section.zMax)}).`);
     }
   }
-  for (const source of scene.pointSources) {
-    const { x, y, z } = source.position;
-    const width = speakers.get(source.speakerId)?.dimensionsMeters.width ?? 0;
+  for (const source of [...scene.pointSources, ...readLineArrays(scene)]) {
+    const { y } = source.position;
+    const widths = listSpeakerIds(source).map(
+      (id) => speakers.get(id)?.dimensionsMeters.width ?? 0,
+    );
+    const width = Math.max(...widths);
     if (source.mirrorLeftRight && Math.abs(y) <= 1e-3) {
-      warnings.push(`${source.id} is on the axis (y = 0): it has no twin, one loudspeaker only.`);
+      warnings.push(
+        `${source.id} is on the axis (y = 0): it has no twin, one ${'boxes' in source ? 'line array' : 'loudspeaker'} only.`,
+      );
     } else if (source.mirrorLeftRight && Math.abs(y) * 2 < width * 0.95) {
       warnings.push(
         `${source.id} and its twin overlap: ${short(Math.abs(y) * 2)} m between centres.`,
       );
     }
+  }
+  for (const source of scene.pointSources) {
+    const { x, y, z } = source.position;
     if (source.orientation.tiltDeg > 2 && z > earHeightAt(scene, x + 5, y) + 0.5) {
       warnings.push(
         `${source.id} aims up (tiltDeg ${short(source.orientation.tiltDeg)}) from above the listeners: negative values aim down.`,
@@ -229,12 +258,13 @@ function findFilterProblems(
   scene: ProjectScene,
   speakers: ReadonlyMap<string, SpeakerDefinition>,
 ): string[] {
-  const sources = [...scene.pointSources, ...scene.subArrays].filter((source) => !source.muted);
+  const sources = listSources(scene).filter((source) => !source.muted);
   const groupsWith = (category: SpeakerDefinition['category']): DspGroup[] =>
     scene.dspGroups.filter((group) =>
       sources.some(
         (source) =>
-          source.dspGroupId === group.id && speakers.get(source.speakerId)?.category === category,
+          source.dspGroupId === group.id &&
+          listSpeakerIds(source).some((id) => speakers.get(id)?.category === category),
       ),
     );
   const subGroups = groupsWith('subwoofer');

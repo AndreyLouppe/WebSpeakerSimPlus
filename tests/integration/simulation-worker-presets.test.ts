@@ -11,7 +11,7 @@ import {
 describe('SimulationWorkerEngine & Demo Venue Presets integration', () => {
   it('evaluates Plan grids, Section grids, coverage metrics, and Virtual Mics across all built-in presets', () => {
     const worker = new SimulationWorkerEngine(true);
-    expect(worker.getSpeakerCount()).toBe(7);
+    expect(worker.getSpeakerCount()).toBe(9);
 
     let reqId = 1;
     for (const preset of DEMO_VENUE_PRESETS) {

@@ -13,7 +13,7 @@ import {
   evaluateBiquadCascade,
   type ComplexSample,
 } from 'stagebus/dsp';
-import { DEG_TO_RAD } from './transform3d.js';
+import { DEG_TO_RAD, RAD_TO_DEG } from './transform3d.js';
 
 /** Symmetry class governing how meridian angles fold across a directivity balloon. */
 export type BalloonSymmetry = 'axial' | 'quadrant' | 'none';
@@ -69,6 +69,8 @@ export interface ParametricBalloonConfig {
   readonly hornControlHz?: number;
   /** Frequency grid (defaults to 30 ISO 1/3-octave bands 25 Hz .. 20 kHz). */
   readonly frequenciesHz?: ArrayLike<number>;
+  /** True for a line array box: its vertical pattern is left out, see `waveguide.ts`. */
+  readonly hasWaveguide?: boolean;
 }
 
 /** Interpolated directional magnitude (dB), phase (rad), and linear complex phasor from a balloon lookup. */
@@ -449,6 +451,24 @@ export function synthesizeParametricBalloon(config: ParametricBalloonConfig): Di
             const rearShadow = -1.5 * baffleShadowBlend * (0.5 * (1 - Math.cos(betaRad)));
             attenuationDb[idx] = pistonLoss * 0.5 + rearShadow;
           }
+          continue;
+        }
+
+        if (config.hasWaveguide) {
+          // The solvers add the vertical pattern: here only the angle to the side, and the back
+          const side = Math.sin(betaRad) * cosGamma;
+          const sideDeg = Math.atan2(Math.abs(side), Math.abs(Math.cos(betaRad))) * RAD_TO_DEG;
+          const behind = Math.max(0, betaDeg - 90) / 90;
+          const midDb =
+            baffleShadowBlend *
+            (circularPistonDirectivityDb(k * effRadiusH * Math.abs(side), -18) -
+              8.0 * behind * behind);
+          const rearLossDb = -22 - 4 * Math.min(1, freq / 8000);
+          const hornDb = Math.max(
+            rearLossDb,
+            -6.0 * Math.pow(sideDeg / halfH, 1.85) + rearLossDb * Math.min(1, 2 * behind),
+          );
+          attenuationDb[idx] = (1 - hornBlend) * midDb + hornBlend * hornDb;
           continue;
         }
 

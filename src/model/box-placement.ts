@@ -7,7 +7,9 @@
  */
 
 import type { CabinetDimensionsMeters, SpeakerDefinition } from '../library/speaker-schema.js';
-import { formatMirroredSourceLabel } from '../physics/radiator-expander.js';
+import { placeLineArrayBoxes } from '../physics/line-array.js';
+import { listBoxCorners } from '../physics/line-array-figures.js';
+import { formatMirroredSourceLabel, listLineArrayTwins } from '../physics/radiator-expander.js';
 import { expandSubwooferArray, SUB_ARRAY_FALLBACK_BOX } from '../physics/sub-array-designer.js';
 import {
   buildOrientationMatrix,
@@ -24,18 +26,24 @@ import {
   type CopiedObjects,
   type SceneObjectRef,
 } from './group-edit.js';
-import type { PointSourceInstance, ProjectScene, SubArrayInstance } from './project-types.js';
+import { readLineArrays } from './line-arrays.js';
+import type {
+  LineArrayInstance,
+  PointSourceInstance,
+  ProjectScene,
+  SubArrayInstance,
+} from './project-types.js';
 
 type Refs = readonly SceneObjectRef[];
 type Speakers = ReadonlyMap<string, SpeakerDefinition>;
 /** Where boxes go: against those of a target, or on the ground. */
 export type BoxPlacement = 'on-top' | 'below' | 'left' | 'right' | 'ground';
 
-/** One cabinet; its position is its centre. */
+/** One cabinet, or a whole line array, which only moves as one piece. */
 interface Box {
+  /** Its centre; of a line array, the middle of its front. */
   readonly position: Vec3;
-  readonly orientation: EulerOrientationDeg;
-  readonly size: CabinetDimensionsMeters;
+  readonly corners: readonly Vec3[];
 }
 
 /** Bounds in the frame of the target: x along its direction, y to its left, z up. */
@@ -59,7 +67,7 @@ export function placeObjects(
   speakers: Speakers,
 ): ProjectScene | null {
   const selected = copyObjects(scene, refs);
-  const count = selected.pointSources.length + selected.subArrays.length;
+  const count = listBoxObjects(selected).length;
   if (count === 0) return null;
   if (placement === 'ground') {
     const lowest = extentOf(boxesOf(selected, speakers), 0).min.z;
@@ -69,7 +77,7 @@ export function placeObjects(
   const others = listOthers(scene, refs);
   const other = others.find(({ ref }) => isSame(ref, target))?.object;
   if (!other) return null;
-  const azimuthDeg = 'origin' in other ? other.azimuthDeg : other.orientation.azimuthDeg;
+  const azimuthDeg = 'orientation' in other ? other.orientation.azimuthDeg : other.azimuthDeg;
   // One object alone turns like the target; a block of several keeps its shape
   const turned = count === 1 ? aimObjects(scene, refs, azimuthDeg) : scene;
   const boxes = boxesOf(copyObjects(turned, refs), speakers);
@@ -87,7 +95,8 @@ export function placeObjects(
   const move = offset(block, base, pileExtent(base, neighbours, azimuthDeg), placement);
   if (placement === 'below' && block.min.z + move.z < -SAME_PLACE_M) return null;
   const placed = shiftObjects(turned, refs, fromFrame(move, azimuthDeg));
-  const pairs = copyObjects(placed, refs).pointSources.filter((s) => s.mirrorLeftRight);
+  const { pointSources, lineArrays = [] } = copyObjects(placed, refs);
+  const pairs = [...pointSources, ...lineArrays].filter((s) => s.mirrorLeftRight);
   return pairs.some((s) => reachesOwnTwin(s, speakers)) ? null : placed;
 }
 
@@ -97,7 +106,7 @@ export interface PlacementCandidate {
   readonly name: string;
 }
 
-/** The sources, with the twins of pairs, and the arrays that are not selected. */
+/** The sources and line arrays, with the twins of pairs, and the sub arrays that are not selected. */
 export function listTargets(scene: ProjectScene, refs: Refs): PlacementCandidate[] {
   return listOthers(scene, refs).map(({ ref, object }) => ({ ref, name: object.name }));
 }
@@ -108,6 +117,7 @@ export function nearestTarget(scene: ProjectScene, refs: Refs): SceneObjectRef |
   const own = [
     ...selected.pointSources.map((s) => s.position),
     ...selected.subArrays.map((a) => a.origin),
+    ...readLineArrays(selected).map((a) => a.position),
   ];
   if (own.length === 0) return null;
   const mean = (axis: 'x' | 'y' | 'z'): number =>
@@ -128,7 +138,11 @@ export function nearestTarget(scene: ProjectScene, refs: Refs): SceneObjectRef |
   return best?.ref ?? null;
 }
 
-type BoxObject = PointSourceInstance | SubArrayInstance;
+type BoxObject = PointSourceInstance | SubArrayInstance | LineArrayInstance;
+
+function listBoxObjects(objects: CopiedObjects): BoxObject[] {
+  return [...objects.pointSources, ...objects.subArrays, ...readLineArrays(objects)];
+}
 
 /** Everything with boxes that is not selected. The twin of a pair has the ID of its radiator. */
 function listOthers(scene: ProjectScene, refs: Refs): { ref: SceneObjectRef; object: BoxObject }[] {
@@ -138,9 +152,13 @@ function listOthers(scene: ProjectScene, refs: Refs): { ref: SceneObjectRef; obj
   const arrays = scene.subArrays.filter(
     ({ id }) => !refs.some((ref) => ref.kind === 'sub-array' && ref.id === id),
   );
+  const lines = readLineArrays(scene)
+    .filter(({ id }) => !refs.some((ref) => ref.kind === 'line-array' && ref.id === id))
+    .flatMap(listLineArrayTwins);
   return [
     ...sources.map((s) => ({ ref: { kind: 'point-source' as const, id: s.id }, object: s })),
     ...arrays.map((a) => ({ ref: { kind: 'sub-array' as const, id: a.id }, object: a })),
+    ...lines.map((a) => ({ ref: { kind: 'line-array' as const, id: a.id }, object: a })),
   ];
 }
 
@@ -165,7 +183,10 @@ function twinOf(source: PointSourceInstance): PointSourceInstance {
 }
 
 /** Whether a box of a pair touches the centre line, where the two would share the same space. */
-function reachesOwnTwin(source: PointSourceInstance, speakers: Speakers): boolean {
+function reachesOwnTwin(
+  source: PointSourceInstance | LineArrayInstance,
+  speakers: Speakers,
+): boolean {
   const { min, max } = extentOf(objectBoxes(source, speakers), 0);
   return min.y < -SAME_PLACE_M && max.y > SAME_PLACE_M;
 }
@@ -215,20 +236,33 @@ function isSame(a: SceneObjectRef, b: SceneObjectRef | null): boolean {
 
 /** Without the twins of left/right pairs. */
 function boxesOf(objects: CopiedObjects, speakers: Speakers): Box[] {
-  return [...objects.pointSources, ...objects.subArrays].flatMap((o) => objectBoxes(o, speakers));
+  return listBoxObjects(objects).flatMap((o) => objectBoxes(o, speakers));
 }
 
 function objectBoxes(object: BoxObject, speakers: Speakers): Box[] {
+  if ('boxes' in object) return [lineArrayOutline(object, speakers)];
   const size = speakers.get(object.speakerId)?.dimensionsMeters ?? SUB_ARRAY_FALLBACK_BOX;
   if (!('origin' in object)) {
-    return [{ position: object.position, orientation: object.orientation, size }];
+    const { position, orientation } = object;
+    return [{ position, corners: cabinetCorners(position, orientation, size) }];
   }
   // The speed of sound only sets delays
   return expandSubwooferArray(object, undefined, size).map(({ position, orientation }) => ({
     position,
-    orientation,
-    size,
+    corners: cabinetCorners(position, orientation, size),
   }));
+}
+
+/** The boxes as they are drawn, taken together. */
+function lineArrayOutline(array: LineArrayInstance, speakers: Speakers): Box {
+  const placed = placeLineArrayBoxes(array, speakers);
+  const [top, bottom] = [placed[0].frontTop, placed[placed.length - 1].frontBottom];
+  return {
+    position: { x: (top.x + bottom.x) / 2, y: (top.y + bottom.y) / 2, z: (top.z + bottom.z) / 2 },
+    corners: placed.flatMap((box, i) =>
+      listBoxCorners(box, speakers.get(array.boxes[i].speakerId)),
+    ),
+  };
 }
 
 /** The boxes at the place in plan nearest to `point`. */
@@ -243,8 +277,12 @@ function planDistance(a: Pick<Vec3, 'x' | 'y'>, b: Pick<Vec3, 'x' | 'y'>): numbe
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-/** The eight corners of a box in the world. */
-function corners({ position, orientation, size }: Box): Vec3[] {
+/** The eight corners of a cabinet in the world. */
+function cabinetCorners(
+  position: Vec3,
+  orientation: EulerOrientationDeg,
+  size: CabinetDimensionsMeters,
+): Vec3[] {
   const basis = buildOrientationMatrix(orientation);
   return HALVES.flatMap((d) =>
     HALVES.flatMap((w) =>
@@ -265,7 +303,7 @@ function extentOf(boxes: readonly Box[], azimuthDeg: number): Extent {
   const cos = Math.cos(azimuthDeg * DEG_TO_RAD);
   const sin = Math.sin(azimuthDeg * DEG_TO_RAD);
   const points = boxes
-    .flatMap(corners)
+    .flatMap(({ corners }) => corners)
     .map((p) => ({ x: p.x * cos + p.y * sin, y: p.y * cos - p.x * sin, z: p.z }));
   const bound = (pick: (...values: number[]) => number): Vec3 => ({
     x: pick(...points.map((p) => p.x)),

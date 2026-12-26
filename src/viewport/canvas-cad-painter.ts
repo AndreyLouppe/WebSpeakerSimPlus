@@ -32,6 +32,7 @@ import {
 } from './cad-grid-ruler.js';
 import { drawSurfaces } from './cad-zone-painter.js';
 import { drawMissingLayoutPicture } from './layout-picture-painter.js';
+import { drawLineArrays } from './line-array-painter.js';
 import { drawSectionLine } from './section-line.js';
 import type { ViewportCamera2D } from './viewport-coords.js';
 import { drawZoneHandles, drawZoneReadout, type ZoneHandleLayout } from './zone-handles.js';
@@ -132,6 +133,19 @@ export function paintViewportCadOverlay(
     selectedObjects,
     groupColors,
     speedOfSoundMpS: c,
+    camera,
+    cssWidth,
+    cssHeight,
+    occupiedPills,
+  });
+
+  drawLineArrays(ctx, {
+    mode,
+    scene,
+    speakerMap,
+    selected,
+    selectedObjects,
+    groupColors,
     camera,
     cssWidth,
     cssHeight,

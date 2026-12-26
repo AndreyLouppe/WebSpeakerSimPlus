@@ -14,8 +14,9 @@ import {
   explainRefusedName,
   type ObjectSet,
 } from '../../src/model/object-sets.js';
+import { MAX_LINE_ARRAY_BOXES, MAX_SPLAY_DEG } from '../../src/model/line-arrays.js';
 import { GROUP_PALETTE } from '../../src/model/project-store.js';
-import type { ProjectScene } from '../../src/model/project-types.js';
+import type { LineArrayInstance, ProjectScene } from '../../src/model/project-types.js';
 import {
   MAX_TRANSITION_HZ,
   MIN_TRANSITION_HZ,
@@ -134,6 +135,26 @@ const subArray = {
   arcAngleDeg: number.min(5).max(150),
   muted: z.boolean(),
 };
+/** Boxes of a line array, from top to bottom. */
+const lineArrayBox = {
+  speakerId: text,
+  splayDeg: number.min(0).max(MAX_SPLAY_DEG),
+  gainDb: gainDb.optional(),
+};
+const lineArray = {
+  name: text,
+  dspGroupId: text,
+  setup: z.enum(['flown', 'stacked']),
+  position: z.looseObject(xyz),
+  azimuthDeg: number,
+  tiltDeg: number.min(-90).max(90),
+  mirrorLeftRight: z.boolean(),
+  trimGainDb: gainDb,
+  trimDelayMs: delayMs,
+  invertPolarity: z.boolean(),
+  muted: z.boolean(),
+  boxes: z.array(z.strictObject(lineArrayBox)).min(1).max(MAX_LINE_ARRAY_BOXES),
+};
 const mic = { name: text, color, position: z.looseObject(xyz), enabled: z.boolean() };
 const reflector = { enabled: z.boolean(), reflectionFactor: number.min(0).max(1), offset: number };
 
@@ -161,6 +182,7 @@ export const OBJECT_RULES: Readonly<Record<CollectionName, z.ZodType>> = {
   subArrays: z
     .looseObject(subArray)
     .partial({ boxesPerColumn: true, rowPlacement: true, arrayWidthM: true }),
+  lineArrays: z.looseObject(lineArray),
   virtualMics: z.looseObject(mic),
   reflectors: z.looseObject(reflector),
   sourceSets: z.looseObject(objectSet),
@@ -243,6 +265,14 @@ const speakerSpec = z
       })
       .optional(),
     hornControlHz: number.min(100).max(10000).optional(),
+    waveguideHeightM: number
+      .min(0.05)
+      .max(1)
+      .optional()
+      .describe(
+        'Only for a box of a line array: height in metres of its flat, vertical source of treble, 0.05 to 1: 25 cm is 0.25',
+      ),
+    maxSplayDeg: number.min(0).max(MAX_SPLAY_DEG).optional().describe('Between two such boxes'),
   })
   .describe('Loudspeaker built from its data sheet');
 
@@ -357,6 +387,41 @@ export const additionsSchema = z
       )
       .optional()
       .describe('Groups of identical subwoofers'),
+    lineArrays: z
+      .array(
+        z.strictObject({
+          id,
+          boxes: z
+            .array(
+              z.strictObject({
+                ...lineArrayBox,
+                splayDeg: lineArrayBox.splayDeg
+                  .optional()
+                  .describe('Angle to the box above, which it opens downwards (0)'),
+              }),
+            )
+            .min(1)
+            .max(MAX_LINE_ARRAY_BOXES)
+            .describe('From top to bottom; the angle of the first one has no effect'),
+          position: worldPoint.describe(
+            'Middle of the front top edge of the top box (flown), or of the front bottom edge of the lowest (stacked)',
+          ),
+          setup: lineArray.setup.optional().describe('flown when absent'),
+          tiltDeg: lineArray.tiltDeg
+            .optional()
+            .describe('Of the top box (flown) or the lowest (stacked); < 0 aims down (0)'),
+          azimuthDeg: number.optional(),
+          dspGroupId: text.optional(),
+          name: text.optional(),
+          mirrorLeftRight: z.boolean().optional().describe('true: also a twin at -y (false)'),
+          trimGainDb: gainDb.optional(),
+          trimDelayMs: delayMs.optional(),
+          invertPolarity: z.boolean().optional(),
+          muted: z.boolean().optional(),
+        }),
+      )
+      .optional()
+      .describe('Line arrays, of loudspeakers with a waveguide height'),
     zones: z
       .array(
         z
@@ -419,7 +484,7 @@ export const additionsSchema = z
       .array(newSet)
       .optional()
       .describe(
-        'Named parts of the system, to listen to alone: IDs of loudspeakers and sub arrays',
+        'Named parts of the system, to listen to alone: IDs of loudspeakers, sub arrays and line arrays',
       ),
     areaSets: z.array(newSet).optional().describe('Named choices of audience zones, by ID'),
   })
@@ -431,9 +496,8 @@ export type Additions = z.output<typeof additionsSchema>;
 /** A new set, whose ID can be left out. */
 export type NewSet = Omit<ObjectSet, 'id'> & { readonly id?: string };
 
-type New<K extends 'groups' | 'sources' | 'subArrays' | 'zones' | 'mics'> = NonNullable<
-  Additions[K]
->[number];
+type New<K extends 'groups' | 'sources' | 'subArrays' | 'lineArrays' | 'zones' | 'mics'> =
+  NonNullable<Additions[K]>[number];
 
 /** Completes a new processor output. */
 export function completeGroup(input: New<'groups'>, index: number): ProjectScene['dspGroups'][0] {
@@ -495,6 +559,31 @@ export function completeSubArray(
     muted: false,
     ...input,
     dspGroupId,
+  };
+}
+
+/** Fills in the angles that a list of boxes leaves out. Items that are not objects stay as they are. */
+export function completeBoxes(boxes: readonly unknown[]): unknown[] {
+  return boxes.map((box) =>
+    typeof box === 'object' && box !== null && !Array.isArray(box) ? { splayDeg: 0, ...box } : box,
+  );
+}
+
+/** Completes a new line array: flown, straight ahead, no twin. */
+export function completeLineArray(input: New<'lineArrays'>, dspGroupId: string): LineArrayInstance {
+  return {
+    name: input.id,
+    setup: 'flown',
+    azimuthDeg: 0,
+    tiltDeg: 0,
+    mirrorLeftRight: false,
+    trimGainDb: 0,
+    trimDelayMs: 0,
+    invertPolarity: false,
+    muted: false,
+    ...input,
+    dspGroupId,
+    boxes: completeBoxes(input.boxes) as LineArrayInstance['boxes'],
   };
 }
 

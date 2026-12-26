@@ -67,6 +67,15 @@ like an azimuth, around the middle of the front at `xStart`, `yCenter`), `shape`
 `d` for a step. The depth is `xEnd − xStart`, also when the zone is turned. `describe_project` gives the
 corners of such zones, and warns of two zones on the same ground.
 
+A line array is one source. In `add.lineArrays`: `boxes` from top to bottom, each with `speakerId`, `splayDeg`
+(angle to the box above, 0 to 15) and `gainDb`, a `position` (front top edge of the top box, or front bottom edge
+of the lowest with `"setup": "stacked"`) and `tiltDeg`. `{"main.boxes.2.splayDeg": 4}` sets the angle between the
+second and the third box, in `set` and in `sweep`; `{"main.boxes": […]}` replaces the list. `describe_project`
+gives the tilt of each box and where its axis meets the ears. `list_speakers` with `"search": "line array"` shows
+the boxes made for it; `add.speakers` takes `waveguideHeightM` and `maxSplayDeg` for one from a data sheet.
+A waveguide height (`waveguideHeightM`) is in metres, 0.05 to 1. The built-in boxes are a generic model, not a
+product, and `list_speakers` says so.
+
 The vertical section can lie anywhere: `render_view` takes `sectionThrough` (the ID of a loudspeaker,
 array, microphone or zone), or `sliceY`, `sectionX` and `sectionAngle`; `sliceY` alone is the section along
 x. The `section` of `evaluate_points` takes `through`, or `y`, `x` and `angleDeg`. Without them, both use

@@ -45,7 +45,7 @@ const BUTTONS: readonly (readonly [string, BoxPlacement, string, string])[] = [
 const valueOf = ({ kind, id }: SceneObjectRef): string => `${kind}:${id}`;
 
 function isBox({ kind }: SceneObjectRef): boolean {
-  return kind === 'point-source' || kind === 'sub-array';
+  return kind === 'point-source' || kind === 'sub-array' || kind === 'line-array';
 }
 
 /** Nothing without a selected source or array: zones and microphones only follow boxes. */

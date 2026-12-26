@@ -91,6 +91,8 @@ export class WssReportModal extends LitElement {
   ];
 
   @property({ type: Boolean }) public open = false;
+  /** What this project can have in its report. */
+  @property({ attribute: false }) public sections = REPORT_SECTIONS;
   /** Kept by the application, so that the choice outlasts the dialog. */
   @property({ attribute: false }) public include: ReadonlySet<ReportSectionId> = new Set();
   @property({ attribute: false }) public onIncludeChange: (
@@ -194,7 +196,7 @@ export class WssReportModal extends LitElement {
   }
 
   protected render() {
-    const ready = this.document !== null && this.include.size > 0;
+    const ready = this.document !== null && this.sections.some(({ id }) => this.include.has(id));
     return html`
       <sbus-modal
         .open=${this.open}
@@ -235,7 +237,7 @@ export class WssReportModal extends LitElement {
       <div class="layout">
         <fieldset>
           <legend>Sections</legend>
-          ${REPORT_SECTIONS.map(
+          ${this.sections.map(
             ({ id, title }) => html`
               <label>
                 <input

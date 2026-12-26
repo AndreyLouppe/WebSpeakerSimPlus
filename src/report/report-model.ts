@@ -7,11 +7,13 @@
 
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import { listActiveTexts } from '../model/object-sets.js';
+import { readLineArrays } from '../model/line-arrays.js';
 import type { ProjectScene } from '../model/project-types.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
 import {
   buildDspGroupTables,
   buildPointSourceTables,
+  buildLineArrayTables,
   buildSubArrayTables,
 } from './report-loudspeakers.js';
 import { formatReportDate } from './report-format.js';
@@ -25,7 +27,7 @@ import {
 
 export { computeBoxHeightRangeM } from './report-loudspeakers.js';
 
-/** Names one of the nine sections. */
+/** Names one of the sections. */
 export type ReportSectionId =
   | 'project'
   | 'conditions'
@@ -34,6 +36,7 @@ export type ReportSectionId =
   | 'zones'
   | 'sources'
   | 'sub-arrays'
+  | 'line-arrays'
   | 'dsp-groups'
   | 'microphones';
 
@@ -68,7 +71,13 @@ const LEGEND: readonly string[] = [
   'X: from the zero line of the plan toward the audience. Y: from the centre line, positive toward stage left, which is on the left of someone who faces the audience. Z: height above the floor.',
   'Azimuth 0° faces the audience, positive turns toward stage left. Tilt: negative is down. Roll: positive turns clockwise, seen from behind the box.',
 ];
-const PLACED: readonly ReportSectionId[] = ['zones', 'sources', 'sub-arrays', 'microphones'];
+const PLACED: readonly ReportSectionId[] = [
+  'zones',
+  'sources',
+  'sub-arrays',
+  'line-arrays',
+  'microphones',
+];
 
 /** What the report is made from. */
 export interface ReportSource {
@@ -92,24 +101,35 @@ const SECTIONS: readonly {
   { id: 'zones', title: 'Audience and stage zones', build: buildZoneTables },
   { id: 'sources', title: 'Point sources', build: buildPointSourceTables },
   { id: 'sub-arrays', title: 'Subwoofer arrays', build: buildSubArrayTables },
+  { id: 'line-arrays', title: 'Line arrays', build: buildLineArrayTables },
   { id: 'dsp-groups', title: 'DSP groups', build: buildDspGroupTables },
   { id: 'microphones', title: 'Microphones', build: buildMicrophoneTables },
 ];
 
-/** The nine sections in their order, with the titles used by the check boxes and the headings. */
+/** All sections in their order, with the titles used by the check boxes and the headings. */
 export const REPORT_SECTIONS: readonly { readonly id: ReportSectionId; readonly title: string }[] =
   SECTIONS.map(({ id, title }) => ({ id, title }));
+
+/** The sections that a report of `scene` can have: without line arrays, none about them. */
+export function listReportSections(
+  scene: ProjectScene,
+): readonly { readonly id: ReportSectionId; readonly title: string }[] {
+  const hasLineArrays = readLineArrays(scene).length > 0;
+  return REPORT_SECTIONS.filter(({ id }) => id !== 'line-arrays' || hasLineArrays);
+}
 
 /** Builds the ticked sections, in the order of the report. */
 export function buildReportModel(
   source: ReportSource,
   include: ReadonlySet<ReportSectionId>,
 ): ReportModel {
+  const possible = new Set(listReportSections(source.scene).map(({ id }) => id));
+  const chosen = SECTIONS.filter(({ id }) => include.has(id) && possible.has(id));
   return {
     title: `${source.scene.name} - report ${formatReportDate(source.now)}`,
     activeTexts: listActiveTexts(source.scene),
-    legend: PLACED.some((id) => include.has(id)) ? LEGEND : [],
-    sections: SECTIONS.filter(({ id }) => include.has(id)).map(({ id, title, build }) => ({
+    legend: chosen.some(({ id }) => PLACED.includes(id)) ? LEGEND : [],
+    sections: chosen.map(({ id, title, build }) => ({
       id,
       title,
       tables: build(source),

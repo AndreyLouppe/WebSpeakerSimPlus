@@ -69,6 +69,8 @@ export interface LocalDirectionSample {
   readonly horizontalDeg: number;
   /** Vertical off-axis angle atan2(z_L, x_L) in [-180, 180] degrees. */
   readonly verticalDeg: number;
+  /** Sine of the angle above the horizontal plane of the loudspeaker, whatever the side. */
+  readonly sinElevation: number;
 }
 
 /** Mirrored source position and orientation matrix produced by reflecting across a plane. */
@@ -168,6 +170,7 @@ export function computeLocalDirection(
       meridianDeg: 0,
       horizontalDeg: 0,
       verticalDeg: 0,
+      sinElevation: 0,
     };
   }
 
@@ -194,6 +197,7 @@ export function computeLocalDirection(
     meridianDeg,
     horizontalDeg,
     verticalDeg,
+    sinElevation: zL / rawDistanceM,
   };
 }
 

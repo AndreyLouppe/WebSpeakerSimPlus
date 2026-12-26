@@ -15,7 +15,12 @@ import { buildSpeakerFromSpec } from '../../library/spec-builder.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import { renderCatalogTab } from './catalog-tab.js';
 import { renderImportTab } from './import-tab.js';
-import { renderSpecBuilderTab, type SpecBuilderDraft } from './spec-builder-tab.js';
+import {
+  checkLineBoxFields,
+  readOptional,
+  renderSpecBuilderTab,
+  type SpecBuilderDraft,
+} from './spec-builder-tab.js';
 
 type LibraryModalTab = 'catalog' | 'spec-builder' | 'import';
 
@@ -210,7 +215,12 @@ export class WssSpeakerLibraryModal extends LitElement {
     highHz: 19000,
     maxSplDb: 132,
     lfPattern: 'omni',
+    waveguideHeight: '',
+    maxSplay: '',
   };
+
+  /** Set once a line array field is left, so that nothing is said while a number is typed. */
+  @state() private isDraftChecked = false;
 
   @state() private frdHDeg = 90;
   @state() private frdVDeg = 60;
@@ -221,8 +231,18 @@ export class WssSpeakerLibraryModal extends LitElement {
     this.dispatchEvent(new CustomEvent('close-modal', { bubbles: true, composed: true }));
   }
 
+  private draftErrors(): ReturnType<typeof checkLineBoxFields> {
+    return this.isDraftChecked
+      ? checkLineBoxFields(this.specDraft)
+      : { waveguide: null, splay: null };
+  }
+
   private createFromSpecBuilder(): void {
     const d = this.specDraft;
+    const isTop = d.category !== 'subwoofer';
+    this.isDraftChecked = true;
+    const { waveguide, splay } = checkLineBoxFields(d);
+    if (isTop && (waveguide !== null || splay !== null)) return;
     const spk = buildSpeakerFromSpec({
       name: d.name.trim() || 'Custom Spec Loudspeaker',
       manufacturer: d.manufacturer.trim() || 'Custom Spec',
@@ -233,6 +253,8 @@ export class WssSpeakerLibraryModal extends LitElement {
       high3dBHz: d.highHz,
       maxContinuousSpl1mDb: d.maxSplDb,
       lfPattern: d.lfPattern,
+      waveguideHeightM: isTop ? readOptional(d.waveguideHeight) : undefined,
+      maxSplayDeg: isTop && readOptional(d.waveguideHeight) ? readOptional(d.maxSplay) : undefined,
     });
     this.store.upsertCustomSpeaker(spk);
     this.onSaveCustomSpeaker?.(spk);
@@ -379,7 +401,14 @@ export class WssSpeakerLibraryModal extends LitElement {
               : this.activeTab === 'spec-builder'
                 ? renderSpecBuilderTab({
                     draft: this.specDraft,
+                    errors: this.draftErrors(),
+                    onCheck: () => {
+                      this.isDraftChecked = true;
+                    },
                     onPatchDraft: (patch) => {
+                      if ('waveguideHeight' in patch || 'maxSplay' in patch) {
+                        this.isDraftChecked = false;
+                      }
                       this.specDraft = { ...this.specDraft, ...patch };
                     },
                     onCreate: () => this.createFromSpecBuilder(),

@@ -3,6 +3,7 @@
 
 /** The plane of the section, as the tools take it and name it: an object is named by its ID alone. */
 
+import { readLineArrays } from '../../src/model/line-arrays.js';
 import type { ProjectScene, SectionAttachment } from '../../src/model/project-types.js';
 import {
   resolveSectionPlane,
@@ -27,10 +28,11 @@ export interface SectionChoice {
 const KINDS = {
   pointSources: 'source',
   subArrays: 'array',
+  lineArrays: 'line-array',
   virtualMics: 'mic',
   surfaces: 'zone',
 } as const;
-const LISTS = ['pointSources', 'subArrays', 'virtualMics', 'surfaces'] as const;
+const LISTS = ['pointSources', 'subArrays', 'lineArrays', 'virtualMics', 'surfaces'] as const;
 
 /** The scene with its section where `choice` wants it; what is absent stays as in the project. */
 export function chooseSection(scene: ProjectScene, choice: SectionChoice): ProjectScene {
@@ -51,10 +53,17 @@ export function chooseSection(scene: ProjectScene, choice: SectionChoice): Proje
   return withSectionPlane(scene, { sliceYM: y, angleDeg, throughXM: x });
 }
 
+function listObjects(
+  scene: ProjectScene,
+  list: (typeof LISTS)[number],
+): readonly { readonly id: string }[] {
+  return list === 'lineArrays' ? readLineArrays(scene) : scene[list];
+}
+
 /** The object with this ID, or `<list>:<id>` when an ID is used in several lists. */
 export function findSectionObject(scene: ProjectScene, name: string): SectionAttachment {
   const objects = LISTS.flatMap((list) =>
-    scene[list].map(({ id }) => ({ list, ref: { kind: KINDS[list], id } })),
+    listObjects(scene, list).map(({ id }) => ({ list, ref: { kind: KINDS[list], id } })),
   );
   const found = objects.filter(({ list, ref }) => name === ref.id || name === `${list}:${ref.id}`);
   if (found.length === 1) return found[0].ref;
@@ -73,7 +82,9 @@ export function nameSectionObject(scene: ProjectScene): string {
   const { attachedTo } = resolveSectionPlane(scene);
   if (!attachedTo) return '';
   const { kind, id } = attachedTo;
-  const isShared = LISTS.filter((list) => scene[list].some((object) => object.id === id));
+  const isShared = LISTS.filter((list) =>
+    listObjects(scene, list).some((object) => object.id === id),
+  );
   const own = isShared.find((list) => KINDS[list] === kind);
   return isShared.length > 1 ? `${own}:${id}` : id;
 }

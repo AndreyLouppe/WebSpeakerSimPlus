@@ -5,7 +5,9 @@
  * Datasheet Spec Builder tab for synthesizing 3D directivity balloons from manufacturer specs.
  */
 
-import { html, type TemplateResult } from 'lit';
+import { html, nothing, type TemplateResult } from 'lit';
+import { MAX_SPLAY_DEG } from '../../model/line-arrays.js';
+import { WAVEGUIDE_HEIGHT_HINT, resolveWaveguideHeightM } from '../../physics/waveguide.js';
 import type { SpeakerCategory } from '../../library/speaker-schema.js';
 
 /** Draft form state for synthesizing a loudspeaker from datasheet specifications. */
@@ -19,6 +21,42 @@ export interface SpecBuilderDraft {
   readonly highHz: number;
   readonly maxSplDb: number;
   readonly lfPattern: 'omni' | 'cardioid';
+  /** As typed; empty: no line array box. */
+  readonly waveguideHeight: string;
+  /** As typed; empty: unknown. */
+  readonly maxSplay: string;
+}
+
+/** The number typed in a field that may be empty: undefined when empty, NaN when it is no number. */
+export function readOptional(typed: string): number | undefined {
+  return typed.trim() === '' ? undefined : Number(typed.replace(',', '.'));
+}
+
+/** Why the two fields of a line array box cannot be used, null when they can. */
+export function checkLineBoxFields({ waveguideHeight, maxSplay }: SpecBuilderDraft): {
+  readonly waveguide: string | null;
+  readonly splay: string | null;
+} {
+  const height = readOptional(waveguideHeight);
+  const splay = readOptional(maxSplay);
+  return {
+    waveguide:
+      height === undefined || resolveWaveguideHeightM({ waveguideHeightM: height }) > 0
+        ? null
+        : WAVEGUIDE_HEIGHT_HINT,
+    splay:
+      splay === undefined || (splay > 0 && splay <= MAX_SPLAY_DEG)
+        ? null
+        : `Largest angle between two boxes in degrees, above 0 to ${MAX_SPLAY_DEG}`,
+  };
+}
+
+function renderError(testId: string, message: string | null): TemplateResult | typeof nothing {
+  return message === null
+    ? nothing
+    : html`<span role="alert" data-testid=${testId} style="color:#fbbf24;font-size:11px"
+        >${message}</span
+      >`;
 }
 
 /** Renders the Datasheet Spec Builder tab inside the loudspeaker library modal. */
@@ -26,8 +64,11 @@ export function renderSpecBuilderTab(params: {
   readonly draft: SpecBuilderDraft;
   readonly onPatchDraft: (patch: Partial<SpecBuilderDraft>) => void;
   readonly onCreate: () => void;
+  /** Whether a field left with a value out of its limits is named. */
+  readonly errors: { readonly waveguide: string | null; readonly splay: string | null };
+  readonly onCheck: () => void;
 }): TemplateResult {
-  const { draft, onPatchDraft, onCreate } = params;
+  const { draft, onPatchDraft, onCreate, errors, onCheck } = params;
   return html`
     <div class="form-grid" data-testid="spec-builder-form">
       <div class="field">
@@ -120,6 +161,46 @@ export function renderSpecBuilderTab(params: {
                   @input=${(ev: Event) =>
                     onPatchDraft({ vDeg: Number((ev.target as HTMLInputElement).value) })}
                 />
+              </div>
+              <div
+                class="field"
+                title="For a line array box: the height of its flat front, driven evenly. It sets the vertical pattern, and the box is as high. Only loudspeakers with it are offered in line arrays. Empty for any other loudspeaker."
+              >
+                <label for="spec-waveguide">Waveguide height (m)</label>
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  id="spec-waveguide"
+                  name="spec-waveguide"
+                  placeholder="none"
+                  data-testid="spec-waveguide"
+                  aria-invalid=${errors.waveguide !== null}
+                  .value=${draft.waveguideHeight}
+                  @input=${(ev: Event) =>
+                    onPatchDraft({ waveguideHeight: (ev.target as HTMLInputElement).value })}
+                  @change=${onCheck}
+                />
+                ${renderError('spec-waveguide-error', errors.waveguide)}
+              </div>
+              <div
+                class="field"
+                title="Of a line array box: the widest angle to its neighbour, in degrees. Empty when unknown."
+              >
+                <label for="spec-max-splay">Largest splay (°)</label>
+                <input
+                  type="text"
+                  inputmode="decimal"
+                  id="spec-max-splay"
+                  name="spec-max-splay"
+                  placeholder="unknown"
+                  data-testid="spec-max-splay"
+                  aria-invalid=${errors.splay !== null}
+                  .value=${draft.maxSplay}
+                  @input=${(ev: Event) =>
+                    onPatchDraft({ maxSplay: (ev.target as HTMLInputElement).value })}
+                  @change=${onCheck}
+                />
+                ${renderError('spec-max-splay-error', errors.splay)}
               </div>
             `
           : ''
