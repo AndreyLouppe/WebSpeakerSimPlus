@@ -47,6 +47,7 @@ wanted here). [STATUS.md](STATUS.md) says where the open ones stand.
 | F26 | MCP server: an AI assistant builds, computes, compares and draws systems by itself      | none | Missing                                             | done   |
 | F29 | Broadband maps with a precision that can be set, on several cores                       | none | One tone per 1/3 octave, one core                   | done   |
 | F30 | Work kept per tab, a word when calculation or storage fails (from the original project) | none | Two tabs overwrote each other, failures were silent | done   |
+| F31 | Bands of line arrays right in every direction                                           | 4.2  | Up to 6 dB wrong off the aim                        | done   |
 
 ## Out of reach
 

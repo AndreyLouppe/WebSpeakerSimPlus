@@ -47,7 +47,7 @@ import {
   resolveSummationSettings,
 } from './summation-mode.js';
 import { computeLocalDirection, type Mat3, type Vec3 } from './transform3d.js';
-import { countLinePhaseTurns, fillLineFactors } from './waveguide.js';
+import { computeLineFactor, fillLineFactors } from './waveguide.js';
 import { isInPart, type WorkPart } from './work-part.js';
 
 export {
@@ -506,7 +506,15 @@ interface BandRay {
   readonly pressureRe: Float64Array;
   readonly pressureIm: Float64Array;
   readonly phaseStepRad: Float64Array;
+  /** Only for a box with a waveguide: the second ray, for its lower end. See `applyWaveguide`. */
+  readonly lowerEnd?: Pick<BandRay, 'pressureRe' | 'pressureIm' | 'phaseStepRad'>;
 }
+
+/**
+ * Up to this argument at the top of the band, `sin(u) / u` is smooth enough to be one ray. Its first zero is at
+ * π; beyond this, the two ends of the line are a ray each.
+ */
+const MAX_WHOLE_LINE_ARG = 2;
 
 /** `phaseRad` plus the whole number of turns that brings it closest to `expectedRad`. */
 function unwrapPhaseNear(phaseRad: number, expectedRad: number): number {
@@ -536,6 +544,7 @@ function computeSourcePhaseSteps(
 function computeRayAtNodes(ray: BandRay, receptor: Vec3, bands: EvaluationBands): void {
   const { entry, sourcePhaseStepRad, pressureRe, pressureIm, phaseStepRad } = ray;
   const dir = computeLocalDirection(ray.position, ray.basis, receptor);
+  const lineReachM = ray.lowerEnd ? 0.5 * entry.radiator.waveguideHeightM * dir.sinElevation : 0;
   pressureRe.fill(0);
   pressureIm.fill(0);
   accumulateRayContribution(
@@ -543,22 +552,18 @@ function computeRayAtNodes(ray: BandRay, receptor: Vec3, bands: EvaluationBands)
     dir.distanceM,
     dir.polarDeg,
     dir.meridianDeg,
-    dir.sinElevation,
+    // The waveguide comes below
+    0,
     ray.reflectionFactor,
     bands,
     pressureRe,
     pressureIm,
   );
 
-  const { waveguideHeightM } = entry.radiator;
-  const lineReachM = waveguideHeightM > 0 ? 0.5 * waveguideHeightM * dir.sinElevation : 0;
-  const wavenumbers = bands.wavenumbersRadPerM;
-  for (let n = 0; n + 1 < wavenumbers.length; n++) {
-    let expected = sourcePhaseStepRad[n] - (wavenumbers[n + 1] - wavenumbers[n]) * dir.distanceM;
-    if (lineReachM !== 0) {
-      expected +=
-        Math.PI * countLinePhaseTurns(wavenumbers[n] * lineReachM, wavenumbers[n + 1] * lineReachM);
-    }
+  const { wavenumbersRadPerM } = bands;
+  for (let n = 0; n + 1 < wavenumbersRadPerM.length; n++) {
+    const expected =
+      sourcePhaseStepRad[n] - (wavenumbersRadPerM[n + 1] - wavenumbersRadPerM[n]) * dir.distanceM;
     phaseStepRad[n] = entry.hasOffAxisPhase
       ? unwrapPhaseNear(
           Math.atan2(
@@ -569,6 +574,57 @@ function computeRayAtNodes(ray: BandRay, receptor: Vec3, bands: EvaluationBands)
         )
       : expected;
   }
+  if (ray.lowerEnd) {
+    applyWaveguide(ray, ray.lowerEnd, wavenumbersRadPerM, lineReachM);
+  }
+}
+
+/**
+ * Multiplies the ray of a point by the factor of the waveguide, `sin(u) / u` with `u = wavenumber · reachM`. The
+ * level of that factor drops to nothing at each zero, which no straight line between two nodes follows. Its two
+ * halves, `±e^(±iu) / 2iu`, are the sound of both ends of the line: their level is smooth and their phase a
+ * straight line, so the integral over the band stays exact with the zeros in it.
+ */
+function applyWaveguide(
+  { pressureRe, pressureIm, phaseStepRad }: BandRay,
+  lower: NonNullable<BandRay['lowerEnd']>,
+  wavenumbersRadPerM: Float32Array,
+  reachM: number,
+): void {
+  const nodeCount = wavenumbersRadPerM.length;
+  if (Math.abs(reachM) * wavenumbersRadPerM[nodeCount - 1] <= MAX_WHOLE_LINE_ARG) {
+    lower.pressureRe.fill(0);
+    lower.pressureIm.fill(0);
+    lower.phaseStepRad.fill(0);
+    for (let n = 0; n < nodeCount; n++) {
+      const factor = computeLineFactor(wavenumbersRadPerM[n] * reachM);
+      pressureRe[n] *= factor;
+      pressureIm[n] *= factor;
+    }
+    return;
+  }
+  for (let n = 0; n < nodeCount; n++) {
+    const u = wavenumbersRadPerM[n] * reachM;
+    const cos = Math.cos(u) / (2 * u);
+    const sin = Math.sin(u) / (2 * u);
+    const re = pressureRe[n];
+    const im = pressureIm[n];
+    // e^(iu) / 2iu = (sin u − i cos u) / 2u, and its conjugate
+    pressureRe[n] = re * sin + im * cos;
+    pressureIm[n] = im * sin - re * cos;
+    lower.pressureRe[n] = re * sin - im * cos;
+    lower.pressureIm[n] = im * sin + re * cos;
+    if (n + 1 < nodeCount) {
+      const turn = (wavenumbersRadPerM[n + 1] - wavenumbersRadPerM[n]) * reachM;
+      lower.phaseStepRad[n] = phaseStepRad[n] - turn;
+      phaseStepRad[n] += turn;
+    }
+  }
+}
+
+/** Direct and reflected, twice with a waveguide: see `applyWaveguide`. */
+function countRays({ imagePoses, waveguideHeightM }: ActiveRadiator): number {
+  return (1 + imagePoses.length) * (waveguideHeightM > 0 ? 2 : 1);
 }
 
 /** Level evaluator for a band of pink noise from `lowHz` to `highHz`. */
@@ -600,9 +656,18 @@ function createBandLevelEvaluator(
   );
   const nodeCount = nodesHz.length;
   const bands = tabulateBands(nodesHz, new Float32Array(nodeCount), scene);
-  const rayCount = radiators.reduce((sum, rad) => sum + 1 + rad.imagePoses.length, 0);
+  const rayCount = radiators.reduce((sum, rad) => sum + countRays(rad), 0);
   const integrator = new RayBandIntegrator(nodesHz, rayCount);
 
+  let start = -nodeCount;
+  const takeRay = (): Pick<BandRay, 'pressureRe' | 'pressureIm' | 'phaseStepRad'> => {
+    start += nodeCount;
+    return {
+      pressureRe: integrator.pressureRe.subarray(start, start + nodeCount),
+      pressureIm: integrator.pressureIm.subarray(start, start + nodeCount),
+      phaseStepRad: integrator.phaseStepRad.subarray(start, start + nodeCount),
+    };
+  };
   const rays: BandRay[] = [];
   // The integrator needs the rays of a source side by side
   const orderedRadiators = mix ? mix.sources.flat() : radiators;
@@ -615,14 +680,12 @@ function createBandLevelEvaluator(
       reflectionFactor: img.reflectionFactor,
     }));
     for (const pose of [direct, ...images]) {
-      const start = rays.length * nodeCount;
       rays.push({
         entry,
         ...pose,
         sourcePhaseStepRad,
-        pressureRe: integrator.pressureRe.subarray(start, start + nodeCount),
-        pressureIm: integrator.pressureIm.subarray(start, start + nodeCount),
-        phaseStepRad: integrator.phaseStepRad.subarray(start, start + nodeCount),
+        ...takeRay(),
+        ...(entry.radiator.waveguideHeightM > 0 && { lowerEnd: takeRay() }),
       });
     }
   }
@@ -640,7 +703,7 @@ function tabulateCoherence(mix: SourceMix, nodesHz: Float32Array): PartialCohere
   let end = 0;
   return {
     sourceEnds: mix.sources.map(
-      (rads) => (end += rads.reduce((sum, rad) => sum + 1 + rad.imagePoses.length, 0)),
+      (rads) => (end += rads.reduce((sum, rad) => sum + countRays(rad), 0)),
     ),
     coherentShares: Float64Array.from(nodesHz.subarray(1), (hz, n) =>
       computeMeanCoherentShare(nodesHz[n], hz, mix.settings),

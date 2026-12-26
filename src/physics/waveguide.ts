@@ -80,8 +80,3 @@ export function fillLineFactors(
     factors[k] = computeLineFactor(wavenumbersRadPerM[k] * reachM);
   }
 }
-
-/** Zeros of `sin(u) / u` between two arguments of the same sign: each turns the phase by π. */
-export function countLinePhaseTurns(fromU: number, toU: number): number {
-  return Math.floor(Math.abs(toU) / Math.PI) - Math.floor(Math.abs(fromU) / Math.PI);
-}

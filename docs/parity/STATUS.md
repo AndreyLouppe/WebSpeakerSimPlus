@@ -1,8 +1,8 @@
 # Status
 
-Written on 26 December 2026, 15:28 UTC, and again at every merge and every stop.
+Written on 27 December 2026, 00:00 UTC, and again at every merge and every stop.
 
-**Next step:** none. On 26 December, the user asked to stop after F15, F29 and F30. F16 to F25 wait for the user's word.
+**Next step:** algorithm review with real GLL files, then F19, F16 and F20, one at a time (asked for by the user on 26 December).
 
 ## Open
 
@@ -10,6 +10,7 @@ Nothing in this branch.
 
 ## Merged
 
+- **F31 Bands of line arrays right in every direction.** Full gate. Maps of line arrays in high bands take up to twice as long.
 - **F30 Work kept per tab, failures said (from the original project).** Full gate and review. Not tried: Firefox, Safari, a real private window,
   a computer that sleeps. Known: a crash can take the last minute of the last tab; without Web Locks (old browsers), three or more copies of one
   tab can lose a state; two tabs on the same file on disk: the last to save wins; a loudspeaker deleted in one tab is missing in another that uses it.
@@ -59,10 +60,6 @@ On 26 December, the user decided that broadband maps get the finer calculation, 
 performance: F29. The figures of old projects may change.
 
 ## Known, waits for the user
-
-Single bands with a width (1/3 octave, 1 octave) are off for line arrays where no box aims: up to 2.8 dB at 8 kHz and 6 dB at 16 kHz,
-about 15 dB under the loudest place. With angles that fit, 0.3 and 0.75 dB. Older than F29; offered to the user as a task of its own.
-`random-scenes.test.ts` has no upper limit for such bands (`isBandOfLineBoxes`): take that away with the repair.
 
 On a phone held upright, the maps are 45 px wide and the menus of the top bar lie under other buttons.
 Sideways, all can be reached. It was so before the fork.

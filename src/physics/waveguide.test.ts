@@ -5,12 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { getBuiltinSpeakerById } from '../library/builtin-speakers.js';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import { buildOrientationMatrix, computeLocalDirection } from './transform3d.js';
-import {
-  computeLineFactor,
-  countLinePhaseTurns,
-  fillLineFactors,
-  resolveWaveguideHeightM,
-} from './waveguide.js';
+import { computeLineFactor, fillLineFactors, resolveWaveguideHeightM } from './waveguide.js';
 
 describe('waveguide', () => {
   it('counts a damaged or giant height as none', () => {
@@ -54,12 +49,5 @@ describe('waveguide', () => {
     // Straight to the side
     expect(towards(0, 4, 0)).toBeCloseTo(0, 12);
     expect(towards(0, 0, 0)).toBe(0);
-  });
-
-  it('counts the zeros between two arguments, above and below', () => {
-    expect(countLinePhaseTurns(3, 3.1)).toBe(0);
-    expect(countLinePhaseTurns(3, 3.2)).toBe(1);
-    expect(countLinePhaseTurns(-3, -3.2)).toBe(1);
-    expect(countLinePhaseTurns(3, 7)).toBe(2);
   });
 });
