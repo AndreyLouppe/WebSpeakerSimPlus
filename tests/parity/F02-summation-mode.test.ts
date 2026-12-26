@@ -472,6 +472,7 @@ describe('F02 · reference method, on scenes with several boxes per source', () 
   ];
   const buildMixed = (scene: ProjectScene): ProjectScene => ({
     ...scene,
+    broadbandPrecision: 1,
     pointSources: scene.pointSources
       .filter((ps) => ps.id === 'left')
       .map((ps) => ({ ...ps, mirrorLeftRight: true })),
@@ -596,7 +597,10 @@ describe('F02 · AC5 and AC6: one source gives the same levels in the three mode
       createPinkBand('A'),
     ];
     for (const band of bands) {
-      const scene = createReferenceScene({ emitters: [flown], groundFactor, band });
+      const scene = {
+        ...createReferenceScene({ emitters: [flown], groundFactor, band }),
+        broadbandPrecision: 1 as const,
+      };
       // A muted source does not count.
       const silent = createReferenceScene({ emitters: [other], band }).pointSources[0];
       const crowded: ProjectScene = {

@@ -13,6 +13,11 @@ import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
 import { getDemoPresetById } from '../library/demo-presets.js';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import { applyBandwidth, resolveBandwidthOctaves } from '../physics/analysis-bands.js';
+import {
+  resolveBroadbandPrecision,
+  withBroadbandPrecision,
+  type BroadbandPrecision,
+} from '../physics/broadband-tones.js';
 import { applySplayPreset, copySetup } from '../physics/line-array.js';
 import { resolveSummationSettings } from '../physics/summation-mode.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
@@ -82,7 +87,8 @@ export type SelectedEntity =
   | { readonly kind: 'environment' };
 
 /** Category of state mutation emitted by `ProjectStore`. */
-export type StoreChangeKind = 'scene' | 'selection' | 'colormap' | 'speakers' | 'layout-images';
+export type StoreChangeKind =
+  'scene' | 'selection' | 'colormap' | 'speakers' | 'layout-images' | 'broadband-note';
 
 /** Subscriber callback invoked whenever scene, selection, colormap, or speaker library state changes. */
 export type ProjectStoreListener = (changeKind: StoreChangeKind, isInteractive: boolean) => void;
@@ -125,6 +131,10 @@ export class ProjectStore {
   private breakEdit: { scene: ProjectScene; key: string; atMs: number } | null = null;
   private idCounter = 1;
   private lastBandwidthOctaves = 0;
+  /** One for each opened project. */
+  private broadbandNote = { isDue: false };
+  /** To which project a scene belongs: an undo can bring back the one before. */
+  private readonly broadbandNotes = new WeakMap<ProjectScene, { isDue: boolean }>();
 
   constructor(initialScene?: ProjectScene, maxHistory: number = 60) {
     const startScene = initialScene ?? getDemoPresetById('club-cardioid-pa').createScene();
@@ -134,8 +144,10 @@ export class ProjectStore {
       now: () => this.heldAtMs ?? performance.now(),
     });
     this.rememberBandwidth();
-    this.sceneStore.subscribe((_state, isInteractive) => {
+    this.broadbandNotes.set(startScene, this.broadbandNote);
+    this.sceneStore.subscribe((state, isInteractive) => {
       this.rememberBandwidth();
+      this.followBroadbandNote(state);
       this.emit('scene', isInteractive);
     });
     if (startScene.pointSources.length > 0) {
@@ -217,6 +229,24 @@ export class ProjectStore {
     if (bandSelection.kind === 'single') {
       this.lastBandwidthOctaves = resolveBandwidthOctaves(bandSelection);
     }
+  }
+
+  private followBroadbandNote(scene: ProjectScene): void {
+    const known = this.broadbandNotes.get(scene);
+    if (known) this.broadbandNote = known;
+    else this.broadbandNotes.set(scene, this.broadbandNote);
+  }
+
+  /** Whether the user still has to learn that broadband figures of this project have changed. */
+  public get isBroadbandNoteDue(): boolean {
+    return this.broadbandNote.isDue;
+  }
+
+  /** Not an edit of the scene: no undo brings the note back. */
+  public setBroadbandNoteDue(isDue: boolean): void {
+    if (isDue === this.broadbandNote.isDue) return;
+    this.broadbandNote.isDue = isDue;
+    this.emit('broadband-note');
   }
 
   private nextId(prefix: string): string {
@@ -428,6 +458,7 @@ export class ProjectStore {
     this.origins = [];
     this.replacements++;
     this.lastEdit = null;
+    this.broadbandNote = { isDue: false };
     this.sceneStore.replace(scene, recordUndo);
   }
 
@@ -474,6 +505,13 @@ export class ProjectStore {
     const after = resolveSummationSettings({ summation: { ...before, ...patch } });
     if (after.mode === before.mode && after.transitionHz === before.transitionHz) return;
     this.updateScene((s) => ({ ...s, summation: after }));
+  }
+
+  /** Changes how many tones stand for each 1/3 octave of a broadband map. */
+  public setBroadbandPrecision(precision: BroadbandPrecision): void {
+    this.setBroadbandNoteDue(false);
+    if (precision === resolveBroadbandPrecision(this.scene)) return;
+    this.updateScene((s) => withBroadbandPrecision(s, precision));
   }
 
   public setAtmosphere(patch: Partial<AtmosphericConditions>, txKey?: string): void {

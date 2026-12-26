@@ -8,6 +8,7 @@ import { validateWssProjectV1 } from 'stagebus/contracts';
 import { getBuiltinSpeakerMap } from '../../src/library/builtin-speakers.js';
 import { serializeSpeakerToJson } from '../../src/library/importers/frd-importer.js';
 import type { SpeakerDefinition } from '../../src/library/speaker-schema.js';
+import { isBroadbandNoteDue, markBroadband } from '../../src/model/broadband-note.js';
 import type { ColormapConfig } from '../../src/model/colormap-config.js';
 import { readLineArrays, withLineArrays } from '../../src/model/line-arrays.js';
 import { repairObjectSets } from '../../src/model/object-sets.js';
@@ -37,6 +38,8 @@ export interface ProjectChange {
   readonly colormap?: ColormapConfig;
   readonly addedSpeakers?: readonly SpeakerDefinition[];
   readonly removedSpeakerIds?: readonly string[];
+  /** The precision of broadband maps was chosen, so the note of an old project has done its work. */
+  readonly isPrecisionChosen?: boolean;
 }
 
 /** Opens a project file. */
@@ -120,6 +123,7 @@ export function changeProject(project: Project, change: ProjectChange): Project 
     {
       ...project.raw,
       format: 'wss-project-v1',
+      ...(change.isPrecisionChosen && markBroadband(false)),
       scene,
       colormap,
       customSpeakers: [
@@ -142,6 +146,11 @@ export function copyProject(project: Project, absolutePath: string, name?: strin
   const id = `proj-${randomUUID().slice(0, 13)}`;
   const copy = changeProject(project, { scene: { ...scene, id, name: name ?? scene.name } });
   return { ...copy, path: absolutePath };
+}
+
+/** True for a project of an older version, whose broadband levels were others. */
+export function hasOlderLevels({ raw, scene }: Project): boolean {
+  return isBroadbandNoteDue(raw, scene);
 }
 
 /** Checks a project against the file format of the app, then writes it. */

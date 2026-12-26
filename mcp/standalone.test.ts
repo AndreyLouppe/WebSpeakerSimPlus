@@ -39,6 +39,12 @@ describe('single file', { timeout: 30_000 }, () => {
     expect(text).toContain('Permission is hereby granted');
   });
 
+  it('keeps the scratch arrays of the solver constant, without which it is a third slower', () => {
+    const text = fs.readFileSync(file, 'utf8');
+    expect(text).toMatch(/\bconst ([\w$]+=new Float64Array\([\w$]+\)[,;]){4}/);
+    expect(text).not.toMatch(/\bvar ([\w$]+=[^=;]+,)*[\w$]+=new Float64Array\(/);
+  });
+
   it('fails with a message and an exit code, without a stack trace', async () => {
     const failure = await call('call', 'describe_project', '{"project": "nothing"}').catch(
       (error: unknown) => error as { code: number; stderr: string },

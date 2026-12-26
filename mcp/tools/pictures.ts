@@ -5,6 +5,7 @@
 
 import path from 'node:path';
 import * as z from 'zod/v4';
+import { describePrecision } from '../../src/ui/topbar/precision-options.js';
 import { describeSelection, parseBand } from '../lib/bands.js';
 import { tryChanges } from '../lib/edit.js';
 import { ToolError } from '../lib/errors.js';
@@ -18,6 +19,7 @@ import { short } from '../lib/format.js';
 import { meters } from '../lib/objects.js';
 import { readProject } from '../lib/project-file.js';
 import { chooseSection, describeSection, sectionData } from '../lib/section.js';
+import { isBroadband } from '../lib/precision.js';
 import { describeSummation } from '../lib/summation.js';
 import { describeWhatIsOn, readWhatIsOn } from '../lib/switches.js';
 import { defineTool, type ToolDefinition } from '../lib/tool.js';
@@ -127,6 +129,9 @@ export function createPictureTools(root: string): ToolDefinition[] {
             ? `${band.label}, colours from ${short(minDb)} to ${short(maxDb)} dB`
             : 'geometry',
           ...(reading ? [reading] : []),
+          ...(heatmap && isBroadband(band)
+            ? [`precision ${describePrecision({ ...scene, bandSelection: band.selection })}`]
+            : []),
           ...(heatmap && summation ? [summation] : []),
           ...(heatmap && on ? [on] : []),
           ...(hasLabels && band.label !== 'dBA' ? ['labels of the microphones in dBA'] : []),

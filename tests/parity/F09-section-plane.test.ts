@@ -709,7 +709,10 @@ describe('F09 AC3: nothing changes without the new fields', () => {
 
   // Figures of the live club preset, taken on the code before this feature
   it('the live club preset keeps its section and its profile', () => {
-    const scene = getDemoPresetById('club-cardioid-pa').createScene();
+    const scene: ProjectScene = {
+      ...getDemoPresetById('club-cardioid-pa').createScene(),
+      broadbandPrecision: 1,
+    };
     const grid = evaluateSectionGrid(scene, speakers, 2.5);
     expect(grid.bounds).toMatchObject({ xMin: -5, xMax: 20, zMin: 0, zMax: 6, sliceYM: 0 });
     expect([grid.cols, grid.rows]).toEqual(TODAY_SIZE);

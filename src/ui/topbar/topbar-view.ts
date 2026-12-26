@@ -33,6 +33,7 @@ import {
   type BandOptionKey,
   type SingleBandHz,
 } from './analysis-band-options.js';
+import { FINER_BROADBAND_NOTE } from './precision-options.js';
 import { formatAnalysisButtonLabel, renderAnalysisPopover } from './analysis-popover.js';
 import { resolveEffectiveSplRange } from '../../model/colormap-config.js';
 import {
@@ -93,6 +94,8 @@ export function renderTopbar(
   const broadbandOptions = ANALYSIS_BAND_OPTIONS.filter((o) => o.selection.kind !== 'single');
   const singleBandOptions = listSingleBandOptions(scene.bandSelection);
   const analysisLabel = formatAnalysisButtonLabel(store);
+  // The note of an old project is inside the panel: the button says that there is one
+  const hasNote = store.isBroadbandNoteDue && store.scene.bandSelection.kind !== 'single';
 
   const { relative } = resolveEffectiveSplRange(cmap, snapshot?.planGrid?.stats);
   const rangeShort = relative ? `±${relative.toleranceDb} rel` : SHORT_RANGE_LABELS[cmap.rangeMode];
@@ -232,9 +235,23 @@ export function renderTopbar(
             data-popover-trigger="wss-analysis-popover"
             popovertarget="wss-analysis-popover"
             aria-label=${`Analysis: ${analysisLabel}`}
+            aria-description=${hasNote ? FINER_BROADBAND_NOTE : nothing}
             aria-expanded="false"
-            title="Configure the Bandwidth of a Single Band and the Summation between Sources"
+            title=${
+              hasNote
+                ? FINER_BROADBAND_NOTE
+                : 'Bandwidth of a Single Band, Precision of Broadband Maps, and Summation between Sources'
+            }
           >
+            ${
+              hasNote
+                ? html`<span
+                    class="wss-note-mark"
+                    data-testid="broadband-note-mark"
+                    aria-hidden="true"
+                  ></span>`
+                : nothing
+            }
             <span class="sbus-pill-val">${analysisLabel}</span>
             ${renderChevronDownSvg()}
           </button>

@@ -4,7 +4,7 @@ Operational rules and architectural invariants for coding agents modifying the s
 
 ## Commands
 
-- **Dev server (with `COOP`/`COEP` headers on port `5174`):** `npm run dev`
+- **Dev server (with `COOP`/`COEP` headers on port `5173`):** `npm run dev`
 - **Dev server linked against a local `stagebus` checkout (instant HMR):** `LOCAL_STAGEBUS=../stagebus npm run dev`
 - **Typecheck:** `npm run typecheck`
 - **Lint:** `npm run lint`
@@ -73,6 +73,8 @@ Renaming any of these constants will break saved venue projects, imported `.gll`
   - `precomputeRadiatorTables()` pre-evaluates complex on-axis drive and linear off-axis directivity gain once per radiator per band outside the `(row, col)` receptor loop (`Float64Array` complex accumulators prevent precision loss across multi-band sums).
   - `SimulationController` allows at most one `EVALUATE_SCENE` request in flight (`inFlight`), coalescing intermediate edits into `pendingQuality`. Interactive drags evaluate a `'coarse'` grid (`~46 × 46`) immediately and schedule a `95 ms` trailing `'fine'` grid (`~96 × 96`).
   - Send custom/imported speaker 3D balloons to `sim.worker.ts` only via `UPSERT_SPEAKERS` when `changeKind === 'speakers'`—never embed `SpeakerDefinition` balloon arrays inside `EVALUATE_SCENE`.
+- **Broadband maps (`src/physics/broadband-tones.ts`, `src/physics/broadband-field.ts`, `src/physics/directivity-rows.ts`):** Read `scene.broadbandPrecision` with `resolveBroadbandPrecision()` and write it with `withBroadbandPrecision()`: 8 tones per 1/3 octave when absent, not saved. `1` is the path of `evaluatePointSplDb()` and keeps its bits; so do single bands and microphones. Above it, tones an octave apart are exact doubles (their phasors are squares), loudspeakers with the same balloon and filters share one bundle, and a delay is a longer way. The scratch arrays stand at the top of the module on purpose: made per evaluator, the loops take a third longer. Rows of a balloon are kept by the identity of the balloon object, up to 32 MB per worker; never change a balloon in place. Its words and error figures stand in `src/ui/topbar/precision-options.ts`, for app, report and MCP server. `finerBroadband` (`src/model/broadband-note.ts`) stands beside the scene in files, saved projects and session: whoever stores a scene writes it with `markBroadband()`, otherwise a new project gets the note for old ones.
+- **Several workers (`src/physics/solver-pool.ts`):** Every worker computes every nth row, point and microphone (`WorkPart`), and `joinParts()` puts them together and takes the statistics. The result must have the same bits for any number of workers: nothing in a calculation may depend on the points before it. A new field of `EVALUATE_SCENE` or of its answer has to be passed on in the engine and joined in `joinParts()`.
 - **Audience Surface Mask (`CELL_MASK_AUDIENCE`) & `-120 dB` Sentinel (`src/physics/coverage-stats.ts`):**
   - When multiple enabled audience zones overlap at `(x, y)` (e.g. balcony overhanging orchestra), `resolvePlanPointSurface()` picks the highest-elevation (`z >= highestAudienceZ`) audience surface and prioritizes `'audience'` (`CELL_MASK_AUDIENCE = 1`) over `'stage'` (`CELL_MASK_STAGE = 2`) over background (`0`).
   - Any coverage statistic, SPL histogram (`computeAudienceDistribution`), or auto-scale range resolver (`resolveEffectiveSplRange`) must filter strictly by `surfaceMask[i] === CELL_MASK_AUDIENCE && splDb[i] > SILENCE_SPL_DB` (`-110 dB`, ignoring background cells and the `-120 dB` silence sentinel).

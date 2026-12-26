@@ -17,7 +17,7 @@ Meters, degrees, milliseconds, dB SPL. x goes from the stage to the audience, y 
 
 A value is named "<id>.<field>", as in the file: "tops.position.z", "subs.dsp.delayMs", "venue.xMax", "scene.driveOffsetDb". describe_project shows all IDs. The calculations take "set" to try values without writing them.
 
-Levels are those of every loudspeaker at its continuous maximum, lowered by gains and by scene.driveOffsetDb: compare them, do not promise them. Single frequencies are 1/3-octave bands. The model has direct sound, ground reflection and air absorption; it has no walls, no obstacles and no wind. Below 63 Hz and near obstacles, measure on site.
+Levels are those of every loudspeaker at its continuous maximum, lowered by gains and by scene.driveOffsetDb: compare them, do not promise them. Single frequencies are 1/3-octave bands. The answers say how precise broadband levels are; "scene.broadbandPrecision" sets it: 8 by default, 1 to compare with a report from before December 2026. The model has direct sound, ground reflection and air absorption; it has no walls, no obstacles and no wind. Below 63 Hz and near obstacles, measure on site.
 
 Prefer few loudspeakers and few groups. To judge evenness use "2000-8000" (one band) for full-range loudspeakers and "sub" for subwoofers; a narrow high band always looks uneven. Tell the user which values you assumed.`;
 

@@ -3,7 +3,7 @@
 
 /**
  * Analysis popover (`#wss-analysis-popover`) rendered inside `<wss-topbar>`: how the maps compute
- * the band selected in the frequency list, and how separate sources add up.
+ * the band selected in the frequency list, how precise a broadband one is, and how separate sources add up.
  */
 
 import { syncAnchoredPopoverToggle, type PopoverParentRootLike } from 'stagebus/ui';
@@ -16,6 +16,14 @@ import {
   resolveSummationSettings,
 } from '../../physics/summation-mode.js';
 import { BANDWIDTH_OPTIONS, resolveBandwidthOption } from './analysis-band-options.js';
+import {
+  describeMicrophoneGap,
+  FINER_BROADBAND_NOTE,
+  PRECISION_OPTIONS,
+  formatPrecisionError,
+  nameUnusualPrecision,
+  resolvePrecisionOption,
+} from './precision-options.js';
 import { SUMMATION_OPTIONS, nameUnusualSummation } from './summation-options.js';
 
 /** Props passed to `renderAnalysisPopover`. */
@@ -26,18 +34,63 @@ export interface AnalysisPopoverProps {
 
 /**
  * Returns the text of the Analysis button: the width in force, or `Wide` for a broadband selection,
- * then the summation between sources when it is not the default.
+ * then its precision and the summation between sources when they are not the default.
  */
 export function formatAnalysisButtonLabel(store: ProjectStore): string {
   const width =
     store.scene.bandSelection.kind === 'single'
       ? resolveBandwidthOption(store.analysisBandwidthOctaves).shortLabel
       : 'Wide';
-  const summation = nameUnusualSummation(resolveSummationSettings(store.scene).mode);
-  return summation ? `${width} · ${summation}` : width;
+  const { mode } = resolveSummationSettings(store.scene);
+  return [width, nameUnusualPrecision(store.scene), nameUnusualSummation(mode)]
+    .filter((part) => part !== null)
+    .join(' · ');
 }
 
-/** Renders the anchored popover: width of a single band, summation between sources. */
+/** Precision of a broadband selection, its error, and the note of an old project. */
+function renderPrecision(store: ProjectStore): TemplateResult {
+  const active = resolvePrecisionOption(store.scene);
+  return html`
+    <div class="sbus-popover-row">
+      <label for="broadband-precision-select">Precision</label>
+      <select
+        id="broadband-precision-select"
+        name="broadband-precision"
+        data-testid="broadband-precision-select"
+        title="How many pure tones stand for each 1/3 octave of a broadband map"
+        aria-describedby="broadband-precision-error"
+        .value=${String(active.tones)}
+        @change=${(ev: Event) => {
+          const { value } = ev.target as HTMLSelectElement;
+          const found = PRECISION_OPTIONS.find(({ tones }) => String(tones) === value);
+          if (found) store.setBroadbandPrecision(found.tones);
+        }}
+      >
+        ${PRECISION_OPTIONS.map(
+          ({ tones, label }) =>
+            html`<option value=${tones} ?selected=${tones === active.tones}>${label}</option>`,
+        )}
+      </select>
+    </div>
+    <div class="wss-popover-hint">
+      <span id="broadband-precision-error" data-testid="broadband-precision-error"
+        >${formatPrecisionError(store.scene)}</span
+      >${active.remark ? html`<br />${active.remark}` : nothing} <br /><span
+        data-testid="broadband-mic-gap"
+        >${describeMicrophoneGap(store.scene)}</span
+      >
+    </div>
+    ${
+      store.isBroadbandNoteDue
+        ? html`<div class="wss-popover-hint wss-popover-note" data-testid="broadband-old-note">
+            ${FINER_BROADBAND_NOTE}
+          </div>`
+        : nothing
+    }
+  `;
+}
+
+/** Renders the anchored popover: width of a single band or precision, summation between sources. */
 export function renderAnalysisPopover(props: AnalysisPopoverProps): TemplateResult {
   const { store, popoverRoot } = props;
   const isBroadband = store.scene.bandSelection.kind !== 'single';
@@ -53,6 +106,9 @@ export function renderAnalysisPopover(props: AnalysisPopoverProps): TemplateResu
       data-doc-region="analysis-popover"
       @toggle=${(ev: Event) => {
         if (popoverRoot) syncAnchoredPopoverToggle(ev, popoverRoot);
+        // The note of an old project stood here while the panel was open
+        const isClosing = (ev as Event & { readonly newState?: string }).newState === 'closed';
+        if (isClosing && isBroadband) store.setBroadbandNoteDue(false);
       }}
     >
       <div class="sbus-popover-title">Analysis</div>
@@ -83,8 +139,9 @@ export function renderAnalysisPopover(props: AnalysisPopoverProps): TemplateResu
         ${
           isBroadband
             ? html`<div class="wss-popover-hint">
-                Broadband covers the whole range. Choose a single band to set its width.
-              </div>`
+                  Broadband covers the whole range. Choose a single band to set its width.
+                </div>
+                ${renderPrecision(store)}`
             : nothing
         }
         <div class="sbus-popover-row">

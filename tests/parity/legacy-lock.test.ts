@@ -105,7 +105,11 @@ describe('Legacy lock: maps computed before the fork', () => {
   it.each(lock.cases.map((c) => [c.scene, c.band, c] as const))('%s · %s', (_scene, _band, c) => {
     const option = ANALYSIS_BAND_OPTIONS.find((o) => o.key === c.band);
     expect(option, `band option ${c.band} must keep existing`).toBeDefined();
-    const scene = { ...loadScene(c.scene), bandSelection: option!.selection };
+    const scene = {
+      ...loadScene(c.scene),
+      bandSelection: option!.selection,
+      broadbandPrecision: 1 as const,
+    };
 
     const plan = evaluatePlanGrid(scene, speakers, lock.planStepM);
     expect([plan.cols, plan.rows]).toEqual([c.planCols, c.planRows]);

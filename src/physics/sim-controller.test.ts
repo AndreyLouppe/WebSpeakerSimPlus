@@ -84,3 +84,25 @@ describe('SimulationController and layout pictures', () => {
     messages.mockRestore();
   });
 });
+
+describe('SimulationController and the precision of broadband maps', () => {
+  it('takes 4 tones at most during a drag, and those of the project for the fine map', () => {
+    vi.useFakeTimers();
+    const messages = vi.spyOn(SimulationWorkerEngine.prototype, 'handleMessage');
+    const store = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
+    const controller = new SimulationController(store, false);
+    const listLimits = () =>
+      messages.mock.calls.map(([m]) => (m.type === 'EVALUATE_SCENE' ? m.maxTonesPerBand : null));
+    try {
+      messages.mockClear();
+      controller.scheduleEvaluation(true);
+      expect(listLimits()).toEqual([4]);
+      vi.advanceTimersByTime(100);
+      expect(listLimits()).toEqual([4, undefined]);
+    } finally {
+      controller.dispose();
+      messages.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+});

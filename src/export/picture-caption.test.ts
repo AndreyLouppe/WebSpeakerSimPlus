@@ -29,11 +29,14 @@ import {
 } from './picture-caption.js';
 
 const CHARTS = ['magnitude', 'phase', 'group-delay', 'arrivals'] as const;
-const BAND = 'Broadband Pink (A-Weighted)';
+const BAND = 'Broadband Pink (A-Weighted), as before (1 tone)';
 let club: PictureContent;
 
 beforeAll(() => {
-  const store = new ProjectStore(getDemoPresetById('club-cardioid-pa').createScene());
+  const store = new ProjectStore({
+    ...getDemoPresetById('club-cardioid-pa').createScene(),
+    broadbandPrecision: 1,
+  });
   const { scene } = store;
   const speakers = store.getSpeakerMap();
   const radiators = expandSceneRadiators(scene, speakers);
@@ -125,9 +128,22 @@ describe('AC1: texts, ticks, names and heights', () => {
     expect(formatPictureDate(new Date(2027, 0, 2, 3, 0))).toBe('2027-01-02 03:00');
   });
 
+  it('names a precision other than the default, for a broadband band only', () => {
+    const textOf = (patch: Partial<ProjectScene>): string =>
+      formatBandText({ ...club.scene, ...patch });
+    const NAME = 'Broadband Pink (A-Weighted)';
+    expect(textOf({ broadbandPrecision: undefined })).toBe(NAME);
+    expect(textOf({ broadbandPrecision: 4 })).toBe(`${NAME}, draft precision`);
+    expect(
+      textOf({ broadbandPrecision: 32, summation: { mode: 'power', transitionHz: 250 } }),
+    ).toBe(`${NAME}, very high precision, power sum`);
+    const bandSelection = { kind: 'single', frequencyHz: 1000 } as const;
+    expect(textOf({ broadbandPrecision: 4, bandSelection })).toBe('1 kHz, pure tone');
+  });
+
   it('names the file after the project, the view and the band', () => {
     expect(pictureFileName(club.scene.name, 'plan', BAND)).toBe(
-      'live-club-12-mains-cardioid-subs-front-fills-plan-broadband-pink-a-weighted.png',
+      'live-club-12-mains-cardioid-subs-front-fills-plan-broadband-pink-a-weighted-as-before-1-tone.png',
     );
     expect(pictureFileName('日本', 'phase', null)).toBe('project-phase.png');
     expect(pictureFileName('日本', 'section', '日本')).toBe('project-section.png');
@@ -315,7 +331,9 @@ describe('AC3: texts of the strip', () => {
     };
     const section = recordTexts(buildPictureCaption({ ...club, scene }, 'section'), 333);
     expect(section.map(({ text }) => text)).toContainEqual(
-      expect.stringMatching(/^Side section at Y = 0\.0 m · x+…, phase up to 250 Hz$/),
+      expect.stringMatching(
+        /^Side section at Y = 0\.0 m · x+…, as before \(1 tone\), phase up to 250 Hz$/,
+      ),
     );
     expectNoCollision(section, 333);
 

@@ -844,7 +844,10 @@ const NEW_KEYS = ['orientationDeg', 'shape', 'straightSide', 'sweepDeg', 'innerR
 
 describe('F10 AC2: nothing changes without the new fields', () => {
   it('keeps today’s figures of the theater preset', () => {
-    const theater = getDemoPresetById('theater-raked-balcony').createScene();
+    const theater: ProjectScene = {
+      ...getDemoPresetById('theater-raked-balcony').createScene(),
+      broadbandPrecision: 1,
+    };
     const grid = evaluatePlanGrid(theater, getBuiltinSpeakerMap(), 3);
     expect([grid.cols, grid.rows]).toEqual([12, 7]);
     expect(Array.from(grid.surfaceMask).join('')).toBe(

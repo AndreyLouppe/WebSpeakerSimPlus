@@ -1,6 +1,6 @@
 # WebSpeakerSim — UI, Inspectors & Acoustic Reference
 
-**WebSpeakerSim** is an offline-capable 3D direct-field and planar-reflection loudspeaker venue simulator with synchronized 2D Plan and Side Section CAD viewports. It runs as an installable PWA or locally via `npm run dev:wss` (`http://localhost:5174`).
+**WebSpeakerSim** is an offline-capable 3D direct-field and planar-reflection loudspeaker venue simulator with synchronized 2D Plan and Side Section CAD viewports. It runs as an installable PWA or locally via `npm run dev` (`http://localhost:5173`).
 
 > **Looking for step-by-step system design walkthroughs?** See the **[FOH Tutorial Series (`docs/tutorials/`)](./tutorials/README.md)** for club front-fill & cardioid sub design, custom raked/balcony venues, outdoor end-fire & delay-ring alignment, and Predict-to-Measure field verification.
 
@@ -56,9 +56,19 @@ description: Live Club venue analyzed at 4 kHz with stage-lip front fills muted 
 - **`Band`:**
   - **Broadband Weighted Spectra:** `Broadband Pink (dBA)`, `Broadband Pink (dBC)`, `Broadband Pink (dBZ)`, `Live Music Contour (dBA)`, `Live Music Contour (dBC)`, `Subband Average (31.5–100 Hz dBC)`.
   - **Single Bands:** Every ISO 1/3-octave center from `25 Hz` to `20 kHz`. A frequency from a project file or a link that is not in the list appears as an extra entry with its real value.
-- **`Analysis ▾` Popover:** The button next to `Band` always shows the width in force: `Tone`, `1/3 oct`, `1 oct`, `3 oct`, or `Wide` for a broadband spectrum. It adds the summation between sources when that is not the default: `1/3 oct · Hybrid`, `Wide · Power`.
+- **`Analysis ▾` Popover:** The button next to `Band` always shows the width in force: `Tone`, `1/3 oct`, `1 oct`, `3 oct`, or `Wide` for a broadband spectrum. It adds the summation between sources when that is not the default: `1/3 oct · Hybrid`, `Wide · Power`, and the precision of a broadband spectrum when it is not `Standard`: `Wide · High`.
   - **`Bandwidth`:** `Pure tone` (default), `1/3 octave`, `1 octave`, or `3 octaves` around the single band's center. A pure tone shows the interference at one exact frequency; a band shows the mean energy of pink noise over its width, so narrow comb-filter nulls fill in and the coverage itself becomes readable. The level is a mean, not a sum: a source with a flat response shows the same `dB` at every width. A band stops at `20 Hz` and `20 kHz`, where the loudspeaker data end.
   - The width stays in force when you choose another center, also after a broadband spectrum. `Undo`, project files, and the page address keep it. With `3 octaves`, the coarse map during a drag can be `0.7 dB` off in the demo venues; the fine map that follows corrects it.
+  - **`Precision`** (broadband spectra only): How many pure tones stand for each 1/3 octave. With few tones, places next to each other differ by interference at just these tones, which nobody hears in broadband sound. The line under the control says how far a place can be off for the band and weighting you look at: the table below is for the full range with A weighting, ranges that start at `1 kHz` or above are less exact, and with an equaliser filter that raises more than `6 dB` at a `Q` above `10` the error can be three times as large. `Undo` and project files keep the setting; the page address does not. The map during a drag uses 4 tones at most, and the fine map that follows uses the precision you chose. Single bands and the microphones do not follow it. At `Standard` or finer, microphones read about `0.3 dB` lower than the map on average, and up to `1.5 dB` off at single places; with `Draft` and `As before` they can differ by more.
+
+    | Precision      | Tones | 999 places of 1000 within | As a rule | When                                                                   |
+    | :------------- | :---- | :------------------------ | :-------- | :--------------------------------------------------------------------- |
+    | `Draft`        | `4`   | `1.5 dB`                  | `0.3 dB`  | First tries with many boxes on a slow computer                         |
+    | **`Standard`** | `8`   | `0.6 dB`                  | `0.15 dB` | Everything else, reports included                                      |
+    | `High`         | `16`  | `0.3 dB`                  | `0.06 dB` | Two layouts whose maps are close; about twice the time                 |
+    | `Very high`    | `32`  | `0.1 dB`                  | `0.02 dB` | A check of the figures of another precision; about four times the time |
+    | `As before`    | `1`   | `3.3 dB`                  | `0.8 dB`  | Only to compare with a report from before December 2026                |
+
   - **`Between sources`:** How separate sources add up on the maps, in the statistics, and in the level and magnitude of the virtual microphones.
     - `With phase` (default): every source interferes with every other one, as in still air.
     - `Power`: the energies of the sources add up, without interference between them. Two equal sources give `+3 dB` instead of `+6 dB` or a null.
@@ -76,6 +86,11 @@ description: Live Club venue analyzed at 4 kHz with stage-lip front fills muted 
   2. Read the shares under the control. A front row that is much louder raises the average, so check the orange areas first.
   3. Choose `4 kHz` under `Band`, then `1/3 octave` under `Analysis`: a broadband map can look even while the highs are missing. A pure tone does not judge coverage: it shows interference stripes, so choose 1/3 octave or wider. The menu says both when they apply.
   4. Aim, move or add a loudspeaker toward the blue, and watch the share of `quieter` fall.
+- **Task — choose the precision of a broadband map:**
+  1. Stay with `Standard` to aim, compare and report. Its error at single places is smaller than what you can hear, and the mean of the audience and the share within `±3 dB` hardly change above it.
+  2. When two layouts differ by a few tenths of a dB, choose `High` for both, and look whether the difference stays.
+  3. When you open an old project, its broadband figures have changed: about the same on average, different at single places, by up to `4 dB` in most cases and by more in subwoofer and other narrow ranges. The share within `±3 dB` of the mean moved by up to `5` points in the demos (club from `82` to `86 %`). A dot on the `Analysis` button and a note in its panel say so once. To compare with a report from before December 2026, choose `As before`, read the figures, then go back with `Undo`.
+  4. Do not take the error under the control for that of the real event. It is the error of the calculation alone. Temperature, humidity and wind, the ground, walls and people, and the tolerances of the boxes and their placement easily make 1 dB and more, above all in the high end and far away. `Very high` makes none of this smaller: measure on site.
 - **`Speakers` (`L`):** Opens the 3-tab Loudspeaker Catalog, Datasheet Spec Builder, and `.gll` / `.clf` / `.frd` file importer modal.
 
 ### Live Coverage Metrics & Layout Switcher
@@ -167,7 +182,7 @@ The picture shows the view as it is framed on the screen, with the ruler if ther
 A strip under the view makes the picture clear to someone who does not have the project:
 
 - the project name, with the date and time of the export;
-- the view and, for the maps, the histogram and `Level / Distance`, the analyzed band with its width and the summation between sources, for example `63 Hz, 1/3 octave, power sum`;
+- the view and, for the maps, the histogram and `Level / Distance`, the analyzed band with its width, the precision when it is not `Standard`, and the summation between sources, for example `63 Hz, 1/3 octave, power sum` or `Broadband Pink (A-Weighted), high precision`;
 - when not all is on, which [sources and areas](#listen-to-a-part-of-the-system-sources-and-areas) are, for example `Sources: Subs only (2 of 5)`;
 - for a map, the color scale with its unit, `dBA`, `dBC`, `dBZ`, or `dB` for a single band; for a chart, the color, the level, and the arrival time of each microphone;
 - a line that explains the rest: the step between contour lines, the units of the axes, the average of the histogram, and, on the map of a single band, that the microphone labels show all bands in `dBA`.
@@ -182,7 +197,7 @@ The other figures beside the `SPL Histogram` (`Within ±3 dB`, `Points`…) are 
 
 When not all sources or audience areas are on, a line under the title says which are: the figures and the pictures are then those of that part only.
 
-Tick the sections at the left; the preview at the right is the document that is printed. The choice lasts until the page is reloaded. The report describes the project as it was when the dialog opened.
+Tick the sections at the left; the preview at the right is the document that is printed. The choice lasts until the page is reloaded. The report describes the project as it was when the dialog opened. For a broadband spectrum, the line `Precision` under the coverage figures says how far the figures can be off.
 
 - **`Print / Save as PDF`:** Opens the print dialog of the browser. Pages are in landscape, on the paper chosen there.
 - **`Download .html`:** Saves `<project>-report.html`, one file with its pictures inside. It opens without a network and prints from any browser. Use it when printing from the dialog does not work.

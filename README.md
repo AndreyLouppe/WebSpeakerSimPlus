@@ -87,7 +87,7 @@ Simulation Worker Thread (src/physics/sim.worker.ts — Pure TypeScript Float32A
 
 ```bash
 npm install
-npm run dev          # Vite dev server with COOP/COEP headers on http://localhost:5174
+npm run dev          # Vite dev server with COOP/COEP headers on http://localhost:5173
 npm run build        # Production PWA bundle (dist/ + sw.js)
 npm test             # Vitest unit & integration suite
 npm run test:e2e     # Playwright end-to-end browser suite

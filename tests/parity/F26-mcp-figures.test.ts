@@ -426,6 +426,8 @@ describe('F26: evaluate_points', () => {
   });
 
   it('reads a range as one band, and a range wider than three octaves as an average', async () => {
+    const project = demoProject('club-cardioid-pa');
+    bench.write(FILE, { ...project, scene: { ...project.scene, broadbandPrecision: 1 } });
     const { scene, speakers } = openInApp(bench.text(FILE));
     const [mic] = scene.virtualMics;
     /** Average energy of pure tones, in dB. */

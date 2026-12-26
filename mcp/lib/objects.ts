@@ -17,6 +17,7 @@ import {
 import { MAX_LINE_ARRAY_BOXES, MAX_SPLAY_DEG } from '../../src/model/line-arrays.js';
 import { GROUP_PALETTE } from '../../src/model/project-store.js';
 import type { LineArrayInstance, ProjectScene } from '../../src/model/project-types.js';
+import { BROADBAND_PRECISIONS } from '../../src/physics/broadband-tones.js';
 import {
   MAX_TRANSITION_HZ,
   MIN_TRANSITION_HZ,
@@ -222,6 +223,7 @@ export const SCENE_RULES = z.looseObject({
       transitionHz: number.min(MIN_TRANSITION_HZ).max(MAX_TRANSITION_HZ),
     })
     .optional(),
+  broadbandPrecision: z.literal(BROADBAND_PRECISIONS).optional(),
   planBounds: z.looseObject({ xMin: meters, xMax: meters, yMin: meters, yMax: meters }),
   sectionBounds: z.looseObject({
     xMin: meters,

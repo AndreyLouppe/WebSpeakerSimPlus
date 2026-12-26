@@ -8,6 +8,7 @@
 
 import { downloadTextFile, slugifyFilename } from 'stagebus/ui';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import { markBroadband } from './broadband-note.js';
 import { createLayoutImageId, type LayoutImage } from './layout-images.js';
 import { layoutImageIdsInUse, replaceLayoutImageId } from './layout-pictures.js';
 import type { ProjectStore } from './project-store.js';
@@ -117,6 +118,7 @@ export function buildProjectBundleDownload(store: ProjectStore): SerializedProje
     store.colormap,
     store.getCustomSpeakers(),
     layoutImagesInUse(store),
+    store.isBroadbandNoteDue,
   );
   const slug = slugifyFilename(store.scene.name, 'project');
   return {
@@ -198,6 +200,7 @@ async function importProjectBundle(
   for (const image of bundle.layoutImages) store.addLayoutImage(image);
   store.setColormap({ relativeToleranceDb: undefined, ...bundle.colormap });
   store.replaceProject(bundle.scene, true);
+  store.setBroadbandNoteDue(bundle.isBroadbandNoteDue);
   return { scene: bundle.scene, arePicturesKept };
 }
 
@@ -378,6 +381,7 @@ export async function saveSceneSnapshotToDb(
     id: projectId,
     name: scene.name,
     updatedAtIso: now.toISOString(),
+    ...markBroadband(store.isBroadbandNoteDue),
     scene: {
       ...scene,
       id: projectId,

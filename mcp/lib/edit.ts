@@ -31,6 +31,7 @@ import {
   withVenueBounds,
   type AppliedChange,
   type Draft,
+  PRECISION_FIELD,
 } from './naming.js';
 import {
   OBJECT_RULES,
@@ -111,6 +112,7 @@ export function editProject(project: Project, request: EditRequest): EditOutcome
       colormap: draft.colormap,
       addedSpeakers: speakers,
       removedSpeakerIds,
+      isPrecisionChosen: changes.some(({ name }) => name === PRECISION_FIELD),
     }),
     changes,
     added,

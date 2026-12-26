@@ -456,6 +456,10 @@ test('AC6: beside its handles, a drag of a selected zone moves the view alone', 
 test('AC7: level for 6 m, then 8 % up: section, ear heights and levels agree', async ({ page }) => {
   const wss = await openFloor(page);
   await wss.setSummation('power');
+  // The bounds below are for one tone per 1/3 octave: with eight, the slope makes 0.14 dB only at 15 m
+  await page.evaluate(() =>
+    document.querySelector<WebSpeakerSimApp>('web-speaker-sim-app')!.store.setBroadbandPrecision(1),
+  );
   // 11 m at 8 %
   await type(page, 'surf-z-end', '0.88');
   await page.getByTestId(IDS.addBreakBtn).click();

@@ -108,6 +108,24 @@ describe('the club demo (AC1)', () => {
     );
   });
 
+  it('always says how precise a broadband level is, and nothing for a single band', () => {
+    const read = (patch: Partial<ProjectScene>) => ({
+      band: tables({ ...club, ...patch }, 'conditions')[0].rows[0][1],
+      last: tables({ ...club, ...patch }, 'coverage')[0].rows.at(-1),
+    });
+    expect(read({ broadbandPrecision: 1 })).toEqual({
+      band: 'Broadband Pink (A-Weighted), as before (1 tone)',
+      last: [
+        'Precision',
+        'As before, 1 tone per 1/3 octave. Within 3.3 dB at 999 places of 1000, 0.8 dB as a rule (dBA). Microphones are calculated apart and can differ from the map by more than 1.5 dB at single places.',
+      ],
+    });
+    const bandSelection = { kind: 'single', frequencyHz: 1000 } as const;
+    const single = read({ broadbandPrecision: 4, bandSelection });
+    expect(single.band).toBe('1 kHz, pure tone');
+    expect(single.last?.[0]).toBe('Audience minus stage');
+  });
+
   it('writes the conditions and the coverage', () => {
     expect(tables(club, 'conditions')[0].rows.map((r) => r[1])).toEqual([
       'Broadband Pink (A-Weighted)',
@@ -127,6 +145,7 @@ describe('the club demo (AC1)', () => {
       '82 %',
       '102.0 dBA',
       '3.9 dB',
+      'Standard, 8 tones per 1/3 octave. Within 0.6 dB at 999 places of 1000, 0.15 dB as a rule (dBA). Microphones read about 0.3 dB lower than the map on average, and up to 1.5 dB off at single places.',
     ]);
   });
 

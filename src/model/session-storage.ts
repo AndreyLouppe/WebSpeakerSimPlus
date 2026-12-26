@@ -24,6 +24,7 @@ import {
   type LayoutImage,
 } from './layout-images.js';
 import { layoutImageIdsInUse } from './layout-pictures.js';
+import { isBroadbandNoteDue, markBroadband, type BroadbandMark } from './broadband-note.js';
 import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from './project-store.js';
 import type { ProjectScene } from './project-types.js';
 
@@ -63,7 +64,7 @@ export interface ProjectFileHandleLike {
 }
 
 /** Persisted project snapshot record stored in the `projects` IndexedDB object store. */
-export interface SavedProjectRecord {
+export interface SavedProjectRecord extends BroadbandMark {
   readonly id: string;
   readonly name: string;
   readonly updatedAtIso: string;
@@ -80,6 +81,8 @@ export interface ProjectFileBundle {
   readonly customSpeakers: readonly SpeakerDefinition[];
   /** Images of the layout pictures of `scene`; those that are damaged or unused are left out. */
   readonly layoutImages: readonly LayoutImage[];
+  /** See `broadband-note.ts`. */
+  readonly isBroadbandNoteDue: boolean;
 }
 
 /** Serializes a `ProjectScene`, `ColormapConfig`, and custom speaker list into formatted `.wss-project.json` text. */
@@ -88,20 +91,23 @@ export function serializeProjectBundle(
   colormap: ColormapConfig,
   customSpeakers: readonly SpeakerDefinition[],
   layoutImages: readonly LayoutImage[] = [],
+  isNoteDue = false,
 ): string {
   const speakerJsonObjects: WssSpeakerJson[] = customSpeakers.map(
     (s) => JSON.parse(serializeSpeakerToJson(s)) as WssSpeakerJson,
   );
   const idsInUse = layoutImageIdsInUse(scene);
   const imagesInUse = layoutImages.filter(({ id }) => idsInUse.includes(id));
-  const bundle: WssProjectBundle & { readonly layoutImages?: readonly unknown[] } = {
-    format: 'wss-project-v1',
-    exportedAtIso: new Date().toISOString(),
-    scene,
-    colormap,
-    customSpeakers: speakerJsonObjects,
-    ...(imagesInUse.length > 0 && { layoutImages: imagesInUse.map(layoutImageToJson) }),
-  };
+  const bundle: WssProjectBundle & BroadbandMark & { readonly layoutImages?: readonly unknown[] } =
+    {
+      format: 'wss-project-v1',
+      exportedAtIso: new Date().toISOString(),
+      ...markBroadband(isNoteDue),
+      scene,
+      colormap,
+      customSpeakers: speakerJsonObjects,
+      ...(imagesInUse.length > 0 && { layoutImages: imagesInUse.map(layoutImageToJson) }),
+    };
   return JSON.stringify(bundle, null, 2);
 }
 
@@ -134,6 +140,7 @@ export function deserializeProjectBundle(jsonText: string): ProjectFileBundle {
     colormap,
     customSpeakers,
     layoutImages: readLayoutImages(raw.layoutImages, layoutImageIdsInUse(scene)),
+    isBroadbandNoteDue: isBroadbandNoteDue(raw, scene),
   };
 }
 

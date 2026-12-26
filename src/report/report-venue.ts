@@ -5,6 +5,7 @@
 
 import { formatShort } from '../model/format-number.js';
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
+import { describeMicrophoneGap, describePrecision } from '../ui/topbar/precision-options.js';
 import { formatBandText, levelUnit } from '../export/picture-caption.js';
 import {
   formatPlaneNumber,
@@ -83,6 +84,10 @@ export function buildCoverageTables({ scene, snapshot }: ReportSource): ReportTa
       ['Within ±3 dB of the mean', withUnit(whole(audience?.homogeneityPlusMinus3DbPercent), '%')],
       ['Mean level on stage', level(stats?.meanStageSplDb)],
       ['Audience minus stage', withUnit(one(audience?.audienceToStageRejectionDb), 'dB')],
+      // Here and not under the conditions, which can be left out of the report
+      ...(scene.bandSelection.kind === 'single'
+        ? []
+        : [['Precision', `${describePrecision(scene)}. ${describeMicrophoneGap(scene)}`] as const]),
     ]),
   ];
 }

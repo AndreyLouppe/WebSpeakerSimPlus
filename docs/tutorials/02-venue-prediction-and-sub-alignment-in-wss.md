@@ -61,7 +61,7 @@ Notice two key details:
 
 ![Balanced Broadband Club Coverage & Audience SPL Histogram](../images/03-frontfills-coverage-histogram.png)
 
-Across the entire standing floor, broadband coverage within `±3 dB` reaches **`82%`** (`Mean 105.9 dB`) with the front-row center vocal gap filled smoothly. You can open the **`SPL Heatmap & Contours`** popover at any time (from the topbar swatch pill or by clicking either viewport's bottom-right colorbar) while inspecting **`Main L`**'s symmetric position and aiming angles:
+Across the entire standing floor, broadband coverage within `±3 dB` reaches **`86%`** (`Mean 106.0 dB`) with the front-row center vocal gap filled smoothly. You can open the **`SPL Heatmap & Contours`** popover at any time (from the topbar swatch pill or by clicking either viewport's bottom-right colorbar) while inspecting **`Main L`**'s symmetric position and aiming angles:
 
 <!-- screenshot
 app: wss

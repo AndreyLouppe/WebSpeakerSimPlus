@@ -7,6 +7,7 @@ import { DEFAULT_ATMOSPHERE, computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import * as z from 'zod/v4';
 import { getBuiltinSpeakerMap } from '../../src/library/builtin-speakers.js';
 import { DEMO_VENUE_PRESETS } from '../../src/library/demo-presets.js';
+import { markBroadband } from '../../src/model/broadband-note.js';
 import {
   DEFAULT_COLORMAP_CONFIG,
   resolveRelativeToleranceDb,
@@ -31,6 +32,7 @@ import {
   type GeneratedSubCabinet,
 } from '../../src/physics/sub-array-designer.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../../src/physics/transform3d.js';
+import { describePrecision } from '../../src/ui/topbar/precision-options.js';
 import { describeSelection, formatHertz, parseBand } from '../lib/bands.js';
 import { editProject, tryChanges } from '../lib/edit.js';
 import { ToolError } from '../lib/errors.js';
@@ -41,10 +43,12 @@ import {
   resolveProjectPath,
 } from '../lib/files.js';
 import { cleanName, position, short, signed, table } from '../lib/format.js';
+import { PRECISION_FIELD } from '../lib/naming.js';
 import { additionsSchema, completeGroup } from '../lib/objects.js';
 import {
   copyProject,
   createProject,
+  hasOlderLevels,
   readProject,
   writeProject,
   type Project,
@@ -205,6 +209,8 @@ export function createProjectTools(root: string): ToolDefinition[] {
         '"subs.lowPass.frequencyHz". An object is merged, a list (dsp.eqBands) is replaced.\n' +
         '"scene.summation.mode": separate sources add with their phase ("coherent", default), as ' +
         '"power", or "hybrid": with phase up to "scene.summation.transitionHz" (250), as power above.\n' +
+        '"scene.broadbandPrecision": tones per 1/3 octave of broadband levels: 4 (draft), 8 (default), 16, ' +
+        '32 (four times slower), or 1 for the figures from before December 2026.\n' +
         '"activate" switches on what a set holds and the rest of its kind off, to judge a part alone: ' +
         'the ID of a set of sources or areas, "all-sources" or "all-areas". It also unmutes the ' +
         'groups of the sources of the set. Afterwards the figures are those of that part only.\n' +
@@ -287,6 +293,11 @@ function describeZoneShapes(scene: ProjectScene): string {
   return lines.length > 0 ? ['Shapes of zones, from the front', ...lines].join('\n') : '';
 }
 
+/** Said until the user has read it in the app, or a precision is chosen. */
+const OLDER_LEVELS =
+  'Saved before December 2026: broadband levels of that time differ by up to 4 dB at single places, and are ' +
+  `about the same on average. "${PRECISION_FIELD}": 1 gives them again.`;
+
 /** Everything in a project, as text. */
 export function describeProject(project: Project): string {
   const { scene, colormap, speakers, storedSpeakerIds } = project;
@@ -303,6 +314,8 @@ export function describeProject(project: Project): string {
       `Venue: x ${short(plan.xMin)} to ${short(plan.xMax)}, y ${short(plan.yMin)} to ${short(plan.yMax)}, z up to ${short(sectionBounds.zMax)} m; section ${describeSection(scene)}`,
       `Drive ${short(scene.driveOffsetDb)} dB, ${short(atmosphere.temperatureCelsius)} °C, ${short(atmosphere.relativeHumidityPercent)} % humidity, ground reflection ${ground?.enabled ? short(ground.reflectionFactor) : 'off'}, ear height ${short(scene.defaultListenerHeightM)} m`,
       `Shown in the app: ${describeSelection(scene.bandSelection)}, colours ${colormap.rangeMode}, isolines ${colormap.isolineStepDb || 'off'}${highlight}${summation ? `, ${summation}` : ''}`,
+      `Broadband levels: ${describePrecision(scene)} (${PRECISION_FIELD}).`,
+      ...(hasOlderLevels(project) ? [OLDER_LEVELS] : []),
     ].join('\n'),
     titled(
       'Groups',
@@ -592,10 +605,13 @@ function infoOf(project: Project): Record<string, unknown> {
   };
 }
 
+/** Fields of a new file beside its scene. */
+const NEW_FILE = { ...markBroadband(false) };
+
 function openTemplate(root: string, from: string): Project {
-  if (from === EMPTY) return createProject('', {}, emptyScene(), DEFAULT_COLORMAP_CONFIG, []);
+  if (from === EMPTY) return createProject('', NEW_FILE, emptyScene(), DEFAULT_COLORMAP_CONFIG, []);
   const preset = DEMO_VENUE_PRESETS.find(({ id }) => id === from);
-  if (preset) return createProject('', {}, preset.createScene(), DEFAULT_COLORMAP_CONFIG, []);
+  if (preset) return createProject('', NEW_FILE, preset.createScene(), DEFAULT_COLORMAP_CONFIG, []);
   const file = resolveProjectPath(root, from);
   if (!/[./\\~]/.test(from) && !pathExists(file)) {
     const ids = [EMPTY, ...DEMO_VENUE_PRESETS.map(({ id }) => id)].join(', ');

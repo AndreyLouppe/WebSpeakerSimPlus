@@ -23,6 +23,10 @@ import type {
 } from '../../src/model/project-types.js';
 import { resolveSectionPlane, withSectionPlane } from '../../src/model/section-plane.js';
 import { DEFAULT_INNER_RADIUS_M, DEFAULT_SWEEP_DEG } from '../../src/model/zone-geometry.js';
+import {
+  DEFAULT_BROADBAND_PRECISION,
+  resolveBroadbandPrecision,
+} from '../../src/physics/broadband-tones.js';
 import { resolveSummationSettings } from '../../src/physics/summation-mode.js';
 import { parseBand } from './bands.js';
 import { ToolError, listForMessage } from './errors.js';
@@ -103,6 +107,8 @@ const ZONE_DEFAULTS = {
 
 /** Absent from a file when off, and `null` here. */
 const TOLERANCE = 'colormap.relativeToleranceDb';
+/** Tones per 1/3 octave of broadband levels. Absent from a file when 8. */
+export const PRECISION_FIELD = 'scene.broadbandPrecision';
 /** Fields that say where a free section lies. */
 const SECTION_PLACE = ['sliceYM', 'angleDeg', 'throughXM'];
 
@@ -211,6 +217,8 @@ function withOptionalFields(scene: ProjectScene): ProjectScene {
     subArrays,
     surfaces,
     summation: resolveSummationSettings(scene),
+    // In a draft, the default has its number
+    broadbandPrecision: resolveBroadbandPrecision(scene) as ProjectScene['broadbandPrecision'],
     sectionBounds,
   };
 }
@@ -317,13 +325,29 @@ function withoutUnnamedFields(
     });
     return Object.fromEntries(entries) as unknown as typeof zone;
   });
-  if ([...names].some((name) => name.startsWith('scene.summation'))) {
-    return { ...scene, subArrays, surfaces };
-  }
-  const { summation: _default, ...rest } = scene;
-  return Object.hasOwn(source, 'summation')
-    ? { ...rest, subArrays, surfaces, summation: source.summation }
-    : { ...rest, subArrays, surfaces };
+  const { summation, broadbandPrecision, ...rest } = scene;
+  const isSummationNamed = [...names].some((name) => name.startsWith('scene.summation'));
+  // Not by `withBroadbandPrecision`, that repairs: a wrong value must reach the check of the limits
+  const precision = names.has(PRECISION_FIELD)
+    ? { broadbandPrecision }
+    : pickField(source, 'broadbandPrecision');
+  const isDefaultPrecision =
+    (precision.broadbandPrecision as unknown) === DEFAULT_BROADBAND_PRECISION;
+  return {
+    ...rest,
+    subArrays,
+    surfaces,
+    ...(isSummationNamed ? { summation } : pickField(source, 'summation')),
+    ...(!isDefaultPrecision && precision),
+  };
+}
+
+/** `{ [key]: value }` when `scene` has the field, otherwise nothing. */
+function pickField<K extends keyof ProjectScene>(
+  scene: ProjectScene,
+  key: K,
+): Partial<Pick<ProjectScene, K>> {
+  return Object.hasOwn(scene, key) ? ({ [key]: scene[key] } as Pick<ProjectScene, K>) : {};
 }
 
 /** The scene with new edges for the plan and the section, limited as in the app. */

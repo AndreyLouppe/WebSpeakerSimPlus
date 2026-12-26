@@ -11,6 +11,7 @@ import {
   removeStorageKey,
   writeStorageJson,
 } from 'stagebus/state';
+import type { BroadbandMark } from './broadband-note.js';
 import { DEFAULT_COLORMAP_CONFIG, type ColormapConfig } from './project-store.js';
 import type { ProjectScene } from './project-types.js';
 import type { ViewportLayoutMode } from './url-state.js';
@@ -20,7 +21,7 @@ export type { StorageLike };
 export const WORKSPACE_STORAGE_KEY = 'wss.workspace.v1';
 
 /** Versioned workspace session payload persisted in `localStorage`. */
-export interface WorkspaceSessionSnapshot {
+export interface WorkspaceSessionSnapshot extends BroadbandMark {
   readonly version: 1;
   readonly savedAtIso: string;
   readonly activePresetId?: string;
@@ -67,6 +68,7 @@ export function loadWorkspaceSession(storage?: StorageLike): WorkspaceSessionSna
     layoutMode:
       parsed.layoutMode === 'plan' || parsed.layoutMode === 'section' ? parsed.layoutMode : 'split',
     chartDrawerExpanded: parsed.chartDrawerExpanded !== false,
+    ...(parsed.finerBroadband === true && { finerBroadband: true }),
   };
 }
 

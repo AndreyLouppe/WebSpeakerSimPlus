@@ -10,11 +10,8 @@ import type { ProjectStore } from '../model/project-store.js';
 import type { ProjectScene } from '../model/project-types.js';
 import { resolveGridSteps, type GridQuality } from './grid-steps.js';
 import { COARSE_PROFILE_STEPS, FINE_PROFILE_STEPS, type LevelProfile } from './level-profile.js';
-import {
-  SimulationWorkerEngine,
-  type SimulationWorkerRequest,
-  type SimulationWorkerResponse,
-} from './sim-worker-core.js';
+import type { SimulationWorkerResponse } from './sim-worker-core.js';
+import { SolverPool } from './solver-pool.js';
 import type { PlanGridResult, SectionGridResult } from './summation-solver.js';
 import type { VirtualMicResponse } from './virtual-mic-solver.js';
 
@@ -23,6 +20,8 @@ import type { VirtualMicResponse } from './virtual-mic-solver.js';
  * more; three octaves are up to 0.7 dB off until the fine map follows.
  */
 const COARSE_MAX_BAND_SAMPLES = 8;
+/** The same for the tones per 1/3 octave of a broadband map: up to 1.5 dB off until the fine map follows. */
+const COARSE_MAX_TONES_PER_BAND = 4;
 
 /** Latest evaluated plan grid, side section grid, virtual mic responses, and timing metadata. */
 export interface SimulationSnapshot {
@@ -49,8 +48,7 @@ function differsOnlyInPictures(a: ProjectScene, b: ProjectScene): boolean {
 /** Coordinates coarse-to-fine simulation worker evaluation with request coalescing for `ProjectStore`. */
 export class SimulationController {
   private readonly store: ProjectStore;
-  private worker: Worker | null = null;
-  private fallbackEngine: SimulationWorkerEngine | null = null;
+  private readonly pool: SolverPool;
   private unsubscribeStore: (() => void) | null = null;
   private readonly listeners = new Set<SimulationSnapshotListener>();
 
@@ -74,22 +72,10 @@ export class SimulationController {
     this.store = store;
     this.lastScene = store.scene;
 
-    if (preferWebWorker && typeof Worker !== 'undefined') {
-      try {
-        this.worker = new Worker(new URL('./sim.worker.ts', import.meta.url), {
-          type: 'module',
-        });
-        this.worker.onmessage = (ev: MessageEvent<SimulationWorkerResponse>) => {
-          this.onWorkerResult(ev.data);
-        };
-      } catch {
-        this.worker = null;
-      }
-    }
-
-    if (!this.worker) {
-      this.fallbackEngine = new SimulationWorkerEngine(true);
-    }
+    this.pool = new SolverPool({
+      onResult: (result) => this.onWorkerResult(result),
+      workerCount: preferWebWorker ? undefined : 0,
+    });
 
     this.syncCustomSpeakers();
 
@@ -159,10 +145,7 @@ export class SimulationController {
       this.unsubscribeStore();
       this.unsubscribeStore = null;
     }
-    if (this.worker) {
-      this.worker.terminate();
-      this.worker = null;
-    }
+    this.pool.dispose();
     const waiters = Array.from(this.idleWaiters);
     this.idleWaiters.clear();
     for (const resolve of waiters) {
@@ -170,21 +153,10 @@ export class SimulationController {
     }
   }
 
-  private postToEngine(msg: SimulationWorkerRequest): void {
-    if (this.worker) {
-      this.worker.postMessage(msg);
-    } else if (this.fallbackEngine) {
-      const res = this.fallbackEngine.handleMessage(msg);
-      if (res) {
-        this.onWorkerResult(res);
-      }
-    }
-  }
-
   private syncCustomSpeakers(): void {
     const allCustom = this.store.getCustomSpeakers();
     if (allCustom.length > 0) {
-      this.postToEngine({
+      this.pool.post({
         type: 'UPSERT_SPEAKERS',
         speakers: allCustom,
       });
@@ -226,13 +198,14 @@ export class SimulationController {
     this.inFlight = true;
     const requestId = this.nextRequestId++;
 
-    this.postToEngine({
+    this.pool.post({
       type: 'EVALUATE_SCENE',
       requestId,
       scene,
       planStepM,
       sectionStepM,
       maxBandSamples: quality === 'coarse' ? COARSE_MAX_BAND_SAMPLES : undefined,
+      maxTonesPerBand: quality === 'coarse' ? COARSE_MAX_TONES_PER_BAND : undefined,
       profileSteps: quality === 'coarse' ? COARSE_PROFILE_STEPS : FINE_PROFILE_STEPS,
     });
   }

@@ -35,8 +35,10 @@ import { describeSectionPlane, resolveSectionPlane } from '../model/section-plan
 import { describeBreaks, describeSpecialShape } from '../model/zone-text.js';
 import { resolveBandwidthOctaves } from '../physics/analysis-bands.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
+import { resolveBroadbandPrecision } from '../physics/broadband-tones.js';
 import { resolveSummationSettings } from '../physics/summation-mode.js';
 import { formatBandFrequency, resolveBandwidthOption } from '../ui/topbar/analysis-band-options.js';
+import { nameUnusualPrecision } from '../ui/topbar/precision-options.js';
 import { nameUnusualSummation } from '../ui/topbar/summation-options.js';
 import {
   drawColormapSlices,
@@ -94,6 +96,11 @@ const READING_HEIGHT = 15;
 const PADDING_X = 10;
 const GAP = 12;
 const MAX_TICKS = 10;
+
+/** `as before` alone would not say before what; longer, it would not fit under a narrow view. */
+const OLD_PRECISION = 'as before (1 tone)';
+/** Room that the name of a band keeps, in px, before the texts after it are cut too. */
+const MIN_BAND_NAME_WIDTH = 40;
 
 const FONT_FAMILY = "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 const BACKGROUND = '#15181d';
@@ -179,7 +186,7 @@ function buildReading(
   return figures && { reading: formatRelativeReading(figures, levelUnit(band)) };
 }
 
-/** The analysed band, with its width, and the summation between sources when it is not the default. */
+/** The analysed band, with its width, then the precision and the summation when they are not the default. */
 export function formatBandText(scene: ProjectScene): string {
   const { bandSelection } = scene;
   const parts =
@@ -188,9 +195,18 @@ export function formatBandText(scene: ProjectScene): string {
           formatBandFrequency(bandSelection.frequencyHz),
           resolveBandwidthOption(resolveBandwidthOctaves(bandSelection)).label.toLowerCase(),
         ]
-      : [bandSelection.label];
+      : [bandSelection.label, ...unusualPrecision(scene)];
 
   return [...parts, ...unusualSummation(scene)].join(', ');
+}
+
+/** The precision of a broadband selection in a few words, nothing for the default. */
+function unusualPrecision(scene: ProjectScene): string[] {
+  const name = nameUnusualPrecision(scene);
+  if (name === null) return [];
+  return [
+    resolveBroadbandPrecision(scene) === 1 ? OLD_PRECISION : `${name.toLowerCase()} precision`,
+  ];
 }
 
 /** The summation between sources in a few words, nothing for the default. */
@@ -386,7 +402,7 @@ export function paintPictureCaption(
   ctx.restore();
 }
 
-/** When the band is too long, its name is cut, not the figures after the last comma. */
+/** When the band is too long, its name is cut, not the width, the precision or the summation after it. */
 function joinViewAndBand(
   ctx: CanvasRenderingContext2D,
   { viewTitle, bandText }: PictureCaption,
@@ -396,9 +412,11 @@ function joinViewAndBand(
   const start = `${viewTitle} · `;
   const bandRoom = room - ctx.measureText(start).width;
   if (ctx.measureText(bandText).width <= bandRoom) return start + bandText;
-  const comma = bandText.lastIndexOf(', ');
-  const end = comma < 0 ? '' : bandText.slice(comma);
-  const nameRoom = bandRoom - ctx.measureText(end).width;
+  // The name can hold commas too
+  const ends = [...bandText.matchAll(/, /g)].map(({ index }) => bandText.slice(index));
+  const roomBefore = (text: string): number => bandRoom - ctx.measureText(text).width;
+  const end = ends.find((text) => roomBefore(text) >= MIN_BAND_NAME_WIDTH) ?? ends.at(-1) ?? '';
+  const nameRoom = roomBefore(end);
   return start + cutText(ctx, bandText.slice(0, bandText.length - end.length), nameRoom) + end;
 }
 

@@ -1,15 +1,17 @@
 # Status
 
-Written on 26 December 2026, 06:10 UTC, and again at every merge and every stop.
+Written on 26 December 2026, 11:49 UTC, and again at every merge and every stop.
 
-**Next step:** F29 in `work/f29` (`/home/user/wss-d`): screen part, review, merge. Then stop: on 26 December, the user asked for no new feature after F15 and F29. F16 to F25 wait for the user's word.
+**Next step:** F30, selected improvements from the original project (30 commits of 16 to 26 December, no rebase: 167 conflicts): list in `/home/user/wss-tools/upstream/notes.md`. Then stop: on 26 December, the user asked for no other feature. F16 to F25 wait for the user's word.
 
 ## Open
 
-Nothing in this branch. F29, broadband maps with a precision that can be set, is in `work/f29` (`/home/user/wss-d`).
+Nothing in this branch.
 
 ## Merged
 
+- **F29 Precise and fast broadband maps.** Full gate and review. Not tried: imported GLL and CLF files with it, a phone, Firefox, Safari. Two
+  pictures of the guide still show the old figures (`03-frontfills-coverage-histogram`, `t06-02-outdoor-endfire-delay-ring`).
 - **F15 Auto splay.** Full gate and review. Not tried: imported loudspeakers with off-axis phase, a real touch screen, Firefox, Safari. The
   offline start of its worker was tried by hand only.
 - **F14 Line arrays.** Full gate and review. The boxes are generic models. Not tried: printing the report with arrays, GLL and CLF
@@ -50,13 +52,13 @@ tried on two questions, saved nothing, and was not kept.
 
 On 25 December, the user asked to correct "Auto Time-Alignment" right after F27: done, as F28.
 
+On 26 December, the user decided that broadband maps get the finer calculation, with a precision that can be set, and asked for a look at
+performance: F29. The figures of old projects may change.
+
 ## Known, waits for the user
 
-**A broadband map is uneven by calculation.** It adds up one pure tone per 1/3 octave, a microphone 241
-frequencies. Against 6000 frequencies, at 24 places in three demos and a festival rig: map in dBA −2.1 to
-+1.5 dB (mean −0.12 to +0.22), microphone −0.6 to +0.3 dB. In dBZ both are within 0.35 dB. So the average holds, and
-the share within ±3 dB is estimated from a map that is too spotty. It was so before the fork. The exact sum of F01 could be used, but
-the figures of old projects would change: the user decides.
+Single bands with a width (1/3 octave, 1 octave) are off for line arrays where no box aims: up to 2.8 dB at 8 kHz and 6 dB at 16 kHz,
+about 15 dB under the loudest place. With angles that fit, 0.3 and 0.75 dB. Older than F29; offered to the user as a task of its own.
 
 On a phone held upright, the maps are 45 px wide and the menus of the top bar lie under other buttons.
 Sideways, all can be reached. It was so before the fork.

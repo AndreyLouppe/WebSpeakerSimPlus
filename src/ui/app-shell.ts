@@ -39,6 +39,7 @@ import {
 import { readLineArrays } from '../model/line-arrays.js';
 import { ProjectStore } from '../model/project-store.js';
 import type { LineArrayInstance } from '../model/project-types.js';
+import { isBroadbandNoteDue, markBroadband } from '../model/broadband-note.js';
 import { SessionStorageRepository, type SavedProjectRecord } from '../model/session-storage.js';
 import {
   parseUrlState,
@@ -182,6 +183,7 @@ export class WebSpeakerSimApp extends LitElement {
       saveWorkspaceSession({
         activePresetId: this.activePresetId,
         scene: this.store.scene,
+        ...markBroadband(this.store.isBroadbandNoteDue),
         colormap: this.store.colormap,
         layoutMode: this.layoutMode,
         chartDrawerExpanded: this.chartDrawerExpanded,
@@ -223,6 +225,9 @@ export class WebSpeakerSimApp extends LitElement {
     }
 
     this.store = new ProjectStore(initialScene);
+    if (savedSession && initialScene === savedSession.scene) {
+      this.store.setBroadbandNoteDue(isBroadbandNoteDue(savedSession, initialScene));
+    }
     if (
       savedSession?.colormap &&
       (!urlState.presetId || savedSession.activePresetId === urlState.presetId)
@@ -258,7 +263,7 @@ export class WebSpeakerSimApp extends LitElement {
       if (changeKind === 'colormap' && !this.isLoadingPreset) {
         this.hasUnsavedFileChanges = true;
       }
-      if (changeKind === 'scene' || changeKind === 'colormap') {
+      if (changeKind === 'scene' || changeKind === 'colormap' || changeKind === 'broadband-note') {
         this.scheduleAutosave();
       }
       if (changeKind === 'scene') {
@@ -272,6 +277,8 @@ export class WebSpeakerSimApp extends LitElement {
     });
 
     this.requestLayoutImages();
+    const broadbandNote = this.describeBroadbandNote();
+    if (broadbandNote) this.showToast(`Your last project is open.${broadbandNote}`);
     void this.hydrateIndexedDb();
   }
 
@@ -551,6 +558,13 @@ export class WebSpeakerSimApp extends LitElement {
     this.toastSeq++;
   }
 
+  /** Said when a project opens, where nobody has opened the panel with the whole note yet. */
+  private describeBroadbandNote(): string {
+    return this.store.isBroadbandNoteDue && this.store.scene.bandSelection.kind !== 'single'
+      ? ' Broadband levels are finer than when it was saved, so they differ: see the marked button beside the band.'
+      : '';
+  }
+
   private readonly whenFineMap = async (): Promise<SimulationSnapshot> => {
     await this.simController.whenIdle();
     return this.simController.snapshot;
@@ -655,7 +669,9 @@ export class WebSpeakerSimApp extends LitElement {
         this.hasUnsavedFileChanges = false;
         this.flushAutosave();
         this.showToast(
-          res.arePicturesKept ? `Opened "${res.handle.name}".` : LAYOUT_PICTURE_NOT_KEPT,
+          res.arePicturesKept
+            ? `Opened "${res.handle.name}".${this.describeBroadbandNote()}`
+            : LAYOUT_PICTURE_NOT_KEPT,
         );
         return;
       }
@@ -681,7 +697,9 @@ export class WebSpeakerSimApp extends LitElement {
       this.hasUnsavedFileChanges = false;
       this.scheduleAutosave();
       this.showToast(
-        arePicturesKept ? `Imported project "${scene.name}".` : LAYOUT_PICTURE_NOT_KEPT,
+        arePicturesKept
+          ? `Imported project "${scene.name}".${this.describeBroadbandNote()}`
+          : LAYOUT_PICTURE_NOT_KEPT,
       );
     } catch (err) {
       this.showToast(`Project import failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -947,10 +965,11 @@ export class WebSpeakerSimApp extends LitElement {
           void this.repository.clearActiveFileHandle().catch(() => {});
           this.store.setColormap({ relativeToleranceDb: undefined, ...proj.colormap });
           this.store.replaceProject(proj.scene, true);
+          this.store.setBroadbandNoteDue(isBroadbandNoteDue(proj, proj.scene));
           this.alignment = DEFAULT_ALIGNMENT_CHOICE;
           this.hasUnsavedFileChanges = false;
           this.projectsModalOpen = false;
-          this.showToast(`Loaded "${proj.name}".`);
+          this.showToast(`Loaded "${proj.name}".${this.describeBroadbandNote()}`);
         }}
         .onDeleteProject=${async (projectId: string) => {
           await this.repository.deleteProject(projectId);

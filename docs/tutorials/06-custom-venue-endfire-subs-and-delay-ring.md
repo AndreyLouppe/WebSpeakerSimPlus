@@ -75,11 +75,11 @@ Switch **`Scene ▾`** in the top bar to **`Outdoor Field — 15" Mains + End-Fi
 <!-- screenshot
 app: wss
 scene: t06-02-outdoor-endfire-delay-ring
-description: 55 m x 30 m Outdoor Festival Field preset showing 15-inch main hangs, 4-deep End-Fire subwoofer array, and 26 m delay tower ring achieving 81% +-3 dB coverage.
+description: 55 m x 30 m Outdoor Festival Field preset showing 15-inch main hangs, 4-deep End-Fire subwoofer array, and 26 m delay tower ring achieving 83% +-3 dB coverage.
 annotations:
   - badge: 1
     target: "[data-testid='coverage-metrics']"
-    label: "81% ±3 dB Across 52 m Field"
+    label: "83% ±3 dB Across 52 m Field"
     placement: bottom
   - badge: 2
     target: "[data-testid='viewport-plan']"
@@ -105,7 +105,7 @@ Select **`Center 4-Deep End-Fire Subs`** under **Subwoofer Arrays** (`Array Mode
 
 ## 3. Checking Throw & Delay Ring Timing with the Acoustic Ruler (`Shift + Drag`)
 
-On a `52 m` field, inverse-square spreading (`-6 dB` per distance doubling) plus `26 °C` high-frequency air absorption (`ISO 9613-1`) causes main hangs alone to drop more than `14 dB` from front barrier to the rear field. Adding **`Delay Tower L / R`** at **`X = 26 m`** restores rear-field vocal intelligibility and brings broadband `±3 dB` evenness to **`81%`**.
+On a `52 m` field, inverse-square spreading (`-6 dB` per distance doubling) plus `26 °C` high-frequency air absorption (`ISO 9613-1`) causes main hangs alone to drop more than `14 dB` from front barrier to the rear field. Adding **`Delay Tower L / R`** at **`X = 26 m`** restores rear-field vocal intelligibility and brings broadband `±3 dB` evenness to **`83%`**.
 
 1. **Quick Geometric Flight-Time Check (`Shift + Drag` Ruler):**
    - Switch layout to **`Plan`** (key **`2`**) or use **Split** view, hold **`Shift`**, and drag from **`Main Hang L`** (`X = 0.5 m, Y = 8.0 m`) out to **`Delay Tower L`** (`X = 26 m, Y = 11 m`) or **`Rear Field (42 m)`**:

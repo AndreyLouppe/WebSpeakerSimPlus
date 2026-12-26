@@ -14,7 +14,7 @@ import { tryChanges } from '../lib/edit.js';
 import { ToolError, unlessRefused } from '../lib/errors.js';
 import { resolveProjectPath } from '../lib/files.js';
 import { cleanName, level, position, short, signed, table } from '../lib/format.js';
-import { createDraft, readValue } from '../lib/naming.js';
+import { PRECISION_FIELD, createDraft, readValue } from '../lib/naming.js';
 import { meters } from '../lib/objects.js';
 import { chooseSection, describeSection, sectionData } from '../lib/section.js';
 import {
@@ -38,6 +38,7 @@ import {
   type SweepRanking,
   type SweepResult,
 } from '../lib/sweep.js';
+import { describeBroadband, describeBroadbandAtPoints } from '../lib/precision.js';
 import { describeSummation } from '../lib/summation.js';
 import { describeWhatIsOn, readWhatIsOn, type WhatIsOn } from '../lib/switches.js';
 import { createPause, defineTool, type ToolDefinition } from '../lib/tool.js';
@@ -278,6 +279,7 @@ export function createCalculationTools(root: string): ToolDefinition[] {
           '±3 dB %: share of the surface within 3 dB of the mean.',
           ...(toleranceDb ? [describeAverages(results, toleranceDb)] : []),
           ...describeBands(list, width),
+          ...describePrecisions(opened, list),
         ].join('\n');
         return { text, data: { results } };
       },
@@ -390,6 +392,7 @@ export function createCalculationTools(root: string): ToolDefinition[] {
           table(header, rows),
           ...(summation ? [`Levels with ${summation}.`] : []),
           ...describeBands(list, width),
+          ...describeBroadbandAtPoints(list, scene, saved?.scene),
           ...results.flatMap(describeArrivals),
           ...(section ? [`Section ${describeSection(inPlane)}.`] : []),
           ...(changes ?? []).map((change) => describeSectionChange(change, isAngled)),
@@ -505,7 +508,7 @@ export function createCalculationTools(root: string): ToolDefinition[] {
           ...listTexts(describeWhatIsOn(whatIsOn)).map((on) =>
             isSwitched ? `${on}, before the values tried` : on,
           ),
-          describeSweep(opened, file, result, args),
+          describeSweep(opened, file, result, args, parseBands(args.bands, args.bandwidth)),
         ].join('\n');
         return { text, data: { ...whatIsOn, ...result } };
       },
@@ -541,6 +544,19 @@ function describeBands(bands: readonly Band[], width: BandwidthKey): string[] {
     `Bands around one frequency are ${describeBandwidth(width)} wide, each computed as if it received ` +
       'all the power: together they show the frequency response, but they do not compare with dBA.',
   ];
+}
+
+/** One line when all projects have the same precision, otherwise one for each. */
+function describePrecisions(
+  opened: readonly { readonly project: Project; readonly saved: Project | null }[],
+  bands: readonly Band[],
+): string[] {
+  const isComparison = opened.length > 1;
+  const lines = opened.flatMap(({ project, saved }) =>
+    describeBroadband(bands, project.scene, isComparison ? null : saved?.scene),
+  );
+  if (new Set(lines).size <= 1) return lines.slice(0, 1);
+  return lines.map((line, i) => `${String.fromCharCode(65 + i)}: ${line}`);
 }
 
 function describeRow(row: CoverageRow): string[] {
@@ -680,6 +696,7 @@ function describeSweep(
     readonly align?: unknown;
     readonly rankBy: SweepRanking;
   },
+  bands: readonly Band[],
 ): string {
   const { combinations, evaluated, complete, current, saved, best } = result;
   const progress = complete
@@ -717,6 +734,7 @@ function describeSweep(
     readValue(draft, name).name.startsWith('scene.summation'),
   );
   const summation = isSummationVaried ? null : describeSummation(project.scene);
+  const isPrecisionVaried = varied.some((name) => readValue(draft, name).name === PRECISION_FIELD);
   const summationNow = describeSummation(file.scene);
   const isTrial = project !== file;
   return [
@@ -730,6 +748,7 @@ function describeSweep(
     ...(summationNow !== summation && (saved || !isTrial)
       ? [`"now" with ${summationNow ?? 'the phase of all sources'}.`]
       : []),
+    ...(isPrecisionVaried ? [] : describeBroadband(bands, project.scene, file.scene)),
     '',
     table(
       [

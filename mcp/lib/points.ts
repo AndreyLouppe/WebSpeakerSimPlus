@@ -302,6 +302,11 @@ function evaluateLevels(
   );
 }
 
+/** True for the bands that a point has from the calculation of the microphones. */
+export function isReadAsMicrophone({ label }: Band): boolean {
+  return label in MIC_READINGS;
+}
+
 function listArrivals(project: Project, point: PlacedPoint): Arrival[] {
   const { scene, speakers } = project;
   const radiators = expandSceneRadiators(scene, speakers);

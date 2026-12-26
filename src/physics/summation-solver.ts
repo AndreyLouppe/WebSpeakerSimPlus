@@ -6,12 +6,7 @@
  * and Side Section receptor grids.
  */
 
-import {
-  ISO_THIRD_OCTAVE_BANDS_HZ,
-  computeAirAbsorptionTable,
-  computeFrequencyWeightingDb,
-  computeSpeedOfSoundMpS,
-} from 'stagebus/acoustics';
+import { computeAirAbsorptionTable, computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import { evaluateCompiledDspAtFrequency } from 'stagebus/dsp';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type {
@@ -29,6 +24,12 @@ import {
   placeBandNodes,
   type PartialCoherence,
 } from './band-integral.js';
+import { createBroadbandLevelEvaluator } from './broadband-field.js';
+import {
+  BROADBAND_PRECISIONS,
+  listBroadbandTones,
+  resolveBroadbandPrecision,
+} from './broadband-tones.js';
 import {
   CELL_MASK_AUDIENCE,
   CELL_MASK_BACKGROUND,
@@ -47,6 +48,7 @@ import {
 } from './summation-mode.js';
 import { computeLocalDirection, type Mat3, type Vec3 } from './transform3d.js';
 import { countLinePhaseTurns, fillLineFactors } from './waveguide.js';
+import { isInPart, type WorkPart } from './work-part.js';
 
 export {
   CELL_MASK_AUDIENCE,
@@ -89,6 +91,10 @@ export interface SectionGridResult {
 export interface LevelEvaluationOptions {
   /** Upper limit of the number of frequencies computed in the band; as many as needed when absent. */
   readonly maxBandSamples?: number;
+  /** Upper limit of the tones per 1/3 octave of a broadband selection; those of the project when absent. */
+  readonly maxTonesPerBand?: number;
+  /** Computes only these rows or points and leaves 0 at the others; everything when absent. */
+  readonly part?: WorkPart;
 }
 
 interface EvaluationBands {
@@ -102,32 +108,8 @@ function buildEvaluationBands(
   selection: AnalysisBandSelection,
   scene: ProjectScene,
 ): EvaluationBands {
-  let freqs: number[];
-  let weights: number[];
-
-  if (selection.kind === 'single') {
-    freqs = [selection.frequencyHz];
-    weights = [1.0];
-  } else {
-    freqs = ISO_THIRD_OCTAVE_BANDS_HZ.filter(
-      (f) => f >= selection.minHz * 0.98 && f <= selection.maxHz * 1.02,
-    );
-    if (freqs.length === 0) {
-      freqs = [1000];
-    }
-    const bandNorm = 1 / freqs.length;
-    weights = freqs.map((f) => {
-      let progDb = 0;
-      if (selection.spectrumShape === 'music') {
-        if (f <= 100) progDb = 3.0;
-        else if (f > 2000) progDb = -3.0 * Math.log2(f / 2000);
-      }
-      const iecDb = computeFrequencyWeightingDb(f, selection.weighting);
-      return bandNorm * Math.pow(10, (progDb + iecDb) / 10);
-    });
-  }
-
-  return tabulateBands(Float32Array.from(freqs), Float32Array.from(weights), scene);
+  const { frequenciesHz, energyWeights } = listBroadbandTones(selection, 1);
+  return tabulateBands(Float32Array.from(frequenciesHz), Float32Array.from(energyWeights), scene);
 }
 
 function tabulateBands(
@@ -664,6 +646,15 @@ function tabulateCoherence(mix: SourceMix, nodesHz: Float32Array): PartialCohere
   };
 }
 
+/** The precision of the project, or the next one below that keeps within the limit. */
+function resolveTonesPerBand(
+  scene: ProjectScene,
+  { maxTonesPerBand = Infinity }: LevelEvaluationOptions,
+): number {
+  const allowed = BROADBAND_PRECISIONS.filter((tones) => tones <= maxTonesPerBand);
+  return Math.min(resolveBroadbandPrecision(scene), Math.max(1, ...allowed));
+}
+
 /** Prepares `scene` once and returns the level in dB of its band selection at any point. */
 function createLevelEvaluator(
   scene: ProjectScene,
@@ -690,6 +681,12 @@ function createLevelEvaluator(
     }
   }
 
+  const tonesPerBand = resolveTonesPerBand(scene, options);
+  if (selection.kind === 'band-average' && tonesPerBand > 1 && radiators.length > 0) {
+    const tones = listBroadbandTones(selection, tonesPerBand);
+    return createBroadbandLevelEvaluator(scene, radiators, tones, tonesPerBand, mix);
+  }
+
   const bands = buildEvaluationBands(selection, scene);
   if (mix) return createMixedLevelEvaluator(mix, bands);
   const tables = precomputeRadiatorTables(radiators, bands.frequenciesHz);
@@ -706,7 +703,8 @@ export function evaluatePointLevels(
   options?: LevelEvaluationOptions,
 ): Float32Array {
   const evaluateLevel = createLevelEvaluator(scene, speakerMap, options);
-  return Float32Array.from(points, (point) => evaluateLevel(point));
+  const part = options?.part;
+  return Float32Array.from(points, (point, i) => (isInPart(i, part) ? evaluateLevel(point) : 0));
 }
 
 /** Evaluates the 2D Plan view SPL grid across `scene.planBounds` and computes audience coverage statistics. */
@@ -728,6 +726,7 @@ export function evaluatePlanGrid(
   const surfaceMask = new Uint8Array(rows * cols);
 
   for (let r = 0; r < rows; r++) {
+    if (!isInPart(r, options?.part)) continue;
     const y = ys[r];
     for (let c = 0; c < cols; c++) {
       const x = xs[c];
@@ -766,6 +765,7 @@ export function evaluateSectionGrid(
   const splDb = new Float32Array(rows * cols);
 
   for (let r = 0; r < rows; r++) {
+    if (!isInPart(r, options?.part)) continue;
     for (let c = 0; c < cols; c++) {
       splDb[r * cols + c] = evaluateLevel(sectionToWorld(plane, ds[c], zs[r]));
     }

@@ -77,6 +77,20 @@ export class WssTopbar extends LitElement {
         min-inline-size: 70px;
       }
 
+      .wss-analysis-btn {
+        position: relative;
+      }
+
+      .wss-note-mark {
+        position: absolute;
+        top: 3px;
+        right: 3px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--_sbus-accent-bright, #38bdf8);
+      }
+
       /* The width, then the summation between sources: the band selector gives up the room */
       .wss-analysis-btn[data-long] {
         padding: 0 6px;
@@ -106,6 +120,12 @@ export class WssTopbar extends LitElement {
         font-size: 11px;
         line-height: 1.4;
         color: var(--_sbus-text-muted, #94a3b8);
+      }
+
+      .wss-popover-note {
+        padding: 6px 8px;
+        border-left: 2px solid var(--_sbus-accent-bright, #38bdf8);
+        color: var(--_sbus-text, #e2e8f0);
       }
 
       #wss-heatmap-popover :disabled {

@@ -236,6 +236,8 @@ export interface ProjectScene {
   readonly bandSelection: AnalysisBandSelection;
   /** Summation between sources; with their phase when absent. */
   readonly summation?: SummationSettings;
+  /** Tones per 1/3 octave of a broadband map, 8 when absent. Read it with `resolveBroadbandPrecision`. */
+  readonly broadbandPrecision?: 1 | 4 | 16 | 32;
   readonly planBounds: ViewportBounds2D;
   readonly sectionBounds: SectionBounds2D;
   readonly defaultListenerHeightM: number;

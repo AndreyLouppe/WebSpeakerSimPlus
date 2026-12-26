@@ -11,6 +11,9 @@ describe('formatAnalysisButtonLabel', () => {
     expect(formatAnalysisButtonLabel(store)).toBe('Wide');
     store.setSummation({ mode: 'power' });
     expect(formatAnalysisButtonLabel(store)).toBe('Wide · Power');
+    store.setBroadbandPrecision(4);
+    expect(formatAnalysisButtonLabel(store)).toBe('Wide · Draft · Power');
+    // A single band has no precision to name
     store.setBandSelection({ kind: 'single', frequencyHz: 1000 });
     expect(formatAnalysisButtonLabel(store)).toBe('Tone · Power');
     store.setAnalysisBandwidth(1 / 3);

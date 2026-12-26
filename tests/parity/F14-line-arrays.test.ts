@@ -742,7 +742,10 @@ describe('AC3 · a curved array covers its total angle', () => {
 
 describe('AC4 · nothing changes without line arrays and without the field', () => {
   const builtins = getBuiltinSpeakerMap();
-  const preset = (): ProjectScene => getDemoPresetById('club-cardioid-pa').createScene();
+  const preset = (): ProjectScene => ({
+    ...getDemoPresetById('club-cardioid-pa').createScene(),
+    broadbandPrecision: 1,
+  });
 
   // Figures of the code of 2026-12-26, before F14. 0.001 dB: rounding of 32-bit levels and of exp
   it('keeps the map and a response of a demo project', () => {

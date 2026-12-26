@@ -19,6 +19,7 @@ import {
   type SectionGridResult,
 } from './summation-solver.js';
 import { evaluateVirtualMicFromRadiators, type VirtualMicResponse } from './virtual-mic-solver.js';
+import { isInPart, type WorkPart } from './work-part.js';
 
 /** Discriminated union of request messages accepted by `SimulationWorkerEngine`. */
 export type SimulationWorkerRequest =
@@ -38,11 +39,15 @@ export type SimulationWorkerRequest =
       readonly sectionStepM: number;
       /** Upper limit of the number of frequencies computed in an analysis band, for a quick preview. */
       readonly maxBandSamples?: number;
+      /** Upper limit of the tones per 1/3 octave of a broadband map, for a quick preview. */
+      readonly maxTonesPerBand?: number;
       /** Steps of the levels against distance, shared by all areas. Without it, no profile. */
       readonly profileSteps?: number;
       readonly includePlanGrid?: boolean;
       readonly includeSectionGrid?: boolean;
       readonly includeVirtualMics?: boolean;
+      /** The share of one of several workers: rows of the maps, points of the profile, microphones. */
+      readonly part?: WorkPart;
     };
 
 /** Scene evaluation response payload emitted by `SimulationWorkerEngine`. */
@@ -55,6 +60,10 @@ export interface SimulationWorkerResponse {
   readonly virtualMics: readonly VirtualMicResponse[];
   /** Null when the request has no `profileSteps`. */
   readonly levelProfile?: LevelProfile | null;
+  /** The part that was asked for. The maps have their full size, with 0 at the other rows. */
+  readonly part?: WorkPart;
+  /** With `part`: place of each of `virtualMics` among the microphones of the project. */
+  readonly micPlaces?: readonly number[];
 }
 
 /** Stateful simulation worker engine storing speaker definitions and evaluating scene grids and virtual mics. */
@@ -90,7 +99,12 @@ export class SimulationWorkerEngine {
         const includePlan = msg.includePlanGrid ?? true;
         const includeSection = msg.includeSectionGrid ?? true;
         const includeMics = msg.includeVirtualMics ?? true;
-        const options = { maxBandSamples: msg.maxBandSamples };
+        const { part } = msg;
+        const options = {
+          maxBandSamples: msg.maxBandSamples,
+          maxTonesPerBand: msg.maxTonesPerBand,
+          part,
+        };
 
         const planGrid = includePlan
           ? evaluatePlanGrid(msg.scene, this.speakers, msg.planStepM, options)
@@ -100,11 +114,13 @@ export class SimulationWorkerEngine {
           : null;
 
         const virtualMics: VirtualMicResponse[] = [];
+        const micPlaces: number[] = [];
         if (includeMics) {
           const radiators = expandSceneRadiators(msg.scene, this.speakers);
-          for (const mic of msg.scene.virtualMics) {
-            if (!mic.enabled) continue;
+          for (const [place, mic] of msg.scene.virtualMics.entries()) {
+            if (!mic.enabled || !isInPart(place, part)) continue;
             virtualMics.push(evaluateVirtualMicFromRadiators(mic, msg.scene, radiators));
+            micPlaces.push(place);
           }
         }
 
@@ -121,6 +137,7 @@ export class SimulationWorkerEngine {
           sectionGrid,
           virtualMics,
           levelProfile,
+          ...(part && { part, micPlaces }),
         };
       }
     }

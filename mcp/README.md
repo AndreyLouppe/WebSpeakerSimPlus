@@ -61,6 +61,12 @@ The relative map of the app is `colormap.relativeToleranceDb` in `edit_project` 
 off); `evaluate_coverage` takes `toleranceDb` for the shares within, above and below the average of all
 audience zones, which the answer names (`rows[].tolerance.averageDb`), with their changes under `set`.
 
+Broadband levels (`A`, `sub`, `40-400`) are the sum of several tones per 1/3 octave, and every answer with one
+says how precise it is. `{"scene.broadbandPrecision": 16}` in `set` changes it, to try it or to keep it: 4 (draft),
+8 (default), 16, 32 (about four times slower), or 1 for the figures from before December 2026, to compare with an
+old report. The levels in dBA, dBC and dBZ of `evaluate_points` are those of a microphone and do not follow it.
+`describe_project` says when a project is older than these levels.
+
 A zone can turn, be curved and follow the ground. In `add.zones`, or with `set`: `orientationDeg` (from above,
 like an azimuth, around the middle of the front at `xStart`, `yCenter`), `shape` (`trapezoid`,
 `right-trapezoid` with `straightSide`, `sector` with `sweepDeg`, `ring` with `sweepDeg` and `innerRadiusM`), and
@@ -113,5 +119,6 @@ node mcp/start.mjs call evaluate_coverage '{"project": "party"}' --json
   of the app (`src/physics/group-alignment.ts`); `lib/alignment.ts` chains it over several groups.
   `auto_splay` uses `src/physics/auto-splay.ts`, the search of the app.
 - `start.mjs` bundles the sources at each start, in a fraction of a second. `npm run build:mcp` writes
-  the single file, with the fonts, the SVG renderer and their licenses.
+  the single file, with the fonts, the SVG renderer and their licenses. Both keep the scratch arrays of the solver
+  `const`, which esbuild would turn into `var`: broadband levels would take a third longer.
 - Contract and tests: `docs/parity/features/F26-mcp-server.md`, `tests/parity/F26-*.test.ts`.

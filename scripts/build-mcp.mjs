@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
+import { build, transform } from 'esbuild';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -33,7 +33,7 @@ export async function buildMcpServer({ outfile, isStandalone }) {
     platform: 'node',
     format: 'esm',
     target: 'node20',
-    minify: isStandalone,
+    write: false,
     legalComments: 'none',
     logLevel: 'silent',
     metafile: true,
@@ -46,9 +46,22 @@ export async function buildMcpServer({ outfile, isStandalone }) {
         `const require = __createRequire(import.meta.url);`,
     },
   });
+  let code = restoreConstArrays(result.outputFiles[0].text);
   if (isStandalone) {
-    fs.appendFileSync(outfile, `\n/*\n${collectLicenses(Object.keys(result.metafile.inputs))}*/\n`);
+    ({ code } = await transform(code, { minify: true, target: 'node20', legalComments: 'none' }));
+    code += `\n/*\n${collectLicenses(Object.keys(result.metafile.inputs))}*/\n`;
   }
+  fs.mkdirSync(path.dirname(outfile), { recursive: true });
+  fs.writeFileSync(outfile, code);
+}
+
+/**
+ * A bundle of esbuild turns the `const` of a module into `var`, and no option prevents it. V8 then looks
+ * up the scratch arrays of the solver again in its inner loops, and a broadband map takes a third longer.
+ * The names of a bundle are unique, and only a declaration of a module starts its line.
+ */
+function restoreConstArrays(code) {
+  return code.replace(/^var (?=\w+ = new Float64Array\()/gm, 'const ');
 }
 
 /** Replaces `mcp/render/resources.ts` by the content of the files it names. */
