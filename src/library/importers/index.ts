@@ -28,6 +28,25 @@ export {
   type FrdImportOptions,
 };
 
+/** Shown for a loudspeaker file that cannot be read. */
+export const SPEAKER_FILE_DAMAGED = 'This file is damaged, or not a loudspeaker file.';
+
+/** What a balloon needs to give a level: a foreign file with a `name` and a `balloon` lacks it. */
+function assertUsable(speaker: SpeakerDefinition): SpeakerDefinition {
+  const { frequenciesHz, polarAnglesDeg, meridianAnglesDeg, ...curves } = speaker.balloon;
+  const cells = frequenciesHz.length * polarAnglesDeg.length * meridianAnglesDeg.length;
+  const isUsable =
+    cells > 0 &&
+    curves.attenuationDb.length === cells &&
+    curves.onAxisMagDb.length === frequenciesHz.length &&
+    curves.onAxisPhaseRad.length === frequenciesHz.length &&
+    [frequenciesHz, polarAnglesDeg, meridianAnglesDeg, curves.attenuationDb].every((values) =>
+      values.every(Number.isFinite),
+    );
+  if (!isUsable) throw new Error('Invalid .json speaker definition: its balloon is incomplete.');
+  return speaker;
+}
+
 /**
  * Dispatches a loudspeaker file (`ArrayBuffer`) by extension or header magic into
  * one or more `SpeakerDefinition` models.
@@ -58,7 +77,7 @@ export async function importSpeakerArrayBuffer(
   const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
 
   if (lower.endsWith('.json')) {
-    return [deserializeSpeakerFromJson(text, false)];
+    return [assertUsable(deserializeSpeakerFromJson(text, false))];
   }
 
   if (

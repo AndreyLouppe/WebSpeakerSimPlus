@@ -78,6 +78,8 @@ export const WSS_TEST_IDS = {
   sceneSidebar: 'scene-sidebar',
   inspectorPane: 'inspector-pane',
   toastBanner: 'toast-banner',
+  simErrorBanner: 'sim-error-banner',
+  simRetryBtn: 'sim-retry-btn',
   saveProjectDbBtn: 'btn-save-project-db',
 
   // Scene Tree Action Buttons & Fixed Rows

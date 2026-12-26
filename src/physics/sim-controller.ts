@@ -11,7 +11,7 @@ import type { ProjectScene } from '../model/project-types.js';
 import { resolveGridSteps, type GridQuality } from './grid-steps.js';
 import { COARSE_PROFILE_STEPS, FINE_PROFILE_STEPS, type LevelProfile } from './level-profile.js';
 import type { SimulationWorkerResponse } from './sim-worker-core.js';
-import { SolverPool } from './solver-pool.js';
+import { SolverPool, type SolverFailure } from './solver-pool.js';
 import type { PlanGridResult, SectionGridResult } from './summation-solver.js';
 import type { VirtualMicResponse } from './virtual-mic-solver.js';
 
@@ -32,7 +32,20 @@ export interface SimulationSnapshot {
   readonly isRefining: boolean;
   /** Levels against distance in the section plane; null before the first result. */
   readonly levelProfile?: LevelProfile | null;
+  /** Set when no result came for the project as it is now: there are no maps, nor levels, then. */
+  readonly failure?: SolverFailure;
+  /** With `failure`: `retry` was called, and nothing has come yet. */
+  readonly isRetrying?: boolean;
 }
+
+const EMPTY_SNAPSHOT: SimulationSnapshot = {
+  planGrid: null,
+  sectionGrid: null,
+  virtualMics: [],
+  computeTimeMs: 0,
+  isRefining: false,
+  levelProfile: null,
+};
 
 /** Callback invoked whenever `SimulationController` publishes a new `SimulationSnapshot`. */
 export type SimulationSnapshotListener = (snapshot: SimulationSnapshot) => void;
@@ -59,14 +72,7 @@ export class SimulationController {
   private readonly idleWaiters = new Set<() => void>();
   private lastScene: ProjectScene;
 
-  private latestSnapshot: SimulationSnapshot = {
-    planGrid: null,
-    sectionGrid: null,
-    virtualMics: [],
-    computeTimeMs: 0,
-    isRefining: false,
-    levelProfile: null,
-  };
+  private latestSnapshot: SimulationSnapshot = EMPTY_SNAPSHOT;
 
   constructor(store: ProjectStore, preferWebWorker: boolean = true) {
     this.store = store;
@@ -74,6 +80,7 @@ export class SimulationController {
 
     this.pool = new SolverPool({
       onResult: (result) => this.onWorkerResult(result),
+      onFailure: (failure) => this.onFailure(failure),
       workerCount: preferWebWorker ? undefined : 0,
     });
 
@@ -108,8 +115,24 @@ export class SimulationController {
     );
   }
 
+  /** Starts all workers anew and computes the project as it is now. */
+  public retry(): void {
+    this.pool.restart();
+    this.inFlight = false;
+    this.pendingQuality = null;
+    // The line stays until something comes, which can be 10 s
+    if (this.latestSnapshot.failure) {
+      this.latestSnapshot = { ...this.latestSnapshot, isRetrying: true };
+      this.publish();
+    }
+    this.scheduleEvaluation(false);
+  }
+
+  /** Ends with the fine map, or without one when nothing answers: see `failure` of the snapshot. */
   public whenIdle(): Promise<void> {
-    if (this.isIdle) {
+    const { failure } = this.latestSnapshot;
+    // `failed` and at work again: that answer counts
+    if (this.isIdle || failure === 'no-answer' || (failure === 'failed' && !this.inFlight)) {
       return Promise.resolve();
     }
     return new Promise<void>((resolve) => {
@@ -118,7 +141,10 @@ export class SimulationController {
   }
 
   private flushIdleWaitersIfIdle(): void {
-    if (!this.isIdle || this.idleWaiters.size === 0) return;
+    if (this.isIdle) this.wakeIdleWaiters();
+  }
+
+  private wakeIdleWaiters(): void {
     const waiters = Array.from(this.idleWaiters);
     this.idleWaiters.clear();
     for (const resolve of waiters) {
@@ -128,7 +154,7 @@ export class SimulationController {
 
   public subscribe(listener: SimulationSnapshotListener): () => void {
     this.listeners.add(listener);
-    if (this.latestSnapshot.planGrid) {
+    if (this.latestSnapshot.planGrid || this.latestSnapshot.failure) {
       listener(this.latestSnapshot);
     }
     return () => {
@@ -146,11 +172,7 @@ export class SimulationController {
       this.unsubscribeStore = null;
     }
     this.pool.dispose();
-    const waiters = Array.from(this.idleWaiters);
-    this.idleWaiters.clear();
-    for (const resolve of waiters) {
-      resolve();
-    }
+    this.wakeIdleWaiters();
   }
 
   private syncCustomSpeakers(): void {
@@ -223,9 +245,7 @@ export class SimulationController {
       levelProfile: res.levelProfile ?? null,
     };
 
-    for (const fn of this.listeners) {
-      fn(this.latestSnapshot);
-    }
+    this.publish();
 
     if (this.pendingQuality !== null) {
       const nextQ = this.pendingQuality;
@@ -234,5 +254,25 @@ export class SimulationController {
     } else {
       this.flushIdleWaitersIfIdle();
     }
+  }
+
+  private publish(): void {
+    for (const fn of this.listeners) {
+      fn(this.latestSnapshot);
+    }
+  }
+
+  /** The maps of before go: on a project that has changed since, they would pass for its own. */
+  private onFailure(failure: SolverFailure): void {
+    this.latestSnapshot = { ...EMPTY_SNAPSHOT, failure };
+    this.publish();
+    if (failure === 'failed') {
+      this.inFlight = false;
+      const next = this.pendingQuality;
+      this.pendingQuality = null;
+      // Changed since: worth another try
+      if (next !== null) this.dispatchNow(next);
+    }
+    if (this.latestSnapshot.failure) this.wakeIdleWaiters();
   }
 }

@@ -53,6 +53,7 @@ import {
   buildWssChartScene,
   buildWssCursorReadoutModel,
   computeAudienceDistribution,
+  describeAboveWindow,
   explainMissingDistribution,
   type AudienceDistribution,
   type DistributionClassWidthDb,
@@ -773,15 +774,25 @@ export class WssChartPanel extends SbusChartPanelBase {
     };
   };
 
-  /** Outside the default mode, this tab and the next ones do not show the same sum. */
-  private renderSummationNote(): TemplateResult | typeof nothing {
+  /**
+   * Above the graph of the magnitudes: how high the zoom is left, and what the next tabs add up in another way.
+   */
+  private renderMagnitudeNote(): TemplateResult | typeof nothing {
+    const above = describeAboveWindow(this.snapshot?.virtualMics ?? [], this.magSpanMode);
     const name = this.store
       ? nameUnusualSummation(resolveSummationSettings(this.store.scene).mode)
       : null;
-    if (!name) return nothing;
+    if (!above && !name) return nothing;
     return html`
-      <div class="chart-note" data-testid="chart-summation-note">
-        ${name} between sources. Phase, group delay, arrivals and .frd export: always with phase.
+      <div class="chart-note">
+        ${above && html`<span data-testid="chart-above-note">${above}${name ? ' · ' : ''}</span>`}
+        ${
+          name &&
+          html`<span data-testid="chart-summation-note"
+            >${name} between sources. Phase, group delay, arrivals and .frd export: always with
+            phase.</span
+          >`
+        }
       </div>
     `;
   }
@@ -813,7 +824,7 @@ export class WssChartPanel extends SbusChartPanelBase {
 
   public render(): TemplateResult<1> {
     return html`${super.render()}${this.plotType === 'histogram' ? this.renderFigures() : nothing}
-    ${this.plotType === 'magnitude' ? this.renderSummationNote() : nothing}
+    ${this.plotType === 'magnitude' ? this.renderMagnitudeNote() : nothing}
     ${this.plotType === 'level-distance' ? this.renderLevelDistance() : nothing}`;
   }
 

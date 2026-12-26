@@ -17,7 +17,9 @@ import {
 import {
   SIM_PLOT_METADATA,
   buildMicLegend,
+  type MagnitudeSpanMode,
   computeAudienceDistribution,
+  describeAboveWindow,
   explainMissingDistribution,
   type MicLegendEntry,
   type SimPlotType,
@@ -56,6 +58,8 @@ export interface PictureContent {
   readonly snapshot: SimulationSnapshot;
   readonly colormap: ColormapConfig;
   readonly now: Date;
+  /** Of the magnitudes: a line says when curves leave the window. */
+  readonly magSpanMode?: MagnitudeSpanMode;
 }
 
 /** Texts and colour scale of a caption. */
@@ -77,7 +81,7 @@ export interface PictureCaption {
     /** On the relative map, the levels are numbered from the average. */
     readonly relative?: SplRange['relative'];
   } | null;
-  /** Figures of the relative map, absent without it. */
+  /** Figures of the relative map, or the peak above the window of the magnitudes; absent without either. */
   readonly reading?: string;
   /** Microphones of a chart, or lines of the levels against distance; empty on maps and on the histogram. */
   readonly legend: readonly MicLegendEntry[];
@@ -121,8 +125,17 @@ export function buildPictureCaption(content: PictureContent, view: PictureViewId
     scale: isMap(view) ? buildScale(scene.bandSelection, snapshot, colormap) : null,
     legend: buildLegend(content, view),
     ...(isMap(view) && buildReading(scene.bandSelection, snapshot, colormap)),
+    ...(view === 'magnitude' && buildAboveWindow(content)),
     note: describeReading(content, view),
   };
+}
+
+function buildAboveWindow({
+  snapshot,
+  magSpanMode,
+}: PictureContent): { readonly reading: string } | null {
+  const note = describeAboveWindow(snapshot.virtualMics, magSpanMode);
+  return note === null ? null : { reading: note };
 }
 
 function buildLegend({ scene, snapshot }: PictureContent, view: PictureViewId): MicLegendEntry[] {

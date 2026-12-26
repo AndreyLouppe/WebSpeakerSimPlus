@@ -235,6 +235,20 @@ describe('note for a reader who does not know the application', () => {
     );
   });
 
+  it('names the peak that the zoom of the magnitudes leaves out on a line of its own', () => {
+    const zoomed = { ...club, magSpanMode: 'auto-30' } as const;
+    const wide = { ...club, magSpanMode: 'auto-60' } as const;
+    // The bass of the front row is 14 dB above its mids
+    const caption = buildPictureCaption(zoomed, 'magnitude');
+    expect(caption.reading).toMatch(/^Above the window: up to 13\d\.\d dB at \d+ Hz$/);
+    expect(caption.legend).toEqual(buildPictureCaption(wide, 'magnitude').legend);
+    expect(buildPictureCaption(wide, 'magnitude').reading).toBeUndefined();
+    expect(buildPictureCaption(zoomed, 'phase').reading).toBeUndefined();
+    expect(pictureCaptionHeight(caption, 900)).toBeGreaterThan(
+      pictureCaptionHeight(buildPictureCaption(wide, 'magnitude'), 900),
+    );
+  });
+
   it('says how sources add up, for the curves or for the levels in the legend', () => {
     const summation = { mode: 'hybrid', transitionHz: 250 } as const;
     expect(noteOf('magnitude', { summation })).toContain('sources: phase up to 250 Hz');

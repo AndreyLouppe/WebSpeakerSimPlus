@@ -25,8 +25,9 @@ export type { ProjectFileHandleLike };
 
 /** Repository interface required for persisting speakers, project snapshots, and active file handles. */
 export interface ProjectPersistenceRepositoryLike {
-  saveSpeaker(speaker: SpeakerDefinition): Promise<void>;
-  saveProject(record: SavedProjectRecord): Promise<void>;
+  /** False when the browser could not keep it; so does `saveProject`. */
+  saveSpeaker(speaker: SpeakerDefinition): Promise<boolean | void>;
+  saveProject(record: SavedProjectRecord): Promise<boolean | void>;
   listProjects(): Promise<SavedProjectRecord[]>;
   deleteProject(projectId: string): Promise<void>;
   saveActiveFileHandle?(handle: ProjectFileHandleLike): Promise<void>;
@@ -78,6 +79,28 @@ function isAbortError(err: unknown): boolean {
 /** Shown when `saveLayoutImage` answers false: the picture is there until the page closes. */
 export const LAYOUT_PICTURE_NOT_KEPT =
   'The browser could not keep this picture. Save the project file to keep it.';
+
+/** Shown when the autosave, a saved project or a loudspeaker could not be read back. */
+export const WORK_NOT_KEPT = 'The browser could not keep your work. Save it as a file.';
+
+/** Shown for a project file that cannot be read. */
+export const PROJECT_FILE_DAMAGED = 'This file is damaged, or not a project of WebSpeakerSim.';
+
+/** A project file that cannot be read; the reason stands in `cause`. */
+export class DamagedProjectFileError extends Error {
+  constructor(cause: unknown) {
+    super(PROJECT_FILE_DAMAGED, { cause });
+    this.name = 'DamagedProjectFileError';
+  }
+}
+
+function readProjectFile(jsonText: string): ProjectFileBundle {
+  try {
+    return deserializeProjectBundle(jsonText);
+  } catch (err) {
+    throw new DamagedProjectFileError(err);
+  }
+}
 
 /** The images of the layout pictures of the project, without those whose bytes are missing. */
 export function layoutImagesInUse(store: ProjectStore): LayoutImage[] {
@@ -152,9 +175,10 @@ export async function importProjectBundleText(
   return (await importProjectBundle(jsonText, store, repository)).scene;
 }
 
-/** `arePicturesKept` is false when the browser could not keep the image of a layout picture. */
+/** `arePicturesKept` and `areSpeakersKept` are false when the browser could not keep one of them. */
 interface ImportedProject {
   readonly scene: ProjectScene;
+  readonly areSpeakersKept: boolean;
   readonly arePicturesKept: boolean;
 }
 
@@ -191,17 +215,18 @@ async function importProjectBundle(
     'saveSpeaker' | 'saveLayoutImage' | 'loadLayoutImage'
   >,
 ): Promise<ImportedProject> {
-  const bundle = await separateLayoutImages(deserializeProjectBundle(jsonText), store, repository);
+  const bundle = await separateLayoutImages(readProjectFile(jsonText), store, repository);
+  let areSpeakersKept = true;
   for (const spk of bundle.customSpeakers) {
     store.upsertCustomSpeaker(spk);
-    await repository.saveSpeaker(spk);
+    if ((await repository.saveSpeaker(spk)) === false) areSpeakersKept = false;
   }
   const arePicturesKept = await saveLayoutImages(bundle.layoutImages, repository);
   for (const image of bundle.layoutImages) store.addLayoutImage(image);
   store.setColormap({ relativeToleranceDb: undefined, ...bundle.colormap });
   store.replaceProject(bundle.scene, true);
   store.setBroadbandNoteDue(bundle.isBroadbandNoteDue);
-  return { scene: bundle.scene, arePicturesKept };
+  return { scene: bundle.scene, arePicturesKept, areSpeakersKept };
 }
 
 /**
@@ -227,6 +252,7 @@ export type OpenProjectPickerOutcome =
       readonly kind: 'opened';
       readonly scene: ProjectScene;
       readonly arePicturesKept: boolean;
+      readonly areSpeakersKept: boolean;
       readonly handle: ProjectFileHandleLike;
     }
   | { readonly kind: 'cancelled' }
@@ -360,8 +386,8 @@ export async function saveProjectAsViaPicker(
 
 /**
  * Saves the current `store.scene` and `store.colormap` into IndexedDB (`projects` store)
- * and returns both the saved record and the refreshed project list. `arePicturesKept` is false when the
- * browser could not keep the image of a layout picture.
+ * and returns both the saved record and the refreshed project list. `isKept` is false when the browser could
+ * not keep the project, `arePicturesKept` when it could not keep the image of a layout picture.
  */
 export async function saveSceneSnapshotToDb(
   store: ProjectStore,
@@ -373,6 +399,7 @@ export async function saveSceneSnapshotToDb(
 ): Promise<{
   readonly record: SavedProjectRecord;
   readonly projects: SavedProjectRecord[];
+  readonly isKept: boolean;
   readonly arePicturesKept: boolean;
 }> {
   const scene = store.scene;
@@ -389,7 +416,7 @@ export async function saveSceneSnapshotToDb(
     colormap: store.colormap,
   };
   const arePicturesKept = await saveLayoutImages(layoutImagesInUse(store), repository);
-  await repository.saveProject(record);
+  const isKept = (await repository.saveProject(record)) !== false;
   const projects = await repository.listProjects();
-  return { record, projects, arePicturesKept };
+  return { record, projects, isKept, arePicturesKept };
 }

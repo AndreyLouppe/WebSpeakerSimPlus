@@ -1,8 +1,8 @@
 # Status
 
-Written on 26 December 2026, 11:49 UTC, and again at every merge and every stop.
+Written on 26 December 2026, 15:28 UTC, and again at every merge and every stop.
 
-**Next step:** F30, selected improvements from the original project (30 commits of 16 to 26 December, no rebase: 167 conflicts): list in `/home/user/wss-tools/upstream/notes.md`. Then stop: on 26 December, the user asked for no other feature. F16 to F25 wait for the user's word.
+**Next step:** none. On 26 December, the user asked to stop after F15, F29 and F30. F16 to F25 wait for the user's word.
 
 ## Open
 
@@ -10,6 +10,9 @@ Nothing in this branch.
 
 ## Merged
 
+- **F30 Work kept per tab, failures said (from the original project).** Full gate and review. Not tried: Firefox, Safari, a real private window,
+  a computer that sleeps. Known: a crash can take the last minute of the last tab; without Web Locks (old browsers), three or more copies of one
+  tab can lose a state; two tabs on the same file on disk: the last to save wins; a loudspeaker deleted in one tab is missing in another that uses it.
 - **F29 Precise and fast broadband maps.** Full gate and review. Not tried: imported GLL and CLF files with it, a phone, Firefox, Safari. Two
   pictures of the guide still show the old figures (`03-frontfills-coverage-histogram`, `t06-02-outdoor-endfire-delay-ring`).
 - **F15 Auto splay.** Full gate and review. Not tried: imported loudspeakers with off-axis phase, a real touch screen, Firefox, Safari. The

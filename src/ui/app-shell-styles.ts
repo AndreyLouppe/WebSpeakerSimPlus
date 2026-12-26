@@ -73,6 +73,18 @@ export const appShellStyles = [
       min-height: 0;
     }
 
+    .sim-error {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 10px;
+      font-size: 12px;
+      color: var(--_sbus-danger-text);
+      background: var(--_sbus-danger-bg);
+      border: 1px solid var(--_sbus-danger-border);
+      border-radius: 5px;
+    }
+
     .viewports-grid[data-layout='split'] {
       grid-template-columns: 1fr 1fr;
     }

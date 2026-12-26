@@ -12,9 +12,11 @@ import {
 } from '../physics/summation-solver.js';
 import { evaluateVirtualMic } from '../physics/virtual-mic-solver.js';
 import {
+  buildMicLegend,
   buildWssChartScene,
   buildWssCursorReadoutModel,
   computeAdaptivePlotBounds,
+  describeAboveWindow,
   computeAudienceDistribution,
   computeAudienceSplHistogram,
   formatFrequencyLabel,
@@ -168,5 +170,104 @@ describe('wss-chart-adapter & SPL histogram', () => {
       const cursor = buildWssCursorReadoutModel('histogram', limitDb, [], [], planGrid, bounds);
       expect(cursor.headerText).toBe('99.0–101.0 dB · 0.0%');
     }
+  });
+});
+
+/** F30, AC6. */
+describe('the zoom of 30 dB', () => {
+  const template = evaluateVirtualMic(
+    DEMO_VENUE_PRESETS[0].createScene().virtualMics[0],
+    DEMO_VENUE_PRESETS[0].createScene(),
+    getBuiltinSpeakerMap(),
+  );
+  /**
+   * 100 frequencies with even steps from 20 Hz to 20 kHz. The first `count` have `loudDb`. 27 of them are under
+   * 125 Hz, and 7 of the 73 others are the tenth that may leave the window.
+   */
+  const curve = (count: number, loudDb: number, restDb: number, name = 'FOH') => ({
+    ...template,
+    micId: name,
+    micName: name,
+    frequenciesHz: Float32Array.from({ length: 100 }, (_, i) => 20 * 1000 ** (i / 99)),
+    magnitudeDbSpl: Float32Array.from({ length: 100 }, (_, i) => (i < count ? loudDb : restDb)),
+  });
+  const zoom = (...responses: ReturnType<typeof curve>[]) => {
+    const { yMin, yMax } = computeAdaptivePlotBounds('magnitude', responses, null, 'auto-30');
+    expect(yMax - yMin).toBe(30);
+    return yMax;
+  };
+
+  it.each([
+    // At most 6 dB above 100 dB, in steps of 5: 105, whatever the bass does
+    ['subs as loud as the rest', 26, 100, 100, 105],
+    ['subs 10 dB above', 26, 110, 100, 105],
+    ['subs 20 dB above', 26, 120, 100, 105],
+    ['a tenth of the mids as loud', 34, 120, 100, 105],
+    // No exception any more: the window has to show them
+    ['more than a tenth', 35, 120, 100, 125],
+    ['99 dB: 105 is just in reach', 26, 120, 99, 105],
+    ['98.9 dB: 105 is not', 26, 120, 98.9, 100],
+    ['104 dB', 26, 120, 104, 110],
+    ['103.9 dB', 26, 120, 103.9, 105],
+    ['mids 40 dB down', 26, 140, 100, 105],
+    ['nothing but subs', 26, 141, 100, 150],
+  ])('%s', (_name, count, loudDb, restDb, topDb) => {
+    expect(zoom(curve(count, loudDb, restDb))).toBe(topDb);
+  });
+
+  it('shows the mids of a real project whose subs are far above them', () => {
+    const { frequenciesHz } = template;
+    const scene = DEMO_VENUE_PRESETS[0].createScene();
+    for (const gainDb of [0, 10, 20]) {
+      const dspGroups = scene.dspGroups.map((g) =>
+        g.id === 'grp-subs' ? { ...g, dsp: { ...g.dsp, gainDb: g.dsp.gainDb + gainDb } } : g,
+      );
+      const loud = { ...scene, dspGroups };
+      const response = evaluateVirtualMic(loud.virtualMics[0], loud, getBuiltinSpeakerMap());
+      const { yMin, yMax } = computeAdaptivePlotBounds('magnitude', [response], null, 'auto-30');
+      const mids = Array.from(response.magnitudeDbSpl).filter((_, i) => frequenciesHz[i] > 200);
+      const inside = mids.filter((db) => db >= yMin && db <= yMax);
+      expect(inside.length / mids.length).toBeGreaterThan(0.9);
+    }
+  });
+
+  it('never cuts what 90 % of the curve stay under, and stays as it was for flat curves', () => {
+    for (let restDb = 60; restDb <= 130; restDb += 0.7) {
+      const topDb = zoom(curve(26, restDb + 25, restDb));
+      expect(topDb).toBeGreaterThanOrEqual(restDb);
+      expect(topDb - restDb).toBeLessThanOrEqual(6);
+      expect(topDb % 5).toBe(0);
+      expect(zoom(curve(0, 0, restDb))).toBeLessThanOrEqual(Math.ceil((restDb + 5) / 5) * 5);
+    }
+  });
+
+  it('follows the loudest of several curves, and no silent one', () => {
+    expect(zoom(curve(26, 120, 100), curve(26, 100, 80))).toBe(105);
+    expect(zoom(curve(26, 100, 80), curve(26, 120, 100))).toBe(105);
+    expect(zoom(curve(0, 0, -110), curve(26, 120, 100))).toBe(105);
+    const silence = computeAdaptivePlotBounds('magnitude', [], null, 'auto-30');
+    expect(zoom(curve(0, 0, -110))).toBe(silence.yMax);
+    expect(zoom(curve(0, 0, NaN))).toBe(silence.yMax);
+  });
+
+  it('leaves the other spans alone', () => {
+    const loud = [curve(26, 120, 100)];
+    expect(computeAdaptivePlotBounds('magnitude', loud, null, 'auto-60').yMax).toBe(125);
+    expect(computeAdaptivePlotBounds('magnitude', loud, null, 'auto-80').yMax).toBe(125);
+  });
+
+  it('keeps the names, and says in one note how high the curves go above the window', () => {
+    const responses = [
+      curve(26, 120.04, 100),
+      curve(26, 126.2, 95, 'Rear'),
+      curve(0, 0, 95, 'Side'),
+    ];
+    for (const { detail } of buildMicLegend([], responses)) expect(detail).toMatch(/^\(\d.*ms\)$/);
+    expect(describeAboveWindow(responses, 'auto-30')).toBe(
+      'Above the window: up to 126.2 dB at 20 Hz',
+    );
+    expect(describeAboveWindow([curve(0, 0, 95)], 'auto-30')).toBeNull();
+    expect(describeAboveWindow(responses, 'auto-60')).toBeNull();
+    expect(describeAboveWindow([], 'auto-30')).toBeNull();
   });
 });

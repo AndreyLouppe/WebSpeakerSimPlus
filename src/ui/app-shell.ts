@@ -19,6 +19,7 @@ import type { PictureNotice } from '../export/picture-button.js';
 import { DEMO_VENUE_PRESETS, getDemoPresetById } from '../library/demo-presets.js';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import {
+  DamagedProjectFileError,
   importProjectBundleFile,
   LAYOUT_PICTURE_NOT_KEPT,
   layoutImagesInUse,
@@ -27,6 +28,7 @@ import {
   saveProjectAsViaPicker,
   saveProjectToHandle,
   saveSceneSnapshotToDb,
+  WORK_NOT_KEPT,
   type ProjectFileHandleLike,
 } from '../model/project-io.js';
 import {
@@ -38,6 +40,7 @@ import {
 } from '../model/layout-pictures.js';
 import { readLineArrays } from '../model/line-arrays.js';
 import { ProjectStore } from '../model/project-store.js';
+import { ALSO_OPEN_IN_ANOTHER_TAB, TabSessions } from '../model/tab-sessions.js';
 import type { LineArrayInstance } from '../model/project-types.js';
 import { isBroadbandNoteDue, markBroadband } from '../model/broadband-note.js';
 import { SessionStorageRepository, type SavedProjectRecord } from '../model/session-storage.js';
@@ -46,11 +49,7 @@ import {
   replaceBrowserUrlState,
   type ViewportLayoutMode,
 } from '../model/url-state.js';
-import {
-  clearWorkspaceSession,
-  loadWorkspaceSession,
-  saveWorkspaceSession,
-} from '../model/workspace-session.js';
+import type { WorkspaceContent } from '../model/workspace-session.js';
 import { SimulationController, type SimulationSnapshot } from '../physics/sim-controller.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
 import '../viewport/viewport-panel.js';
@@ -91,6 +90,7 @@ import {
 import { dispatchAppShortcut, worksBehindDialog } from './keyboard-shortcuts.js';
 import './modals/wss-projects-modal.js';
 import './modals/wss-report-modal.js';
+import { renderSimulationFailure } from './simulation-failure.js';
 import type { ReportData } from './modals/wss-report-modal.js';
 import {
   REPORT_SECTIONS,
@@ -104,6 +104,8 @@ import type { WssTopbar } from './topbar/wss-topbar.js';
 
 /** How long saving waits for the pictures to come out of the browser. */
 const IMAGE_WAIT_MS = 3000;
+/** For a picture or a report without maps. */
+const NO_MAPS = 'The maps could not be calculated. Use "Retry" above them.';
 /** How long the pointer rests on the audience of an angle before the inspector scrolls to it. */
 const REVEAL_DELAY_MS = 400;
 
@@ -118,6 +120,30 @@ interface SplayRegions {
 }
 const NO_SPLAY_REGIONS: SplayRegions = { revision: -1, shapes: [] };
 
+/** Null where the browser refuses even to look, as with all cookies blocked. */
+function findStorage(name: 'localStorage' | 'sessionStorage'): Storage | null {
+  try {
+    return globalThis[name] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** What the browser could not keep of a project; null when it kept everything. */
+function describeNotKept(outcome: {
+  readonly isKept?: boolean;
+  readonly areSpeakersKept?: boolean;
+  readonly arePicturesKept: boolean;
+}): string | null {
+  if (outcome.isKept === false || outcome.areSpeakersKept === false) return WORK_NOT_KEPT;
+  return outcome.arePicturesKept ? null : LAYOUT_PICTURE_NOT_KEPT;
+}
+
+function describeFileFailure(action: string, err: unknown): string {
+  if (err instanceof DamagedProjectFileError) return err.message;
+  return `${action}: ${err instanceof Error ? err.message : String(err)}`;
+}
+
 @customElement('web-speaker-sim-app')
 /** Root `<web-speaker-sim-app>` application shell custom element. */
 export class WebSpeakerSimApp extends LitElement {
@@ -125,7 +151,8 @@ export class WebSpeakerSimApp extends LitElement {
 
   public readonly store: ProjectStore;
   public readonly simController: SimulationController;
-  public readonly repository = new SessionStorageRepository();
+  public readonly repository = new SessionStorageRepository(() => this.tab.id);
+  private readonly tab: TabSessions;
 
   @state() private snapshot: SimulationSnapshot | null = null;
   @state() private activePresetId = 'club-cardioid-pa';
@@ -177,17 +204,13 @@ export class WebSpeakerSimApp extends LitElement {
   private unsubStore: (() => void) | null = null;
   private unsubSim: (() => void) | null = null;
 
+  /** Said once, until the autosave works again. */
+  private isAutosaveFailing = false;
+
   private readonly autosave = new DebouncedAutosave({
     delayMs: 220,
     save: () => {
-      saveWorkspaceSession({
-        activePresetId: this.activePresetId,
-        scene: this.store.scene,
-        ...markBroadband(this.store.isBroadbandNoteDue),
-        colormap: this.store.colormap,
-        layoutMode: this.layoutMode,
-        chartDrawerExpanded: this.chartDrawerExpanded,
-      });
+      void this.autosaveSession();
     },
   });
 
@@ -196,6 +219,7 @@ export class WebSpeakerSimApp extends LitElement {
     observeSwUpdate: observeServiceWorkerUpdate,
     onFlushPersistence: () => {
       void this.autosave.flush();
+      this.tab.secure();
     },
     onKeyDown: (ev) => this.handleKeyDown(ev),
   });
@@ -204,12 +228,22 @@ export class WebSpeakerSimApp extends LitElement {
     super();
 
     const urlState = typeof window !== 'undefined' ? parseUrlState(window.location.search) : {};
-    const savedSession = loadWorkspaceSession();
+    const urlPreset = DEMO_VENUE_PRESETS.find((p) => p.id === urlState.presetId);
+    this.tab = new TabSessions(
+      {
+        projects: this.repository,
+        local: findStorage('localStorage'),
+        session: findStorage('sessionStorage'),
+        locks: globalThis.navigator?.locks ?? null,
+      },
+      urlPreset !== undefined,
+    );
+    const savedSession = this.tab.start;
 
     let initialScene = getDemoPresetById('club-cardioid-pa').createScene();
-    if (urlState.presetId && DEMO_VENUE_PRESETS.some((p) => p.id === urlState.presetId)) {
-      this.activePresetId = urlState.presetId;
-      initialScene = getDemoPresetById(urlState.presetId).createScene();
+    if (urlPreset) {
+      this.activePresetId = urlPreset.id;
+      initialScene = urlPreset.createScene();
     } else if (savedSession) {
       initialScene = savedSession.scene;
       this.isSceneModified = true;
@@ -240,6 +274,8 @@ export class WebSpeakerSimApp extends LitElement {
       this.store.updateScene((s) => ({ ...s, bandSelection }));
     }
 
+    if (!savedSession && !urlPreset) this.tab.begin(this.readSession());
+
     this.simController = new SimulationController(this.store);
     this.autoSplay = new AutoSplaySession(this.store, () => void this.showAutoSplay());
   }
@@ -248,9 +284,12 @@ export class WebSpeakerSimApp extends LitElement {
   private readonly handlePictureNotice = (ev: Event): void =>
     this.showToast((ev as CustomEvent<PictureNotice>).detail.message);
 
+  private readonly handleStorage = (ev: StorageEvent): void => void this.tab.handleStorage(ev);
+
   public connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener('picture-notice', this.handlePictureNotice);
+    window.addEventListener('storage', this.handleStorage);
 
     this.unsubStore = this.store.subscribe((changeKind) => {
       this.storeRevision++;
@@ -278,13 +317,18 @@ export class WebSpeakerSimApp extends LitElement {
 
     this.requestLayoutImages();
     const broadbandNote = this.describeBroadbandNote();
-    if (broadbandNote) this.showToast(`Your last project is open.${broadbandNote}`);
+    const openingNote = broadbandNote && `Your last project is open.${broadbandNote}`;
+    if (openingNote) this.showToast(openingNote);
+    void this.tab.isBesideAnother.then((isBeside) => {
+      if (isBeside) this.showToast(`${ALSO_OPEN_IN_ANOTHER_TAB} ${openingNote}`.trim());
+    });
     void this.hydrateIndexedDb();
   }
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
     window.removeEventListener('picture-notice', this.handlePictureNotice);
+    window.removeEventListener('storage', this.handleStorage);
     this.unsubStore?.();
     this.unsubSim?.();
     this.autoSplay.close();
@@ -347,8 +391,8 @@ export class WebSpeakerSimApp extends LitElement {
   private async hydrateIndexedDb(): Promise<void> {
     const [speakers, projects, savedHandle] = await Promise.all([
       this.repository.listSpeakers(),
-      this.repository.listProjects(),
-      this.repository.loadActiveFileHandle().catch(() => null),
+      this.listProjects(),
+      this.tab.whenKnown.then(() => this.repository.loadActiveFileHandle()).catch(() => null),
     ]);
     if (speakers.length > 0) {
       this.store.setCustomSpeakers(speakers);
@@ -357,6 +401,37 @@ export class WebSpeakerSimApp extends LitElement {
     if (savedHandle) {
       this.activeFileHandle = savedHandle;
     }
+  }
+
+  private async listProjects(): Promise<SavedProjectRecord[]> {
+    return this.tab.listed(await this.repository.listProjects());
+  }
+
+  /** Another tab may have put its work there since. */
+  private async openProjects(): Promise<void> {
+    this.projectsModalOpen = true;
+    this.savedProjects = await this.listProjects();
+  }
+
+  /** The work of another tab can use loudspeakers that were added there after this one was opened. */
+  private async addLoudspeakersOfOtherTabs(): Promise<void> {
+    const known = new Set(this.store.getCustomSpeakers().map(({ id }) => id));
+    for (const speaker of await this.repository.listSpeakers()) {
+      if (!known.has(speaker.id)) this.store.upsertCustomSpeaker(speaker);
+    }
+  }
+
+  private async loadProject(proj: SavedProjectRecord): Promise<void> {
+    await this.addLoudspeakersOfOtherTabs();
+    this.activeFileHandle = null;
+    void this.repository.clearActiveFileHandle().catch(() => {});
+    this.store.setColormap({ relativeToleranceDb: undefined, ...proj.colormap });
+    this.store.replaceProject(proj.scene, true);
+    this.store.setBroadbandNoteDue(isBroadbandNoteDue(proj, proj.scene));
+    this.alignment = DEFAULT_ALIGNMENT_CHOICE;
+    this.hasUnsavedFileChanges = false;
+    this.projectsModalOpen = false;
+    this.showToast(`Loaded "${proj.name}".${this.describeBroadbandNote()}`);
   }
 
   /**
@@ -534,15 +609,34 @@ export class WebSpeakerSimApp extends LitElement {
     this.autosave.schedule();
   }
 
+  /** After the project was written to a file: a failure can wait for the next edit. */
   private flushAutosave(): void {
     this.autosave.cancel();
-    saveWorkspaceSession({
+    void this.storeSession();
+  }
+
+  /** Stores the session; the message to show when that fails for the first time, and it is shown. */
+  private async autosaveSession(): Promise<string | null> {
+    const isKept = await this.storeSession();
+    const isNews = !isKept && !this.isAutosaveFailing;
+    this.isAutosaveFailing = !isKept;
+    if (isNews) this.showToast(WORK_NOT_KEPT);
+    return isNews ? WORK_NOT_KEPT : null;
+  }
+
+  private storeSession(): Promise<boolean> {
+    return this.tab.save(this.readSession());
+  }
+
+  private readSession(): WorkspaceContent {
+    return {
       activePresetId: this.activePresetId,
       scene: this.store.scene,
+      ...markBroadband(this.store.isBroadbandNoteDue),
       colormap: this.store.colormap,
       layoutMode: this.layoutMode,
       chartDrawerExpanded: this.chartDrawerExpanded,
-    });
+    };
   }
 
   private syncUrlBar(): void {
@@ -567,7 +661,9 @@ export class WebSpeakerSimApp extends LitElement {
 
   private readonly whenFineMap = async (): Promise<SimulationSnapshot> => {
     await this.simController.whenIdle();
-    return this.simController.snapshot;
+    const { snapshot } = this.simController;
+    if (snapshot.failure) throw new Error(NO_MAPS);
+    return snapshot;
   };
 
   /** The button of the report is in a menu that is closed by then: the focus goes to its opener. */
@@ -667,16 +763,17 @@ export class WebSpeakerSimApp extends LitElement {
         this.alignment = DEFAULT_ALIGNMENT_CHOICE;
         this.isSceneModified = true;
         this.hasUnsavedFileChanges = false;
-        this.flushAutosave();
+        this.autosave.cancel();
+        const notKept = await this.autosaveSession();
         this.showToast(
-          res.arePicturesKept
-            ? `Opened "${res.handle.name}".${this.describeBroadbandNote()}`
-            : LAYOUT_PICTURE_NOT_KEPT,
+          describeNotKept(res) ??
+            notKept ??
+            `Opened "${res.handle.name}".${this.describeBroadbandNote()}`,
         );
         return;
       }
     } catch (err) {
-      this.showToast(`Project open failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.showToast(describeFileFailure('Project open failed', err));
       return;
     }
     const inp = this.renderRoot.querySelector('#project-file-input') as HTMLInputElement | null;
@@ -686,35 +783,31 @@ export class WebSpeakerSimApp extends LitElement {
   private async importProjectFile(file: File | undefined): Promise<void> {
     if (!file) return;
     try {
-      const { scene, arePicturesKept } = await importProjectBundleFile(
-        file,
-        this.store,
-        this.repository,
-      );
+      const imported = await importProjectBundleFile(file, this.store, this.repository);
       this.activeFileHandle = null;
       this.alignment = DEFAULT_ALIGNMENT_CHOICE;
       this.isSceneModified = true;
       this.hasUnsavedFileChanges = false;
       this.scheduleAutosave();
       this.showToast(
-        arePicturesKept
-          ? `Imported project "${scene.name}".${this.describeBroadbandNote()}`
-          : LAYOUT_PICTURE_NOT_KEPT,
+        describeNotKept(imported) ??
+          `Imported project "${imported.scene.name}".${this.describeBroadbandNote()}`,
       );
     } catch (err) {
-      this.showToast(`Project import failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.showToast(describeFileFailure('Project import failed', err));
     }
   }
 
+  private async saveSpeaker(speaker: SpeakerDefinition): Promise<boolean> {
+    const isKept = await this.repository.saveSpeaker(speaker);
+    if (!isKept) this.showToast(WORK_NOT_KEPT);
+    return isKept;
+  }
+
   private async saveCurrentProjectToDb(): Promise<void> {
-    const { record, projects, arePicturesKept } = await saveSceneSnapshotToDb(
-      this.store,
-      this.repository,
-    );
-    this.savedProjects = projects;
-    this.showToast(
-      arePicturesKept ? `Saved "${record.name}" to browser library.` : LAYOUT_PICTURE_NOT_KEPT,
-    );
+    const saved = await saveSceneSnapshotToDb(this.store, this.repository);
+    this.savedProjects = await this.listProjects();
+    this.showToast(describeNotKept(saved) ?? `Saved "${saved.record.name}" to browser library.`);
   }
 
   protected render() {
@@ -734,9 +827,7 @@ export class WebSpeakerSimApp extends LitElement {
         .activeFileName=${this.activeFileHandle?.name ?? ''}
         .hasUnsavedFileChanges=${this.hasUnsavedFileChanges}
         .onSelectPreset=${(id: string) => this.handleSelectPreset(id)}
-        .onOpenProjectsModal=${() => {
-          this.projectsModalOpen = true;
-        }}
+        .onOpenProjectsModal=${() => void this.openProjects()}
         .onOpenReport=${() => {
           this.reportModalOpen = true;
         }}
@@ -799,6 +890,7 @@ export class WebSpeakerSimApp extends LitElement {
 
       <main class="workspace">
         <div class="center-column">
+          ${renderSimulationFailure(this.snapshot ?? {}, () => this.simController.retry())}
           <div
             class="viewports-grid"
             data-layout=${this.layoutMode}
@@ -924,9 +1016,7 @@ export class WebSpeakerSimApp extends LitElement {
       <wss-speaker-library-modal
         .open=${this.speakerLibraryOpen}
         .store=${this.store}
-        .onSaveCustomSpeaker=${(spk: SpeakerDefinition) => {
-          void this.repository.saveSpeaker(spk);
-        }}
+        .onSaveCustomSpeaker=${(spk: SpeakerDefinition) => this.saveSpeaker(spk)}
         .onDeleteCustomSpeaker=${(speakerId: string) => {
           void this.repository.deleteSpeaker(speakerId);
         }}
@@ -956,24 +1046,14 @@ export class WebSpeakerSimApp extends LitElement {
           void this.saveCurrentProjectToDb();
         }}
         .onResetAutosave=${() => {
-          clearWorkspaceSession();
+          this.tab.clear();
           this.handleSelectPreset('club-cardioid-pa');
           this.projectsModalOpen = false;
         }}
-        .onLoadProject=${(proj: SavedProjectRecord) => {
-          this.activeFileHandle = null;
-          void this.repository.clearActiveFileHandle().catch(() => {});
-          this.store.setColormap({ relativeToleranceDb: undefined, ...proj.colormap });
-          this.store.replaceProject(proj.scene, true);
-          this.store.setBroadbandNoteDue(isBroadbandNoteDue(proj, proj.scene));
-          this.alignment = DEFAULT_ALIGNMENT_CHOICE;
-          this.hasUnsavedFileChanges = false;
-          this.projectsModalOpen = false;
-          this.showToast(`Loaded "${proj.name}".${this.describeBroadbandNote()}`);
-        }}
+        .onLoadProject=${(proj: SavedProjectRecord) => void this.loadProject(proj)}
         .onDeleteProject=${async (projectId: string) => {
           await this.repository.deleteProject(projectId);
-          this.savedProjects = await this.repository.listProjects();
+          this.savedProjects = await this.listProjects();
         }}
         @close-modal=${() => {
           this.projectsModalOpen = false;

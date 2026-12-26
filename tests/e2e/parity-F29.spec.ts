@@ -75,6 +75,8 @@ const forgetMark = (page: Page): Promise<void> =>
     const session = JSON.parse(localStorage.getItem(key)!) as Record<string, unknown>;
     delete session.finerBroadband;
     localStorage.setItem(key, JSON.stringify(session));
+    // Older versions write no copy for the tab
+    sessionStorage.removeItem(key);
   }, SESSION_KEY);
 
 const readSession = (page: Page): Promise<Record<string, unknown> | null> =>

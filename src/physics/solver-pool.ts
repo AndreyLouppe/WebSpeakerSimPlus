@@ -9,10 +9,12 @@
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import { computeCoverageStatistics } from './coverage-stats.js';
 import type { LevelProfile } from './level-profile.js';
+import { SilenceWatch } from './silence-watch.js';
 import {
   SimulationWorkerEngine,
   type SimulationWorkerRequest,
   type SimulationWorkerResponse,
+  type SimulationWorkerSign,
 } from './sim-worker-core.js';
 import { isInPart, type WorkPart } from './work-part.js';
 
@@ -45,9 +47,14 @@ function startSimulationWorker(): SolverWorker {
   return new Worker(new URL('./sim.worker.ts', import.meta.url), { type: 'module' });
 }
 
+/** Why there is no result. */
+export type SolverFailure = 'failed' | 'no-answer';
+
 /** Settings of a `SolverPool`. */
 export interface SolverPoolOptions {
   readonly onResult: (result: SimulationWorkerResponse) => void;
+  /** `failed`: nothing could compute it, and no answer comes. `no-answer`: one can still come, or never. */
+  readonly onFailure?: (failure: SolverFailure) => void;
   /** 0 computes on the calling thread, before `post` returns. */
   readonly workerCount?: number;
   readonly startWorker?: () => SolverWorker;
@@ -64,7 +71,10 @@ interface Job {
 /** Simulation workers behind the interface of one. Takes one evaluation at a time. */
 export class SolverPool {
   private readonly onResult: (result: SimulationWorkerResponse) => void;
+  private readonly onFailure: (failure: SolverFailure) => void;
   private readonly startWorker: () => SolverWorker;
+  private readonly fullCount: number;
+  private readonly watch = new SilenceWatch(() => this.onFailure('no-answer'));
   private readonly workers: SolverWorker[] = [];
   /** How many workers there may be: fewer after each one that failed. */
   private allowed: number;
@@ -75,10 +85,12 @@ export class SolverPool {
   private job: Job | null = null;
   private isDisposed = false;
 
-  constructor({ onResult, workerCount, startWorker }: SolverPoolOptions) {
+  constructor({ onResult, onFailure, workerCount, startWorker }: SolverPoolOptions) {
     this.onResult = onResult;
+    this.onFailure = onFailure ?? (() => undefined);
     this.startWorker = startWorker ?? startSimulationWorker;
-    this.allowed = workerCount ?? (typeof Worker === 'undefined' ? 0 : resolveWorkerCount());
+    this.fullCount = workerCount ?? (typeof Worker === 'undefined' ? 0 : resolveWorkerCount());
+    this.allowed = this.fullCount;
   }
 
   /** Same messages as for one worker. The answer to an evaluation comes through `onResult`. */
@@ -99,8 +111,15 @@ export class SolverPool {
 
   public dispose(): void {
     this.isDisposed = true;
+    this.restart();
+  }
+
+  /** Drops the evaluation in work, and starts all workers anew with the next one. */
+  public restart(): void {
+    this.watch.stop();
     this.job = null;
     this.engine = null;
+    this.allowed = this.fullCount;
     for (const worker of this.workers.splice(0)) stop(worker);
   }
 
@@ -114,6 +133,7 @@ export class SolverPool {
     }
     const job: Job = { request, results: [], open: new Map() };
     this.job = job;
+    this.watch.start();
     const parts = workers.map((_, index): WorkPart => ({ index, count: workers.length }));
     // All before the first is sent: one that fails at once hands its part to another
     parts.forEach((part, i) => job.open.set(part, workers[i]));
@@ -131,7 +151,12 @@ export class SolverPool {
       this.allowed = this.workers.length;
       return;
     }
-    worker.onmessage = ({ data }: MessageEvent<SimulationWorkerResponse>) => this.collect(data);
+    worker.onmessage = ({
+      data,
+    }: MessageEvent<SimulationWorkerResponse | SimulationWorkerSign>) => {
+      this.watch.hear();
+      if (data.type === 'SCENE_RESULT') this.collect(data);
+    };
     worker.onerror = () => this.drop(worker);
     worker.onmessageerror = () => this.drop(worker);
     this.workers.push(worker);
@@ -152,6 +177,7 @@ export class SolverPool {
   private drop(worker: SolverWorker): void {
     const at = this.workers.indexOf(worker);
     if (at < 0) return;
+    this.watch.hear();
     this.workers.splice(at, 1);
     this.allowed = this.workers.length;
     stop(worker);
@@ -173,6 +199,21 @@ export class SolverPool {
   }
 
   private evaluateHere(request: EvaluationRequest): void {
+    this.watch.stop();
+    let result: SimulationWorkerResponse | null;
+    try {
+      result = this.computeHere(request);
+    } catch {
+      // The project was to blame, not the workers: the next one gets them again
+      this.engine = null;
+      this.allowed = this.fullCount;
+      this.onFailure('failed');
+      return;
+    }
+    if (result) this.onResult(result);
+  }
+
+  private computeHere(request: EvaluationRequest): SimulationWorkerResponse | null {
     if (!this.engine) {
       this.engine = new SimulationWorkerEngine(true);
       if (this.speakers.size > 0) {
@@ -182,8 +223,7 @@ export class SolverPool {
         });
       }
     }
-    const result = this.engine.handleMessage(request);
-    if (result) this.onResult(result);
+    return this.engine.handleMessage(request);
   }
 
   private collect(result: SimulationWorkerResponse): void {
@@ -196,6 +236,7 @@ export class SolverPool {
     job.results.push(result);
     if (job.open.size > 0) return;
     this.job = null;
+    this.watch.stop();
     this.onResult(joinParts(job.results));
   }
 }

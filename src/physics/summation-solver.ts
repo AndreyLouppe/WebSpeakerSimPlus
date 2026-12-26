@@ -95,6 +95,8 @@ export interface LevelEvaluationOptions {
   readonly maxTonesPerBand?: number;
   /** Computes only these rows or points and leaves 0 at the others; everything when absent. */
   readonly part?: WorkPart;
+  /** Called before each row of a map and each line of points: a sign that the work goes on. */
+  readonly onProgress?: () => void;
 }
 
 interface EvaluationBands {
@@ -704,6 +706,7 @@ export function evaluatePointLevels(
 ): Float32Array {
   const evaluateLevel = createLevelEvaluator(scene, speakerMap, options);
   const part = options?.part;
+  options?.onProgress?.();
   return Float32Array.from(points, (point, i) => (isInPart(i, part) ? evaluateLevel(point) : 0));
 }
 
@@ -727,6 +730,7 @@ export function evaluatePlanGrid(
 
   for (let r = 0; r < rows; r++) {
     if (!isInPart(r, options?.part)) continue;
+    options?.onProgress?.();
     const y = ys[r];
     for (let c = 0; c < cols; c++) {
       const x = xs[c];
@@ -766,6 +770,7 @@ export function evaluateSectionGrid(
 
   for (let r = 0; r < rows; r++) {
     if (!isInPart(r, options?.part)) continue;
+    options?.onProgress?.();
     for (let c = 0; c < cols; c++) {
       splDb[r * cols + c] = evaluateLevel(sectionToWorld(plane, ds[c], zs[r]));
     }

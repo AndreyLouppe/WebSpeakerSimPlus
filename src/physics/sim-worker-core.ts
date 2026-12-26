@@ -66,11 +66,20 @@ export interface SimulationWorkerResponse {
   readonly micPlaces?: readonly number[];
 }
 
+/** Sent now and then during an evaluation, before its response: the worker is slow, not dead. */
+export interface SimulationWorkerSign {
+  readonly type: 'WORKING';
+}
+
 /** Stateful simulation worker engine storing speaker definitions and evaluating scene grids and virtual mics. */
 export class SimulationWorkerEngine {
   private readonly speakers = new Map<string, SpeakerDefinition>();
 
-  constructor(seedBuiltinSpeakers: boolean = true) {
+  /** `onProgress` is called many times during an evaluation. */
+  constructor(
+    seedBuiltinSpeakers: boolean = true,
+    private readonly onProgress?: () => void,
+  ) {
     if (seedBuiltinSpeakers) {
       for (const spk of getBuiltinSpeakers()) {
         this.speakers.set(spk.id, spk);
@@ -104,6 +113,7 @@ export class SimulationWorkerEngine {
           maxBandSamples: msg.maxBandSamples,
           maxTonesPerBand: msg.maxTonesPerBand,
           part,
+          onProgress: this.onProgress,
         };
 
         const planGrid = includePlan
@@ -119,6 +129,7 @@ export class SimulationWorkerEngine {
           const radiators = expandSceneRadiators(msg.scene, this.speakers);
           for (const [place, mic] of msg.scene.virtualMics.entries()) {
             if (!mic.enabled || !isInPart(place, part)) continue;
+            this.onProgress?.();
             virtualMics.push(evaluateVirtualMicFromRadiators(mic, msg.scene, radiators));
             micPlaces.push(place);
           }

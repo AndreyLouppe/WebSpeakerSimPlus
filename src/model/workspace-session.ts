@@ -24,6 +24,8 @@ export const WORKSPACE_STORAGE_KEY = 'wss.workspace.v1';
 export interface WorkspaceSessionSnapshot extends BroadbandMark {
   readonly version: 1;
   readonly savedAtIso: string;
+  /** The tab whose work this is, see `tab-sessions.ts`. Absent in what older versions have written. */
+  readonly tabId?: string;
   readonly activePresetId?: string;
   readonly scene: ProjectScene;
   readonly colormap: ColormapConfig;
@@ -31,11 +33,11 @@ export interface WorkspaceSessionSnapshot extends BroadbandMark {
   readonly chartDrawerExpanded: boolean;
 }
 
+/** What a tab hands over to be kept: the session without what the keeping adds. */
+export type WorkspaceContent = Omit<WorkspaceSessionSnapshot, 'version' | 'savedAtIso' | 'tabId'>;
+
 /** Writes the current workspace session snapshot to storage with a version tag and timestamp. */
-export function saveWorkspaceSession(
-  snapshot: Omit<WorkspaceSessionSnapshot, 'version' | 'savedAtIso'>,
-  storage?: StorageLike,
-): boolean {
+export function saveWorkspaceSession(snapshot: WorkspaceContent, storage?: StorageLike): boolean {
   const payload: WorkspaceSessionSnapshot = {
     version: 1,
     savedAtIso: new Date().toISOString(),
@@ -46,7 +48,24 @@ export function saveWorkspaceSession(
 
 /** Loads and validates a previously saved `WorkspaceSessionSnapshot`, or returns `null` if absent or invalid. */
 export function loadWorkspaceSession(storage?: StorageLike): WorkspaceSessionSnapshot | null {
-  const parsed = readStorageJson<Partial<WorkspaceSessionSnapshot>>(WORKSPACE_STORAGE_KEY, storage);
+  return readSnapshot(
+    readStorageJson<Partial<WorkspaceSessionSnapshot>>(WORKSPACE_STORAGE_KEY, storage),
+  );
+}
+
+/** The snapshot in a stored text, or `null` if there is none, or it is not valid. */
+export function parseWorkspaceSession(text: string | null): WorkspaceSessionSnapshot | null {
+  if (!text) return null;
+  try {
+    return readSnapshot(JSON.parse(text) as Partial<WorkspaceSessionSnapshot> | null);
+  } catch {
+    return null;
+  }
+}
+
+function readSnapshot(
+  parsed: Partial<WorkspaceSessionSnapshot> | null,
+): WorkspaceSessionSnapshot | null {
   if (
     !parsed ||
     parsed.version !== 1 ||
@@ -60,6 +79,7 @@ export function loadWorkspaceSession(storage?: StorageLike): WorkspaceSessionSna
   return {
     version: 1,
     savedAtIso: typeof parsed.savedAtIso === 'string' ? parsed.savedAtIso : '',
+    ...(typeof parsed.tabId === 'string' && parsed.tabId && { tabId: parsed.tabId }),
     activePresetId: typeof parsed.activePresetId === 'string' ? parsed.activePresetId : undefined,
     scene: parsed.scene,
     colormap: parsed.colormap

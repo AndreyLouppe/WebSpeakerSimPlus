@@ -148,6 +148,30 @@ export function buildMicLegend(
   }));
 }
 
+/**
+ * `Above the window: up to 136.2 dB at 63 Hz`, when a curve of the magnitudes leaves the zoom at the top: one
+ * note for all, so that the names keep their room.
+ */
+export function describeAboveWindow(
+  responses: readonly VirtualMicResponse[],
+  magSpanMode: MagnitudeSpanMode | undefined,
+): string | null {
+  if (magSpanMode !== 'auto-30') return null;
+  const { yMax } = computeAdaptivePlotBounds('magnitude', responses, null, magSpanMode);
+  let peakDb = -Infinity;
+  let peakHz = 0;
+  for (const { magnitudeDbSpl, frequenciesHz } of responses) {
+    magnitudeDbSpl.forEach((db, i) => {
+      if (db > peakDb) [peakDb, peakHz] = [db, frequenciesHz[i]];
+    });
+  }
+  if (!(peakDb > yMax)) return null;
+  // `63` or `1.2k`
+  const peakAt = formatFrequencyLabel(Math.round(peakHz));
+  const unit = peakAt.endsWith('k') ? 'Hz' : ' Hz';
+  return `Above the window: up to ${peakDb.toFixed(1)} dB at ${peakAt}${unit}`;
+}
+
 /** Single SPL histogram bin holding the dB range and audience cell percentage. */
 export interface SplHistogramBin {
   readonly binCenterDb: number;
@@ -321,6 +345,41 @@ export function computeAudienceDistribution(
   };
 }
 
+/** The zoom keeps the mids and highs in view: its top is at most this far above most of the curve. */
+const ZOOM_HEADROOM_DB = 6;
+const ZOOM_SHARE_BELOW = 0.9;
+const ZOOM_STEP_DB = 5;
+/** Subwoofers fill a sixth of the axis: they would be most of the curve themselves. */
+const ZOOM_FROM_HZ = 125;
+/** With less than that above `ZOOM_FROM_HZ`, only subwoofers play, and the window is for them. */
+const ZOOM_MAX_DROP_DB = 40;
+
+/** The level that 90 % of the mids and highs stay under; null for silence, and when only subwoofers play. */
+function findUsualTopDb({ magnitudeDbSpl, frequenciesHz }: VirtualMicResponse): number | null {
+  const all = Array.from(magnitudeDbSpl, (db) => (Number.isNaN(db) ? -Infinity : db));
+  const peakDb = all.reduce((max, db) => Math.max(max, db), -Infinity);
+  // The frequencies have even steps per octave
+  const levels = all.filter((_, i) => frequenciesHz[i] >= ZOOM_FROM_HZ).sort((a, b) => a - b);
+  const usualTopDb = levels[Math.ceil(ZOOM_SHARE_BELOW * levels.length) - 1];
+  const isHeard = peakDb > SILENCE_SPL_DB && usualTopDb >= peakDb - ZOOM_MAX_DROP_DB;
+  return isHeard ? usualTopDb : null;
+}
+
+/**
+ * The window of 30 dB. Under subwoofers far above the rest, the peak alone would push the mids out at the
+ * bottom. With several curves, the loudest one counts.
+ */
+function computeZoomBounds(
+  bounds: ComputedPlotBounds,
+  responses: readonly VirtualMicResponse[],
+): ComputedPlotBounds {
+  const usualTopDb = Math.max(...responses.map((r) => findUsualTopDb(r) ?? -Infinity));
+  if (!Number.isFinite(usualTopDb)) return bounds;
+  const highestDb = Math.floor((usualTopDb + ZOOM_HEADROOM_DB) / ZOOM_STEP_DB) * ZOOM_STEP_DB;
+  const yMax = Math.min(bounds.yMax, highestDb);
+  return { ...bounds, yMax, yMin: yMax - (bounds.yMax - bounds.yMin) };
+}
+
 /** Computes adaptive X/Y axis bounds for `plotType` from current virtual mic responses and audience grid data. */
 export function computeAdaptivePlotBounds(
   plotType: SimPlotType,
@@ -342,13 +401,14 @@ export function computeAdaptivePlotBounds(
   }
 
   if (plotType === 'magnitude') {
-    return computeAdaptiveMagnitudeBounds(
+    const bounds = computeAdaptiveMagnitudeBounds(
       responses.map((r) => r.magnitudeDbSpl),
       magSpanMode,
       meta.defaultXMin,
       meta.defaultXMax,
       105,
     );
+    return magSpanMode === 'auto-30' ? computeZoomBounds(bounds, responses) : bounds;
   }
 
   if (plotType === 'group-delay') {

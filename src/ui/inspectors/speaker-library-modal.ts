@@ -9,7 +9,11 @@
 import { downloadTextFile, sbusControlsCss, sbusTokensCss } from 'stagebus/ui';
 import { LitElement, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import { importSpeakerArrayBuffer, serializeSpeakerToJson } from '../../library/importers/index.js';
+import {
+  SPEAKER_FILE_DAMAGED,
+  importSpeakerArrayBuffer,
+  serializeSpeakerToJson,
+} from '../../library/importers/index.js';
 import type { SpeakerDefinition } from '../../library/speaker-schema.js';
 import { buildSpeakerFromSpec } from '../../library/spec-builder.js';
 import type { ProjectStore } from '../../model/project-store.js';
@@ -187,7 +191,8 @@ export class WssSpeakerLibraryModal extends LitElement {
   public store!: ProjectStore;
 
   @property({ attribute: false })
-  public onSaveCustomSpeaker?: (spk: SpeakerDefinition) => void;
+  /** False when the browser could not keep it. */
+  public onSaveCustomSpeaker?: (spk: SpeakerDefinition) => Promise<boolean>;
 
   @property({ attribute: false })
   public onDeleteCustomSpeaker?: (speakerId: string) => void;
@@ -257,15 +262,24 @@ export class WssSpeakerLibraryModal extends LitElement {
       maxSplayDeg: isTop && readOptional(d.waveguideHeight) ? readOptional(d.maxSplay) : undefined,
     });
     this.store.upsertCustomSpeaker(spk);
-    this.onSaveCustomSpeaker?.(spk);
-    this.statusMessage = `Added "${spk.name}" to Loudspeaker Library.`;
     this.activeTab = 'catalog';
+    void this.keepSpeakers([spk], `Added "${spk.name}" to Loudspeaker Library.`);
+  }
+
+  /** Says `doneText` once it is known whether the browser has kept them all. */
+  private async keepSpeakers(
+    speakers: readonly SpeakerDefinition[],
+    doneText: string,
+  ): Promise<void> {
+    const kept = await Promise.all(speakers.map((spk) => this.onSaveCustomSpeaker?.(spk) ?? true));
+    this.statusMessage = kept.every(Boolean)
+      ? doneText
+      : `${doneText} In the project until this page is closed.`.trim();
   }
 
   private async handleFiles(files: FileList | null): Promise<void> {
     if (!files || files.length === 0) return;
-    let importedCount = 0;
-    const names: string[] = [];
+    const imported: SpeakerDefinition[] = [];
 
     for (const file of Array.from(files)) {
       try {
@@ -277,21 +291,19 @@ export class WssSpeakerLibraryModal extends LitElement {
         });
         for (const spk of parsedList) {
           this.store.upsertCustomSpeaker(spk);
-          this.onSaveCustomSpeaker?.(spk);
-          importedCount++;
-          names.push(spk.name);
+          imported.push(spk);
         }
-      } catch (err) {
-        this.statusMessage = `Import error (${file.name}): ${
-          err instanceof Error ? err.message : String(err)
-        }`;
+      } catch {
+        await this.keepSpeakers(imported, '');
+        this.statusMessage = `${file.name}: ${SPEAKER_FILE_DAMAGED} ${this.statusMessage}`.trim();
         return;
       }
     }
 
-    if (importedCount > 0) {
-      this.statusMessage = `Imported ${importedCount} loudspeaker(s): ${names.join(', ')}`;
+    if (imported.length > 0) {
+      const names = imported.map(({ name }) => name).join(', ');
       this.activeTab = 'catalog';
+      await this.keepSpeakers(imported, `Imported ${imported.length} loudspeaker(s): ${names}`);
     }
   }
 

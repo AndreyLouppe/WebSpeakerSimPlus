@@ -107,6 +107,7 @@ description: Balanced Broadband Pink (dBA) club coverage with stage-lip front fi
 - **`±3dB`:** Percentage of active audience cells within `±3 dB` of `Mean`.
 - **`Stage Rej`:** `Mean Audience SPL − Mean Stage SPL` in dB (positive values mean the audience is louder than the stage deck; negative values mean stage wash exceeds audience level).
 - **`Sim`:** Worker evaluation time in `ms` (interactive drags compute a fast `~46×46` coarse grid immediately followed `95 ms` later by a `~96×96` fine grid).
+- **No maps:** When the calculation fails, or does not answer for `10` seconds, a red line above the maps says so. The maps, levels and curves of before are taken away, because the project may have changed since: an empty map does not mean silence. **`Retry`** starts the calculation anew; until an answer comes, the button reads `Starting again…`, at most for another `10` seconds. When it fails again, undo the last change (`Cmd / Ctrl + Z`), or save the project and reload the page. A slow computer that is still at work does not bring this line.
 - **Layout Buttons (`Split` / `Plan` / `Section` / `Charts`):** View both CAD panes side by side (`1`), solo Plan (`2`) or Section (`3`), and toggle the bottom Virtual Mic chart drawer.
 
 ---
@@ -370,6 +371,7 @@ description: Raked Auditorium & Balcony preset with Upper Balcony Virtual Mic se
   - **`Apply Delay & Polarity`:** Changes all these groups in one undo step. It is disabled when the groups are already aligned, when one makes no sound, when first arrivals together would lower the sum (one group is inverted: type a frequency), and when both play the same band but are turned away from each other: a subwoofer turned backwards needs the delay of a cardioid pair, not this one.
 - **`Export Predicted .FRD`:** Downloads `<mic-slug>-predicted.frd` (`20 Hz – 20 kHz` complex response phase-referenced to earliest acoustic arrival `t₀`) for field verification in `WebSoundMeter`. The curve is always the sum with phase, whatever `Between sources` says.
 - **Chart Tabs:** `Magnitude (dB)` (with `Span: 30 / 60 / 80 dB`), `Phase (°)`, `Group Delay` (magnitude-gated within `50 dB` of peak so deep comb nulls do not distort the `ms` scale), `Arrivals` (stem plot of direct vs. dashed ground-reflection arrivals), `SPL Histogram` (with `Class: 1 / 2 / 3 / 6 dB`), and `Level / Distance` (level of each group from the first row to the last one).
+- **`Span: 30 dB (Zoom)`:** For the details of mids and highs. With subwoofers far above them, the window stays with the mids and highs (from `125 Hz` up), and the bass goes out at the top. One note above the graph, and in saved pictures under the names of the microphones, then gives the highest level that you do not see, of all curves: `Above the window: up to 136.2 dB at 63 Hz`. To compare the bass with the rest, take `60 dB`.
 - **`SPL Histogram`:** Shows how evenly the level of the selected `Band` is spread over the enabled `Audience` zones. Stage zones and the floor outside the zones never count.
   - **`Class`:** Width of one bar, `2 dB` by default. One bar is centered on the average (dashed line), and bars that lie entirely within `±3 dB` of it are green. With `6 dB`, the center bar is the share of the audience within `±3 dB`; with `3 dB`, the share within `±1.5 dB`. The width is not saved with the project and returns to `2 dB` when the charts are closed.
   - **Range:** The graph covers the quietest and the loudest point, but at least `12 dB` and at most `24 dB` on each side of the average, completed to a whole bar. Points farther away are not drawn: the last line of the column gives their shares, `above` and `below`.
@@ -466,12 +468,26 @@ description: Loudspeaker Library modal after importing a custom polar dispersion
   - **`.clf`:** Parses `CLF` text polar tables (`<HORIZONTAL>` / `<VERTICAL>`) into quadrant-symmetric 3D balloons.
   - **`.frd` / `.txt`:** Imports axial response curves (normalizing passband peak to `0 dB`) paired with a synthesized `90° × 60°` top (or omnidirectional sub) dispersion balloon.
   - **`.json`:** Imports `.wss-speaker.json` definitions.
+  - `This file is damaged, or not a loudspeaker file.` means that nothing was imported from it. Download it again.
 
 ---
 
 ## 6. Persistence & Keyboard Shortcuts
 
 - **Autosave & URL Sync:** Scene and colormap edits debounce-save to `localStorage` after **`220 ms`**. Unmodified built-in presets keep `?preset=<id>` in the URL for quick sharing; once you customize the scene, `?preset=` is cleared from the URL so browser reloads restore your exact `localStorage` design rather than resetting to the factory preset. The analysis band is in the URL too: `?band=1000&bw=octave` opens the `1 kHz` band one octave wide (`bw=third`, `octave`, or `three`; a pure tone without `bw`).
+- **`Saved Projects`:** Keeps named projects in this browser, until its data are cleared. A `.wss-project.json` file is the only copy that also outlives the browser and goes to other computers.
+
+### Can I Close This Tab?
+
+Yes, as long as nothing below was said. Each tab keeps its own work: a reload, or opening a closed tab again, brings back what was in it. A new tab starts with the last work of any tab.
+
+**A crash:** The browser writes the autosave to the disk a little late. When the browser or the computer is killed, the last minute of the work in the last tab can be lost. Save the project file, or `Save` it to `Saved Projects`, before anything that you cannot repeat.
+
+**Several tabs:** A new or duplicated tab says `Also open in another tab. Each tab keeps its own work.` Nothing is locked. The browser remembers only one last work for new tabs, so when you edit in a second tab, the work of the first one goes to `Scene ▾` → `Saved Projects` as `Unsaved work of another tab: <name>, 26 Dec, 14:05`. You can load or delete it like any project. It is out of sight while the autosave holds newer work of that tab, and is removed later, when the application is opened again. Only work is put aside: a preset as delivered, or a saved project that nobody has changed, is not, also not for other colours, isolines, layout or band. `5` entries are kept; those out of sight leave first, then the oldest. A file that `Cmd / Ctrl + S` writes to belongs to the tab that opened it; do not open one file in two tabs, since the last one that saves wins.
+
+**`The browser could not keep your work. Save it as a file.`** The storage of the browser is full, switched off (as in some private windows), or does not answer. Your work is still in this tab, but may be gone when you close it. Press `Scene ▾` → `Export .json`. The autosave says it once, and tries again with each edit; `Saved Projects` and the loudspeaker library say it each time. To make room, delete projects or loudspeakers that you no longer need.
+
+**`This file is damaged, or not a project of WebSpeakerSim.`** Your open project stays as it is. Try another copy of the file: one that was cut while it was downloaded cannot be repaired.
 
 | Shortcut                                        | Action                                                                            |
 | :---------------------------------------------- | :-------------------------------------------------------------------------------- |

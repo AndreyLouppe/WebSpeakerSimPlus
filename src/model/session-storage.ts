@@ -70,6 +70,8 @@ export interface SavedProjectRecord extends BroadbandMark {
   readonly updatedAtIso: string;
   readonly scene: ProjectScene;
   readonly colormap: ColormapConfig;
+  /** Work of another tab, put aside by `tab-sessions.ts`, which also removes it. */
+  readonly otherTab?: true;
 }
 
 /** Portable `.wss-project.json` v1 bundle payload including scene, colormap, and custom speakers. */
@@ -144,14 +146,29 @@ export function deserializeProjectBundle(jsonText: string): ProjectFileBundle {
   };
 }
 
+const MAIN_DATABASE = {
+  dbName: IDB_DATABASE_NAME,
+  dbVersion: IDB_DATABASE_VERSION,
+  storeNames: [IDB_STORE_PROJECTS, IDB_STORE_SPEAKERS, IDB_STORE_FILE_HANDLES],
+};
+
+interface SpeakerRecord {
+  readonly id: string;
+  readonly json: string;
+}
+
+/** The file that Ctrl/Cmd + S writes to. `tabId` is absent in what older versions have written. */
+interface FileHandleRecord {
+  readonly id: string;
+  readonly handle?: ProjectFileHandleLike;
+  readonly tabId?: string;
+}
+
 /** IndexedDB repository managing saved projects, custom speakers, layout images, and the active file handle. */
 export class SessionStorageRepository {
-  private readonly repo = new IdbRepository({
-    dbName: IDB_DATABASE_NAME,
-    dbVersion: IDB_DATABASE_VERSION,
-    storeNames: [IDB_STORE_PROJECTS, IDB_STORE_SPEAKERS, IDB_STORE_FILE_HANDLES],
-    fallbackMode: 'memory',
-  });
+  private readonly repo = new IdbRepository({ ...MAIN_DATABASE, fallbackMode: 'memory' });
+  /** The same database without the fallback in memory, which would call lost work safe. */
+  private readonly disk = new IdbRepository({ ...MAIN_DATABASE, fallbackMode: 'noop' });
   /** Without a fallback in memory: `saveLayoutImage` would say that the bytes are safe. */
   private readonly pictures = new IdbRepository({
     dbName: IDB_PICTURES_DATABASE_NAME,
@@ -159,6 +176,21 @@ export class SessionStorageRepository {
     storeNames: [IDB_STORE_IMAGES],
     fallbackMode: 'noop',
   });
+
+  /** `readTabId`: whose file handle is stored and loaded, see `tab-sessions.ts`. */
+  constructor(private readonly readTabId: () => string | undefined = () => undefined) {}
+
+  /** True once the record has been read back from the disk: `IdbRepository` hides failed writes. */
+  private async putProven(
+    storeName: string,
+    record: SavedProjectRecord | SpeakerRecord,
+  ): Promise<boolean> {
+    // Not awaited: it never ends when the disk is full. The reading waits for the end of the writing.
+    void this.repo.put(storeName, record);
+    const expected = JSON.stringify(record);
+    if (JSON.stringify(await this.repo.get(storeName, record.id)) !== expected) return false;
+    return JSON.stringify(await this.disk.get(storeName, record.id)) === expected;
+  }
 
   /** True once the bytes have been read back: `IdbRepository` hides failed writes. */
   public async saveLayoutImage(image: LayoutImage): Promise<boolean> {
@@ -175,9 +207,10 @@ export class SessionStorageRepository {
     return isLayoutImage(found) ? found : null;
   }
 
-  public async saveSpeaker(speaker: SpeakerDefinition): Promise<void> {
+  /** False when the browser could not keep it. */
+  public async saveSpeaker(speaker: SpeakerDefinition): Promise<boolean> {
     const json = serializeSpeakerToJson(speaker);
-    await this.repo.put(IDB_STORE_SPEAKERS, { id: speaker.id, json });
+    return this.putProven(IDB_STORE_SPEAKERS, { id: speaker.id, json });
   }
 
   public async deleteSpeaker(speakerId: string): Promise<void> {
@@ -185,7 +218,7 @@ export class SessionStorageRepository {
   }
 
   public async listSpeakers(): Promise<SpeakerDefinition[]> {
-    const rows = await this.repo.getAll<{ id: string; json: string }>(IDB_STORE_SPEAKERS);
+    const rows = await this.repo.getAll<SpeakerRecord>(IDB_STORE_SPEAKERS);
     const out: SpeakerDefinition[] = [];
     for (const row of rows) {
       try {
@@ -197,8 +230,9 @@ export class SessionStorageRepository {
     return out;
   }
 
-  public async saveProject(record: SavedProjectRecord): Promise<void> {
-    await this.repo.put(IDB_STORE_PROJECTS, record);
+  /** False when the browser could not keep it. The writing starts before this returns. */
+  public async saveProject(record: SavedProjectRecord): Promise<boolean> {
+    return this.putProven(IDB_STORE_PROJECTS, record);
   }
 
   public async deleteProject(projectId: string): Promise<void> {
@@ -211,18 +245,27 @@ export class SessionStorageRepository {
   }
 
   public async saveActiveFileHandle(handle: ProjectFileHandleLike): Promise<void> {
+    const tabId = this.readTabId();
     await this.repo.put(IDB_STORE_FILE_HANDLES, {
       id: ACTIVE_FILE_HANDLE_RECORD_ID,
       handle,
+      ...(tabId !== undefined && { tabId }),
     });
   }
 
+  /** Null for the file of another tab: this one would write its own project into it. */
   public async loadActiveFileHandle(): Promise<ProjectFileHandleLike | null> {
-    const found = await this.repo.get<{ id: string; handle?: ProjectFileHandleLike }>(
+    const found = await this.repo.get<FileHandleRecord>(
       IDB_STORE_FILE_HANDLES,
       ACTIVE_FILE_HANDLE_RECORD_ID,
     );
-    return found?.handle && typeof found.handle.createWritable === 'function' ? found.handle : null;
+    if (!found?.handle || typeof found.handle.createWritable !== 'function') return null;
+    const tabId = this.readTabId();
+    if (found.tabId === undefined) {
+      if (tabId !== undefined) await this.saveActiveFileHandle(found.handle);
+      return found.handle;
+    }
+    return tabId === undefined || found.tabId === tabId ? found.handle : null;
   }
 
   public async clearActiveFileHandle(): Promise<void> {
