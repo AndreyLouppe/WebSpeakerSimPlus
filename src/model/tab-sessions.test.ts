@@ -554,18 +554,31 @@ describe('a browser that is killed', () => {
     browser.checkEntries();
   });
 
-  it('removes an entry at a start that reads newer work back, once that is surely on the disk', async () => {
-    const browser = await twice();
-    const entries = (): number => browser.projects.size;
-    expect(entries()).toBe(2);
-    browser.crash(0);
-    browser.open().leave();
+  it('keeps the hidden entry when a computer slept between an edit and its storing', async () => {
+    const browser = new Browser();
+    const first = browser.open();
+    await first.edit();
+    const second = browser.open();
+    await second.edit();
     await browser.settle();
-    expect(entries()).toBe(2);
+    // Waits until the work of B is put aside
+    void first.edit();
     vi.setSystemTime(Date.now() + 600_000);
+    await browser.settle();
+    first.reload();
+    await browser.settle();
+    // The edit is old, its storing is not
+    browser.crash(1);
+    browser.checkEntries();
+  });
+
+  it('keeps an entry out of sight for as long as the autosave holds newer work of its tab', async () => {
+    const browser = await twice();
+    vi.setSystemTime(Date.now() + 600_000);
+    browser.crash(0);
     browser.open();
     await browser.settle();
-    expect([entries(), browser.asides]).toEqual([1, ['v2']]);
+    expect([browser.projects.size, browser.asides]).toEqual([2, ['v2']]);
   });
 });
 

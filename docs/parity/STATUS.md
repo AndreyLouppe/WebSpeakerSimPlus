@@ -62,6 +62,7 @@ performance: F29. The figures of old projects may change.
 
 Single bands with a width (1/3 octave, 1 octave) are off for line arrays where no box aims: up to 2.8 dB at 8 kHz and 6 dB at 16 kHz,
 about 15 dB under the loudest place. With angles that fit, 0.3 and 0.75 dB. Older than F29; offered to the user as a task of its own.
+`random-scenes.test.ts` has no upper limit for such bands (`isBandOfLineBoxes`): take that away with the repair.
 
 On a phone held upright, the maps are 45 px wide and the menus of the top bar lie under other buttons.
 Sideways, all can be reached. It was so before the fork.

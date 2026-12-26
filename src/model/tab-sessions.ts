@@ -36,8 +36,6 @@ const MAX_ENTRIES = 5;
 const RELOAD_WAIT_MS = 1000;
 /** A browser that does not answer about locks or projects may not keep the work from being stored. */
 const ANSWER_MS = 3000;
-/** What the autosave has held this long is taken to be on the disk. */
-const ON_DISK_AFTER_MS = 5 * 60_000;
 /** Other tabs can store while their work is put aside; they do so once in a while, not all the time. */
 const MAX_TRIES = 8;
 
@@ -225,8 +223,6 @@ export class TabSessions {
     const identity = this.identify(candidate, own !== null, !startsAnew);
     this.whenKnown = identity.then(() => undefined);
     this.isBesideAnother = identity.then((isNew) => isNew && this.isAnotherOpen());
-    const autosaved = readText(local);
-    void this.whenKnown.then(() => this.dropReadBack(autosaved));
   }
 
   /** ID of this tab. Can change until `whenKnown`, and when a twin shows up in a browser without locks. */
@@ -579,22 +575,5 @@ export class TabSessions {
     void awaitAnswer(this.projects.saveProject(record), false).then((isKept) => {
       if (isKept) void this.limitEntries(record.id);
     });
-  }
-
-  /** Removes the entry that is older than what a start has read back from the autosave. */
-  private async dropReadBack(text: string | null): Promise<void> {
-    const read = parseWorkspaceSession(text);
-    if (!read?.tabId || !(Date.now() - Date.parse(read.savedAtIso) >= ON_DISK_AFTER_MS)) return;
-    const id = otherTabEntryId(read.tabId);
-    // Without locks, another tab could write the entry between the reading and the deleting: it stays
-    if ((await this.hold(ENTRIES_LOCK, ANSWER_MS)) !== 'held') return;
-    try {
-      const entries = (await this.readSaved()) ?? [];
-      if (entries.some((entry) => entry.id === id && entry.updatedAtIso < read.savedAtIso)) {
-        await awaitAnswer(this.projects.deleteProject(id), undefined);
-      }
-    } finally {
-      this.release(ENTRIES_LOCK);
-    }
   }
 }

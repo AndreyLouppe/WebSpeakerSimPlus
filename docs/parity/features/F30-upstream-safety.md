@@ -53,8 +53,7 @@ for silence; "saved" when nothing was kept.
 Settled after the review:
 
 - `localStorage` reaches the disk late: after 42 s a killed browser had lost it. An entry of another tab is therefore never deleted when that tab
-  stores again: it is hidden as long as the autosave holds newer work of the same tab, and is removed at a start of the application that has read
-  that newer work back, or with the limit of 5. After a crash, at most the edits since the entry was written are missing. The guide promises no more:
+  stores again: it is hidden as long as the autosave holds newer work of the same tab, and leaves with the limit of 5 only. After a crash, at most the edits since the entry was written are missing. The guide promises no more:
   a crash can take the last minute of the work in the last tab.
 - Only work is put aside: a scene that differs from its preset as delivered and from the saved project of the same `id`. Colours, isolines, layout and
   the choice of the band alone are no work. The limit of 5 takes hidden entries first.
@@ -85,13 +84,14 @@ the same file on disk: noted for the user. Use under a sub path of a web server.
 
 ## Cycle log
 
-| Step   | Result                                                                                                                                                                                   |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Spec   | Written by the coordinator after trying each case in the browser. No reference tests: no calculated figure changes.                                                                      |
-| Build  | Point 5 changed: subwoofers fill a sixth of the axis, so 90 % of the whole curve is 2 to 4 dB under their peak in all three presets, and nothing moved.                                  |
-| Review | 3 major, 7 minor. A crash lost work that was already put aside, display changes made entries, names vanished from pictures.                                                              |
-| Fixes  | All settled points. Random orders now with crashes that take back the last writes. 4 of 4 planted defects caught. The coordinator killed a browser with two tabs: both works were there. |
-| Cost   | About 32 % of a 5-hour allowance: build, review, fixes.                                                                                                                                  |
+| Step            | Result                                                                                                                                                                                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Spec            | Written by the coordinator after trying each case in the browser. No reference tests: no calculated figure changes.                                                                      |
+| Build           | Point 5 changed: subwoofers fill a sixth of the axis, so 90 % of the whole curve is 2 to 4 dB under their peak in all three presets, and nothing moved.                                  |
+| Review          | 3 major, 7 minor. A crash lost work that was already put aside, display changes made entries, names vanished from pictures.                                                              |
+| Fixes           | All settled points. Random orders now with crashes that take back the last writes. 4 of 4 planted defects caught. The coordinator killed a browser with two tabs: both works were there. |
+| After the merge | GitHub's random orders found one more loss: an entry was removed 5 minutes after the edit, but a computer that sleeps stores the edit later. The removal is gone. 50,000 orders passed.  |
+| Cost            | About 32 % of a 5-hour allowance: build, review, fixes.                                                                                                                                  |
 
 ## Retrospective
 
@@ -99,3 +99,4 @@ the same file on disk: noted for the user. Use under a sub path of a web server.
   its idea of what fails; the crash that takes back the last writes is part of it now.
 - The rule for the zoom looked right on paper and moved nothing in any preset. Trying it on the presets before writing the spec takes a minute.
 - A safety copy that nobody needs does harm: with a limit of 5 it pushes out the one that matters.
+- Random tests need many runs once, when the code is new: 1,000 orders passed here several times, the fault came in one run of about 5,000.
