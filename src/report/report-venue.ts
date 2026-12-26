@@ -12,6 +12,14 @@ import {
   resolveSectionPlane,
   type SectionPlane,
 } from '../model/section-plane.js';
+import type { AudienceSurface } from '../model/project-types.js';
+import { isArcZone, resolveZoneShape } from '../model/zone-geometry.js';
+import {
+  describeFloor,
+  describeVenueCut,
+  describeZone,
+  describeZoneShape,
+} from '../model/zone-text.js';
 import { DEFAULT_GROUND_REFLECTOR } from '../physics/transform3d.js';
 import {
   formatReportDate,
@@ -96,11 +104,40 @@ export function buildZoneTables({ scene }: ReportSource): ReportTable[] {
   const rows = scene.surfaces.map((s) => [
     markOff(s.name, !s.enabled),
     s.role === 'stage' ? 'Stage' : 'Audience',
-    ...[s.xStart, s.xEnd, s.yCenter, s.widthStart, s.widthEnd, s.zStart, s.zEnd, s.earHeightM].map(
-      two,
-    ),
+    ...listPlace(s).map(two),
+    ...[s.zStart, s.zEnd, s.earHeightM].map(two),
   ]);
-  return [plainTable(columns, rows)];
+  const special = scene.surfaces.filter((s) => describeZone(s) !== null);
+  const cut = scene.surfaces.flatMap((s) => {
+    const text = describeVenueCut(s, scene.planBounds);
+    return text === null ? [] : [`${s.name}: ${text}`];
+  });
+  const places = plainTable(columns, rows, null, cut.length > 0 ? cut.join(' ') : null);
+  if (special.length === 0) return [places];
+  const shapeColumns = ['Name', 'Shape', 'Front X, Y (m)', 'Direction', 'Depth (m)', 'Floor'];
+  const shapes = special.map((s) => {
+    const { front, orientationDeg, depthM } = resolveZoneShape(s);
+    return [
+      s.name,
+      describeZoneShape(s),
+      `${two(front.x)}, ${two(front.y)}`,
+      formatSectionAngle(orientationDeg),
+      two(depthM),
+      describeFloor(s),
+    ];
+  });
+  const note =
+    'Direction: seen from above, 0° away from the stage, positive towards stage left. Depth and floor: from the front.';
+  return [places, plainTable(shapeColumns, shapes, 'Shape, direction and floor', note)];
+}
+
+/** X of start and end, Y and both widths; what a turned or curved zone does not have is left out. */
+function listPlace(zone: AudienceSurface): (number | null)[] {
+  const { xStart, xEnd, yCenter, widthStart, widthEnd } = zone;
+  const shape = resolveZoneShape(zone);
+  const widths = isArcZone(shape) ? [null, null] : [widthStart, widthEnd];
+  const isAlongX = shape.orientationDeg === 0 && !isArcZone(shape);
+  return isAlongX ? [xStart, xEnd, yCenter, ...widths] : [null, null, null, ...widths];
 }
 
 /** Section `microphones`. */

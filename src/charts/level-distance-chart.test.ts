@@ -107,4 +107,30 @@ describe('levels against distance: beside the reference tests', () => {
     );
     expect(buildLevelDistanceReadout([], 3, 'D').headerText).toBe('D = 3.0 m');
   });
+
+  it('counts the change from the front of the zone over its breaks, and names two parts of a ring', () => {
+    const club = getDemoPresetById('club-cardioid-pa').createScene();
+    const [floor] = club.surfaces;
+    const linesOf = (patch: Partial<typeof floor>) => {
+      const scene = { ...club, surfaces: [{ ...floor, ...patch }] };
+      const profile = evaluateLevelProfile(scene, getBuiltinSpeakerMap(), 60);
+      const lines = listLevelLines(scene, profile).filter(({ groupId }) => groupId === null);
+      return { profile, lines };
+    };
+    const { profile, lines } = linesOf({ zEnd: 0.88, breaks: [{ d: 6, z: 0 }] });
+    expect(profile.areas).toHaveLength(2);
+    expect(lines).toHaveLength(1);
+    const [front, back] = profile.areas;
+    expect(lines[0]).toMatchObject({ surfaceId: floor.id, areaName: floor.name });
+    expect(lines[0].frontDb).toBe(front.allDb[0]);
+    expect(lines[0].rearDb).toBe(back.allDb.at(-1));
+    expect(lines[0].xM).toHaveLength(front.xM.length + back.xM.length);
+
+    const ring = linesOf({ shape: 'ring', sweepDeg: 360, innerRadiusM: 3, xEnd: 9 }).lines;
+    expect(ring.map(({ surfaceId, areaName }) => [surfaceId, areaName])).toEqual([
+      [floor.id, `${floor.name}, part 1`],
+      [`${floor.id}:2`, `${floor.name}, part 2`],
+    ]);
+    expect(ring[0].lineDash).toEqual(ring[1].lineDash);
+  });
 });

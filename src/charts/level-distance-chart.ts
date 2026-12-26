@@ -12,7 +12,11 @@ import {
   type SectionPlane,
 } from '../model/section-plane.js';
 import { THRESHOLD_OF_HEARING_DB } from '../physics/coverage-stats.js';
-import type { LevelProfile } from '../physics/level-profile.js';
+import {
+  groupTouchingCuts,
+  type LevelProfile,
+  type LevelProfileArea,
+} from '../physics/level-profile.js';
 import type { ComputedPlotBounds } from './wss-chart-adapter.js';
 
 /** Almost white, so that it stands out from the colors of the groups. */
@@ -38,6 +42,7 @@ export const EMPTY_LEVEL_DISTANCE_BOUNDS: ComputedPlotBounds = {
 
 /** One line of the graph: the whole system or one group, on one area. */
 export interface LevelLine {
+  /** Of the zone; a second part of it that the plane crosses, as behind a ring, adds its number. */
   readonly surfaceId: string;
   readonly areaName: string;
   /** Null for the whole system. */
@@ -66,9 +71,16 @@ export function listLevelLines(
 ): LevelLine[] {
   // In the list of sources, `All` means every source
   const nameOfWhole = describeActive(scene, 'source') === null ? 'All' : 'Heard';
-  return (profile?.areas ?? []).flatMap((area, areaIndex) => {
+  const areas = joinPieces(profile?.areas ?? []);
+  const zoneIds = [...new Set(areas.map(({ surfaceId }) => surfaceId))];
+  return areas.flatMap((area, index) => {
     const zone = scene.surfaces.find(({ id }) => id === area.surfaceId);
     if (!zone) return [];
+    const parts = areas.filter(({ surfaceId }) => surfaceId === zone.id);
+    const part =
+      parts.length > 1 ? areas.slice(0, index).filter((a) => parts.includes(a)).length : 0;
+    const zoneName = zone.name.trim() || 'Unnamed zone';
+    const dash = AREA_DASHES[zoneIds.indexOf(zone.id) % AREA_DASHES.length];
     const all = { groupId: null, name: nameOfWhole, color: ALL_COLOR, levelsDb: area.allDb };
     const groups = area.groups.flatMap(({ groupId, levelsDb }) => {
       const group = scene.dspGroups.find(({ id }) => id === groupId);
@@ -82,10 +94,10 @@ export function listLevelLines(
         const frontDb = audibleOrNull(line.levelsDb[0]);
         const rearDb = audibleOrNull(line.levelsDb[line.levelsDb.length - 1]);
         return {
-          surfaceId: area.surfaceId,
-          areaName: zone.name.trim() || 'Unnamed zone',
+          surfaceId: part === 0 ? zone.id : `${zone.id}:${part + 1}`,
+          areaName: parts.length > 1 ? `${zoneName}, part ${part + 1}` : zoneName,
           ...line,
-          lineDash: AREA_DASHES[areaIndex % AREA_DASHES.length],
+          lineDash: dash,
           xM: area.xM,
           frontDb,
           rearDb,
@@ -93,6 +105,30 @@ export function listLevelLines(
         };
       });
   });
+}
+
+/** The pieces of one way through a zone as one area, so that its change counts from its front. */
+function joinPieces(pieces: readonly LevelProfileArea[]): LevelProfileArea[] {
+  return groupTouchingCuts(pieces).map((run) =>
+    run.reduce((joined, piece) => ({
+      ...joined,
+      xEnd: piece.xEnd,
+      zEnd: piece.zEnd,
+      xM: concatenate(joined.xM, piece.xM),
+      allDb: concatenate(joined.allDb, piece.allDb),
+      groups: joined.groups.map((group, i) => ({
+        ...group,
+        levelsDb: concatenate(group.levelsDb, piece.groups[i].levelsDb),
+      })),
+    })),
+  );
+}
+
+function concatenate(a: Float32Array, b: Float32Array): Float32Array {
+  const all = new Float32Array(a.length + b.length);
+  all.set(a);
+  all.set(b, a.length);
+  return all;
 }
 
 function subtractLevels(a: number | null, b: number | null): number | null {

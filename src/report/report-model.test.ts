@@ -319,4 +319,39 @@ describe('how to read places and angles', () => {
     const attached = withSectionAttachment(club, { kind: 'source', id: 'ps-main-l' });
     expect(planeOf(attached)).toBe('−12° through Main L, X = 0.4 m, Y = 4.5 m');
   });
+
+  it('names shape, direction and floor of zones that have them, and only then', () => {
+    expect(tables(club, 'zones')).toHaveLength(1);
+    const [floor, ...others] = club.surfaces;
+    const special = {
+      ...floor,
+      shape: 'ring' as const,
+      sweepDeg: 70,
+      orientationDeg: -15,
+      zEnd: 0.88,
+      breaks: [{ d: 6, z: 0 }],
+    };
+    const [places, shapes] = tables({ ...club, surfaces: [special, ...others] }, 'zones');
+    // No start, end or width that would lead astray
+    expect(row(places, floor.name).slice(2)).toEqual(cells('—, —, —, —, —, 0.00, 0.88, 1.65'));
+    expect(shapes.rows).toEqual([
+      [
+        floor.name,
+        'Ring sector, 70° wide, inner radius 5 m',
+        '1.50, 0.00',
+        '−15°',
+        '17.00',
+        'level for 6 m, then 8 % up for 11 m',
+      ],
+    ]);
+  });
+
+  it('says under the list which zones reach beyond the venue', () => {
+    expect(tables(club, 'zones')[0].note).toBeNull();
+    const [floor, ...others] = club.surfaces;
+    const out = { ...floor, yCenter: 500 };
+    expect(tables({ ...club, surfaces: [out, ...others] }, 'zones')[0].note).toBe(
+      `${floor.name}: This zone is outside the venue: it is not on the map and not counted. Enlarge the venue or move the zone.`,
+    );
+  });
 });

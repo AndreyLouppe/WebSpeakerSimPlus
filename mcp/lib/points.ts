@@ -11,6 +11,7 @@ import { SILENCE_SPL_DB, THRESHOLD_OF_HEARING_DB } from '../../src/physics/cover
 import { listActiveGroups, onlyGroup } from '../../src/physics/group-sound.js';
 import {
   cutAudienceAreas,
+  groupTouchingCuts,
   spreadAlongCut,
   type AudienceCut,
 } from '../../src/physics/level-profile.js';
@@ -20,6 +21,7 @@ import {
   withSectionPlane,
   type SectionPlane,
 } from '../../src/model/section-plane.js';
+import { outlineOf } from '../../src/model/zone-geometry.js';
 import type { Band } from './bands.js';
 import { earHeightAt } from './edit.js';
 import { ToolError, listForMessage } from './errors.js';
@@ -149,23 +151,42 @@ export function resolveSection(
   // Put down first: the plane can follow a zone that is left out
   const cuts = cutAudienceAreas({ ...withSectionPlane(scene, {}), surfaces: chosen });
   if (cuts.length === 0) {
-    const sides = chosen.flatMap(({ yCenter, widthStart, widthEnd }) => {
-      const halfWidth = Math.max(widthStart, widthEnd) / 2;
-      return [yCenter - halfWidth, yCenter + halfWidth];
-    });
+    const sides = chosen.flatMap((zone) => outlineOf(zone).map(({ y }) => y));
     const range = `${short(Math.min(...sides))} to ${short(Math.max(...sides))}`;
     const where = plane.angleDeg === 0 ? `: they lie between Y = ${range} m` : '';
     throw new ToolError(`${describeMissedPlane(plane)}${where}.`);
   }
-  return cuts.map((cut) => ({ zone: cut.surfaceId, points: placeAlongCut(cut, count, plane) }));
+  const runs = groupTouchingCuts(cuts);
+  return runs.map((run, i) => {
+    const zone = run[0].surfaceId;
+    const before = runs.slice(0, i).filter(([cut]) => cut.surfaceId === zone).length;
+    return {
+      zone: before === 0 ? zone : `${zone}, part ${before + 1}`,
+      points: placeAlongRun(run, count, plane),
+    };
+  });
 }
 
-function placeAlongCut(cut: AudienceCut, count: number, plane: SectionPlane): PlacedPoint[] {
+function placeAlongRun(
+  run: readonly [AudienceCut, ...AudienceCut[]],
+  count: number,
+  plane: SectionPlane,
+): PlacedPoint[] {
   const axis = plane.angleDeg === 0 ? 'x' : 'D';
-  return spreadAlongCut(cut, count - 1).map(({ d, z }) => ({
-    name: `${cut.surfaceId} ${axis} ${short(d)}`,
+  const whole = { ...run[0], xEnd: run[run.length - 1].xEnd };
+  const places =
+    run.length === 1
+      ? spreadAlongCut(run[0], count - 1)
+      : spreadAlongCut(whole, count - 1).map(({ d }) => ({ d, z: heightAlongRun(run, d) }));
+  return places.map(({ d, z }) => ({
+    name: `${whole.surfaceId} ${axis} ${short(d)}`,
     ...sectionToWorld(plane, d, z),
   }));
+}
+
+function heightAlongRun(run: readonly AudienceCut[], d: number): number {
+  const { xStart, xEnd, zStart, zEnd } = run.find((cut) => d <= cut.xEnd) ?? run[run.length - 1];
+  return zStart + ((zEnd - zStart) * (d - xStart)) / (xEnd - xStart);
 }
 
 /** Change from front to back on each area, band by band. `results` holds the points of `areas` in order. */

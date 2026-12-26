@@ -14,7 +14,7 @@ import {
   moveObjects,
   removeObjects,
   rotateObjects,
-  selectionCentre,
+  turningCentre,
   spreadObjects,
   type CopyResult,
   type SceneObjectRef,
@@ -150,7 +150,7 @@ export function selectionHandlers(
   return {
     ...paste,
     moveSelection: (axis, direction) => runAction(store, moveAction(steps, axis, direction)),
-    ...(selectionCentre(store.scene, store.selectedObjects) && {
+    ...(turningCentre(store.scene, store.selectedObjects) && {
       rotateSelection: (direction) => runAction(store, rotateAction(steps, direction)),
     }),
     copySelection: () => store.copySelection(),

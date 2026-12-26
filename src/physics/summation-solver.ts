@@ -34,7 +34,7 @@ import {
   CELL_MASK_BACKGROUND,
   CELL_MASK_STAGE,
   computeCoverageStatistics,
-  resolvePlanPointSurface,
+  preparePlanSurfaces,
   type CoverageStatistics,
 } from './coverage-stats.js';
 import { sampleDirectivityBalloon } from './directivity-balloon.js';
@@ -699,6 +699,7 @@ export function evaluatePlanGrid(
   const [cols, rows] = [xs.length, ys.length];
 
   const evaluateLevel = createLevelEvaluator(scene, speakerMap, options);
+  const findSurface = preparePlanSurfaces(scene.surfaces, scene.defaultListenerHeightM);
   const splDb = new Float32Array(rows * cols);
   const surfaceMask = new Uint8Array(rows * cols);
 
@@ -706,12 +707,7 @@ export function evaluatePlanGrid(
     const y = ys[r];
     for (let c = 0; c < cols; c++) {
       const x = xs[c];
-      const { z, mask } = resolvePlanPointSurface(
-        scene.surfaces,
-        x,
-        y,
-        scene.defaultListenerHeightM,
-      );
+      const { z, mask } = findSurface(x, y);
       const idx = r * cols + c;
       surfaceMask[idx] = mask;
       splDb[idx] = evaluateLevel({ x, y, z });

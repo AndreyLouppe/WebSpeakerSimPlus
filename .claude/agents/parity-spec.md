@@ -40,3 +40,6 @@ What makes a spec good here:
 
 Keep it short: a page or two. End your report with the open questions you settled yourself and the
 risks you see.
+
+Scratch files go into your own folder `<scratch>/<feature>-<role>/`. Delete only that, by its full name: other agents
+work next to it (L16).

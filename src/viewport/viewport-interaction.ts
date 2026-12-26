@@ -18,6 +18,7 @@ import {
   wrapSectionAngle,
   type SectionPlane,
 } from '../model/section-plane.js';
+import { worldToZone } from '../model/zone-geometry.js';
 import { RAD_TO_DEG, type Vec3 } from '../physics/transform3d.js';
 import { hasAimHandle } from './cad-entity-painter.js';
 import {
@@ -40,13 +41,24 @@ import {
 } from './layout-picture-gestures.js';
 import { hitSectionLine, layOutSectionLine } from './section-line.js';
 import {
+  directionFrom,
   panCameraByPixels,
+  roundStep,
   screenToWorld,
   worldToScreen,
   type ScreenPoint2D,
   type ViewportCamera2D,
   type WorldPoint2D,
 } from './viewport-coords.js';
+import {
+  dragZone,
+  hitZoneHandle,
+  layOutZoneHandles,
+  pressZoneHandle,
+  type ZoneDrag,
+  type ZoneHandle,
+  type ZoneHandleLayout,
+} from './zone-handles.js';
 
 /** Discriminated hit-test result for interactive CAD entities in the viewport. */
 export type HitTarget =
@@ -54,11 +66,15 @@ export type HitTarget =
   | { readonly kind: 'point-source'; readonly id: string }
   | { readonly kind: 'sub-array'; readonly id: string }
   | { readonly kind: 'virtual-mic'; readonly id: string }
+  | { readonly kind: 'zone-handle'; readonly zoneId: string; readonly handle: ZoneHandle }
   | { readonly kind: 'slice-line' }
   | { readonly kind: 'slice-handle' }
   | { readonly kind: 'surface'; readonly id: string };
 
-/** Hit-tests CAD handles, entities, section slice line, and surfaces at `(px, py)`. */
+/**
+ * Hit-tests CAD handles, entities, section slice line, and surfaces at `(px, py)`. `zoneHandles`: those of the
+ * selected zone, as they are drawn.
+ */
 export function hitTestViewport(
   mode: ViewportMode,
   scene: ProjectScene,
@@ -67,6 +83,7 @@ export function hitTestViewport(
   cssHeight: number,
   px: number,
   py: number,
+  zoneHandles: ZoneHandleLayout | null = null,
 ): HitTarget | null {
   const hitRadiusPx = 12;
   const plane = resolveSectionPlane(scene);
@@ -110,25 +127,24 @@ export function hitTestViewport(
     }
   }
 
-  // 5. Line of the Section (Plan View)
+  // 5. Handles of the selected Zone (Plan View)
+  const handle = hitZoneHandle(zoneHandles, px, py);
+  if (zoneHandles && handle) return { kind: 'zone-handle', zoneId: zoneHandles.zoneId, handle };
+
+  // 6. Line of the Section (Plan View)
   if (mode === 'plan') {
     const layout = layOutSectionLine(scene, camera, cssWidth, cssHeight);
     const part = hitSectionLine(layout, px, py);
     if (part) return { kind: part === 'handle' ? 'slice-handle' : 'slice-line' };
   }
 
-  // 6. Audience / Stage Surfaces (Plan View interior click)
+  // 7. Audience / Stage Surfaces (Plan View interior click)
   if (mode === 'plan') {
     const wp = screenToWorld(camera, cssWidth, cssHeight, px, py);
     for (let i = scene.surfaces.length - 1; i >= 0; i--) {
       const sf = scene.surfaces[i];
       if (!sf.enabled) continue;
-      if (wp.u < sf.xStart || wp.u > sf.xEnd) continue;
-      const t = (wp.u - sf.xStart) / Math.max(1e-6, sf.xEnd - sf.xStart);
-      const hw = 0.5 * (sf.widthStart + (sf.widthEnd - sf.widthStart) * t);
-      if (Math.abs(wp.v - sf.yCenter) <= hw) {
-        return { kind: 'surface', id: sf.id };
-      }
+      if (worldToZone(sf, wp.u, wp.v).isInside) return { kind: 'surface', id: sf.id };
     }
   }
 
@@ -147,6 +163,7 @@ type ActiveGesture =
       readonly offsetV: number;
     }
   | { readonly kind: 'aim-point-source'; readonly id: string }
+  | { readonly kind: 'drag-zone'; readonly drag: ZoneDrag }
   | {
       readonly kind: 'drag-sub-array';
       readonly id: string;
@@ -205,6 +222,21 @@ export class ViewportGestureController {
   }
 
   /**
+   * The handles of the zone that is selected alone, in the plan. While `Select several` is on, a press adds or
+   * takes away, so there are none.
+   */
+  public layOutZoneHandles(
+    camera: ViewportCamera2D,
+    cssWidth: number,
+    cssHeight: number,
+  ): ZoneHandleLayout | null {
+    const { scene, selectedObjects, selectSeveral } = this.store;
+    const drag = this.gesture?.kind === 'drag-zone' ? this.gesture.drag : null;
+    if (this.mode !== 'plan' || (selectSeveral && !drag)) return null;
+    return layOutZoneHandles(scene, selectedObjects, camera, cssWidth, cssHeight, drag);
+  }
+
+  /**
    * How far the object that the section follows was moved since the press on the section view, which
    * moves along with it: `moved 1.00 m along, 0.20 m up`. Null while it is where it was.
    */
@@ -231,10 +263,23 @@ export class ViewportGestureController {
     const worldPt = screenToWorld(camera, cssWidth, cssHeight, px, py);
     const at = this.mode === 'section' ? findFollowed(this.store.scene) : null;
     this.followed = at && { at, plane: resolveSectionPlane(this.store.scene), hasMoved: false };
-    const hit = hitTestViewport(this.mode, this.store.scene, camera, cssWidth, cssHeight, px, py);
+    // With Ctrl or Cmd, a press concerns the zone, not its handle
+    const isAdding = ev.ctrlKey || ev.metaKey;
+    const hit = hitTestViewport(
+      this.mode,
+      this.store.scene,
+      camera,
+      cssWidth,
+      cssHeight,
+      px,
+      py,
+      isAdding ? null : this.layOutZoneHandles(camera, cssWidth, cssHeight),
+    );
 
-    // Shift is for the ruler, except on the handle of the section, which it turns in larger steps
-    if (this.rulerToolActive || (ev.shiftKey && hit?.kind !== 'slice-handle')) {
+    // Shift is for the ruler, except on a handle that turns, which it does in larger steps
+    const isTurning =
+      hit?.kind === 'slice-handle' || (hit?.kind === 'zone-handle' && hit.handle.isAngle);
+    if (this.rulerToolActive || (ev.shiftKey && !isTurning)) {
       this.gesture = { kind: 'ruler', start: worldPt };
       this.rulerOverlay = { start: worldPt, end: worldPt };
       this.onOverlayDirty();
@@ -304,6 +349,13 @@ export class ViewportGestureController {
         };
         return;
       }
+      case 'zone-handle': {
+        const drag = pressZoneHandle(this.store, hit.zoneId, hit.handle, pointer);
+        if (!drag) return;
+        this.gesture = { kind: 'drag-zone', drag };
+        this.store.holdTransaction();
+        return;
+      }
       case 'slice-line': {
         const plane = resolveSectionPlane(this.store.scene);
         const press = { px, py, isDrag: false };
@@ -316,7 +368,7 @@ export class ViewportGestureController {
         this.gesture = {
           kind: 'turn-slice',
           angleDeg: plane.angleDeg,
-          pointerDeg: directionFrom(plane, worldPt),
+          pointerDeg: directionFrom(pointOf(plane), worldPt),
           press: { px, py, isDrag: false },
         };
         this.store.holdTransaction();
@@ -372,6 +424,11 @@ export class ViewportGestureController {
       return;
     }
 
+    if (g.kind === 'drag-zone') {
+      dragZone(this.store, g.drag, camera, cssWidth, cssHeight, px, py, ev.shiftKey);
+      return;
+    }
+
     const worldPt = screenToWorld(camera, cssWidth, cssHeight, px, py);
     if (g.kind === 'drag-slice' || g.kind === 'turn-slice') {
       g.press.isDrag ||= Math.hypot(px - g.press.px, py - g.press.py) >= MIN_LINE_DRAG_PX;
@@ -411,7 +468,7 @@ export class ViewportGestureController {
       }
       case 'turn-slice': {
         const plane = resolveSectionPlane(this.store.scene);
-        const by = wrapSectionAngle(directionFrom(plane, worldPt) - g.pointerDeg);
+        const by = wrapSectionAngle(directionFrom(pointOf(plane), worldPt) - g.pointerDeg);
         // In steps from the angle at the press; with Shift, to the multiples of 15°
         const turned = wrapSectionAngle(
           ev.shiftKey ? roundStep(g.angleDeg + by, 15) : g.angleDeg + roundStep(by, 1),
@@ -474,8 +531,10 @@ export class ViewportGestureController {
   /** Ends the gesture where it is, without the click that a release would be. */
   public onPointerCancel(): void {
     if (this.gesture) {
+      const hadReadout = this.gesture.kind === 'drag-zone';
       this.gesture = null;
       this.store.endTransaction();
+      if (hadReadout) this.onOverlayDirty();
     }
   }
 
@@ -496,11 +555,7 @@ function findFollowed(scene: ProjectScene): Vec3 | null {
   return null;
 }
 
-/** Direction of a place seen from the point of the plane, in degrees. */
-function directionFrom({ xM, yM }: SectionPlane, { u, v }: WorldPoint2D): number {
-  return Math.atan2(v - yM, u - xM) * RAD_TO_DEG;
-}
-
-function roundStep(value: number, step: number): number {
-  return Math.round(value / step) * step;
+/** The point that the section turns around, in the plan. */
+function pointOf({ xM, yM }: SectionPlane): WorldPoint2D {
+  return { u: xM, v: yM };
 }

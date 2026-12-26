@@ -80,6 +80,16 @@ const surface = {
   zEnd: meters,
   earHeightM: number.min(0).max(5),
 };
+/** Fields that a zone can lack. */
+const zoneShape = {
+  shape: z.enum(['trapezoid', 'right-trapezoid', 'sector', 'ring']),
+  orientationDeg: number.min(-360).max(360),
+  straightSide: z.enum(['left', 'right']),
+  sweepDeg: number.gt(0).max(360),
+  innerRadiusM: number.gt(0).max(MAX_COORDINATE_M),
+  breaks: z.array(z.strictObject({ d: number.min(0).max(MAX_COORDINATE_M), z: meters })),
+};
+const isArc = (shape: unknown): boolean => shape === 'sector' || shape === 'ring';
 const dsp = {
   gainDb,
   delayMs,
@@ -140,10 +150,12 @@ const objectSet = {
 
 /** Limits of the values of each kind of object. */
 export const OBJECT_RULES: Readonly<Record<CollectionName, z.ZodType>> = {
-  surfaces: z.looseObject(surface).refine((s) => s.xEnd > s.xStart, {
-    path: ['xEnd'],
-    message: 'must be larger than xStart',
-  }),
+  surfaces: z
+    .looseObject({ ...surface, ...z.object(zoneShape).partial().shape })
+    .refine((s) => s.xEnd > s.xStart, {
+      path: ['xEnd'],
+      message: 'must be larger than xStart',
+    }),
   dspGroups: z.looseObject(group),
   pointSources: z.looseObject(pointSource),
   subArrays: z
@@ -347,20 +359,47 @@ export const additionsSchema = z
       .describe('Groups of identical subwoofers'),
     zones: z
       .array(
-        z.strictObject({
-          id,
-          xStart: meters,
-          xEnd: meters,
-          widthStart: surface.widthStart.describe('Full width along y, at xStart'),
-          widthEnd: surface.widthEnd.optional(),
-          yCenter: meters.optional(),
-          zStart: meters.optional().describe('Height of the floor at xStart (0)'),
-          zEnd: meters.optional(),
-          earHeightM: surface.earHeightM.optional(),
-          role: surface.role.optional().describe('audience (when absent) or stage'),
-          name: text.optional(),
-          enabled: z.boolean().optional(),
-        }),
+        z
+          .strictObject({
+            id,
+            xStart: meters.describe('With yCenter, the middle of the front edge'),
+            xEnd: meters.describe('xStart plus the depth, also when the zone is turned'),
+            widthStart: surface.widthStart
+              .optional()
+              .describe('Full width at the front; needed unless the shape is sector or ring'),
+            widthEnd: surface.widthEnd.optional(),
+            yCenter: meters.optional(),
+            zStart: meters.optional().describe('Height of the floor at the front (0)'),
+            zEnd: meters.optional(),
+            earHeightM: surface.earHeightM.optional(),
+            role: surface.role.optional().describe('audience (when absent) or stage'),
+            name: text.optional(),
+            enabled: z.boolean().optional(),
+            orientationDeg: zoneShape.orientationDeg
+              .optional()
+              .describe(
+                'Direction of the depth from above, like an azimuth; turns around the front (0)',
+              ),
+            shape: zoneShape.shape
+              .optional()
+              .describe(
+                'sector: xStart, yCenter is its corner; ring: the middle of its inner arc (trapezoid)',
+              ),
+            straightSide: zoneShape.straightSide
+              .optional()
+              .describe('Side of a right-trapezoid at right angles to the front (left)'),
+            sweepDeg: zoneShape.sweepDeg.optional().describe('Of a sector or a ring (90)'),
+            innerRadiusM: zoneShape.innerRadiusM.optional().describe('Of a ring (5)'),
+            breaks: zoneShape.breaks
+              .optional()
+              .describe(
+                'Floor between front and back: d from the front, height z; two at one d are a step',
+              ),
+          })
+          .refine((zone) => zone.widthStart !== undefined || isArc(zone.shape), {
+            path: ['widthStart'],
+            message: 'is needed for this shape',
+          }),
       )
       .optional()
       .describe('Areas where the level is judged'),
@@ -464,16 +503,24 @@ export function completeZone(
   input: New<'zones'>,
   defaultEarHeightM: number,
 ): ProjectScene['surfaces'][0] {
+  const { shape, orientationDeg, breaks, ...rest } = input;
+  // An arc has no width; a trapezoid made of it later has the size of its depth
+  const widthStart = input.widthStart ?? input.xEnd - input.xStart;
   return {
     name: input.id,
     role: 'audience',
     enabled: true,
     yCenter: 0,
-    widthEnd: input.widthStart,
+    widthEnd: widthStart,
     zStart: 0,
     zEnd: input.zStart ?? 0,
     earHeightM: defaultEarHeightM,
-    ...input,
+    ...rest,
+    widthStart,
+    // As in the app, a default leaves no field
+    ...(shape !== undefined && shape !== 'trapezoid' && { shape }),
+    ...(orientationDeg && { orientationDeg }),
+    ...(breaks?.length && { breaks }),
   };
 }
 

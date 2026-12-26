@@ -23,7 +23,7 @@ wanted here). [STATUS.md](STATUS.md) says where the open ones stand.
 | F07 | Named sets of active sources and of visible audience areas                             | 4.8, 4.9   | One switch per object, no sets                              | done    |
 | F08 | Relative map: highlights what is outside a tolerance around the average                | 4.1        | Automatic colour windows around the average only            | done    |
 | F09 | Section plane at any angle, side view along the axis of an object, lock                | 2.3, 6.2   | Section parallel to the throw axis only                     | done    |
-| F10 | Audience zones with an orientation, sector and ring shapes, several slopes, copy areas | 2.4–2.6    | One trapezoid along the throw axis, one slope               | planned |
+| F10 | Audience zones with an orientation, sector and ring shapes, several slopes, copy areas | 2.4–2.6    | One trapezoid along the throw axis, one slope               | done    |
 | F11 | Picture export and copy to the clipboard for every view                                | 4.10       | Missing                                                     | done    |
 | F12 | Printable report of the whole project                                                  | 4.11       | Missing                                                     | done    |
 | F13 | Layout picture behind the plan and the section, scaled with two points                 | 6.1        | Missing                                                     | done    |

@@ -104,16 +104,17 @@ describe('F06 AC2: the reference table', () => {
     ]);
   });
 
-  it('turns counter-clockwise about the average place and leaves zones', () => {
+  it('turns counter-clockwise about the average place', () => {
     expect(selectionCentre(TABLE, refs)).toEqual({ x: 2, y: 4 });
     const turned = rotateObjects(TABLE, refs, 30);
     expectRows(row(turned), [
       [1.634, 2.634, 0.5, 15],
       [0.634, 4.366, 0.5, 15],
       [3.7321, 5, 1.6],
-      [4, 18, 1, 0, 0],
+      // The front point turns, and the depth of 14 m stays
+      [5.2321, 19.2321, 2.4019, 0, 0],
     ]);
-    expect(turned.surfaces).toBe(TABLE.surfaces);
+    expect(turned.surfaces[0].orientationDeg).toBeCloseTo(30, 9);
   });
 
   it('flips left and right about the same centre', () => {
@@ -149,7 +150,7 @@ describe('F06 AC3: pure functions', () => {
       rotateObjects(scene, refs, 360),
       rotateObjects(scene, refs, Number.POSITIVE_INFINITY),
       rotateObjects(scene, mic, 30),
-      rotateObjects(scene, zone, 30),
+      rotateObjects(scene, zone, 360),
       flipObjects(scene, mic),
       flipObjects(scene, zone),
       removeObjects(scene, missing),

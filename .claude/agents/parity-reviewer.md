@@ -42,3 +42,6 @@ rather than inventing one.
 When the feature changes a level, a delay or a file, add its new scene field to `anyScene` in
 `tests/parity/random-scenes.ts` and its law to `random-scenes.test.ts`, instead of a script that is thrown
 away. Run it once with `WSS_RANDOM_RUNS=2000`, and once against a defect put into a copy of the sources.
+
+Scratch files go into your own folder `<scratch>/<feature>-<role>/`. Delete only that, by its full name: other agents
+work next to it (L16).

@@ -8,6 +8,7 @@ import {
   DEFAULT_ARRANGE_STEPS,
   moveAction,
   readStep,
+  FLIP_ACTION,
   rotateAction,
   runAction,
   selectionHandlers,
@@ -80,12 +81,18 @@ describe('actions of the Arrange section', () => {
     store.setSelection({ kind: 'dsp-group', id: store.scene.dspGroups[0].id });
     expect(handlerNames(store)).toEqual([]);
 
-    const zone = ['copySelection', 'deleteSelection', 'duplicateSelection', 'moveSelection'];
+    const zone = [
+      'copySelection',
+      'deleteSelection',
+      'duplicateSelection',
+      'moveSelection',
+      'rotateSelection',
+    ];
     store.setSelection({ kind: 'surface', id: store.scene.surfaces[0].id });
     expect(handlerNames(store)).toEqual(zone);
     store.copySelection();
     store.setSelection({ kind: 'point-source', id: store.scene.pointSources[0].id });
-    expect(handlerNames(store)).toEqual([...zone, 'pasteCopies', 'rotateSelection'].sort());
+    expect(handlerNames(store)).toEqual([...zone, 'pasteCopies'].sort());
     store.setSelection(null);
     expect(handlerNames(store)).toEqual(['pasteCopies']);
   });
@@ -113,7 +120,9 @@ describe('actions of the Arrange section', () => {
     expect(wouldChange(store, moveAction(steps, 'z', -1))).toBe(false);
     expect(wouldChange(store, moveAction(steps, 'z', 1))).toBe(true);
     store.setSelection({ kind: 'surface', id: store.scene.surfaces[0].id });
-    expect(wouldChange(store, rotateAction(steps, 1))).toBe(false);
+    expect(wouldChange(store, rotateAction(steps, 1))).toBe(true);
+    // About its own middle, a zone along X stays as it is
+    expect(wouldChange(store, FLIP_ACTION)).toBe(false);
   });
 
   it('refuses to put a box below without room, and leaves no undo step (F27)', () => {

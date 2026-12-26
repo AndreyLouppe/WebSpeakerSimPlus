@@ -11,13 +11,21 @@ import type { SourceDspConfig } from 'stagebus/dsp';
 import type { EulerOrientationDeg, PlanarReflector, Vec3 } from '../physics/transform3d.js';
 import type { LayoutPictures } from './layout-pictures.js';
 import type { ObjectSet } from './object-sets.js';
+import { prepareEarHeight } from './zone-geometry.js';
 
 /** Acoustic role of a planar surface used for coverage and stage rejection statistics. */
 export type SurfaceRole = 'audience' | 'stage';
 
+/** A point of the floor of a zone, `d` behind its front in meters. */
+export interface ZoneBreak {
+  readonly d: number;
+  readonly z: number;
+}
+
 /**
- * Trapezoidal / rectangular 3D planar surface along +X (supports flat floors, raked seating,
- * elevated balconies, and stage rejection zones).
+ * Zone of the floor (supports flat floors, raked seating, elevated balconies, and stage rejection
+ * zones). Without the optional fields, a trapezoid along +X with one slope. Read them with
+ * `resolveZoneShape` (`zone-geometry.ts`).
  */
 export interface AudienceSurface {
   readonly id: string;
@@ -40,6 +48,18 @@ export interface AudienceSurface {
   readonly zEnd: number;
   /** Listener ear height above the surface deck in meters (e.g. 1.65 standing, 1.20 seated). */
   readonly earHeightM: number;
+  /** Direction of the depth, seen from above: 0 along +X, positive towards +Y. Turns around (`xStart`, `yCenter`). */
+  readonly orientationDeg?: number;
+  /** Absent: a trapezoid. */
+  readonly shape?: 'right-trapezoid' | 'sector' | 'ring';
+  /** Of a right-angled trapezoid, seen from the front along the depth. Absent: left. */
+  readonly straightSide?: 'left' | 'right';
+  /** Of a sector or a ring, over 0 to 360. Absent: 90. */
+  readonly sweepDeg?: number;
+  /** Of a ring, over 0. Absent: 5 m. */
+  readonly innerRadiusM?: number;
+  /** Points of the floor between front and back; two with the same `d` make a step. */
+  readonly breaks?: readonly ZoneBreak[];
 }
 
 /** Named DSP processing channel shared by one or more point sources or subwoofer arrays. */
@@ -202,29 +222,12 @@ export interface ProjectScene {
 
 /**
  * Evaluates listener ear Z elevation at world `(x, y)` if `(x, y)` lies inside `surface`'s
- * horizontal projection, or returns `null` if outside.
+ * horizontal projection, or returns `null` if outside. For many places, use `prepareEarHeight()`.
  */
 export function evaluateSurfaceListenerZ(
   surface: AudienceSurface,
   x: number,
   y: number,
 ): number | null {
-  if (!surface.enabled) return null;
-  const xMin = Math.min(surface.xStart, surface.xEnd);
-  const xMax = Math.max(surface.xStart, surface.xEnd);
-  if (x < xMin || x > xMax) {
-    return null;
-  }
-
-  const span = surface.xEnd - surface.xStart;
-  const u = Math.abs(span) > 1e-9 ? (x - surface.xStart) / span : 0;
-  const widthAtX = surface.widthStart + (surface.widthEnd - surface.widthStart) * u;
-  const halfWidth = Math.max(0, widthAtX * 0.5);
-
-  if (Math.abs(y - surface.yCenter) > halfWidth) {
-    return null;
-  }
-
-  const deckZ = surface.zStart + (surface.zEnd - surface.zStart) * u;
-  return deckZ + surface.earHeightM;
+  return prepareEarHeight(surface)(x, y);
 }

@@ -16,6 +16,13 @@ import type {
   SubArrayRowPlacement,
   VirtualMicInstance,
 } from './project-types.js';
+import {
+  flipZone,
+  isSameZonePlace,
+  moveZone,
+  resolveZoneShape,
+  turnZone,
+} from './zone-geometry.js';
 
 /** One selected object. */
 export interface SceneObjectRef {
@@ -62,6 +69,18 @@ export function selectionCentre(scene: ProjectScene, refs: Refs): Pick<Vec3, 'x'
   return { x, y };
 }
 
+/** The point of a turn or a flip: for zones alone, the middle of their front points. */
+export function turningCentre(scene: ProjectScene, refs: Refs): Pick<Vec3, 'x' | 'y'> | null {
+  const centre = selectionCentre(scene, refs);
+  const zones = copyObjects(scene, refs).surfaces;
+  if (centre !== null || zones.length === 0) return centre;
+  const fronts = zones.map((zone) => resolveZoneShape(zone).front);
+  return {
+    x: fronts.reduce((sum, { x }) => sum + x, 0) / fronts.length,
+    y: fronts.reduce((sum, { y }) => sum + y, 0) / fronts.length,
+  };
+}
+
 /** Moves all by one distance; a move down stops for all at the lowest height. */
 export function moveObjects(scene: ProjectScene, refs: Refs, delta: Vec3): ProjectScene {
   if (!isFiniteVec3(delta)) return scene;
@@ -86,7 +105,7 @@ export function aimObjects(scene: ProjectScene, refs: Refs, azimuthDeg: number):
 
 /** Positive is counter-clockwise. Azimuths end between −180 (excluded) and 180. */
 export function rotateObjects(scene: ProjectScene, refs: Refs, angleDeg: number): ProjectScene {
-  const centre = selectionCentre(scene, refs);
+  const centre = turningCentre(scene, refs);
   if (centre === null || !Number.isFinite(angleDeg)) return scene;
   const cos = Math.cos(angleDeg * DEG_TO_RAD);
   const sin = Math.sin(angleDeg * DEG_TO_RAD);
@@ -99,7 +118,6 @@ export function rotateObjects(scene: ProjectScene, refs: Refs, angleDeg: number)
       z: p.z,
     };
   };
-  // Zones have no direction, so they do not turn
   return editObjects(scene, refs, {
     source: (s) => ({
       ...s,
@@ -110,13 +128,14 @@ export function rotateObjects(scene: ProjectScene, refs: Refs, angleDeg: number)
       },
     }),
     array: (a) => ({ ...a, origin: turn(a.origin), azimuthDeg: wrapDeg(a.azimuthDeg + angleDeg) }),
+    surface: (s) => turnZone(s, angleDeg, turn({ ...resolveZoneShape(s).front, z: 0 })),
     mic: (m) => ({ ...m, position: turn(m.position) }),
   });
 }
 
 /** `planeY`: by default through the centre. */
 export function flipObjects(scene: ProjectScene, refs: Refs, planeY?: number): ProjectScene {
-  const plane = planeY ?? selectionCentre(scene, refs)?.y;
+  const plane = planeY ?? turningCentre(scene, refs)?.y;
   if (plane === undefined || !Number.isFinite(plane)) return scene;
   const across = (y: number): number => unsignedZero(2 * plane - y);
   const mirror = (p: Vec3): Vec3 => ({ ...p, y: across(p.y) });
@@ -132,7 +151,7 @@ export function flipObjects(scene: ProjectScene, refs: Refs, planeY?: number): P
       },
     }),
     array: (a) => flipArray(a, mirror),
-    surface: (s) => ({ ...s, yCenter: across(s.yCenter) }),
+    surface: (s) => flipZone(s, plane),
     mic: (m) => ({ ...m, position: mirror(m.position) }),
   });
 }
@@ -195,14 +214,14 @@ export function copyToOtherSide(scene: ProjectScene, refs: Refs): CopyResult {
     off(y) && !taken.some((p) => Math.hypot(p.x - x, p.y + y, p.z - z) <= SAME_PLACE_M);
   const sourcePlaces = scene.pointSources.map((s) => s.position);
   const arrayPlaces = scene.subArrays.map((a) => a.origin);
-  const zonePlaces = scene.surfaces.map((s) => ({ x: s.xStart, y: s.yCenter, z: s.xEnd }));
   const micPlaces = scene.virtualMics.map((m) => m.position);
   const sideways: CopiedObjects = {
     pointSources: selected.pointSources.filter((s) => isFree(s.position, sourcePlaces)),
     subArrays: selected.subArrays.filter((a) => isFree(a.origin, arrayPlaces)),
-    surfaces: selected.surfaces.filter((s) =>
-      isFree({ x: s.xStart, y: s.yCenter, z: s.xEnd }, zonePlaces),
-    ),
+    surfaces: selected.surfaces.filter((s) => {
+      const image = flipZone(s, 0);
+      return !scene.surfaces.some((zone) => isSameZonePlace(zone, image, SAME_PLACE_M));
+    }),
     virtualMics: selected.virtualMics.filter((m) => isFree(m.position, micPlaces)),
   };
   const mirrored = flipObjects({ ...scene, ...sideways }, refs, 0);
@@ -326,14 +345,7 @@ function translation(delta: Vec3): Required<ObjectEdits> {
   return {
     source: (s) => ({ ...s, position: shift(s.position) }),
     array: (a) => ({ ...a, origin: shift(a.origin) }),
-    surface: (s) => ({
-      ...s,
-      xStart: unsignedZero(s.xStart + delta.x),
-      xEnd: unsignedZero(s.xEnd + delta.x),
-      yCenter: unsignedZero(s.yCenter + delta.y),
-      zStart: unsignedZero(s.zStart + delta.z),
-      zEnd: unsignedZero(s.zEnd + delta.z),
-    }),
+    surface: (s) => moveZone(s, delta),
     mic: (m) => ({ ...m, position: shift(m.position) }),
   };
 }
@@ -415,7 +427,7 @@ function isSame(before: unknown, after: unknown, key = ''): boolean {
   if (typeof before === 'number' && typeof after === 'number') {
     const difference = after - before;
     // −180° and 180° are one direction
-    const isAngle = key === 'azimuthDeg' || key === 'rollDeg';
+    const isAngle = key === 'azimuthDeg' || key === 'rollDeg' || key === 'orientationDeg';
     return Math.abs(isAngle ? wrapDeg(difference) : difference) <= SAME_TOLERANCE;
   }
   if (typeof before !== 'object' || typeof after !== 'object' || !before || !after) return false;

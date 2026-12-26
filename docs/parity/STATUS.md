@@ -1,8 +1,8 @@
 # Status
 
-Written on 26 December 2026, 01:00 UTC, and again at every merge and every stop.
+Written on 26 December 2026, 05:00 UTC, and again at every merge and every stop.
 
-**Next step:** F10, audience zones with an orientation and other shapes. Then F14 to F25, by the matrix.
+**Next step:** F14, line arrays, in `work/f14` (`/home/user/wss-d`). Then F15 to F25, by the matrix.
 
 ## Open
 
@@ -10,6 +10,8 @@ Nothing in this branch.
 
 ## Merged
 
+- **F10 Audience zones that turn, with other shapes and slopes.** Full gate and review. Not tried: two fingers during
+  the drag of a handle, a real phone, Firefox, Safari.
 - **F09 Section at any angle.** Full gate and review. Number fields of the whole application repaired with it.
   Not tried: a phone or its keypad, decimal commas, Firefox, Safari.
 - **F08 Relative map.** Full gate and review. Not tried: paper print, Firefox, Safari, a real phone.
@@ -45,6 +47,12 @@ On 25 December, the user asked to correct "Auto Time-Alignment" right after F27:
 
 ## Known, waits for the user
 
+**A broadband map is uneven by calculation.** It adds up one pure tone per 1/3 octave, a microphone 241
+frequencies. Against 6000 frequencies, at 24 places in three demos and a festival rig: map in dBA −2.1 to
++1.5 dB (mean −0.12 to +0.22), microphone −0.6 to +0.3 dB. In dBZ both are within 0.35 dB. So the average holds, and
+the share within ±3 dB is estimated from a map that is too spotty. It was so before the fork. The exact sum of F01 could be used, but
+the figures of old projects would change: the user decides.
+
 On a phone held upright, the maps are 45 px wide and the menus of the top bar lie under other buttons.
 Sideways, all can be reached. It was so before the fork.
 
@@ -55,7 +63,8 @@ waited more than 6 s for a picture under load: downloads now have 20 s.
 
 `F01-speed` failed once on 25 December: 3 octaves took 428 ms instead of 185 ms, while another agent was
 working. Not seen again in 22 fresh processes and 8 runs of the test. Cause unknown. If it comes back,
-look for calculation code that the JavaScript engine leaves slow.
+look for calculation code that the JavaScript engine leaves slow. On 26 December it failed at 2.56, again
+with another worktree at work (load 9); alone it passed three times of three, like the version before.
 
 ## Where the code is
 

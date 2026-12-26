@@ -75,6 +75,11 @@ file, or "reading this file").
 - **L15. Type into a field key by key.** Playwright's `fill` sets the text in one go and never passes through
   `-`, `-0` or `1.`. **Why:** every number field turned a typed `-0.5` into +0.5, and 119 browser tests were
   green. **Enforced by:** `tests/e2e/number-fields.spec.ts`; a new field needs `keyboard.type`.
+- **L16. Delete only what you made, by name.** Several agents share one scratch folder: work in
+  `<scratch>/<feature>-<role>/`, and never remove the folder above it or use `*` in it. **Why:** one agent's
+  `rm -rf <scratch>/*` at its end took the review rig, the notes and the tools of all others, in the
+  middle of a review. **Enforced by:** the "Files" rule in `docs/parity/README.md`, which every brief names; tools
+  and rigs that must last stand outside the scratch folder.
 
 - **L03. Run checks through `npm run gate`, not one by one.** **Why:** the browser tests fail with
   "Executable doesn't exist" when Playwright does not find its own download; the gate points it to the

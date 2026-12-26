@@ -5,7 +5,8 @@
  * Audience/stage surface Z-elevation lookup and SPL coverage homogeneity / rejection statistics.
  */
 
-import { evaluateSurfaceListenerZ, type AudienceSurface } from '../model/project-types.js';
+import type { AudienceSurface } from '../model/project-types.js';
+import { prepareEarHeight } from '../model/zone-geometry.js';
 
 /** Summary audience SPL distribution and audience-to-stage rejection metrics for a plan grid. */
 export interface CoverageStatistics {
@@ -30,6 +31,13 @@ export const CELL_MASK_AUDIENCE = 1;
 /** Surface classification code for stage rejection zone grid cells. */
 export const CELL_MASK_STAGE = 2;
 
+/** What listeners stand on at one place of the plan. */
+export interface PlanPointSurface {
+  readonly z: number;
+  readonly mask: number;
+  readonly surfaceIndex: number;
+}
+
 /**
  * Resolves listener ear height `z`, surface classification `mask` and position `surfaceIndex` in
  * `surfaces` (`-1` on the background) at world `(x, y)`.
@@ -39,7 +47,26 @@ export function resolvePlanPointSurface(
   x: number,
   y: number,
   defaultZ: number,
-): { readonly z: number; readonly mask: number; readonly surfaceIndex: number } {
+): PlanPointSurface {
+  return preparePlanSurfaces(surfaces, defaultZ)(x, y);
+}
+
+/** `resolvePlanPointSurface` for many places: the shape of each zone is worked out once. */
+export function preparePlanSurfaces(
+  surfaces: readonly AudienceSurface[],
+  defaultZ: number,
+): (x: number, y: number) => PlanPointSurface {
+  const earHeights = surfaces.map(prepareEarHeight);
+  return (x, y) => findHighestSurface(surfaces, earHeights, x, y, defaultZ);
+}
+
+function findHighestSurface(
+  surfaces: readonly AudienceSurface[],
+  earHeights: readonly ReturnType<typeof prepareEarHeight>[],
+  x: number,
+  y: number,
+  defaultZ: number,
+): PlanPointSurface {
   let chosenZ = defaultZ;
   let chosenMask = CELL_MASK_BACKGROUND;
   let chosenIndex = -1;
@@ -47,7 +74,7 @@ export function resolvePlanPointSurface(
 
   for (let i = 0; i < surfaces.length; i++) {
     const surf = surfaces[i];
-    const z = evaluateSurfaceListenerZ(surf, x, y);
+    const z = earHeights[i](x, y);
     if (z === null) continue;
 
     if (surf.role === 'audience') {

@@ -33,9 +33,11 @@ export interface PendingPress {
   isDrag: boolean;
 }
 
-/** The object under the pointer, whose aim handle counts too. Null for the line of the section. */
+/** The object under the pointer, whose aim handle counts too. Null for the section and the handles of a zone. */
 function objectOf(hit: HitTarget): SceneObjectRef | null {
-  if (hit.kind === 'slice-line' || hit.kind === 'slice-handle') return null;
+  if (hit.kind === 'slice-line' || hit.kind === 'slice-handle' || hit.kind === 'zone-handle') {
+    return null;
+  }
   return hit.kind === 'aim-handle' ? { kind: 'point-source', id: hit.sourceId } : hit;
 }
 

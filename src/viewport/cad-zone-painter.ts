@@ -9,9 +9,19 @@ import type { SceneObjectRef } from '../model/group-edit.js';
 import { isHighlighted } from '../model/object-selection.js';
 import type { SelectedEntity } from '../model/project-store.js';
 import type { AudienceSurface, ProjectScene } from '../model/project-types.js';
-import { cutZone, resolveSectionPlane, type ZoneCut } from '../model/section-plane.js';
+import { resolveSectionPlane, type SectionPlane, type ZoneCut } from '../model/section-plane.js';
+import {
+  cutZonePieces,
+  isArcZone,
+  middleOf,
+  outlineOf,
+  resolveZoneShape,
+} from '../model/zone-geometry.js';
 import type { OccupiedPillRect, ViewportMode } from './cad-grid-ruler.js';
 import { worldToScreen, type ScreenPoint2D, type ViewportCamera2D } from './viewport-coords.js';
+
+/** An arc is drawn as chords that are off by less than anyone sees. */
+const OUTLINE_ERROR_PX = 0.2;
 
 /** Draws enabled audience listening planes and stage rejection zones in Plan or Section view. */
 export function drawSurfaces(
@@ -36,19 +46,16 @@ export function drawSurfaces(
     const isStage = surf.role === 'stage';
 
     if (mode === 'plan') {
-      const hw0 = surf.widthStart * 0.5;
-      const hw1 = surf.widthEnd * 0.5;
-      const c0 = worldToScreen(camera, cssWidth, cssHeight, surf.xStart, surf.yCenter + hw0);
-      const c1 = worldToScreen(camera, cssWidth, cssHeight, surf.xEnd, surf.yCenter + hw1);
-      const c2 = worldToScreen(camera, cssWidth, cssHeight, surf.xEnd, surf.yCenter - hw1);
-      const c3 = worldToScreen(camera, cssWidth, cssHeight, surf.xStart, surf.yCenter - hw0);
+      const shape = resolveZoneShape(surf);
+      const isAlongX = shape.orientationDeg === 0 && !isArcZone(shape);
+      const toScreen = ({ x, y }: { readonly x: number; readonly y: number }): ScreenPoint2D =>
+        worldToScreen(camera, cssWidth, cssHeight, x, y);
+      const corners = outlineOf(surf, OUTLINE_ERROR_PX / camera.pixelsPerMeter).map(toScreen);
+      const frontLeft = corners[corners.length - 1];
 
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(c0.px, c0.py);
-      ctx.lineTo(c1.px, c1.py);
-      ctx.lineTo(c2.px, c2.py);
-      ctx.lineTo(c3.px, c3.py);
+      corners.forEach(({ px, py }, i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
       ctx.closePath();
 
       if (isStage) {
@@ -63,8 +70,14 @@ export function drawSurfaces(
 
       ctx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
       const tw = ctx.measureText(surf.name).width;
-      const lx = Math.max(6, Math.min(cssWidth - tw - 6, c0.px + 6));
-      const ly = Math.max(6, Math.min(cssHeight - 16, c0.py + 5));
+      // The corner of a turned or curved zone can leave no room beside it: its name stands inside, beside its
+      // center line, where a section often runs
+      const middle = toScreen(middleOf(surf, 0.7, 0.5));
+      const at = isAlongX
+        ? { px: frontLeft.px + 6, py: frontLeft.py + 5 }
+        : { px: middle.px - tw / 2, py: middle.py - 6 };
+      const lx = Math.max(6, Math.min(cssWidth - tw - 6, at.px));
+      const ly = Math.max(6, Math.min(cssHeight - 16, at.py));
       ctx.strokeStyle = 'rgba(6, 9, 17, 0.85)';
       ctx.lineWidth = 2.5;
       ctx.lineJoin = 'round';
@@ -76,36 +89,37 @@ export function drawSurfaces(
       occupiedPills?.push({ x: lx - 2, y: ly - 1, w: tw + 4, h: 13 });
       ctx.restore();
     } else {
-      const cut = plane.angleDeg === 0 ? outlineAtZero(surf) : cutZone(plane, surf);
-      if (!cut) continue;
-      const sliceOffset = Math.abs(plane.yM - surf.yCenter);
-      const maxHalfWidth = Math.max(surf.widthStart, surf.widthEnd) * 0.5;
-      const inSlice = plane.angleDeg !== 0 || sliceOffset <= maxHalfWidth + 1e-4;
+      const { pieces, inSlice } = layOutInSection(plane, surf);
+      if (pieces.length === 0) continue;
 
       const toScreen = (d: number, z: number): ScreenPoint2D =>
         worldToScreen(camera, cssWidth, cssHeight, d, z);
-      const d0 = toScreen(cut.dStart, cut.zStart);
-      const d1 = toScreen(cut.dEnd, cut.zEnd);
-      const e0 = toScreen(cut.dStart, cut.zStart + surf.earHeightM);
-      const e1 = toScreen(cut.dEnd, cut.zEnd + surf.earHeightM);
+      /** One line through the pieces that touch, `aboveM` over the floor; a step is an upright part of it. */
+      const strokeAbove = (aboveM: number): void => {
+        ctx.beginPath();
+        pieces.forEach((piece, i) => {
+          const from = toScreen(piece.dStart, piece.zStart + aboveM);
+          const to = toScreen(piece.dEnd, piece.zEnd + aboveM);
+          const before = pieces.at(i - 1);
+          if (i === 0 || before?.dEnd !== piece.dStart) ctx.moveTo(from.px, from.py);
+          else if (before.zEnd !== piece.zStart) ctx.lineTo(from.px, from.py);
+          ctx.lineTo(to.px, to.py);
+        });
+        ctx.stroke();
+      };
+      const e0 = toScreen(pieces[0].dStart, pieces[0].zStart + surf.earHeightM);
 
       ctx.save();
       ctx.globalAlpha = inSlice ? 1.0 : 0.4;
 
       ctx.strokeStyle = isStage ? '#f59e0b' : isSel ? '#ffffff' : '#cbd5e1';
       ctx.lineWidth = isSel ? 3 : 2.2;
-      ctx.beginPath();
-      ctx.moveTo(d0.px, d0.py);
-      ctx.lineTo(d1.px, d1.py);
-      ctx.stroke();
+      strokeAbove(0);
 
       ctx.strokeStyle = isStage ? 'rgba(251, 191, 36, 0.7)' : 'rgba(56, 189, 248, 0.85)';
       ctx.lineWidth = 1.25;
       ctx.setLineDash([5, 4]);
-      ctx.beginPath();
-      ctx.moveTo(e0.px, e0.py);
-      ctx.lineTo(e1.px, e1.py);
-      ctx.stroke();
+      strokeAbove(surf.earHeightM);
       ctx.setLineDash([]);
 
       const secLabel = `${surf.name} (+${surf.earHeightM.toFixed(2)}m)`;
@@ -127,7 +141,23 @@ export function drawSurfaces(
   }
 }
 
-/** At 0° a zone shows its whole length, also beside the plane. */
-function outlineAtZero({ xStart, xEnd, zStart, zEnd }: AudienceSurface): ZoneCut {
-  return { dStart: xStart, dEnd: xEnd, zStart, zEnd };
+/** What the section shows of a zone, and whether the plane really runs through it. */
+function layOutInSection(
+  plane: SectionPlane,
+  zone: AudienceSurface,
+): { readonly pieces: readonly ZoneCut[]; readonly inSlice: boolean } {
+  const shape = resolveZoneShape(zone);
+  if (plane.angleDeg !== 0 || shape.orientationDeg !== 0 || isArcZone(shape)) {
+    return { pieces: cutZonePieces(plane, zone), inSlice: true };
+  }
+  // At 0° a zone along X shows its whole length, also beside the plane
+  const { profile, front } = shape;
+  const pieces = profile.slice(1).flatMap((to, i): ZoneCut[] => {
+    const from = profile[i];
+    if (to.d === from.d) return [];
+    return [{ dStart: front.x + from.d, dEnd: front.x + to.d, zStart: from.z, zEnd: to.z }];
+  });
+  const sides = outlineOf(zone).map(({ y }) => y);
+  const inSlice = plane.yM >= Math.min(...sides) - 1e-4 && plane.yM <= Math.max(...sides) + 1e-4;
+  return { pieces, inSlice };
 }

@@ -3,7 +3,8 @@
 
 /** Level statistics on the zones, with the grid and the formulas of the app. */
 
-import { evaluateSurfaceListenerZ, type ProjectScene } from '../../src/model/project-types.js';
+import type { ProjectScene } from '../../src/model/project-types.js';
+import { prepareEarHeight } from '../../src/model/zone-geometry.js';
 import {
   CELL_MASK_AUDIENCE,
   CELL_MASK_BACKGROUND,
@@ -11,7 +12,7 @@ import {
   SILENCE_SPL_DB,
   computeCoverageStatistics,
   computeToleranceShares,
-  resolvePlanPointSurface,
+  preparePlanSurfaces,
 } from '../../src/physics/coverage-stats.js';
 import { roundShares } from '../../src/model/relative-reading.js';
 import { layOutAxis, resolveGridSteps } from '../../src/physics/grid-steps.js';
@@ -110,14 +111,16 @@ export function listZoneCells(scene: ProjectScene, zoneIds: readonly string[]): 
   const stage: number[] = [];
   const zones = new Map(zoneIds.map((id) => [id, [] as number[]]));
   const judged = surfaces.filter((zone) => zones.has(zone.id));
+  const findSurface = preparePlanSurfaces(surfaces, defaultListenerHeightM);
+  const earHeights = judged.map((zone) => ({ zone, earHeightAt: prepareEarHeight(zone) }));
   for (const y of ys) {
     for (const x of xs) {
-      const top = resolvePlanPointSurface(surfaces, x, y, defaultListenerHeightM);
+      const top = findSurface(x, y);
       if (top.mask === CELL_MASK_BACKGROUND) continue;
       const topIndex = points.push({ x, y, z: top.z }) - 1;
       (top.mask === CELL_MASK_AUDIENCE ? audience : stage).push(topIndex);
-      for (const zone of judged) {
-        const z = evaluateSurfaceListenerZ(zone, x, y);
+      for (const { zone, earHeightAt } of earHeights) {
+        const z = earHeightAt(x, y);
         if (z === null) continue;
         const isOnTop = surfaces[top.surfaceIndex] === zone;
         zones.get(zone.id)?.push(isOnTop ? topIndex : points.push({ x, y, z }) - 1);

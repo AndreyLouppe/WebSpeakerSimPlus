@@ -14,8 +14,13 @@ import {
   type RelativeToleranceDb,
 } from '../../src/model/colormap-config.js';
 import { ProjectStore } from '../../src/model/project-store.js';
-import type { ProjectScene, SectionBounds2D } from '../../src/model/project-types.js';
+import type {
+  AudienceSurface,
+  ProjectScene,
+  SectionBounds2D,
+} from '../../src/model/project-types.js';
 import { resolveSectionPlane, withSectionPlane } from '../../src/model/section-plane.js';
+import { DEFAULT_INNER_RADIUS_M, DEFAULT_SWEEP_DEG } from '../../src/model/zone-geometry.js';
 import { resolveSummationSettings } from '../../src/physics/summation-mode.js';
 import { parseBand } from './bands.js';
 import { ToolError, listForMessage } from './errors.js';
@@ -82,6 +87,16 @@ const ROOTS = ['scene', 'colormap', 'venue'] as const;
 
 /** What the app understands when a sub array lacks these fields. A width of 0: the spacing counts. */
 const SUB_ARRAY_DEFAULTS = { boxesPerColumn: 1, rowPlacement: 'centered', arrayWidthM: 0 } as const;
+
+/** The same for a zone. `trapezoid` is here the name of a zone without a shape. */
+const ZONE_DEFAULTS = {
+  orientationDeg: 0,
+  shape: 'trapezoid',
+  straightSide: 'left',
+  sweepDeg: DEFAULT_SWEEP_DEG,
+  innerRadiusM: DEFAULT_INNER_RADIUS_M,
+  breaks: [],
+} as const;
 
 /** Absent from a file when off, and `null` here. */
 const TOLERANCE = 'colormap.relativeToleranceDb';
@@ -181,11 +196,20 @@ function withoutToleranceNull(
 /** The scene with the fields that a file can leave out, so that they can be named like the others. */
 function withOptionalFields(scene: ProjectScene): ProjectScene {
   const subArrays = scene.subArrays.map((subArray) => ({ ...SUB_ARRAY_DEFAULTS, ...subArray }));
+  const surfaces = scene.surfaces.map(
+    (zone) => ({ ...ZONE_DEFAULTS, ...zone }) as unknown as AudienceSurface,
+  );
   const { xM, yM, angleDeg } = resolveSectionPlane(scene);
   const place = { sliceYM: yM, angleDeg, throughXM: xM, attachedTo: nameSectionObject(scene) };
   // In a draft, the object is named by its ID alone, '' for none
   const sectionBounds = { ...scene.sectionBounds, ...place } as unknown as SectionBounds2D;
-  return { ...scene, subArrays, summation: resolveSummationSettings(scene), sectionBounds };
+  return {
+    ...scene,
+    subArrays,
+    surfaces,
+    summation: resolveSummationSettings(scene),
+    sectionBounds,
+  };
 }
 
 /**
@@ -242,11 +266,31 @@ function withoutUnnamedFields(
     });
     return Object.fromEntries(entries) as unknown as typeof subArray;
   });
-  if ([...names].some((name) => name.startsWith('scene.summation'))) return { ...scene, subArrays };
+  const surfaces = scene.surfaces.map((zone, i) => {
+    const before = source.surfaces[i] as unknown as JsonObject;
+    const entries = Object.entries(zone).flatMap(([key, value]): [string, unknown][] => {
+      if (!Object.hasOwn(ZONE_DEFAULTS, key)) return [[key, value]];
+      const isNamed = [...names].some((name) =>
+        [`${zone.id}.${key}`, `surfaces:${zone.id}.${key}`].some(
+          (field) => name === field || name.startsWith(`${field}.`),
+        ),
+      );
+      if (!isNamed) return Object.hasOwn(before, key) ? [[key, before[key]]] : [];
+      const isDefault =
+        (key === 'orientationDeg' && value === 0) ||
+        (key === 'shape' && value === 'trapezoid') ||
+        (key === 'breaks' && Array.isArray(value) && value.length === 0);
+      return isDefault ? [] : [[key, value]];
+    });
+    return Object.fromEntries(entries) as unknown as typeof zone;
+  });
+  if ([...names].some((name) => name.startsWith('scene.summation'))) {
+    return { ...scene, subArrays, surfaces };
+  }
   const { summation: _default, ...rest } = scene;
   return Object.hasOwn(source, 'summation')
-    ? { ...rest, subArrays, summation: source.summation }
-    : { ...rest, subArrays };
+    ? { ...rest, subArrays, surfaces, summation: source.summation }
+    : { ...rest, subArrays, surfaces };
 }
 
 /** The scene with new edges for the plan and the section, limited as in the app. */

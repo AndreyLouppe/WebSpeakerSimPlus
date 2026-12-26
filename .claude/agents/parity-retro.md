@@ -29,3 +29,6 @@ Then:
 - Do not add a rule for something that happened once and cannot be generalised.
 
 Run `npm run gate -- --fast`. Report the checks and rules you added, changed and removed.
+
+Scratch files go into your own folder `<scratch>/<feature>-<role>/`. Delete only that, by its full name: other agents
+work next to it (L16).

@@ -34,6 +34,7 @@ import { drawSurfaces } from './cad-zone-painter.js';
 import { drawMissingLayoutPicture } from './layout-picture-painter.js';
 import { drawSectionLine } from './section-line.js';
 import type { ViewportCamera2D } from './viewport-coords.js';
+import { drawZoneHandles, drawZoneReadout, type ZoneHandleLayout } from './zone-handles.js';
 
 export { getAimHandleWorldPoint, type RulerOverlayState, type ViewportMode };
 
@@ -56,6 +57,8 @@ export interface CadPaintOptions {
   readonly missingLayoutPicture?: LayoutPicture | null;
   /** Draws the handle that turns the section: on screen only, a picture cannot be dragged. */
   readonly hasHandles?: boolean;
+  /** The handles of the selected zone, as the pointer finds them: on screen only too. */
+  readonly zoneHandles?: ZoneHandleLayout | null;
 }
 
 /** Paints the full 2D CAD overlay layer (grid, surfaces, sources, mics, ruler, and legend). */
@@ -117,6 +120,9 @@ export function paintViewportCadOverlay(
     occupiedPills,
   });
 
+  // Under the objects, which the pointer finds first too
+  if (opts.zoneHandles) drawZoneHandles(ctx, opts.zoneHandles, occupiedPills);
+
   const c = computeSpeedOfSoundMpS(scene.atmosphere);
   drawSubArrays(ctx, {
     mode,
@@ -157,6 +163,7 @@ export function paintViewportCadOverlay(
     occupiedPills,
   });
 
+  if (opts.zoneHandles) drawZoneReadout(ctx, opts.zoneHandles, cssWidth, cssHeight);
   if (opts.ruler) {
     drawRulerOverlay(ctx, opts.ruler, camera, cssWidth, cssHeight, c);
   }

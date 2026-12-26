@@ -32,6 +32,7 @@ import { listActiveTexts } from '../model/object-sets.js';
 import type { AnalysisBandSelection, ProjectScene } from '../model/project-types.js';
 import { formatRelativeReading, readRelativeMap } from '../model/relative-reading.js';
 import { describeSectionPlane, resolveSectionPlane } from '../model/section-plane.js';
+import { describeBreaks, describeSpecialShape } from '../model/zone-text.js';
 import { resolveBandwidthOctaves } from '../physics/analysis-bands.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
 import { resolveSummationSettings } from '../physics/summation-mode.js';
@@ -206,6 +207,7 @@ function describeReading(content: PictureContent, view: PictureViewId): string {
     const reading = [
       isAngled ? 'D: distance along the section' : '',
       describeMapReading(scene, colormap),
+      describeZones(scene, view),
     ];
     return reading.filter(Boolean).join(' · ');
   }
@@ -224,6 +226,18 @@ function describeReading(content: PictureContent, view: PictureViewId): string {
   // The other charts always add with phase, whatever the mode; the levels in the legend do not
   const curves = view === 'magnitude' && summation ? [`sources: ${summation}`] : levels;
   return ['Frequency in Hz', 't₀: first arrival', ...curves].join(' · ');
+}
+
+/** Shape and direction in the plan, breaks of the floor in the section; nothing for zones that have none. */
+function describeZones(scene: ProjectScene, view: ViewportMode): string {
+  const describe = view === 'plan' ? describeSpecialShape : describeBreaks;
+  return scene.surfaces
+    .filter(({ enabled }) => enabled)
+    .flatMap((zone) => {
+      const text = describe(zone);
+      return text ? [`${zone.name}: ${text}`] : [];
+    })
+    .join(' · ');
 }
 
 function describeLevelLines(scene: ProjectScene, snapshot: SimulationSnapshot): string {

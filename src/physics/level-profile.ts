@@ -5,7 +5,8 @@
 
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
 import type { ProjectScene } from '../model/project-types.js';
-import { cutZone, resolveSectionPlane, sectionToWorld } from '../model/section-plane.js';
+import { resolveSectionPlane, sectionToWorld } from '../model/section-plane.js';
+import { cutZonePieces } from '../model/zone-geometry.js';
 import { listActiveGroups, onlyGroup } from './group-sound.js';
 import { evaluatePointLevels, type LevelEvaluationOptions } from './summation-solver.js';
 
@@ -13,6 +14,7 @@ import { evaluatePointLevels, type LevelEvaluationOptions } from './summation-so
 export const FINE_PROFILE_STEPS = 240;
 /** The same during a drag. */
 export const COARSE_PROFILE_STEPS = 60;
+const SAME_END_M = 1e-6;
 const MIN_STEPS_PER_AREA = 8;
 
 /** Part of an audience area that lies in the section plane, at ear height, in meters. */
@@ -41,22 +43,32 @@ export interface LevelProfile {
   readonly areas: readonly LevelProfileArea[];
 }
 
-/** Enabled audience zones cut by the plane of the section, in project order. */
+/** Enabled audience zones cut by the plane of the section, in project order; one cut for each piece of the floor. */
 export function cutAudienceAreas(scene: ProjectScene): AudienceCut[] {
   const plane = resolveSectionPlane(scene);
   return scene.surfaces.flatMap((zone) => {
-    const cut = zone.enabled && zone.role === 'audience' ? cutZone(plane, zone) : null;
-    if (!cut) return [];
-    return [
-      {
-        surfaceId: zone.id,
-        xStart: cut.dStart,
-        xEnd: cut.dEnd,
-        zStart: cut.zStart + zone.earHeightM,
-        zEnd: cut.zEnd + zone.earHeightM,
-      },
-    ];
+    if (!zone.enabled || zone.role !== 'audience') return [];
+    return cutZonePieces(plane, zone).map((cut) => ({
+      surfaceId: zone.id,
+      xStart: cut.dStart,
+      xEnd: cut.dEnd,
+      zStart: cut.zStart + zone.earHeightM,
+      zEnd: cut.zEnd + zone.earHeightM,
+    }));
   });
+}
+
+/** The pieces of each way through a zone: a floor with breaks gives several, a ring two ways. */
+export function groupTouchingCuts<T extends AudienceCut>(cuts: readonly T[]): [T, ...T[]][] {
+  const runs: [T, ...T[]][] = [];
+  for (const cut of cuts) {
+    const run = runs.at(-1);
+    const last = run?.at(-1);
+    if (last?.surfaceId === cut.surfaceId && Math.abs(cut.xStart - last.xEnd) < SAME_END_M) {
+      run?.push(cut);
+    } else runs.push([cut]);
+  }
+  return runs;
 }
 
 /** Steps of each cut: its share of `totalSteps` by length, 8 at least. */

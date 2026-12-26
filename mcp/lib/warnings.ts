@@ -9,6 +9,14 @@ import {
   type DspGroup,
   type ProjectScene,
 } from '../../src/model/project-types.js';
+import {
+  isArcZone,
+  listOverlaps,
+  readBreaks,
+  resolveZoneShape,
+  worldToZone,
+} from '../../src/model/zone-geometry.js';
+import { describeVenueCut } from '../../src/model/zone-text.js';
 import { expandSceneRadiators } from '../../src/physics/radiator-expander.js';
 import { checkSubArrayFit } from '../../src/physics/sub-array-designer.js';
 import type { Vec3 } from '../../src/physics/transform3d.js';
@@ -17,6 +25,8 @@ import { earHeightAt } from './edit.js';
 import { short } from './format.js';
 import type { Project } from './project-file.js';
 
+/** Two zones this far apart in height are a floor and its balcony. */
+const BALCONY_HEIGHT_M = 2;
 /** A box this close to the front edge of a zone stands in front of the listeners, not among them. */
 const FRONT_EDGE_M = 0.5;
 
@@ -78,18 +88,28 @@ function findZoneProblems(scene: ProjectScene): string[] {
       warnings.push(`The zone ${zone.id} is disabled.`);
       continue;
     }
-    const halfWidth = Math.max(zone.widthStart, zone.widthEnd) / 2;
-    if (halfWidth <= 0) warnings.push(`The zone ${zone.id} has no width.`);
-    if (
-      Math.min(zone.xStart, zone.xEnd) < plan.xMin - 1e-6 ||
-      Math.max(zone.xStart, zone.xEnd) > plan.xMax + 1e-6 ||
-      zone.yCenter - halfWidth < plan.yMin - 1e-6 ||
-      zone.yCenter + halfWidth > plan.yMax + 1e-6
-    ) {
+    const shape = resolveZoneShape(zone);
+    if (!isArcZone(shape) && Math.max(zone.widthStart, zone.widthEnd) <= 0) {
+      warnings.push(`The zone ${zone.id} has no width.`);
+    }
+    const unused = readBreaks(zone).filter(({ d }) => d < 0 || d > shape.depthM);
+    if (unused.length > 0) {
+      const places = unused.map(({ d }) => short(d)).join(', ');
       warnings.push(
-        `The zone ${zone.id} goes beyond the venue: that part is not computed. Move the edges with venue.xMin, xMax, yMin, yMax.`,
+        `The zone ${zone.id} is ${short(shape.depthM)} m deep: its breaks at d = ${places} m count for nothing.`,
       );
     }
+    const cut = describeVenueCut(zone, plan);
+    if (cut) warnings.push(`The zone ${zone.id}: ${cut} Edges: venue.xMin, xMax, yMin, yMax.`);
+  }
+  for (const { ids, areaM2 } of listOverlaps(scene)) {
+    const [a, b] = ids.map((id) => scene.surfaces.find((zone) => zone.id === id)!);
+    const apartM = Math.abs(a.zStart + a.zEnd - b.zStart - b.zEnd) / 2;
+    // A balcony over the floor is meant
+    if (a.role !== 'audience' || b.role !== 'audience' || apartM > BALCONY_HEIGHT_M) continue;
+    warnings.push(
+      `The zones ${a.id} and ${b.id} share ${short(areaM2)} m²: there, only the higher one counts.`,
+    );
   }
   const enabled = scene.surfaces.filter((zone) => zone.enabled).map((zone) => zone.id);
   for (const [id, points] of listZoneCells(scene, enabled).zones) {
@@ -154,7 +174,7 @@ function findBoxesAmongListeners(scene: ProjectScene, sources: readonly SourceBo
   const zones = scene.surfaces.filter((zone) => zone.enabled && zone.role === 'audience');
   const isIn = (zone: (typeof zones)[0], { x, y, z }: Vec3): boolean => {
     const earHeight = evaluateSurfaceListenerZ(zone, x, y);
-    const isAtEdge = evaluateSurfaceListenerZ(zone, x - FRONT_EDGE_M, y) === null;
+    const isAtEdge = worldToZone(zone, x, y).d < FRONT_EDGE_M;
     return earHeight !== null && z < earHeight && !isAtEdge;
   };
   return sources.flatMap(({ id, places }) =>

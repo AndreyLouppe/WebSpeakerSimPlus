@@ -111,6 +111,7 @@ Each viewport header contains its own **`Ruler`** toggle, **`Fit`** camera reset
 | **Drag white aim handle**                                 | Aims Point Source **Azimuth (`°`)** in Plan View or **Tilt (`°`)** in Side Section.                      |
 | **Drag the `Section …` label** in Plan View               | Moves the section sideways, in steps of `0.1 m`. It then follows no object.                              |
 | **Drag the round handle on the section line**             | Turns the section around its point, in steps of `1°`; with `Shift`, to multiples of `15°`.               |
+| **Drag a handle of the selected zone** in Plan View       | Moves, turns or resizes the zone (see below). Beside its handles, a drag in a zone pans the view.        |
 | **Drag empty space** / **Middle-drag** / **`Alt + Drag`** | Pans the viewport camera.                                                                                |
 | **Mouse wheel / trackpad pinch**                          | Zooms smoothly around the cursor position.                                                               |
 | **`Shift + Drag`** (or **`Ruler`** mode + drag)           | Draws an acoustic distance & flight-time ruler (`m` and `ms` at current atmospheric speed of sound $c$). |
@@ -128,7 +129,7 @@ Each viewport header contains its own **`Ruler`** toggle, **`Fit`** camera reset
 
 Good to know:
 
-- **`Through`** in the venue settings lists every source, array, microphone and audience zone. Microphones and zones have no aim: the section goes through them at `0°`. If the object is deleted, the section stays where it was.
+- **`Through`** in the venue settings lists every source, array, microphone and audience zone. Through a zone, it runs along the middle in the direction of the zone. A microphone has no aim: the section goes through it at `0°`. If the object is deleted, the section stays where it was.
 - **`D`** is the distance along the section, from its point. At `0°` the scale shows `X` as always; at another angle, the pointer reads `D`, `X`, `Y` and `Z`.
 - Loudspeakers and microphones more than `1 m` beside the section are pale; a selected one shows its distance: `Front Fill L (2.9 m off)`. The level of a microphone is always that of its own place.
 - The aim and the coverage in the Side Section are those of the box seen from the side: a box turned away from the section has a shorter, steeper aim, and one turned backwards points backwards. A box turned almost towards you has no aim line.
@@ -214,7 +215,7 @@ Point sources, subwoofer arrays, zones, and microphones can be selected together
 With several objects, the inspector shows how many there are, their names, **`Delete`**, and the **`Arrange`** section:
 
 - **`X`, `Y`, `Z`:** `−` and `+` move all objects by the step written between them, from `0.01` to `100 m`. A move down stops for all when the lowest source, array, or microphone is at `0.05 m`.
-- **`Turn`:** `↺` turns counter-clockwise seen from above, `↻` clockwise, by `0.1` to `180°`. The center is the average place of the sources, arrays, and microphones. A single source or array turns on the spot. Zones do not turn.
+- **`Turn`:** `↺` turns counter-clockwise seen from above, `↻` clockwise, by `0.1` to `180°`. The center is the average place of the sources, arrays, and microphones. A single source or array turns on the spot, a zone around the middle of its front edge. Zones turn with the others.
 - **`Duplicate`** puts copies `1 m` further along `X` and selects them. **`Copy`** and **`Paste`** do the same, `1 m` further at each paste, also into another project opened in the same page. A copy of `Main L` is called `Main L (2)`.
 - **`Flip`:** Left and right change sides about the same center, and the directions are mirrored. One exception: in a centered cardioid row with an odd number of boxes, the single box stays at the left end.
 - **`Spread evenly`**, from three objects or piles: the first and the last one stay, the others go on the straight line between them, at equal distances. Heights and directions stay. It works along `X` or `Y`, whichever the objects extend over most.
@@ -330,7 +331,26 @@ description: Side Section slice through raked orchestra and overhanging upper ba
 
 - **Audience / Stage Zone Inspector:**
   - **`Role`:** `Audience` (contributes to `Mean`, `±3dB`, and `SPL Histogram`; overhanging elevated balconies take precedence over lower orchestra floors in Plan View) or `Stage` (contributes to `Stage Rej`).
-  - **Trapezoid & Rake Geometry:** `X Start (m)`, `X End (m)`, `Y Center (m)`, `Width Start (m)`, `Width End (m)` (splayed fan-shaped seating), `Deck Z Start (m)`, `Deck Z End (m)` (sloped rakes and elevated balconies—for example, the Raked Auditorium balcony deck rises from `4.8 m` to `7.0 m`, placing seated `1.2 m` ears at `6.0–8.2 m`), and `Ear Height (m)` (`~1.65 m` standing, `~1.20 m` seated).
+  - **`Shape`:** `Trapezoid` (equal widths make a rectangle), `Right-angled` with its left or right side straight, `Circular sector` and `Ring sector`. A change of shape keeps the front, the depth and about the size. The sweep angle and the inner radius stay with the zone while its shape has no use for them, and come back with a sector or a ring. Left and right are those of someone who stands at the front and looks along the zone.
+  - **`Direction (°)`:** Seen from above, `0°` leads away from the stage, positive towards stage left, like the azimuth of a loudspeaker. The zone turns around the middle of its front edge. A trapezoid at `0°` shows `X Start (m)`, `X End (m)` and `Y Center`; every other zone shows `Front X (m)`, `Front Y (m)` and `Depth (m)`.
+  - **Size:** `Front width (m)` and `Back width (m)`, or `Sweep angle (°)` and `Inner radius (m)`. A sector begins at its corner. The front of a ring is the middle of its inner arc, the edge towards the stage.
+  - **Handles in the plan:** The arrows in the middle move the selected zone, in steps of `5 cm`. The ball on the rod turns it around its front point, in steps of `1°`; with `Shift`, to multiples of `15°`. The bar at the back sets the depth, from `0.5 m` on. The square at a back corner sets the back width, or the sweep angle of a sector or a ring (with `Shift` too). The value shows beside the handle, and each drag is one Undo step. The breaks of the floor keep their distance from the front, so a depth pulled in past one leaves it out, and the floor still ends at `Floor at back`. The value then says the new slope, `Depth 9.40 m · last part 22.8 % up`, as it does whenever the slope of the last part changes. A handle steps aside for a loudspeaker, a microphone or the label of the section. On a small zone only those with room are shown: zoom in for the others, or use the fields.
+  - **`Floor`:** `Floor at front (m)`, `Floor at back (m)` and `Ear height (m)` (about `1.65` standing, `1.20` seated). **`Add a break`** puts a point between both where the slope changes. A new break goes between the last one and the back, and changes nothing until you type its values. **To make a step,** add two breaks, type the same `From front (m)` for both and give the second the floor behind the step: of two breaks at one distance, the one that comes from behind stays behind. Tab follows the order of the picture once you have left the list. The words under the drawing then read `a step of 0.5 m up` (or `down`). The place of the step itself belongs to the higher side. In a sector or a ring, the heights follow the arcs. The line under the drawing gives the slopes in percent. The Raked Auditorium balcony rises from `4.8 m` to `7.0 m`, for example.
+  - **`X Start` past `X End`:** The zone is then taken the other way round, as a trapezoid with one slope: the inspector says that breaks, shape and direction do not count. Turning it forwards again with a handle or `Direction` keeps the breaks, each at its place, and drops shape and direction.
+  - **`Copy the slope to…`:** Gives heights, breaks and ear height to the zones you choose. The breaks are stretched to their depth.
+  - **`Continue behind`:** Adds a zone that begins at the back of this one, in the same direction, as wide, level at the height of that back.
+  - **Beyond the venue:** `Only 34 % of this zone is inside the venue: …` or `This zone is outside the venue: …` says that the map, the average and the other figures leave the rest out. Enlarge the venue under `Atmosphere, Colormap & Venue Bounds`, or move the zone. The report says it under its list of zones.
+  - **`Continue beside`** (sector and ring): Adds the same zone to the left, turned about the centre of the circle by the sweep angle, and selects it, so that the next one goes on from there. Widen the venue if the note says that it lies beyond.
+  - **Shared ground:** `Shares 12.0 m² with …` names a second zone on the same ground. The map counts each place once: the higher audience zone, and the audience before the stage. This is meant for a balcony; between two zones on the ground, turn or move one of them until the note is gone.
+
+**Level ground first, then a slope**, for example 6 m level and 11 m at 8 %:
+
+1. Click the zone in the scene tree. Its `Depth`, or `X End` less `X Start`, is the whole length: 17 m.
+2. Under `Floor`, set `Floor at back (m)` to the height reached at the end: 11 m at 8 % are `0.88`.
+3. Click `Add a break`, and set `From front (m)` to `6` and its `Floor (m)` to `0`.
+4. Read the line under the drawing: `level for 6 m, then 8 % up for 11 m`.
+5. Click `Section through it` at the top: the side section shows the floor and, dashed, the ears.
+
 - **Atmosphere, Colormap & Venue Bounds Inspector:**
   - **`Project Name` & `Drive Offset (dB)`:** Global system headroom offset relative to each loudspeaker's continuous Max SPL @ `1 m`.
   - **ISO 9613-1 Atmosphere:** `Temp (°C)`, `Humidity (%)`, and `Pressure (kPa)` with live speed-of-sound readout (`c = 343.2 m/s`).

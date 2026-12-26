@@ -352,4 +352,16 @@ describe('AC3: texts of the strip', () => {
     expect(along[1]).toContain('distance along the section in m');
     expect(along.join()).not.toContain('X');
   });
+
+  it('names shape and direction of a zone in the plan, and its breaks in the section', () => {
+    const [floor, ...others] = club.scene.surfaces;
+    const zone = { ...floor, orientationDeg: -15, breaks: [{ d: 6, z: 1 }] };
+    const content = { ...club, scene: { ...club.scene, surfaces: [zone, ...others] } };
+    const noteOf = (from: PictureContent, view: PictureViewId) =>
+      buildPictureCaption(from, view).note;
+    expect(noteOf(content, 'plan')).toBe(
+      `${noteOf(club, 'plan')} · ${floor.name}: Trapezoid, turned to −15°`,
+    );
+    expect(noteOf(content, 'section')).toMatch(/: 16.7 % up for 6 m, then 9.1 % down for 11 m$/);
+  });
 });

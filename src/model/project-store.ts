@@ -40,6 +40,7 @@ import { isInScene, isSameEntity, isSceneObject } from './object-selection.js';
 import type {
   AnalysisBandSelection,
   AudienceSurface,
+  ZoneBreak,
   DspGroup,
   PointSourceInstance,
   ProjectScene,
@@ -55,6 +56,7 @@ import {
   withSectionPlane,
   type SectionPlanePatch,
 } from './section-plane.js';
+import { besideZone, continueZone, copySlope, readBreaks } from './zone-geometry.js';
 
 export {
   DEFAULT_COLORMAP_CONFIG,
@@ -102,6 +104,8 @@ export class ProjectStore {
   private readonly listeners = new Set<ProjectStoreListener>();
   private heldAtMs: number | null = null;
   private replacements = 0;
+  /** The last value typed into a break, and the scene it gave. */
+  private breakEdit: { scene: ProjectScene; key: string; atMs: number } | null = null;
   private idCounter = 1;
   private lastBandwidthOctaves = 0;
 
@@ -394,10 +398,12 @@ export class ProjectStore {
   }
 
   public undo(): boolean {
+    this.breakEdit = null;
     return this.sceneStore.undo();
   }
 
   public redo(): boolean {
+    this.breakEdit = null;
     return this.sceneStore.redo();
   }
 
@@ -682,6 +688,7 @@ export class ProjectStore {
   public addSurface(partial?: Partial<AudienceSurface>): AudienceSurface {
     const idx = this.scene.surfaces.length + 1;
     const surf: AudienceSurface = {
+      ...partial,
       id: partial?.id ?? this.nextId('surf'),
       name: partial?.name ?? `Audience Zone ${idx}`,
       role: partial?.role ?? 'audience',
@@ -705,13 +712,74 @@ export class ProjectStore {
     patch: Partial<Omit<AudienceSurface, 'id'>>,
     txKey?: string,
   ): void {
+    this.editSurface(id, (sf) => ({ ...sf, ...patch }), txKey);
+  }
+
+  /** For an edit that also takes fields away. */
+  public editSurface(
+    id: string,
+    edit: (zone: AudienceSurface) => AudienceSurface,
+    txKey?: string,
+  ): void {
     this.updateScene(
-      (s) => ({
-        ...s,
-        surfaces: s.surfaces.map((sf) => (sf.id === id ? { ...sf, ...patch } : sf)),
-      }),
+      (s) => ({ ...s, surfaces: s.surfaces.map((sf) => (sf.id === id ? edit(sf) : sf)) }),
       txKey,
     );
+  }
+
+  /** The breaks as typed: the order of the list stays, so that no field changes its break under the typing. */
+  public setBreaks(id: string, breaks: readonly ZoneBreak[], txKey: string): void {
+    this.updateSurface(id, { breaks }, txKey);
+    this.breakEdit = { scene: this.scene, key: txKey, atMs: performance.now() };
+  }
+
+  /**
+   * Stores the breaks in the order of their distances, which the next typing starts from. It joins the undo step
+   * of the last value typed: alone it changes nothing that is seen.
+   */
+  public settleBreaks(id: string): void {
+    const last = this.breakEdit;
+    const zone = this.scene.surfaces.find((sf) => sf.id === id);
+    if (!zone || last?.scene !== this.scene) return;
+    this.breakEdit = null;
+    const breaks = readBreaks(zone);
+    // Stable: of two at one distance, the one that was behind stays behind
+    const sorted = [...breaks].sort((a, b) => a.d - b.d);
+    if (sorted.every((point, i) => point === breaks[i])) return;
+    this.heldAtMs = last.atMs;
+    this.updateSurface(id, { breaks: sorted }, last.key);
+    this.endTransaction();
+  }
+
+  /** Gives the heights, the breaks and the ear height of a zone to others. */
+  public copySlopeTo(id: string, targetIds: readonly string[]): void {
+    this.updateScene((s) => {
+      const from = s.surfaces.find((sf) => sf.id === id);
+      if (!from) return s;
+      return {
+        ...s,
+        surfaces: s.surfaces.map((sf) =>
+          sf.id !== id && targetIds.includes(sf.id) ? copySlope(from, sf) : sf,
+        ),
+      };
+    });
+  }
+
+  /** Adds a zone that begins where this one ends, and selects it. */
+  public continueSurface(id: string): void {
+    this.addSurfaceFrom(id, continueZone);
+  }
+
+  private addSurfaceFrom(id: string, make: (zone: AudienceSurface) => AudienceSurface): void {
+    const zone = this.scene.surfaces.find((sf) => sf.id === id);
+    if (!zone) return;
+    const added = { ...copyObjects(this.scene, []), surfaces: [make(zone)] };
+    this.editSelection((scene) => pasteObjects(scene, added, { x: 0, y: 0, z: 0 }));
+  }
+
+  /** Adds the same zone to the left of an arc, and selects it. */
+  public besideSurface(id: string): void {
+    this.addSurfaceFrom(id, besideZone);
   }
 
   public removeSurface(id: string): void {

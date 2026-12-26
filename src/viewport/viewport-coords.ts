@@ -8,6 +8,9 @@
  * world Z vertical) map +X to screen right and +V (+Y or +Z) to screen up.
  */
 
+import { RAD_TO_DEG } from '../physics/transform3d.js';
+
+/** What part of the world a viewport shows. */
 export interface ViewportCamera2D {
   /** World X coordinate at viewport center in meters. */
   readonly centerX: number;
@@ -131,6 +134,16 @@ export function zoomCameraAtScreenPoint(
     centerV: anchor.v + (cursorPy - heightPx * 0.5) / nextPpm,
     pixelsPerMeter: nextPpm,
   };
+}
+
+/** Direction of a place seen from another one, in degrees, counter-clockwise from the first axis. */
+export function directionFrom(from: WorldPoint2D, to: WorldPoint2D): number {
+  return Math.atan2(to.v - from.v, to.u - from.u) * RAD_TO_DEG;
+}
+
+/** The nearest multiple of `step`. */
+export function roundStep(value: number, step: number): number {
+  return Math.round(value / step) * step;
 }
 
 /** Picks a clean human-readable metric grid step (0.5, 1, 2, 5, 10, 20 m) given `pixelsPerMeter`. */

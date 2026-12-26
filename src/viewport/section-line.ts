@@ -131,7 +131,7 @@ export function layOutSectionLine(
 }
 
 /** Microphones, boxes and aim handles in the plan. */
-function listDraggablePoints({
+export function listDraggablePoints({
   pointSources,
   subArrays,
   virtualMics,

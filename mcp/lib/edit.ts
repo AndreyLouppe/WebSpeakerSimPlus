@@ -14,8 +14,11 @@ import {
 } from '../../src/model/object-sets.js';
 import type { AudienceSurface, ProjectScene } from '../../src/model/project-types.js';
 import { releaseLostSection } from '../../src/model/section-plane.js';
+import { areaOf, boundsOf, isArcZone, resolveZoneShape } from '../../src/model/zone-geometry.js';
+import { nameZoneShape } from '../../src/model/zone-text.js';
 import { resolvePlanPointSurface } from '../../src/physics/coverage-stats.js';
 import { ToolError, listForMessage } from './errors.js';
+import { short } from './format.js';
 import {
   RESERVED_IDS,
   applyChanges,
@@ -96,6 +99,7 @@ export function editProject(project: Project, request: EditRequest): EditOutcome
     ...activated,
     ...describeFreedSection(project.scene, draft.scene),
     ...extendVenue(draft, project.scene.surfaces),
+    ...describeZoneValues(project.scene, draft.scene, changes, request.add?.zones ?? []),
   ];
   return {
     project: changeProject(project, {
@@ -109,6 +113,46 @@ export function editProject(project: Project, request: EditRequest): EditOutcome
     removed,
     notes,
   };
+}
+
+/** Which of the values named for a zone do nothing for its shape, and what a change of shape has made of it. */
+function describeZoneValues(
+  before: ProjectScene,
+  after: ProjectScene,
+  changes: readonly AppliedChange[],
+  added: readonly object[],
+): string[] {
+  return after.surfaces.flatMap((zone) => {
+    const shape = resolveZoneShape(zone);
+    const name = nameZoneShape(shape).toLowerCase();
+    const kind = shape.kind === 'trapezoid' ? 'a trapezoid' : `a ${name}`;
+    const prefixes = [`${zone.id}.`, `surfaces:${zone.id}.`];
+    const named = [
+      ...changes.flatMap(({ name: field }) =>
+        prefixes.filter((p) => field.startsWith(p)).map((p) => field.slice(p.length)),
+      ),
+      ...added.filter((input) => (input as AudienceSurface).id === zone.id).flatMap(Object.keys),
+    ];
+    const isUseless = (field: string): boolean =>
+      (field === 'sweepDeg' && !isArcZone(shape)) ||
+      (field === 'innerRadiusM' && shape.kind !== 'ring') ||
+      (field === 'straightSide' && shape.kind !== 'right-trapezoid') ||
+      ((field === 'widthStart' || field === 'widthEnd') && isArcZone(shape));
+    const notes = [...new Set(named.filter(isUseless))].map(
+      (field) => `${zone.id}.${field} does nothing for ${kind}.`,
+    );
+    const old = before.surfaces.find(({ id }) => id === zone.id);
+    if (!old || resolveZoneShape(old).kind === shape.kind) return notes;
+    const measures = isArcZone(shape)
+      ? `${short(shape.sweepDeg)}° wide, ` +
+        (shape.kind === 'ring' ? `inner radius ${short(shape.innerRadiusM)} m` : 'from a corner')
+      : `front width ${short(shape.widthStart)} m, back width ${short(shape.widthEnd)} m`;
+    return [
+      ...notes,
+      `${zone.id} is now ${kind}: ${measures}, ${short(shape.depthM)} m deep, ` +
+        `${short(areaOf(zone), 0)} m² (before ${short(areaOf(old), 0)} m²).`,
+    ];
+  });
 }
 
 function describeFreedSection(before: ProjectScene, after: ProjectScene): string[] {
@@ -382,13 +426,18 @@ function extendVenue(draft: Draft, before: readonly AudienceSurface[]): string[]
   const zones = draft.scene.surfaces.filter(
     (zone) => zone.enabled && !before.some((old) => isDeepStrictEqual(old, zone)),
   );
-  const halfWidth = (zone: AudienceSurface): number => Math.max(zone.widthStart, zone.widthEnd) / 2;
+  const boxes = zones.map((zone) => ({ ...boundsOf(zone), earHeightM: zone.earHeightM }));
+  // A turned corner has a long tail of decimals: to the next centimeter outwards
+  const outwards = (value: number, round: (cm: number) => number): number => {
+    const cm = value * 100;
+    return Math.abs(cm - Math.round(cm)) < 1e-6 ? value : round(cm) / 100;
+  };
   const edges = {
-    xMin: Math.min(plan.xMin, ...zones.map((z) => Math.min(z.xStart, z.xEnd))),
-    xMax: Math.max(plan.xMax, ...zones.map((z) => Math.max(z.xStart, z.xEnd))),
-    yMin: Math.min(plan.yMin, ...zones.map((z) => z.yCenter - halfWidth(z))),
-    yMax: Math.max(plan.yMax, ...zones.map((z) => z.yCenter + halfWidth(z))),
-    zMax: Math.max(section.zMax, ...zones.map((z) => Math.max(z.zStart, z.zEnd) + z.earHeightM)),
+    xMin: Math.min(plan.xMin, ...boxes.map((box) => outwards(box.xMin, Math.floor))),
+    xMax: Math.max(plan.xMax, ...boxes.map((box) => outwards(box.xMax, Math.ceil))),
+    yMin: Math.min(plan.yMin, ...boxes.map((box) => outwards(box.yMin, Math.floor))),
+    yMax: Math.max(plan.yMax, ...boxes.map((box) => outwards(box.yMax, Math.ceil))),
+    zMax: Math.max(section.zMax, ...boxes.map((box) => box.zMax + box.earHeightM)),
   };
   const moved = (['xMin', 'xMax', 'yMin', 'yMax', 'zMax'] as const).filter(
     (edge) => edges[edge] !== (edge === 'zMax' ? section.zMax : plan[edge]),

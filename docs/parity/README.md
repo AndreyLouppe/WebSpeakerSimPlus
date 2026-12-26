@@ -101,6 +101,9 @@ to do, both are deleted.
   separate agents.
 - **A green gate belongs to one exact state of the files.** `npm run gate -- --verify` refuses if
   anything changed since.
+- **Files: delete only what you made, by name.** Each agent works in its own folder
+  `<scratch>/<feature>-<role>/`. Never `rm` the folder above it, never with `*` there, never in another
+  worktree. Tools and rigs that must last stand outside the scratch folder (L16).
 - **No text copied from the EASE Focus 3 guide.** Features are described in our own words, with the
   section number.
 

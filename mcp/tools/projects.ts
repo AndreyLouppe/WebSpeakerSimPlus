@@ -18,6 +18,8 @@ import {
   type SetKind,
 } from '../../src/model/object-sets.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
+import { isArcZone, resolveZoneShape } from '../../src/model/zone-geometry.js';
+import { describeOutline, describeSpecialShape, describeZone } from '../../src/model/zone-text.js';
 import {
   expandSubwooferArray,
   resolveSubArrayLayout,
@@ -190,6 +192,10 @@ export function createProjectTools(root: string): ToolDefinition[] {
         'The vertical section lies at "scene.sectionBounds.sliceYM" (y), "scene.sectionBounds.throughXM" (x) and ' +
         '"scene.sectionBounds.angleDeg" (from above, as an azimuth), or follows the object whose ID is in ' +
         '"scene.sectionBounds.attachedTo" ("": none).\n' +
+        'A zone turns with "orientationDeg" around the middle of its front (xStart, yCenter), becomes ' +
+        'another "shape" (trapezoid, right-trapezoid, sector, ring), and follows a floor with "breaks": ' +
+        '[{"d": 6, "z": 0}] between zStart and zEnd, d from the front. Its depth is xEnd - xStart: to move ' +
+        'it, set both.\n' +
         '"saveAs" writes a variant to another file and leaves the first one as it is.',
       inputSchema: z.strictObject({
         project: projectPath,
@@ -247,6 +253,15 @@ export function createProjectTools(root: string): ToolDefinition[] {
       },
     }),
   ];
+}
+
+/** One line for each zone that is turned, curved or has breaks: what the table cannot say. */
+function describeZoneShapes(scene: ProjectScene): string {
+  const lines = scene.surfaces.flatMap((zone) => {
+    const text = describeZone(zone);
+    return text === null ? [] : [`${zone.id}: ${text}; ${describeOutline(zone)}`];
+  });
+  return lines.length > 0 ? ['Shapes of zones, from the front', ...lines].join('\n') : '';
 }
 
 /** Everything in a project, as text. */
@@ -355,15 +370,18 @@ export function describeProject(project: Project): string {
         s.id,
         cleanName(s.name, 40),
         s.enabled ? s.role : `${s.role}, disabled`,
-        `${short(s.xStart)} to ${short(s.xEnd)}`,
-        s.widthStart === s.widthEnd
-          ? short(s.widthStart)
-          : `${short(s.widthStart)} to ${short(s.widthEnd)}`,
+        describeSpecialShape(s) === null ? `${short(s.xStart)} to ${short(s.xEnd)}` : 'see below',
+        isArcZone(resolveZoneShape(s))
+          ? '–'
+          : s.widthStart === s.widthEnd
+            ? short(s.widthStart)
+            : `${short(s.widthStart)} to ${short(s.widthEnd)}`,
         short(s.yCenter),
         s.zStart === s.zEnd ? short(s.zStart) : `${short(s.zStart)} to ${short(s.zEnd)}`,
         short(s.earHeightM),
       ]),
     ),
+    describeZoneShapes(scene),
     titled(
       'Microphones',
       ['id', 'name', 'x, y, z'],

@@ -16,6 +16,7 @@ import type {
   SectionBounds2D,
   ViewportBounds2D,
 } from './project-types.js';
+import { resolveZoneShape, zoneToWorld } from './zone-geometry.js';
 
 /** Where the section lies. The angle is seen from above: 0° along +X, positive towards +Y. */
 export interface SectionPlane {
@@ -162,7 +163,10 @@ export function facingInSection(plane: Pick<Place, 'angleDeg'>, azimuthDeg: numb
   return Math.cos((azimuthDeg - plane.angleDeg) * DEG_TO_RAD);
 }
 
-/** Null when the plane misses the zone or cuts less than 0.1 m of it. */
+/**
+ * For a zone without direction, shape and breaks: null when the plane misses it or cuts less than 0.1 m.
+ * `cutZonePieces()` cuts every zone.
+ */
 export function cutZone(plane: Place, zone: AudienceSurface): ZoneCut | null {
   const length = zone.xEnd - zone.xStart;
   if (Math.abs(length) < EDGE_TOLERANCE_M) return null;
@@ -333,7 +337,11 @@ function findAttached(scene: ProjectScene): {
     }
     case 'zone': {
       const zone = byId(scene.surfaces);
-      return zone ? at(zone, (zone.xStart + zone.xEnd) / 2, zone.yCenter) : null;
+      if (!zone) return null;
+      const { orientationDeg, depthM } = resolveZoneShape(zone);
+      if (orientationDeg === 0) return at(zone, (zone.xStart + zone.xEnd) / 2, zone.yCenter);
+      const middle = zoneToWorld(zone, depthM / 2, 0);
+      return at(zone, middle.x, middle.y, orientationDeg);
     }
   }
 }

@@ -35,3 +35,6 @@ Rules:
 
 End your report with: the criteria covered by a test, the criteria that need the browser or a
 person, and any place where the spec was ambiguous and the reading you chose.
+
+Scratch files go into your own folder `<scratch>/<feature>-<role>/`. Delete only that, by its full name: other agents
+work next to it (L16).

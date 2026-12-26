@@ -613,6 +613,7 @@ export class WssViewportPanel extends LitElement {
           effectiveSplRange: effectiveRange,
           missingLayoutPicture: isShown ? null : picture,
           hasHandles: true,
+          zoneHandles: this.gestures?.layOutZoneHandles(this.camera, cssWidth, cssHeight),
         });
         ctx.restore();
       }
@@ -706,7 +707,9 @@ export class WssViewportPanel extends LitElement {
       cssHeight,
       px,
       py,
+      this.gestures?.layOutZoneHandles(this.camera, cssWidth, cssHeight),
     );
+    if (hit?.kind === 'zone-handle') return hit.handle.cursor;
     if (hit?.kind === 'slice-line') return 'move';
     if (hit?.kind === 'slice-handle') return 'grab';
     const world = screenToWorld(this.camera, cssWidth, cssHeight, px, py);

@@ -60,6 +60,13 @@ The relative map of the app is `colormap.relativeToleranceDb` in `edit_project` 
 off); `evaluate_coverage` takes `toleranceDb` for the shares within, above and below the average of all
 audience zones, which the answer names (`rows[].tolerance.averageDb`), with their changes under `set`.
 
+A zone can turn, be curved and follow the ground. In `add.zones`, or with `set`: `orientationDeg` (from above,
+like an azimuth, around the middle of the front at `xStart`, `yCenter`), `shape` (`trapezoid`,
+`right-trapezoid` with `straightSide`, `sector` with `sweepDeg`, `ring` with `sweepDeg` and `innerRadiusM`), and
+`breaks`, the floor between `zStart` and `zEnd`: `[{"d": 6, "z": 0}]`, `d` in meters from the front, two at one
+`d` for a step. The depth is `xEnd − xStart`, also when the zone is turned. `describe_project` gives the
+corners of such zones, and warns of two zones on the same ground.
+
 The vertical section can lie anywhere: `render_view` takes `sectionThrough` (the ID of a loudspeaker,
 array, microphone or zone), or `sliceY`, `sectionX` and `sectionAngle`; `sliceY` alone is the section along
 x. The `section` of `evaluate_points` takes `through`, or `y`, `x` and `angleDeg`. Without them, both use
