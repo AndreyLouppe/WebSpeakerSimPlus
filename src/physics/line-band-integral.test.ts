@@ -262,24 +262,63 @@ describe('bands of a line array box through the solver', () => {
     expect(measureGapDb(scene, 1000, places)).toBeLessThan(0.08);
   });
 
+  /** Each case is the place where one defect or one looser constant of the integral shows most. */
   it.each([
-    ['a pair of 8 and a top under a steep filter', 8, true, true, 2500, 1600, [6, -10, 1.65]],
-    ['a pair of 8', 8, true, false, 0, 1600, [40, -6, 0.3]],
-    ['a pair of 2', 2, true, false, 0, 1600, [36, -6, 0.3]],
-    ['two boxes and a top under a steep filter', 2, false, true, 2500, 1000, [26, -6, 1.65]],
-  ] as const)(
-    'stays exact where the rays of %s almost cancel',
-    (_name, boxCount, mirrorLeftRight, hasTop, highPassHz, centreHz, [x, y, z]) => {
+    {
+      name: 'a pair of 8 and a top under a steep filter',
+      hasTop: true,
+      highPassHz: 2500,
+      centreHz: 1600,
+      place: { x: 6, y: -10, z: 1.65 },
+    },
+    { name: 'a pair of 8, far away', centreHz: 1600, place: { x: 40, y: -6, z: 0.3 } },
+    { name: 'a pair of 8, near', centreHz: 2500, place: { x: 8, y: -2, z: 0.3 } },
+    {
+      name: 'a pair of 8 and a top',
+      hasTop: true,
+      centreHz: 2500,
+      place: { x: 6, y: -8, z: 1.65 },
+    },
+    { name: 'a pair of 2', boxCount: 2, centreHz: 1600, place: { x: 36, y: -6, z: 0.3 } },
+    {
+      name: 'two boxes and a top under a steep filter',
+      boxCount: 2,
+      mirrorLeftRight: false,
+      hasTop: true,
+      highPassHz: 2500,
+      centreHz: 1000,
+      place: { x: 26, y: -6, z: 1.65 },
+    },
+    {
+      name: '8 large boxes high above',
+      speakerId: 'builtin-line-12-90',
+      mirrorLeftRight: false,
+      heightM: 12,
+      centreHz: 12500,
+      place: { x: 3, y: 2, z: 1.65 },
+    },
+  ])(
+    'stays exact where the rays of $name almost cancel',
+    ({
+      speakerId = 'builtin-line-8-100',
+      boxCount = 8,
+      mirrorLeftRight = true,
+      heightM = 7,
+      hasTop = false,
+      highPassHz = 0,
+      centreHz,
+      place,
+    }) => {
       const scene = createScene(
         highPassHz > 0 ? { topology: 'linkwitz-riley-48', frequencyHz: highPassHz } : flat,
       );
       const [line] = scene.lineArrays!;
       const [top] = DEMO_VENUE_PRESETS[0].createScene().pointSources;
       const boxes = Array.from({ length: boxCount }, (_, i) => ({
-        speakerId: 'builtin-line-8-100',
+        speakerId,
         splayDeg: i > 0 ? 2 : 0,
       }));
-      const position = { x: 1, y: 2, z: 7 };
+      const position = { x: 1, y: 2, z: heightM };
       const cancelling: ProjectScene = {
         ...scene,
         pointSources: hasTop
@@ -287,7 +326,7 @@ describe('bands of a line array box through the solver', () => {
           : [],
         lineArrays: [{ ...line, position, tiltDeg: -5, mirrorLeftRight, boxes }],
       };
-      expect(measureGapDb(cancelling, centreHz, [{ x, y, z }])).toBeLessThan(0.04);
+      expect(measureGapDb(cancelling, centreHz, [place])).toBeLessThan(0.04);
     },
   );
 

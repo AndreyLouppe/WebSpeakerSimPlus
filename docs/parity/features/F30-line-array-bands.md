@@ -81,7 +81,7 @@ The error of 1500 against 6000 frequencies must be measured and stay under 0.01 
 
 "Error" is the largest difference to the reference over all places down to 30 dB under the loudest one.
 
-- [x] AC1 (unit, oracle): the table above, 1/3 and 1 octave, 1, 2, 4, 8 and 16 kHz, straight, 2° each and uneven angles: error ≤ 0.1 dB.
+- [x] AC1 (unit, oracle): the table above, 1/3 and 1 octave, 1, 2, 4, 8 and 16 kHz, straight, 2° each and uneven angles: error ≤ 0.1 dB. Not every pair of band and shape has a test, see "Trim" in the log.
 - [x] AC2 (unit, oracle): the same with ground reflection, with a mirrored twin, with both; 1, 8 and 24 boxes; both built-in boxes; places beside the axis, near the plane of symmetry too, where the twins almost cancel: ≤ 0.1 dB.
 - [x] AC3 (unit, oracle): with ordinary loudspeakers beside the array, in `power` and `hybrid` summation, with an electronic delay, an equaliser of Q 30, and off-axis phase data: ≤ 0.1 dB.
 - [x] AC4 (unit, oracle): `evaluatePlanGrid` and `evaluateSectionGrid` give the levels of `evaluatePointLevels` at the same places, to the last bit.
@@ -115,6 +115,7 @@ waveguide close to the array (F14).
 | Build  | A first agent was cut by the usage limit half-way; the coordinator read its work and finished it. Its rewrite of the prototype was up to 3 times slower at random: V8 stops to inline small functions in a long one. 13 planted defects: three unseen at first, each has a test now. Guide: no percentage changes when rounded, one sentence goes.            |
 | Review | Independent, with rigs of its own. Blocker: a `notch` on a round frequency put a node into its zero, up to 46 dB too loud. Major: some scenes 1.6 to 2.1 times slower. Fixed: no parabola from such a node; short arrays without groups; closed form for a share that varies. Second look: right, except for the speed of the two cases under "Known limits". |
 | Fixes  | A search in 81,000 random projects with 60 places each found places up to 0.19 dB off. With finer constants, 25 places over 0.05 dB in 124,000 such projects, the worst 0.102 dB. 22,563 comparisons without a waveguide: no bit differs.                                                                                                                     |
+| Trim   | At the word of the user: 24 defects planted, one at a time. 62 of the 163 oracle tests found nothing that others miss, and went. Three defects of up to 0.29 dB were seen by no test, not even the random law: each has a case now. The other three that no test sees leave the largest error under 0.1 dB.                                                   |
 | Cost   | Not measured: one session across two windows of the allowance, certainly above the target of 4 units. Most of it went into speed.                                                                                                                                                                                                                             |
 
 ## Retrospective

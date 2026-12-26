@@ -333,23 +333,31 @@ describe('the references of this file', () => {
 
 // --- AC1 ----------------------------------------------------------------------------------------
 
-const nameOf = (octaves: number): string => (octaves === 1 ? '1' : '1/3');
-const BANDS = [1000, 2000, 4000, 8000, 16000].flatMap((centerHz) =>
-  [THIRD, 1].map((octaves) => ({ centerHz, octaves, name: nameOf(octaves) })),
-);
-
+/**
+ * The bands of AC1 to AC3 are not a full grid: 24 defects planted in the integral showed which cases find something
+ * that the others miss. Each width still stands at each of 1, 2, 4, 8 and 16 kHz, and the random law of
+ * `random-scenes.test.ts` covers what lies between.
+ */
 describe('AC1 · one array of 8 boxes on a flat floor', () => {
-  describe.each([
-    ['straight', STRAIGHT],
-    ['2° each', EVEN],
-    ['uneven', UNEVEN],
-  ])('%s', (_name, splays) => {
-    it.each(BANDS)('$centerHz Hz, $name octave', ({ centerHz, octaves }) => {
-      expectRight({ arrays: [arrayOf({ splays })], centerHz, octaves }, FLOOR);
-    });
+  it.each([
+    ['straight', STRAIGHT, 1000, THIRD],
+    ['straight', STRAIGHT, 2000, THIRD],
+    ['straight', STRAIGHT, 4000, THIRD],
+    ['straight', STRAIGHT, 8000, THIRD],
+    ['straight', STRAIGHT, 16000, THIRD],
+    ['2° each', EVEN, 8000, 1],
+    ['2° each', EVEN, 16000, 1],
+    ['uneven', UNEVEN, 4000, THIRD],
+    ['uneven', UNEVEN, 16000, 1],
+  ])('%s %j, %i Hz, %d octave', (_name, splays, centerHz, octaves) => {
+    expectRight({ arrays: [arrayOf({ splays })], centerHz, octaves }, FLOOR);
   });
 
-  it.each(BANDS)('the built-in box, $centerHz Hz, $name octave', ({ centerHz, octaves }) => {
+  it.each([
+    [4000, THIRD],
+    [8000, 1],
+    [16000, THIRD],
+  ])('the built-in box, %i Hz, %d octave', (centerHz, octaves) => {
     const scene = sceneOf({
       arrays: [arrayOf({ speakerId: 'builtin-line-8-100' })],
       centerHz,
@@ -364,16 +372,28 @@ describe('AC1 · one array of 8 boxes on a flat floor', () => {
 describe('AC2 · ground, twin, boxes, and places beside the axis', () => {
   const GROUND = { groundFactor: 0.9 };
 
-  it.each(BANDS)('with the ground, $centerHz Hz, $name octave', ({ centerHz, octaves }) => {
+  it.each([
+    [1000, THIRD],
+    [16000, 1],
+  ])('with the ground, %i Hz, %d octave', (centerHz, octaves) => {
     const places = FLOOR.filter((_, i) => i % 2 === 0);
     expectRight({ arrays: [arrayOf()], centerHz, octaves, ...GROUND }, places);
   });
 
-  it.each(BANDS)('with a twin, $centerHz Hz, $name octave', ({ centerHz, octaves }) => {
+  it.each([
+    [1000, THIRD],
+    [2000, THIRD],
+    [8000, 1],
+    [16000, THIRD],
+  ])('with a twin, %i Hz, %d octave', (centerHz, octaves) => {
     expectRight({ arrays: [arrayOf(PAIR)], centerHz, octaves }, ACROSS);
   });
 
-  it.each(BANDS)('with both, $centerHz Hz, $name octave', ({ centerHz, octaves }) => {
+  it.each([
+    [1000, 1],
+    [4000, THIRD],
+    [16000, 1],
+  ])('with both, %i Hz, %d octave', (centerHz, octaves) => {
     const places = ACROSS.filter((_, i) => i % 2 === (centerHz === 1000 ? 0 : 1));
     expectRight({ arrays: [arrayOf(PAIR)], centerHz, octaves, ...GROUND }, places);
   });
@@ -441,8 +461,6 @@ describe('AC2 · ground, twin, boxes, and places beside the axis', () => {
 
   it.each([
     ['builtin-line-8-100', 8, 4000, THIRD],
-    ['builtin-line-8-100', 8, 16000, 1],
-    ['builtin-line-12-90', 8, 8000, 1],
     ['builtin-line-12-90', 8, 16000, THIRD],
     ['builtin-line-12-90', 24, 8000, THIRD],
   ])('a pair of the built-in %s, %i boxes, %i Hz', (speakerId, count, centerHz, octaves) => {
@@ -468,13 +486,15 @@ describe('AC3 · beside ordinary loudspeakers, with every way to add up', () => 
   const arrays = [arrayOf({ ...PAIR, trimDelayMs: 4.6, splays: UNEVEN })];
   const places = ACROSS.filter((_, i) => i % 2 === 0);
 
-  it.each(
-    [2000, 8000, 16000].flatMap((centerHz) =>
-      (['coherent', 'power', 'hybrid'] as const).flatMap((mode) =>
-        [THIRD, 1].map((octaves) => ({ centerHz, mode, octaves, name: nameOf(octaves) })),
-      ),
-    ),
-  )('$mode, $centerHz Hz, $name octave', ({ centerHz, mode, octaves }) => {
+  it.each([
+    ['coherent', 2000, THIRD],
+    ['coherent', 16000, 1],
+    ['power', 2000, 1],
+    ['power', 16000, THIRD],
+    ['hybrid', 2000, THIRD],
+    ['hybrid', 8000, THIRD],
+    ['hybrid', 16000, 1],
+  ] as const)('%s, %i Hz, %d octave', (mode, centerHz, octaves) => {
     // The transition stands in the middle of the band, where the share changes most
     expectRight({ arrays, others, centerHz, octaves, mode, transitionHz: centerHz }, places);
   });
