@@ -111,14 +111,14 @@ describe('solo of a group', () => {
     expect(withSolo(scene, ['gone'])).toBe(scene);
   });
 
-  it('gives the switches back in every order of solo, undo, redo, edits and reloads', () => {
+  it('gives the switches back in every order of solo, undo, redo, edits and reloads', async () => {
     const anyStep = fc.oneof(
       fc.record({ do: fc.constant('solo' as const), id: fc.constantFrom('a', 'b', 'c', 'd') }),
       fc.record({ do: fc.constant('mute' as const), id: fc.constantFrom('a', 'b', 'c', 'd') }),
       fc.record({ do: fc.constant('delete' as const), id: fc.constantFrom('b', 'c', 'd') }),
       fc.record({ do: fc.constantFrom('undo', 'redo', 'reload', 'gain'), id: fc.constant('') }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(anyStep, { maxLength: 25 }), (steps) => {
         let store = setUp();
         // An own model: what is muted when no solo is on, or was before it, and what is in solo

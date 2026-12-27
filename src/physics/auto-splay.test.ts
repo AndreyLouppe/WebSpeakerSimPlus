@@ -291,7 +291,7 @@ describe('proposals', () => {
     expect(costFrom(gaps, -7)).toBeLessThan(costFrom(new Array<number>(11).fill(0), 0) - 0.01);
   });
 
-  it('proposes a smaller angle than the one above only where the box itself allows no more', () => {
+  it('proposes a smaller angle than the one above only where the box itself allows no more', async () => {
     // The limits differ from box to box, so that a lower gap may allow less than the one above it
     const small = speakers.get(SMALL) as SpeakerDefinition;
     const library = new Map(
@@ -301,7 +301,7 @@ describe('proposals', () => {
       }),
     );
     let changed = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.array(
           fc.record({

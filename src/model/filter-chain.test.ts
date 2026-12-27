@@ -100,8 +100,8 @@ describe('global filter in a project', () => {
     expect(filter.bypassed).toBe(false);
   });
 
-  it('never gives a level that is no number, whatever the file holds', () => {
-    fc.assert(
+  it('never gives a level that is no number, whatever the file holds', async () => {
+    await fc.assert(
       fc.property(
         fc.record(
           {
@@ -132,6 +132,7 @@ describe('global filter in a project', () => {
           expect(repairGlobalFilter(repaired)).toBe(repaired);
         },
       ),
+      { examples: [[{ gainDb: -0 }]] },
     );
   });
 

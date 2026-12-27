@@ -67,9 +67,9 @@ describe('relative map', () => {
     });
   });
 
-  it('gives the share within ±3 dB as the top bar writes it, and shares that add up to 100', () => {
+  it('gives the share within ±3 dB as the top bar writes it, and shares that add up to 100', async () => {
     const level = fc.integer({ min: 900, max: 1100 }).map((tenths) => tenths / 10);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(level, { minLength: 1, maxLength: 250 }), (levels) => {
         const splDb = Float32Array.from(levels);
         const surfaceMask = new Uint8Array(levels.length).fill(CELL_MASK_AUDIENCE);

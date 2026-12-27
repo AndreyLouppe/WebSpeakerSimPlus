@@ -199,7 +199,7 @@ describe('texts of other programs', () => {
     expect(said[0].length).toBeLessThan(250);
   });
 
-  it('refuses what is no filter file, and never throws', () => {
+  it('refuses what is no filter file, and never throws', async () => {
     expect(refusal('')).toContain('empty');
     expect(refusal(' \n\t')).toContain('empty');
     expect(refusal('Dear reader,\nFilter coffee: on sale')).toContain('No filter found');
@@ -208,7 +208,7 @@ describe('texts of other programs', () => {
     expect(refusal('{"format":"wss-project-v1"}')).toContain('whole project');
     expect(refusal('{"format":"other"}')).toContain('not a filter file');
     expect(refusal('{"format":')).toContain('damaged');
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.oneof(
           fc.string(),

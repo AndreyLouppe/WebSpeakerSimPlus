@@ -110,7 +110,8 @@ export function readGlobalFilter(scene: Pick<ProjectScene, 'globalFilter'>): Glo
   const { gainDb, highPass, lowPass, eqBands, bypassed } = raw as Readonly<Record<string, unknown>>;
   const taken = new Set<string>();
   return {
-    gainDb: isWithin(gainDb, FILTER_LIMITS.gainDb) ? gainDb : 0,
+    // `+ 0`: a file can hold -0, which would count as neutral and yet differ from the neutral filter
+    gainDb: isWithin(gainDb, FILTER_LIMITS.gainDb) ? gainDb + 0 : 0,
     highPass: readCrossover(highPass) ?? NO_HIGH_PASS,
     lowPass: readCrossover(lowPass) ?? NO_LOW_PASS,
     eqBands: (Array.isArray(eqBands) ? (eqBands as unknown[]) : [])
