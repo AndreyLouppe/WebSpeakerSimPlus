@@ -48,6 +48,7 @@ wanted here). [STATUS.md](STATUS.md) says where the open ones stand.
 | F29 | Broadband maps with a precision that can be set, on several cores                       | none | One tone per 1/3 octave, one core                   | done   |
 | F30 | Work kept per tab, a word when calculation or storage fails (from the original project) | none | Two tabs overwrote each other, failures were silent | done   |
 | F31 | Bands of line arrays right in every direction                                           | 4.2  | Up to 6 dB wrong off the aim                        | done   |
+| F32 | Real GLL files come in right, line array boxes with their own sources                   | 3.2  | Horns on their side, no crossover, level invented   | done   |
 
 ## Out of reach
 

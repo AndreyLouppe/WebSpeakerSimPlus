@@ -352,7 +352,8 @@ export function gllResponseIndex(
  * Evaluates a `GllBalloonData` at `WebSpeakerSim` spherical angles:
  *  - `wssPolarDeg` in `[0, 180]` (`0 = +x_L` front, `180 = -x_L` rear)
  *  - `wssMeridianDeg` in `[0, 360)` (`0 = +y_L` left, `90 = +z_L` top, `180 = -y_L` right, `270 = -z_L` bottom)
- * mapped to GLL's meridian frame (`0 = +Z` top, `90 = +Y` right => `gllMer = (wssMer + 270) % 360`).
+ * GLL counts them the same way: a cabinet looks along `-Y`, and its meridian `0` is `+X`, the left of the
+ * cabinet, `90` its top. Checked with files of a maker whose names say how wide each side is.
  */
 export function sampleGllBalloonComplexAtWssAngles(
   balloon: GllBalloonData,
@@ -367,7 +368,7 @@ export function sampleGllBalloonComplexAtWssAngles(
   const parCount = gllParallelCount(res.parallelStepDeg, res.frontHalfOnly);
   if (merCount <= 0 || parCount <= 0) return false;
 
-  const gllMer = foldGllMeridianDeg((wssMeridianDeg + 270) % 360, res.symmetry);
+  const gllMer = foldGllMeridianDeg(wssMeridianDeg, res.symmetry);
   let gllPar = Math.max(0, Math.min(180, wssPolarDeg));
   if (res.frontHalfOnly && gllPar > 90) {
     // Attenuate rear hemisphere smoothly when balloon only stores front hemisphere

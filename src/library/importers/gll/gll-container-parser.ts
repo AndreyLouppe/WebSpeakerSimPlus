@@ -59,6 +59,13 @@ export interface GllBoxSourcePlacement {
   readonly anglesRad: GllVec3;
 }
 
+/** Two boxes that can hang under each other, with the angles that their rigging allows. */
+export interface GllConnector {
+  readonly upperBoxKey: string;
+  readonly lowerBoxKey: string;
+  readonly anglesRad: readonly number[];
+}
+
 /** Enclosure vertex geometry from a GLL `CaseGeometry` block. */
 export interface GllCaseGeometry {
   readonly isSymmetric: boolean;
@@ -71,12 +78,21 @@ export interface GllBoxType {
   readonly label: string;
   readonly key: string;
   readonly sourcePlacements: readonly GllBoxSourcePlacement[];
-  readonly inputConfig: GllBoxInputConfig | null;
+  readonly inputConfigs: readonly GllBoxInputConfig[];
   readonly caseGeometry: GllCaseGeometry | null;
   readonly referencePoint: GllVec3;
   readonly weightKg: number;
   readonly horizontalOpeningDeg: number;
   readonly verticalOpeningDeg: number;
+}
+
+/** How far above its measured level a source may be driven. */
+export interface GllSourceDrive {
+  readonly maxVoltage: number;
+  readonly measuredVoltage: number;
+  readonly measuredDistanceM: number;
+  /** Decibels that the maker adds to the measured response. */
+  readonly measuredGainDb: number;
 }
 
 /** Individual acoustic driver/horn source definition inside a GLL database. */
@@ -91,6 +107,7 @@ export interface GllSourceDefinitionItem {
   readonly balloonData: GllBalloonData | null;
   readonly onAxisLevelDb: number;
   readonly onAxisSpectrum: GllTransferFunction | null;
+  readonly drive: GllSourceDrive | null;
 }
 
 /** IIR filter parameters parsed from a GLL base filter record. */
@@ -151,6 +168,7 @@ export interface GllContainer {
   readonly websiteText: string;
   readonly enableForSubArrays: boolean;
   readonly boxTypes: readonly GllBoxType[];
+  readonly connectors: readonly GllConnector[];
   readonly sourceDefinitions: readonly GllSourceDefinitionItem[];
   readonly filterGroups: readonly GllFilterGroup[];
 }
@@ -167,49 +185,77 @@ function parseDataFileBuffer(br: GllByteReader, maxOffset: number): void {
   }
 }
 
-function parseBoxInputConfig(br: GllByteReader, maxOffset: number): GllBoxInputConfig | null {
-  if (br.offset >= maxOffset) return null;
-  const outerSize = br.readInt32();
-  if (outerSize <= 0) return null;
-  const outerEnd = Math.min(maxOffset, br.offset + outerSize - 4);
-  try {
-    const cfgSize = br.readInt32();
-    if (cfgSize <= 0) return null;
-    const cfgEnd = Math.min(outerEnd, br.offset + cfgSize - 4);
+/** Reads which boxes hang under each other, and at which angles. */
+function parseConnectors(br: GllByteReader, maxOffset: number): GllConnector[] {
+  return parseBufferItems<GllConnector>(br, maxOffset, 0, (r, bufEnd) => {
+    const size = r.readInt32();
+    if (size <= 0) return null;
+    const end = Math.min(bufEnd, r.offset + size - 4);
     try {
-      if (br.readInt16() !== 0) return null;
-      br.readInt16(); // sver
-      const label = br.readString();
-      const key = br.readString();
-      const inputs = parseBufferItems<GllBoxInput>(br, cfgEnd, 0, (r, bufEnd) => {
-        const blk = r.readInt32();
-        if (blk <= 0) return null;
-        const end = Math.min(bufEnd, r.offset + blk - 4);
+      if (r.readInt16() !== 1) return null;
+      r.readInt16();
+      const upperBoxKey = r.readString();
+      const lowerBoxKey = r.readString();
+      r.readString(); // frame
+      const anglesRad = parseBufferItems<number>(r, end, 0, (ar, angleBufEnd) => {
+        const angleSize = ar.readInt32();
+        if (angleSize <= 0) return null;
+        const angleEnd = Math.min(angleBufEnd, ar.offset + angleSize - 4);
         try {
-          if (r.readInt16() !== 0) return null;
-          const sver = r.readInt16();
-          const inLabel = r.readString();
-          const linkCount = r.readInt32();
-          const sourceLinks: GllSourceFilterLink[] = [];
-          for (let i = 0; i < linkCount && i < 1000; i++) {
-            sourceLinks.push({
-              sourceKey: r.readString(),
-              filterGrpKey: r.readString(),
-            });
-          }
-          const ratedImpedanceOhms = sver >= 1 && r.offset + 8 <= end ? r.readFloat64() : 8.0;
-          return { label: inLabel, ratedImpedanceOhms, sourceLinks };
+          if (ar.readInt16() !== 0) return null;
+          ar.readInt16();
+          ar.readString();
+          return ar.readFloat64();
         } finally {
-          r.seek(end);
+          ar.seek(angleEnd);
         }
       });
-      return { label, key, inputs };
+      return { upperBoxKey, lowerBoxKey, anglesRad };
     } finally {
-      br.seek(cfgEnd);
+      r.seek(end);
     }
-  } finally {
-    br.seek(outerEnd);
-  }
+  });
+}
+
+function parseBoxInputs(br: GllByteReader, maxOffset: number): GllBoxInput[] {
+  return parseBufferItems<GllBoxInput>(br, maxOffset, 0, (r, bufEnd) => {
+    const blk = r.readInt32();
+    if (blk <= 0) return null;
+    const end = Math.min(bufEnd, r.offset + blk - 4);
+    try {
+      if (r.readInt16() !== 0) return null;
+      const sver = r.readInt16();
+      const label = r.readString();
+      const linkCount = r.readInt32();
+      const sourceLinks: GllSourceFilterLink[] = [];
+      for (let i = 0; i < linkCount && i < 1000; i++) {
+        sourceLinks.push({ sourceKey: r.readString(), filterGrpKey: r.readString() });
+      }
+      const ratedImpedanceOhms = sver >= 1 && r.offset + 8 <= end ? r.readFloat64() : 8.0;
+      return { label, ratedImpedanceOhms, sourceLinks };
+    } finally {
+      r.seek(end);
+    }
+  });
+}
+
+/** Ways of driving one box, of which only one is in use at a time. */
+function parseBoxInputConfigs(br: GllByteReader, maxOffset: number): GllBoxInputConfig[] {
+  if (br.offset >= maxOffset) return [];
+  return parseBufferItems<GllBoxInputConfig>(br, maxOffset, 0, (r, bufEnd) => {
+    const size = r.readInt32();
+    if (size <= 0) return null;
+    const end = Math.min(bufEnd, r.offset + size - 4);
+    try {
+      if (r.readInt16() !== 0) return null;
+      r.readInt16(); // sver
+      const label = r.readString();
+      const key = r.readString();
+      return { label, key, inputs: parseBoxInputs(r, end) };
+    } finally {
+      r.seek(end);
+    }
+  });
 }
 
 function parseCaseGeometry(br: GllByteReader, maxOffset: number): GllCaseGeometry | null {
@@ -277,7 +323,7 @@ function parseBoxTypes(br: GllByteReader, maxOffset: number): GllBoxType[] {
         },
       );
 
-      const inputConfig = parseBoxInputConfig(r, endOffset);
+      const inputConfigs = parseBoxInputConfigs(r, endOffset);
       const caseGeometry = parseCaseGeometry(r, endOffset);
       const _nextPivot = r.offset + 24 <= endOffset ? r.readVector3D() : { x: 0, y: 0, z: 0 };
       void _nextPivot;
@@ -297,7 +343,7 @@ function parseBoxTypes(br: GllByteReader, maxOffset: number): GllBoxType[] {
         label,
         key,
         sourcePlacements,
-        inputConfig,
+        inputConfigs,
         caseGeometry,
         referencePoint,
         weightKg,
@@ -308,6 +354,40 @@ function parseBoxTypes(br: GllByteReader, maxOffset: number): GllBoxType[] {
       r.seek(endOffset);
     }
   });
+}
+
+const isWithin = (value: number, min: number, max: number) => value >= min && value <= max;
+
+/**
+ * Reads how loud a source may be driven, behind the response on its axis. Null when the block is not as
+ * expected: a wrong level is worse than none.
+ */
+function parseSourceDrive(br: GllByteReader, maxOffset: number): GllSourceDrive | null {
+  try {
+    const flags = br.readInt32();
+    br.readFloat64(); // rated impedance
+    if ((flags & 1) !== 0) br.skipBlock(maxOffset);
+    br.skipBlock(maxOffset); // impedance curve
+    const size = br.readInt32();
+    const end = br.offset + size - 4;
+    if (size < 18 || end + 40 > maxOffset) return null;
+    br.readInt16();
+    br.readInt16();
+    br.readInt16();
+    const maxVoltage = br.readFloat64();
+    br.seek(end + 16);
+    const measuredVoltage = br.readFloat64();
+    const measuredDistanceM = br.readFloat64();
+    const measuredGainDb = br.readFloat64();
+    const isPlausible =
+      isWithin(maxVoltage, 0.01, 2000) &&
+      isWithin(measuredVoltage, 0.01, 2000) &&
+      isWithin(measuredDistanceM, 0.1, 100) &&
+      isWithin(measuredGainDb, -100, 100);
+    return isPlausible ? { maxVoltage, measuredVoltage, measuredDistanceM, measuredGainDb } : null;
+  } catch {
+    return null;
+  }
 }
 
 function parseSourceDefinitions(br: GllByteReader, maxOffset: number): GllSourceDefinitionItem[] {
@@ -354,6 +434,8 @@ function parseSourceDefinitions(br: GllByteReader, maxOffset: number): GllSource
           }
         }
 
+        const drive = onAxisSpectrum ? parseSourceDrive(r, defEnd) : null;
+
         return {
           key,
           label,
@@ -365,6 +447,7 @@ function parseSourceDefinitions(br: GllByteReader, maxOffset: number): GllSource
           balloonData,
           onAxisLevelDb,
           onAxisSpectrum,
+          drive,
         };
       } finally {
         r.seek(defEnd);
@@ -574,6 +657,7 @@ export function parseGllContainer(buffer: ArrayBuffer | Uint8Array): GllContaine
     br.readInt32(); // backgroundColor
 
     let boxTypes: GllBoxType[] = [];
+    let connectors: GllConnector[] = [];
     let sourceDefinitions: GllSourceDefinitionItem[] = [];
     let filterGroups: GllFilterGroup[] = [];
 
@@ -590,7 +674,7 @@ export function parseGllContainer(buffer: ArrayBuffer | Uint8Array): GllContaine
             parseDataFileBuffer(br, dbEnd); // 1. DataFiles
             boxTypes = parseBoxTypes(br, dbEnd); // 2. BoxTypes
             br.skipBlock(dbEnd); // 3. Frames
-            br.skipBlock(dbEnd); // 4. Connectors
+            connectors = parseConnectors(br, dbEnd); // 4. Connectors
             br.skipBlock(dbEnd); // 5. Limits
             sourceDefinitions = parseSourceDefinitions(br, dbEnd); // 6. SourceDefinitions
             br.skipBlock(dbEnd); // 7. Warnings
@@ -620,6 +704,7 @@ export function parseGllContainer(buffer: ArrayBuffer | Uint8Array): GllContaine
       websiteText,
       enableForSubArrays,
       boxTypes,
+      connectors,
       sourceDefinitions,
       filterGroups,
     };

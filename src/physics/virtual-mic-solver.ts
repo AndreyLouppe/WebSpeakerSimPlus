@@ -140,6 +140,32 @@ export function evaluateVirtualMicFromRadiators(
   const lineLossDb = (...args: Parameters<typeof lineFactor>): number =>
     20 * Math.log10(Math.max(1e-6, Math.abs(lineFactor(...args))));
 
+  /** Pressure of the arrivals of a cabinet with several sources: one line in the lists, not three. */
+  const shared = new Map<string, { at: number; re: number; im: number }>();
+  const addArrival = (
+    rad: ActiveRadiator,
+    way: string,
+    arrival: DiscreteArrivalImpulse,
+    phaseRad: number,
+  ): void => {
+    if (!rad.speaker.elements) {
+      arrivals.push(arrival);
+      return;
+    }
+    const key = `${rad.boxId} ${way}`;
+    const level = 10 ** (arrival.levelDbSpl / 20);
+    const known = shared.get(key);
+    const at = known?.at ?? arrivals.push(arrival) - 1;
+    const re = (known?.re ?? 0) + level * Math.cos(phaseRad);
+    const im = (known?.im ?? 0) + level * Math.sin(phaseRad);
+    shared.set(key, { at, re, im });
+    const first = arrivals[at];
+    arrivals[at] = {
+      ...(arrival.distanceM < first.distanceM ? arrival : first),
+      levelDbSpl: 20 * Math.log10(Math.max(1e-6, Math.hypot(re, im))),
+    };
+  };
+
   for (const rad of radiators) {
     const dir = computeLocalDirection(rad.position, rad.basis, mic.position);
     const flightSec = dir.distanceM / c;
@@ -179,8 +205,8 @@ export function evaluateVirtualMicFromRadiators(
       20 * Math.log10(dir.distanceM) -
       repAirLossDb;
 
-    arrivals.push({
-      radiatorId: rad.id,
+    const direct = {
+      radiatorId: rad.boxId,
       label: rad.label,
       dspGroupId: rad.dspGroupId,
       isReflection: false,
@@ -188,7 +214,8 @@ export function evaluateVirtualMicFromRadiators(
       distanceM: dir.distanceM,
       levelDbSpl: repSpl,
       polaritySign: rad.dspChain.linearGainSigned < 0 ? -1 : 1,
-    });
+    } as const;
+    addArrival(rad, '', direct, repBalloon.phaseRad - 2 * Math.PI * repFreq * flightSec);
 
     for (const img of rad.imagePoses) {
       const imgDir = computeLocalDirection(img.pose.position, img.pose.basis, mic.position);
@@ -223,8 +250,8 @@ export function evaluateVirtualMicFromRadiators(
         lineLossDb(rad, imgDir, repFreq) +
         20 * Math.log10(img.reflectionFactor / imgDir.distanceM);
 
-      arrivals.push({
-        radiatorId: rad.id,
+      const reflected = {
+        radiatorId: rad.boxId,
         label: `${rad.label} (ground)`,
         dspGroupId: rad.dspGroupId,
         isReflection: true,
@@ -232,7 +259,9 @@ export function evaluateVirtualMicFromRadiators(
         distanceM: imgDir.distanceM,
         levelDbSpl: imgSpl,
         polaritySign: rad.dspChain.linearGainSigned < 0 ? -1 : 1,
-      });
+      } as const;
+      const phaseRad = imgBalloon.phaseRad - 2 * Math.PI * repFreq * imgFlightSec;
+      addArrival(rad, img.reflectorId, reflected, phaseRad);
     }
   }
 

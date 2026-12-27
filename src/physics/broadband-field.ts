@@ -16,7 +16,11 @@ import { computeAirAbsorptionDbPerMeter, computeSpeedOfSoundMpS } from 'stagebus
 import { evaluateCompiledDspAtFrequency } from 'stagebus/dsp';
 import type { ProjectScene, SummationSettings } from '../model/project-types.js';
 import type { BroadbandTones } from './broadband-tones.js';
-import { sampleDirectivityBalloon, type DirectivityBalloon } from './directivity-balloon.js';
+import {
+  sampleDirectivityBalloon,
+  shorterTurnRad,
+  type DirectivityBalloon,
+} from './directivity-balloon.js';
 import {
   DirectivityRowsCache,
   createGainRows,
@@ -407,20 +411,19 @@ function addPhaseRay(
       im += shares[c] * values[at + 2 * count];
     }
     levelNp[f] = db * LN10_OVER_20;
-    phaseRad[f] = onAxisPhaseRad[f] + Math.atan2(im, re);
+    phaseRad[f] = Math.atan2(im, re);
   }
   for (let k = 0; k < toneCount; k++) {
     const f = below[k];
     const next = above[k];
     const t = share[k];
-    let turnRad = phaseRad[next] - phaseRad[f];
-    // The shorter way round
-    while (turnRad > Math.PI) turnRad -= 2 * Math.PI;
-    while (turnRad < -Math.PI) turnRad += 2 * Math.PI;
+    const turnRad =
+      shorterTurnRad(onAxisPhaseRad[next] - onAxisPhaseRad[f]) +
+      shorterTurnRad(phaseRad[next] - phaseRad[f]);
     let amplitude =
       gain * Math.exp(levelNp[f] + (levelNp[next] - levelNp[f]) * t - airNpPerM[k] * distanceM);
     if (lineReachM !== 0) amplitude *= Math.sin(wavenumbers[k] * lineReachM);
-    const angle = phaseRad[f] + turnRad * t - wavenumbers[k] * pathM;
+    const angle = onAxisPhaseRad[f] + phaseRad[f] + turnRad * t - wavenumbers[k] * pathM;
     writePhasor(angle, toneRe, toneIm, k);
     bundleRe[k] += amplitude * toneRe[k];
     bundleIm[k] += amplitude * toneIm[k];

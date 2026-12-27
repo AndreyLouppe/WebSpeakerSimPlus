@@ -42,12 +42,15 @@ interface SourceBoxes {
 /** Lists the likely mistakes of a project, the gravest first. */
 export function findWarnings(project: Project): string[] {
   const { scene, speakers } = project;
-  const boxes = expandSceneRadiators({ ...scene, reflectors: [] }, speakers);
+  const radiators = expandSceneRadiators({ ...scene, reflectors: [] }, speakers);
+  // One place for each cabinet, however many sources it has
+  const boxes = [...new Map(radiators.map((box) => [box.boxId, box])).values()];
   const sources = listSources(scene).map(({ id }) => ({
     id,
     places: boxes
       .filter(
-        (box) => box.id === id || box.id.startsWith(`${id}:`) || box.id.startsWith(`${id}-mirror:`),
+        ({ boxId }) =>
+          boxId === id || boxId.startsWith(`${id}:`) || boxId.startsWith(`${id}-mirror:`),
       )
       .map(({ position }) => position),
   }));

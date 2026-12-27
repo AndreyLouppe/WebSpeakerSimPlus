@@ -22,13 +22,22 @@ import {
   type BalloonSymmetry,
   type DirectivityBalloon,
 } from '../../../physics/directivity-balloon.js';
-import { DEG_TO_RAD } from '../../../physics/transform3d.js';
-import type {
-  CabinetDimensionsMeters,
-  SpeakerCategory,
-  SpeakerDefinition,
+import {
+  buildOrientationMatrix,
+  DEG_TO_RAD,
+  type EulerOrientationDeg,
+  type Mat3,
+  type Vec3,
+} from '../../../physics/transform3d.js';
+import {
+  MAX_SPEAKER_ELEMENTS,
+  type CabinetDimensionsMeters,
+  type SpeakerCategory,
+  type SpeakerDefinition,
+  type SpeakerElements,
 } from '../../speaker-schema.js';
 import type {
+  GllBoxInputConfig,
   GllBoxType,
   GllCaseGeometry,
   GllContainer,
@@ -94,14 +103,14 @@ function compileIirSections(params: GllIirFilterParams): BiquadCoefficients[] {
   const gain = params.parametricGainDb;
   switch (params.filterType) {
     case 2:
-      return [designBiquad('allpass', fc, sr, q, 0)];
+      return [designBiquad('allpass', fc, q, 0, sr)];
     case 3:
     case 4:
-      return [designBiquad('peaking', fc, sr, q, gain)];
+      return [designBiquad('peaking', fc, q, gain, sr)];
     case 5:
-      return [designBiquad('lowshelf', fc, sr, q, gain)];
+      return [designBiquad('lowshelf', fc, q, gain, sr)];
     case 6:
-      return [designBiquad('highshelf', fc, sr, q, gain)];
+      return [designBiquad('highshelf', fc, q, gain, sr)];
     default:
       return [];
   }
@@ -112,8 +121,8 @@ function evaluateFilterGroupAtHz(group: GllFilterGroup | undefined, freqHz: numb
   let re = 1;
   let im = 0;
 
-  for (const def of group.filters) {
-    const bank = def.bank;
+  // The definitions of a group are settings to choose from: the first is the one a user gets.
+  for (const { bank } of group.filters.slice(0, 1)) {
     if (!bank || bank.bypass) continue;
     if (bank.muteInput) return { re: 0, im: 0 };
 
@@ -161,12 +170,12 @@ function evaluateFilterGroupAtHz(group: GllFilterGroup | undefined, freqHz: numb
 function inferDimensionsMeters(
   geom: GllCaseGeometry | null,
   category: SpeakerCategory,
-): CabinetDimensionsMeters {
+): CabinetDimensionsMeters & { readonly centerM: Vec3 | null } {
   const fallback =
     category === 'subwoofer'
       ? { width: 0.58, height: 0.62, depth: 0.68 }
       : { width: 0.36, height: 0.6, depth: 0.35 };
-  if (!geom || geom.vertices.length < 4) return fallback;
+  if (!geom || geom.vertices.length < 4) return { ...fallback, centerM: null };
 
   let minX = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
@@ -183,9 +192,9 @@ function inferDimensionsMeters(
     if (v.z < minZ) minZ = v.z;
     if (v.z > maxZ) maxZ = v.z;
     if (geom.isSymmetric) {
-      const mirroredY = 2 * geom.symmetryAxis - v.y;
-      if (mirroredY < minY) minY = mirroredY;
-      if (mirroredY > maxY) maxY = mirroredY;
+      const mirroredX = 2 * geom.symmetryAxis - v.x;
+      if (mirroredX < minX) minX = mirroredX;
+      if (mirroredX > maxX) maxX = mirroredX;
     }
   }
 
@@ -199,10 +208,16 @@ function inferDimensionsMeters(
   spanY *= scale;
   spanZ *= scale;
 
+  // A cabinet looks along -Y in the file, with +X on its left.
   return {
-    depth: spanX >= 0.08 && spanX <= 3.0 ? Number(spanX.toFixed(3)) : fallback.depth,
-    width: spanY >= 0.08 && spanY <= 3.0 ? Number(spanY.toFixed(3)) : fallback.width,
+    depth: spanY >= 0.08 && spanY <= 3.0 ? Number(spanY.toFixed(3)) : fallback.depth,
+    width: spanX >= 0.08 && spanX <= 3.0 ? Number(spanX.toFixed(3)) : fallback.width,
     height: spanZ >= 0.08 && spanZ <= 3.0 ? Number(spanZ.toFixed(3)) : fallback.height,
+    centerM: {
+      x: (-(minY + maxY) / 2) * scale,
+      y: ((minX + maxX) / 2) * scale,
+      z: ((minZ + maxZ) / 2) * scale,
+    },
   };
 }
 
@@ -250,6 +265,16 @@ function measureBeamwidthDeg(
   return Math.min(360, Math.max(20, Math.round(halfAngle * 2)));
 }
 
+/** Plain delay of a filter group, which `evaluateFilterGroupAtHz` turns into phase. */
+function sumFilterDelaySec(group: GllFilterGroup | undefined): number {
+  const bank = group?.filters[0]?.bank;
+  if (!bank || bank.bypass) return 0;
+  return bank.filters.reduce(
+    (sum, { bypass, delaySec }) => sum + (bypass ? 0 : delaySec),
+    bank.delaySec,
+  );
+}
+
 function mapWssSymmetry(
   sources: readonly GllSourceDefinitionItem[],
   multiDriver: boolean,
@@ -266,9 +291,41 @@ function mapWssSymmetry(
 
 interface PlacedSourceEntry {
   readonly def: GllSourceDefinitionItem;
-  readonly offsetM: { readonly x: number; readonly y: number; readonly z: number };
+  /** Place in the cabinet, in its own axes: `x` forward, `y` left, `z` up. */
+  readonly offsetM: Vec3;
+  /** Turns a direction of the source into one of the cabinet. */
+  readonly basis: Mat3;
+  readonly aim: EulerOrientationDeg;
   readonly filterGroup?: GllFilterGroup;
 }
+
+/** Between the third octaves where the horns end: their levels fall there by 10 dB from band to band. */
+const EXTRA_HIGHS_HZ: readonly number[] = [11200, 14125, 17783].map(Math.fround);
+
+const NO_AIM: EulerOrientationDeg = { azimuthDeg: 0, tiltDeg: 0, rollDeg: 0 };
+const NO_ROTATION = buildOrientationMatrix(NO_AIM);
+
+/** Rigging frames and spacers stand in a file as boxes whose source is flat in every direction. */
+function hasMeasuredSound({ balloonData }: GllSourceDefinitionItem): boolean {
+  const responses = balloonData?.responses ?? [];
+  if (responses.length < 2) return responses.length === 1;
+  const first = responses[0].levelDb[0] ?? 0;
+  return responses.some((r) => r.levelDb.some((db) => Math.abs(db - first) > 0.05));
+}
+
+/** Decibels between the measured level of a source and its maximum, or null if the file does not say. */
+function findDriveReserveDb({ drive }: GllSourceDefinitionItem): number | null {
+  if (!drive) return null;
+  const reserveDb =
+    drive.measuredGainDb + 20 * Math.log10(drive.maxVoltage / drive.measuredVoltage);
+  return reserveDb > 0.5 ? reserveDb : null;
+}
+
+/** Finer figures would only make project files larger: 0.01 dB and 0.001 rad are far below any measurement. */
+const roundTo = (value: number, steps: number): number => Math.round(value * steps) / steps + 0;
+
+/** Decibels above its sensitivity that a loudspeaker of unknown power is taken to reach. */
+const ESTIMATED_RESERVE_DB = 33;
 
 function synthesizeCombinedBalloon(
   entries: readonly PlacedSourceEntry[],
@@ -276,6 +333,12 @@ function synthesizeCombinedBalloon(
 ): {
   readonly balloon: DirectivityBalloon;
   readonly sensitivityDbSpl: number;
+  /** False when the file has no believable level, and `sensitivityDbSpl` is made up. */
+  readonly isLevelKnown: boolean;
+  /** Continuous level that the file allows, null if it does not say. */
+  readonly maxLevelDbSpl: number | null;
+  /** Delay taken out of the phases: flight to the microphone and processor. */
+  readonly delaySec: number;
   readonly low3dBHz: number;
   readonly high3dBHz: number;
 } {
@@ -294,6 +357,9 @@ function synthesizeCombinedBalloon(
         highCutHz: highHz,
       }),
       sensitivityDbSpl: entries[0]?.def.onAxisLevelDb > 40 ? entries[0].def.onAxisLevelDb : 98,
+      isLevelKnown: false,
+      maxLevelDbSpl: null,
+      delaySec: 0,
       low3dBHz: lowHz,
       high3dBHz: highHz,
     };
@@ -309,7 +375,7 @@ function synthesizeCombinedBalloon(
     nativeFreqs[0] >= 10;
   const frequenciesHz = useNative
     ? Float32Array.from(nativeFreqs)
-    : Float32Array.from(ISO_THIRD_OCTAVE_BANDS_HZ);
+    : Float32Array.from([...ISO_THIRD_OCTAVE_BANDS_HZ, ...EXTRA_HIGHS_HZ].sort((a, b) => a - b));
   const F = frequenciesHz.length;
 
   const symmetry = mapWssSymmetry(
@@ -345,6 +411,15 @@ function synthesizeCombinedBalloon(
     };
   });
 
+  // Flight to the measuring microphone and delay of the processor: with them, the phase would turn
+  // several times between two bands of the grid, and nothing between them could be read.
+  const commonDelaySec = Math.min(
+    ...active.map(
+      ({ def, filterGroup }) =>
+        (def.onAxisSpectrum?.delaySec ?? 0) + sumFilterDelaySec(filterGroup),
+    ),
+  );
+
   const gridMagDb = new Float32Array(F * M * P);
   const gridPhaseRad = new Float32Array(F * M * P);
 
@@ -361,7 +436,18 @@ function synthesizeCombinedBalloon(
       const uz = Math.sin(polRad) * Math.sin(merRad);
 
       for (const s of sourceScratch) {
-        sampleGllBalloonComplexAtWssAngles(s.entry.def.balloonData!, merDeg, polDeg, s.re, s.im);
+        const b = s.entry.basis;
+        const fx = b[0] * ux + b[3] * uy + b[6] * uz;
+        const fy = b[1] * ux + b[4] * uy + b[7] * uz;
+        const fz = b[2] * ux + b[5] * uy + b[8] * uz;
+        const isTurned = b !== NO_ROTATION;
+        sampleGllBalloonComplexAtWssAngles(
+          s.entry.def.balloonData!,
+          isTurned ? Math.atan2(fz, fy) / DEG_TO_RAD : merDeg,
+          isTurned ? Math.acos(Math.max(-1, Math.min(1, fx))) / DEG_TO_RAD : polDeg,
+          s.re,
+          s.im,
+        );
       }
 
       for (let k = 0; k < F; k++) {
@@ -419,6 +505,13 @@ function synthesizeCombinedBalloon(
           sumIm += cIm;
         }
 
+        if (commonDelaySec !== 0) {
+          const back = 2 * Math.PI * freq * commonDelaySec;
+          const re = sumRe * Math.cos(back) - sumIm * Math.sin(back);
+          sumIm = sumRe * Math.sin(back) + sumIm * Math.cos(back);
+          sumRe = re;
+        }
+
         const mag = Math.hypot(sumRe, sumIm);
         const flatIdx = (k * M + m) * P + p;
         gridMagDb[flatIdx] = mag > 1e-10 ? 20 * Math.log10(mag) : -120;
@@ -427,60 +520,61 @@ function synthesizeCombinedBalloon(
     }
   }
 
-  // Extract on-axis curve (m=0, p=0), sensitivity, and normalize onAxisMagDb to peak = 0 dB
+  // The range that the maker states, and the mean power in it: the level that pink noise gives there
+  const lowHz = Math.min(...active.map(({ def }) => def.nominalBandwidthFromHz));
+  const highHz = Math.max(...active.map(({ def }) => def.nominalBandwidthToHz));
+  const isStated = lowHz >= 10 && highHz >= lowHz * 1.5 && highHz <= 30000;
+  const onAxisDb = Array.from(frequenciesHz, (_, k) => gridMagDb[k * M * P]);
+  const peakDb = Math.max(...onAxisDb);
+  const inRange = onAxisDb.filter(
+    (db, k) =>
+      db > peakDb - 60 &&
+      // The bands of pink noise carry the same power each: no weight for the frequencies between them
+      (useNative || !EXTRA_HIGHS_HZ.includes(frequenciesHz[k])) &&
+      (!isStated || (frequenciesHz[k] >= lowHz * 0.89 && frequenciesHz[k] <= highHz * 1.12)),
+  );
+  const powers = (inRange.length > 0 ? inRange : [peakDb]).map((db) => Math.pow(10, db / 10));
+  const meanDb = 10 * Math.log10(powers.reduce((sum, power) => sum + power, 0) / powers.length);
+
   const onAxisMagDb = new Float32Array(F);
   const onAxisPhaseRad = new Float32Array(F);
   const attenuationDb = new Float32Array(F * M * P);
   const offAxisPhaseRad = new Float32Array(F * M * P);
 
-  let peakOnAxisDb = Number.NEGATIVE_INFINITY;
   for (let k = 0; k < F; k++) {
-    const v = gridMagDb[(k * M + 0) * P + 0];
-    onAxisMagDb[k] = v;
-    onAxisPhaseRad[k] = gridPhaseRad[(k * M + 0) * P + 0];
-    if (v > peakOnAxisDb) peakOnAxisDb = v;
-  }
-
-  for (let k = 0; k < F; k++) {
-    const rawOn = onAxisMagDb[k];
-    const rawPh = onAxisPhaseRad[k];
+    const rawPh = gridPhaseRad[k * M * P];
+    onAxisMagDb[k] = roundTo(onAxisDb[k] - meanDb, 1000);
+    onAxisPhaseRad[k] = roundTo(rawPh, 1000);
     for (let m = 0; m < M; m++) {
       for (let p = 0; p < P; p++) {
         const idx = (k * M + m) * P + p;
-        attenuationDb[idx] = m === 0 && p === 0 ? 0 : Math.min(12, gridMagDb[idx] - rawOn);
-        let dPh = gridPhaseRad[idx] - rawPh;
+        attenuationDb[idx] = p === 0 ? 0 : roundTo(Math.min(60, gridMagDb[idx] - onAxisDb[k]), 100);
+        let dPh = p === 0 ? 0 : gridPhaseRad[idx] - rawPh;
         while (dPh > Math.PI) dPh -= 2 * Math.PI;
         while (dPh < -Math.PI) dPh += 2 * Math.PI;
-        offAxisPhaseRad[idx] = dPh;
+        offAxisPhaseRad[idx] = roundTo(dPh, 1000);
       }
     }
-    if (peakOnAxisDb > -100) {
-      onAxisMagDb[k] -= peakOnAxisDb;
-    }
   }
 
-  // Derive passband -6 dB / -3 dB limits from normalized onAxisMagDb
-  let low3dBHz = frequenciesHz[0];
-  let high3dBHz = frequenciesHz[F - 1];
-  for (let k = 0; k < F; k++) {
-    if (onAxisMagDb[k] >= -3.5) {
-      low3dBHz = frequenciesHz[k];
-      break;
-    }
-  }
-  for (let k = F - 1; k >= 0; k--) {
-    if (onAxisMagDb[k] >= -3.5) {
-      high3dBHz = frequenciesHz[k];
-      break;
-    }
-  }
+  const heardHz = Array.from(frequenciesHz).filter((_, k) => onAxisMagDb[k] >= -3.5);
+  const low3dBHz = isStated ? lowHz : (heardHz[0] ?? frequenciesHz[0]);
+  const high3dBHz = isStated ? highHz : (heardHz.at(-1) ?? frequenciesHz[F - 1]);
 
-  const sensitivityDbSpl =
-    peakOnAxisDb > 45 && peakOnAxisDb < 135
-      ? Number(peakOnAxisDb.toFixed(1))
-      : entries[0]?.def.onAxisLevelDb > 45
-        ? Number(entries[0].def.onAxisLevelDb.toFixed(1))
-        : 98;
+  const isLevelKnown = meanDb > 45 && meanDb < 135;
+  const sensitivityDbSpl = isLevelKnown
+    ? Number(meanDb.toFixed(1))
+    : entries[0]?.def.onAxisLevelDb > 45
+      ? Number(entries[0].def.onAxisLevelDb.toFixed(1))
+      : 98;
+
+  // The parts of a box keep their balance: the first at its limit sets the level of all
+  const reserves = active.map(({ def }) => findDriveReserveDb(def));
+  const reserveDb = Math.min(...reserves.map((db) => db ?? Number.POSITIVE_INFINITY));
+  const maxLevelDbSpl =
+    reserves.every((db) => db !== null) && meanDb > 45
+      ? Number((meanDb + reserveDb).toFixed(1))
+      : null;
 
   return {
     balloon: {
@@ -494,6 +588,9 @@ function synthesizeCombinedBalloon(
       offAxisPhaseRad,
     },
     sensitivityDbSpl,
+    isLevelKnown,
+    maxLevelDbSpl,
+    delaySec: commonDelaySec,
     low3dBHz: Math.round(low3dBHz),
     high3dBHz: Math.round(high3dBHz),
   };
@@ -519,6 +616,132 @@ function detectSpeakerCategory(
   return 'point-source';
 }
 
+/**
+ * The sources of a box one by one, when they are equal and stand above each other: slices of a waveguide.
+ * Different drivers of a box stay one pattern.
+ */
+function buildElements(
+  sources: readonly PlacedSourceEntry[],
+  category: SpeakerCategory,
+  boxLevelDb: number,
+): SpeakerElements | null {
+  const [first] = sources;
+  const areEqual =
+    sources.length >= 2 &&
+    sources.length <= MAX_SPEAKER_ELEMENTS &&
+    sources.every(({ def, filterGroup }) => def === first.def && filterGroup === first.filterGroup);
+  const areStacked =
+    new Set(sources.map(({ offsetM }) => offsetM.z.toFixed(3))).size === sources.length &&
+    sources.every(
+      ({ offsetM, aim }) =>
+        Math.abs(offsetM.y) < 0.005 &&
+        Math.abs(aim.azimuthDeg) < 0.5 &&
+        Math.abs(aim.rollDeg) < 0.5,
+    );
+  // Of a subwoofer, one pattern is right to 0.2 dB, and three times as fast
+  if (category === 'subwoofer' || !areStacked) return null;
+  if (!areEqual || !first.def.onAxisSpectrum) return null;
+  const { balloon, isLevelKnown, sensitivityDbSpl } = synthesizeCombinedBalloon(
+    [{ ...first, offsetM: { x: 0, y: 0, z: 0 }, basis: NO_ROTATION }],
+    category,
+  );
+  // Without the level of one source, that of several cannot be shared out
+  if (!isLevelKnown) return null;
+  return {
+    places: sources.map(({ offsetM, aim }) => ({
+      forwardM: Number(offsetM.x.toFixed(4)),
+      upM: Number(offsetM.z.toFixed(4)),
+      tiltDeg: Number(aim.tiltDeg.toFixed(3)),
+    })),
+    balloon,
+    levelDb: Number((sensitivityDbSpl - boxLevelDb).toFixed(2)),
+  };
+}
+
+/**
+ * What is left of the delay of a source without the way to the microphone. The maker lines up subwoofers
+ * and tops with it, by up to 30 ms. More than a second is no processor.
+ */
+function toOwnDelayMs(delaySec: number, { drive }: GllSourceDefinitionItem): number {
+  const flightSec = (drive?.measuredDistanceM ?? 1) / SPEED_OF_SOUND_M_S;
+  const delayMs = Number((Math.max(0, delaySec - flightSec) * 1000).toFixed(3));
+  return delayMs <= 1000 ? delayMs : 0;
+}
+
+const estimateMaxLevelDb = (sensitivityDbSpl: number) =>
+  Math.min(148, Math.round(sensitivityDbSpl + ESTIMATED_RESERVE_DB));
+
+/** From here on, a delay in the file is worth a word: tops have about 3 ms of processor. */
+const NOTABLE_DELAY_MS = 5;
+/** Difference between the two sides from which a horn counts as lopsided. */
+const LOPSIDED_DEG = 8;
+
+/** Mean angle from the axis to -6 dB between 1.6 and 8 kHz on one meridian; null for a box without these bands. */
+function measureReachDeg(
+  { frequenciesHz, polarAnglesDeg, meridianAnglesDeg, attenuationDb }: DirectivityBalloon,
+  meridianDeg: number,
+): number | null {
+  const [M, P] = [meridianAnglesDeg.length, polarAnglesDeg.length];
+  const m = meridianAnglesDeg.indexOf(meridianDeg);
+  const bands = [...frequenciesHz.keys()].filter(
+    (k) => frequenciesHz[k] >= 1500 && frequenciesHz[k] <= 8500,
+  );
+  if (m < 0 || bands.length === 0) return null;
+  const sum = bands.reduce((total, k) => {
+    const row = attenuationDb.subarray((k * M + m) * P, (k * M + m + 1) * P);
+    const edge = row.findIndex((db) => db <= -6);
+    return total + Math.min(90, edge < 0 ? 90 : polarAnglesDeg[edge]);
+  }, 0);
+  return sum / bands.length;
+}
+
+/** The side to which a horn throws clearly wider, seen from behind it. */
+function findWideSide(balloon: DirectivityBalloon): 'left' | 'right' | null {
+  const [left, right] = [measureReachDeg(balloon, 0), measureReachDeg(balloon, 180)];
+  if (left === null || right === null || Math.abs(left - right) < LOPSIDED_DEG) return null;
+  return left > right ? 'left' : 'right';
+}
+
+/** The angle that the file states, unless the measured one says otherwise: some boxes carry that of another. */
+function chooseAngleDeg(
+  statedDeg: number,
+  balloon: DirectivityBalloon,
+  plane: 'horizontal' | 'vertical',
+): number {
+  if (statedDeg < 1) return measureBeamwidthDeg(balloon, plane);
+  const [first, second] = plane === 'horizontal' ? [0, 180] : [90, 270];
+  const reachDeg = measureReachDeg(balloon, first);
+  if (reachDeg === null) return Math.round(statedDeg);
+  const measuredDeg = reachDeg + (measureReachDeg(balloon, second) ?? reachDeg);
+  return Math.round(Math.abs(measuredDeg / statedDeg - 1) < 0.3 ? statedDeg : measuredDeg);
+}
+
+/** What a file leaves out and the import had to make up, and what is not seen in the project. */
+function describeGaps(
+  isMeasured: boolean,
+  maxLevelDbSpl: number | null,
+  balloon: DirectivityBalloon,
+  ownDelayMs: number,
+  category: SpeakerCategory,
+): Pick<SpeakerDefinition, 'importNotes'> {
+  const wideSide = category === 'subwoofer' ? null : findWideSide(balloon);
+  const notes = [
+    ...(isMeasured ? [] : ['No measured pattern in the file: a simple one was made up.']),
+    ...(maxLevelDbSpl === null ? ['No maximum level in the file: estimated.'] : []),
+    ...(isMeasured && wideSide
+      ? [
+          `Throws wider to its ${wideSide}. A mirrored pair does not turn the horn round: place each side by itself, with the version that throws the other way.`,
+        ]
+      : []),
+    ...(ownDelayMs >= NOTABLE_DELAY_MS
+      ? [
+          'Its file holds a delay, to line it up with the other boxes of its system. Your delays come on top.',
+        ]
+      : []),
+  ];
+  return notes.length > 0 ? { importNotes: notes } : {};
+}
+
 function buildBoxSpeaker(
   box: GllBoxType,
   container: GllContainer,
@@ -526,14 +749,13 @@ function buildBoxSpeaker(
   filterMap: ReadonlyMap<string, GllFilterGroup>,
   fallbackFileName: string,
   index: number,
+  inputConfig: GllBoxInputConfig | undefined,
 ): SpeakerDefinition | null {
   const linkBySourceKey = new Map<string, GllFilterGroup>();
-  if (box.inputConfig) {
-    for (const inp of box.inputConfig.inputs) {
-      for (const link of inp.sourceLinks) {
-        const fg = filterMap.get(link.filterGrpKey);
-        if (fg) linkBySourceKey.set(link.sourceKey, fg);
-      }
+  for (const { sourceLinks } of inputConfig?.inputs ?? []) {
+    for (const link of sourceLinks) {
+      const fg = filterMap.get(link.filterGrpKey);
+      if (fg) linkBySourceKey.set(link.sourceKey, fg);
     }
   }
 
@@ -548,47 +770,84 @@ function buildBoxSpeaker(
   for (const sp of box.sourcePlacements) {
     const def = sourceMap.get(sp.sourceDefKey);
     if (!def) continue;
+    const { x: hRad, y: vRad, z: rRad } = sp.anglesRad;
+    const aim = {
+      azimuthDeg: hRad / DEG_TO_RAD,
+      tiltDeg: vRad / DEG_TO_RAD,
+      rollDeg: rRad / DEG_TO_RAD,
+    };
     placed.push({
       def,
-      // Convert GLL (+X front, +Y right, +Z up) -> WSS (+x_L front, +y_L left, +z_L up)
+      // The cabinet of the file looks along -Y, with +X on its left
       offsetM: {
-        x: (sp.position.x - box.referencePoint.x) * posScale,
-        y: -(sp.position.y - box.referencePoint.y) * posScale,
-        z: (sp.position.z - box.referencePoint.z) * posScale,
+        x: -sp.position.y * posScale,
+        y: sp.position.x * posScale,
+        z: sp.position.z * posScale,
       },
+      basis: hRad === 0 && vRad === 0 && rRad === 0 ? NO_ROTATION : buildOrientationMatrix(aim),
+      aim,
       filterGroup: linkBySourceKey.get(sp.key),
     });
   }
 
-  if (placed.length === 0) return null;
+  const heard = placed.filter(({ def }) => hasMeasuredSound(def));
+  if (placed.length === 0 || (heard.length === 0 && placed.every(({ def }) => def.balloonData))) {
+    return null;
+  }
 
-  const displayName =
+  // A loudspeaker stands in a project where its sound starts: the middle of its sources
+  const middleOf = (axis: 'x' | 'y' | 'z') =>
+    heard.reduce((sum, { offsetM }) => sum + offsetM[axis], 0) / Math.max(1, heard.length);
+  const middle = { x: middleOf('x'), y: middleOf('y'), z: middleOf('z') };
+  const sources = (heard.length > 0 ? heard : placed).map((entry) => ({
+    ...entry,
+    offsetM: {
+      x: entry.offsetM.x - middle.x,
+      y: entry.offsetM.y - middle.y,
+      z: entry.offsetM.z - middle.z,
+    },
+  }));
+
+  const boxName =
     container.boxTypes.length === 1 && container.label && box.label !== container.label
       ? `${container.label} (${box.label})`
       : box.label || container.label || fallbackFileName.replace(/\.gll$/i, '');
+  const displayName =
+    box.inputConfigs.length > 1 && inputConfig ? `${boxName}, ${inputConfig.label}` : boxName;
 
   const category = detectSpeakerCategory(
     `${container.label} ${box.label}`,
     container,
-    placed.map((p) => p.def),
+    sources.map((p) => p.def),
   );
-  const { balloon, sensitivityDbSpl, low3dBHz, high3dBHz } = synthesizeCombinedBalloon(
-    placed,
-    category,
+  const { balloon, sensitivityDbSpl, maxLevelDbSpl, delaySec, low3dBHz, high3dBHz } =
+    synthesizeCombinedBalloon(sources, category);
+  const elements = buildElements(sources, category, sensitivityDbSpl);
+  // The rigging of a box to another one of its kind
+  const widestDeg = Math.max(
+    0,
+    ...container.connectors
+      .filter(({ upperBoxKey, lowerBoxKey }) => upperBoxKey === box.key && lowerBoxKey === box.key)
+      .flatMap(({ anglesRad }) => anglesRad.map((rad) => Math.abs(rad) / DEG_TO_RAD)),
   );
+  const maxSplayDeg = Number(widestDeg.toFixed(2));
+
+  const ownDelayMs = toOwnDelayMs(delaySec, sources[0].def);
+  const { centerM, ...dimensionsMeters } = inferDimensionsMeters(box.caseGeometry, category);
+  // A box stands in a project by its center
+  const soundOffsetM = centerM &&
+    heard.length > 0 && {
+      x: Number((middle.x - centerM.x).toFixed(4)),
+      y: Number((middle.y - centerM.y).toFixed(4)),
+      z: Number((middle.z - centerM.z).toFixed(4)),
+    };
 
   const hDeg =
     category === 'subwoofer'
       ? 360
-      : box.horizontalOpeningDeg > 5
-        ? Math.round(box.horizontalOpeningDeg)
-        : measureBeamwidthDeg(balloon, 'horizontal');
+      : chooseAngleDeg(box.horizontalOpeningDeg, balloon, 'horizontal');
   const vDeg =
-    category === 'subwoofer'
-      ? 360
-      : box.verticalOpeningDeg > 5
-        ? Math.round(box.verticalOpeningDeg)
-        : measureBeamwidthDeg(balloon, 'vertical');
+    category === 'subwoofer' ? 360 : chooseAngleDeg(box.verticalOpeningDeg, balloon, 'vertical');
 
   const slug = (box.key || displayName)
     .toLowerCase()
@@ -601,11 +860,13 @@ function buildBoxSpeaker(
     manufacturer: container.company || placed[0].def.companyLabel || 'Imported GLL',
     category,
     origin: 'gll',
+    ...describeGaps(heard.length > 0, maxLevelDbSpl, balloon, ownDelayMs, category),
     description:
       container.infoText?.replace(/\/n/g, ' ').trim() ||
       `Imported EASE_GLL v${container.formatVersion} (${placed.length} acoustic source${placed.length > 1 ? 's' : ''}) from ${fallbackFileName}`,
-    dimensionsMeters: inferDimensionsMeters(box.caseGeometry, category),
+    dimensionsMeters,
     acousticCenterOffset: { x: 0, y: 0, z: 0 },
+    ...(soundOffsetM && { soundOffsetM }),
     nominalDispersionDeg: {
       horizontal: hDeg,
       vertical: vDeg,
@@ -615,8 +876,11 @@ function buildBoxSpeaker(
       high3dB: Math.max(low3dBHz + 40, high3dBHz),
     },
     sensitivity1W1mDbSpl: sensitivityDbSpl,
-    maxContinuousSpl1mDb: Math.min(148, Math.round(sensitivityDbSpl + 33)),
+    maxContinuousSpl1mDb: maxLevelDbSpl ?? estimateMaxLevelDb(sensitivityDbSpl),
     balloon,
+    ...(elements && { elements }),
+    ...(ownDelayMs > 0 && { ownDelayMs }),
+    ...(maxSplayDeg > 0 && { maxSplayDeg }),
   };
 }
 
@@ -635,16 +899,19 @@ export function buildSpeakersFromGllContainer(
   }
 
   const speakers: SpeakerDefinition[] = [];
-  for (let i = 0; i < container.boxTypes.length; i++) {
-    const spk = buildBoxSpeaker(
-      container.boxTypes[i],
-      container,
-      sourceMap,
-      filterMap,
-      fallbackFileName,
-      i,
-    );
-    if (spk) speakers.push(spk);
+  for (const box of container.boxTypes) {
+    for (const config of box.inputConfigs.length > 0 ? box.inputConfigs : [undefined]) {
+      const spk = buildBoxSpeaker(
+        box,
+        container,
+        sourceMap,
+        filterMap,
+        fallbackFileName,
+        speakers.length,
+        config,
+      );
+      if (spk) speakers.push(spk);
+    }
   }
 
   if (speakers.length > 0) {
@@ -656,10 +923,13 @@ export function buildSpeakersFromGllContainer(
     const src = container.sourceDefinitions[i];
     const name = src.label || container.label || fallbackFileName.replace(/\.gll$/i, '');
     const category = detectSpeakerCategory(name, container, [src]);
-    const { balloon, sensitivityDbSpl, low3dBHz, high3dBHz } = synthesizeCombinedBalloon(
-      [{ def: src, offsetM: { x: 0, y: 0, z: 0 } }],
-      category,
-    );
+    const { balloon, sensitivityDbSpl, maxLevelDbSpl, delaySec, low3dBHz, high3dBHz } =
+      synthesizeCombinedBalloon(
+        [{ def: src, offsetM: { x: 0, y: 0, z: 0 }, basis: NO_ROTATION, aim: NO_AIM }],
+        category,
+      );
+    const ownDelayMs = toOwnDelayMs(delaySec, src);
+    const { centerM: _none, ...dimensionsMeters } = inferDimensionsMeters(null, category);
     const slug = (src.key || name)
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
@@ -670,11 +940,12 @@ export function buildSpeakersFromGllContainer(
       manufacturer: container.company || src.companyLabel || 'Imported GLL',
       category,
       origin: 'gll',
+      ...describeGaps(hasMeasuredSound(src), maxLevelDbSpl, balloon, ownDelayMs, category),
       description:
         src.description ||
         container.infoText ||
         `Imported EASE_GLL v${container.formatVersion} source from ${fallbackFileName}`,
-      dimensionsMeters: inferDimensionsMeters(null, category),
+      dimensionsMeters,
       acousticCenterOffset: { x: 0, y: 0, z: 0 },
       nominalDispersionDeg: {
         horizontal: category === 'subwoofer' ? 360 : measureBeamwidthDeg(balloon, 'horizontal'),
@@ -685,8 +956,9 @@ export function buildSpeakersFromGllContainer(
         high3dB: Math.max(low3dBHz + 40, high3dBHz),
       },
       sensitivity1W1mDbSpl: sensitivityDbSpl,
-      maxContinuousSpl1mDb: Math.min(148, Math.round(sensitivityDbSpl + 33)),
+      maxContinuousSpl1mDb: maxLevelDbSpl ?? estimateMaxLevelDb(sensitivityDbSpl),
       balloon,
+      ...(ownDelayMs > 0 && { ownDelayMs }),
     });
   }
 

@@ -59,6 +59,7 @@ description: Live Club venue analyzed at 4 kHz with stage-lip front fills muted 
 - **`Analysis ▾` Popover:** The button next to `Band` always shows the width in force: `Tone`, `1/3 oct`, `1 oct`, `3 oct`, or `Wide` for a broadband spectrum. It adds the summation between sources when that is not the default: `1/3 oct · Hybrid`, `Wide · Power`, and the precision of a broadband spectrum when it is not `Standard`: `Wide · High`.
   - **`Bandwidth`:** `Pure tone` (default), `1/3 octave`, `1 octave`, or `3 octaves` around the single band's center. A pure tone shows the interference at one exact frequency; a band shows the mean energy of pink noise over its width, so narrow comb-filter nulls fill in and the coverage itself becomes readable. The level is a mean, not a sum: a source with a flat response shows the same `dB` at every width. A band stops at `20 Hz` and `20 kHz`, where the loudspeaker data end.
   - The width stays in force when you choose another center, also after a broadband spectrum. `Undo`, project files, and the page address keep it. With `3 octaves`, the coarse map during a drag can be `0.7 dB` off in the demo venues; the fine map that follows corrects it.
+  - **What the level of a single band means:** Every loudspeaker plays its whole maximum level in the band you look at, as with a tone. A `132 dB` top therefore shows `132 dB` at `1 m` in every band. Pink noise spreads its power over all bands, so an analyser shows about `15 dB` less in each 1/3 octave. Compare places and bands with these maps; read the level of music from a broadband spectrum.
   - **`Precision`** (broadband spectra only): How many pure tones stand for each 1/3 octave. With few tones, places next to each other differ by interference at just these tones, which nobody hears in broadband sound. The line under the control says how far a place can be off for the band and weighting you look at: the table below is for the full range with A weighting, ranges that start at `1 kHz` or above are less exact, and with an equaliser filter that raises more than `6 dB` at a `Q` above `10` the error can be three times as large. `Undo` and project files keep the setting; the page address does not. The map during a drag uses 4 tones at most, and the fine map that follows uses the precision you chose. Single bands and the microphones do not follow it. At `Standard` or finer, microphones read about `0.3 dB` lower than the map on average, and up to `1.5 dB` off at single places; with `Draft` and `As before` they can differ by more.
 
     | Precision      | Tones | 999 places of 1000 within | As a rule | When                                                                   |
@@ -339,8 +340,8 @@ With these values and `Bounce` on, 96 % of the audience is within ±3 dB of the 
 
 **What the model can and cannot say:**
 
-- The two line array loudspeakers of the library are a `Generic model, not a product`: levels and angles of a real system differ. `GLL` and `CLF` files are read without their waveguide.
-- Each box is a flat, evenly driven vertical line. Real boxes are slightly curved, with gaps between them: levels above `8 kHz` are optimistic.
+- The two line array loudspeakers of the library are a `Generic model, not a product`: levels and angles of a real system differ. A `GLL` file of a line array gives you the real boxes: the sources of a box are calculated one by one, with the largest splay angle of its rigging. `CLF` files are read without their waveguide.
+- Each generic box is a flat, evenly driven vertical line. Real boxes are slightly curved, with gaps between them: levels above `8 kHz` are optimistic.
 - Close to the array, levels are less exact. Eight boxes at `8 kHz` are up to `0.6 dB` off at `8 m` and `1.7 dB` at `4 m`. They are exact from about `10 · h² · f / c` on (`h`: height of one waveguide, `c`: speed of sound), `15 m` for `0.25 m` at `8 kHz`; the inspector gives the distance for your boxes. In the nearest metres, levels can be `3 dB` off. In a band of noise, places almost under the array can be `2 dB` off.
 - **This is no rigging plan.** Weights, loads, and rigging points are not computed. Ask the manufacturer's software and a qualified rigger.
 
@@ -464,7 +465,13 @@ description: Loudspeaker Library modal after importing a custom polar dispersion
 
 - **Catalog Tab:** Inspects built-in and custom enclosures, exports individual custom speakers as portable `.wss-speaker.json` files, or deletes custom speakers from `IndexedDB`.
 - **Import File Tab:**
-  - **`.gll`:** Client-side binary `EASE_GLL` (`v3–v6`) container parser extracting `SourceDefinitions`, compressed 3D polar balloons, and enclosure geometry.
+  - **`.gll`:** Client-side binary `EASE_GLL` (`v3–v6`) files, with every box in them: 3D patterns, crossovers, size, maximum level, delay of the processor, and splay angles of the rigging. A box that can be driven in several ways appears once for each. Rigging frames are left out.
+    - A box stands by its center, and sounds from where its drivers are: a cardioid box that plays backwards sounds from its rear. In a subwoofer array and a line array, the places are those of the sound.
+    - A horn that throws wider to one side, such as `90L`, is not turned round by `Symmetric L/R Pair`. Place each side by itself, with `90L` on one and `90R` on the other.
+    - The delay in the file is part of the sound, up to `30 ms` for subwoofers. The delays that you set come on top.
+    - The maximum is the continuous level: for full-range boxes in their own file about `12 dB` below the peak level of a data sheet. The same box in the file of another system can be up to `7 dB` lower. For subwoofers, data sheets count differently, often with `6 dB` for a floor; here the floor is `Bounce`.
+    - When a file holds no measured pattern or no maximum level, the message after the import says what was made up.
+    - Files imported before 27 December 2026 have width and height of their horns swapped, and an estimated level. Import them again: boxes with the same id are replaced, and the message names them. Delete the other old ones, and choose the new ones in your projects.
   - **`.clf`:** Parses `CLF` text polar tables (`<HORIZONTAL>` / `<VERTICAL>`) into quadrant-symmetric 3D balloons.
   - **`.frd` / `.txt`:** Imports axial response curves (normalizing passband peak to `0 dB`) paired with a synthesized `90° × 60°` top (or omnidirectional sub) dispersion balloon.
   - **`.json`:** Imports `.wss-speaker.json` definitions.

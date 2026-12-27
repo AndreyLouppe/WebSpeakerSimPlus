@@ -14,6 +14,7 @@ import {
   importSpeakerArrayBuffer,
   serializeSpeakerToJson,
 } from '../../library/importers/index.js';
+import { listImportNotes } from '../../library/import-notes.js';
 import type { SpeakerDefinition } from '../../library/speaker-schema.js';
 import { buildSpeakerFromSpec } from '../../library/spec-builder.js';
 import type { ProjectStore } from '../../model/project-store.js';
@@ -280,6 +281,7 @@ export class WssSpeakerLibraryModal extends LitElement {
   private async handleFiles(files: FileList | null): Promise<void> {
     if (!files || files.length === 0) return;
     const imported: SpeakerDefinition[] = [];
+    const known = new Set(this.store.getAllSpeakers().map(({ id }) => id));
 
     for (const file of Array.from(files)) {
       try {
@@ -303,7 +305,15 @@ export class WssSpeakerLibraryModal extends LitElement {
     if (imported.length > 0) {
       const names = imported.map(({ name }) => name).join(', ');
       this.activeTab = 'catalog';
-      await this.keepSpeakers(imported, `Imported ${imported.length} loudspeaker(s): ${names}`);
+      const replaced = imported.filter(({ id }) => known.has(id)).map(({ name }) => name);
+      const notes = [
+        ...(replaced.length > 0 ? [`Replaced: ${replaced.join(', ')}.`] : []),
+        ...listImportNotes(imported),
+      ];
+      await this.keepSpeakers(
+        imported,
+        [`Imported ${imported.length} loudspeaker(s): ${names}.`, ...notes].join(' '),
+      );
     }
   }
 

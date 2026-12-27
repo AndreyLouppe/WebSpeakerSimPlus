@@ -241,6 +241,24 @@ function sampleSingleBandAttenuation(
   return { attDb, offPhaseRad };
 }
 
+/** Whether a balloon out of a file holds all that it needs to give a level. */
+export function isUsableBalloon(balloon: DirectivityBalloon): boolean {
+  const { frequenciesHz, polarAnglesDeg, meridianAnglesDeg, attenuationDb } = balloon;
+  const { onAxisMagDb, onAxisPhaseRad, offAxisPhaseRad } = balloon;
+  const cells = frequenciesHz.length * polarAnglesDeg.length * meridianAnglesDeg.length;
+  return (
+    cells > 0 &&
+    attenuationDb.length === cells &&
+    onAxisMagDb.length === frequenciesHz.length &&
+    onAxisPhaseRad.length === frequenciesHz.length &&
+    (!offAxisPhaseRad || offAxisPhaseRad.length === cells) &&
+    [
+      ...[frequenciesHz, polarAnglesDeg, meridianAnglesDeg, attenuationDb],
+      ...[onAxisMagDb, onAxisPhaseRad, offAxisPhaseRad ?? []],
+    ].every((values) => values.every(Number.isFinite))
+  );
+}
+
 /**
  * Interpolates complex directional response D(polar, meridian, f) from a 3D `DirectivityBalloon`.
  */
@@ -301,12 +319,10 @@ export function sampleDirectivityBalloon(
   const mag1 = onMag1 + s1.attDb;
   const magnitudeDb = mag0 + (mag1 - mag0) * tf;
 
+  // On the axis the shorter way round, and off it from there: otherwise two directions could go round
+  // on different sides where the axis turns by half a turn between two bands
   const ph0 = onPh0 + s0.offPhaseRad;
-  const ph1 = onPh1 + s1.offPhaseRad;
-  //Shortest-arc phase interpolation across adjacent frequency bins
-  let dPh = ph1 - ph0;
-  while (dPh > Math.PI) dPh -= 2 * Math.PI;
-  while (dPh < -Math.PI) dPh += 2 * Math.PI;
+  const dPh = shorterTurnRad(onPh1 - onPh0) + shorterTurnRad(s1.offPhaseRad - s0.offPhaseRad);
   const phaseRad = ph0 + dPh * tf;
 
   const lin = Math.pow(10, magnitudeDb / 20);
@@ -315,6 +331,14 @@ export function sampleDirectivityBalloon(
     phaseRad,
     linearComplex: { re: lin * Math.cos(phaseRad), im: lin * Math.sin(phaseRad) },
   };
+}
+
+/** The same turn within half a turn to either side. */
+export function shorterTurnRad(turnRad: number): number {
+  let turn = turnRad;
+  while (turn > Math.PI) turn -= 2 * Math.PI;
+  while (turn < -Math.PI) turn += 2 * Math.PI;
+  return turn;
 }
 
 function fIdxOrZero(idx: number): number {

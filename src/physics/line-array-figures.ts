@@ -10,7 +10,7 @@ import { floorHeightAt } from '../model/zone-geometry.js';
 import { placeLineArrayBoxes, type PlacedBox } from './line-array.js';
 import { listLineArrayTwins } from './radiator-expander.js';
 import { DEG_TO_RAD, buildOrientationMatrix, localToWorldVec3, type Vec3 } from './transform3d.js';
-import { resolveMaxSplayDeg, resolveWaveguideHeightM } from './waveguide.js';
+import { resolveMaxSplayDeg, resolveLineHeightM } from './waveguide.js';
 
 /** What no figure of the array replaces. */
 export const NO_RIGGING_PLAN = 'Not a rigging plan: weights and rigging points are not computed.';
@@ -122,7 +122,7 @@ export function listUnknownSplayLimits(
   const unknown = new Set(boxes.map(({ speakerId }) => speakerId));
   return [...unknown].flatMap((id) => {
     const speaker = speakers.get(id);
-    return speaker && resolveWaveguideHeightM(speaker) > 0 && resolveMaxSplayDeg(speaker) === null
+    return speaker && resolveLineHeightM(speaker) > 0 && resolveMaxSplayDeg(speaker) === null
       ? [speaker.name]
       : [];
   });
@@ -130,7 +130,7 @@ export function listUnknownSplayLimits(
 
 /**
  * From where a straight array of these boxes is the same as one line, `10 · h² · f / c` for the highest
- * waveguide; null without one. Nearer, levels are less exact.
+ * line that is calculated as one; null without. Nearer, levels are less exact.
  */
 export function describeExactDistances(
   boxes: readonly LineArrayBox[],
@@ -141,10 +141,17 @@ export function describeExactDistances(
     0,
     ...boxes.map(({ speakerId }) => {
       const speaker = speakers.get(speakerId);
-      return speaker ? resolveWaveguideHeightM(speaker) : 0;
+      // Sources that are summed one by one are right from much nearer
+      return speaker && !speaker.elements ? resolveLineHeightM(speaker) : 0;
     }),
   );
   if (heightM === 0) return null;
+  // Below their own range, subwoofers in an array are points
+  const topHz = Math.max(
+    0,
+    ...boxes.map(({ speakerId }) => speakers.get(speakerId)?.passbandHz.high3dB ?? 0),
+  );
+  if (topHz < 2000) return null;
   const at = (kHz: number): string =>
     `${Math.round((10 * heightM ** 2 * kHz * 1000) / speedMps)} m at ${kHz} kHz`;
   return `Levels are exact from about ${at(8)}, ${at(2)}`;
@@ -180,7 +187,7 @@ function listBoxWarnings(
   boxes.forEach(({ speakerId, splayDeg }, i) => {
     const speaker = speakers.get(speakerId);
     if (!speaker) missing.push(i + 1);
-    else if (resolveWaveguideHeightM(speaker) === 0) withoutLine.push(i + 1);
+    else if (resolveLineHeightM(speaker) === 0) withoutLine.push(i + 1);
     if (i === 0) return;
     const limits = [speaker, speakers.get(boxes[i - 1].speakerId)].flatMap(
       (box) => (box && resolveMaxSplayDeg(box)) ?? [],

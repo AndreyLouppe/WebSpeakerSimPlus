@@ -10,7 +10,11 @@ import { buildSpeakerFromSpec } from '../../src/library/spec-builder.js';
 import type { SpeakerDefinition } from '../../src/library/speaker-schema.js';
 import { sampleDirectivityBalloon } from '../../src/physics/directivity-balloon.js';
 import { GENERIC_MODEL_NOTE, isGenericModel } from '../../src/library/builtin-speakers.js';
-import { resolveMaxSplayDeg, resolveWaveguideHeightM } from '../../src/physics/waveguide.js';
+import {
+  resolveLineHeightM,
+  resolveMaxSplayDeg,
+  resolveWaveguideHeightM,
+} from '../../src/physics/waveguide.js';
 import { ToolError, listForMessage } from './errors.js';
 import { readFile, resolvePath } from './files.js';
 import { cleanName, isPlain } from './format.js';
@@ -37,10 +41,13 @@ export interface SpeakerInfo {
   readonly maxContinuousSpl1mDb: number;
   readonly sensitivity1W1mDbSpl: number;
   readonly dimensionsMeters: SpeakerDefinition['dimensionsMeters'];
-  /** Only for a box of a line array. */
+  /** Present for a box of a line array, with a waveguide or without. */
+  readonly isLineArrayBox?: true;
   readonly waveguideHeightM?: number;
   readonly maxSplayDeg?: number;
-  /** "Generic model, not a product", of the loudspeakers that are none. */
+  /** Delay of the maker's processing, already part of the sound. */
+  readonly ownDelayMs?: number;
+  /** "Generic model, not a product", or what its file left out. */
   readonly note?: string;
   readonly beamwidth?: readonly BeamwidthEntry[];
   readonly response?: readonly { readonly frequencyHz: number; readonly levelDb: number }[];
@@ -113,7 +120,7 @@ export function describeSpeaker(
   stored: boolean,
   detailed: boolean = false,
 ): SpeakerInfo {
-  const { balloon } = speaker;
+  const { balloon, importNotes } = speaker;
   const waveguideHeightM = resolveWaveguideHeightM(speaker);
   const maxSplayDeg = resolveMaxSplayDeg(speaker);
   return {
@@ -129,9 +136,12 @@ export function describeSpeaker(
     maxContinuousSpl1mDb: speaker.maxContinuousSpl1mDb,
     sensitivity1W1mDbSpl: speaker.sensitivity1W1mDbSpl,
     dimensionsMeters: speaker.dimensionsMeters,
+    ...(resolveLineHeightM(speaker) > 0 && { isLineArrayBox: true }),
     ...(waveguideHeightM > 0 && { waveguideHeightM }),
     ...(maxSplayDeg !== null && { maxSplayDeg }),
+    ...(speaker.ownDelayMs && { ownDelayMs: speaker.ownDelayMs }),
     ...(isGenericModel(speaker) && { note: GENERIC_MODEL_NOTE }),
+    ...(importNotes && { note: importNotes.join(' ').replace(/\.$/, '') }),
     ...(detailed && {
       beamwidth: DETAIL_FREQUENCIES_HZ.map((frequencyHz) => ({
         frequencyHz,

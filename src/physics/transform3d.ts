@@ -146,6 +146,18 @@ export function getForwardAxis(basis: Mat3): Vec3 {
   return { x: basis[0], y: basis[3], z: basis[6] };
 }
 
+/** Turns by `b` first, then by `a`: the axes of something that stands turned on something turned. */
+export function multiplyMat3(a: Mat3, b: Mat3): Mat3 {
+  const out = new Float64Array(9);
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 3; col++) {
+      out[row * 3 + col] =
+        a[row * 3] * b[col] + a[row * 3 + 1] * b[3 + col] + a[row * 3 + 2] * b[6 + col];
+    }
+  }
+  return out;
+}
+
 /**
  * Projects world displacement (receptor - source) into the loudspeaker's local frame (R^T * d_w)
  * and extracts spherical balloon lookup angles (polarDeg, meridianDeg) and H/V plane angles.

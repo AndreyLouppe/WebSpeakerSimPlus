@@ -10,7 +10,7 @@ import { ToolError } from './errors.js';
 
 /** Extension of the project files, the only JSON files the server writes. */
 export const PROJECT_EXTENSION = '.wss-project.json';
-const MAX_FILE_BYTES = 64 * 1024 * 1024;
+const MAX_FILE_BYTES = 128 * 1024 * 1024;
 let temporaryFileCounter = 0;
 
 /** Folder that relative paths start from. */

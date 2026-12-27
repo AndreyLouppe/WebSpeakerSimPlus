@@ -1,8 +1,8 @@
 # Status
 
-Written on 27 December 2026, 00:00 UTC, and again at every merge and every stop.
+Written on 27 December 2026, 01:00 UTC, and again at every merge and every stop.
 
-**Next step:** algorithm review with real GLL files, then F19, F16 and F20, one at a time (asked for by the user on 26 December).
+**Next step:** F19, then F16 and F20, one at a time (asked for by the user on 26 December).
 
 ## Open
 
@@ -10,6 +10,10 @@ Nothing in this branch.
 
 ## Merged
 
+- **F32 Real GLL files come in right.** Full gate and review. Checked with eight files of one maker, which are not in the repository. Not checked: other
+  makers, EASE Focus itself. Loudspeakers imported before have to be imported again. Still open from the algorithm review: real CLF text files are
+  refused; FIR and Bessel filters of a file are replaced by simple ones; the group delay curve wraps for late arrivals; the mean of an audience is one of
+  decibels, about 0.5 dB below that of the energy; coverage angles under 20° in the spec builder count as 20°.
 - **F31 Bands of line arrays right in every direction.** Full gate. Maps of line arrays in high bands take up to twice as long.
 - **F30 Work kept per tab, failures said (from the original project).** Full gate and review. Not tried: Firefox, Safari, a real private window,
   a computer that sleeps. Known: a crash can take the last minute of the last tab; without Web Locks (old browsers), three or more copies of one

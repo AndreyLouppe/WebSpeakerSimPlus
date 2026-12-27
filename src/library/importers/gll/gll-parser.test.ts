@@ -190,7 +190,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
   });
 
   it('deduplicates North/South poles and maps WSS horizontal/vertical meridians to GLL coordinates', () => {
-    // Quarter symmetry (code 1 -> GllSymmetryType.Quarter): merStep=45 (M=3: 0=Top, 45, 90=Right), parStep=90 (P=3: 0, 90, 180)
+    // Quarter symmetry (code 1 -> GllSymmetryType.Quarter): merStep=45 (M=3: 0=Left, 45, 90=Top), parStep=90 (P=3: 0, 90, 180)
     const merCount = gllMeridianCount(45, GllSymmetryType.Quarter);
     const parCount = gllParallelCount(90, false);
     expect(merCount).toBe(3);
@@ -211,7 +211,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
       delaySec: 0,
     });
 
-    // Make GLL Top (mer=0, par=90 => idx 1) = -12 dB (narrow vertical) and GLL Right (mer=90, par=90 => idx 4) = -3 dB (wide horizontal)
+    // GLL Left (mer=0, par=90 => idx 1) = -3 dB (wide horizontal), GLL Top (mer=90, par=90 => idx 4) = -12 dB (narrow vertical)
     const balloon = {
       flags: 0,
       angularResolution: {
@@ -222,7 +222,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
       },
       responseCount: 5,
       responseVersion: 1,
-      responses: [mkTf(0), mkTf(-12), mkTf(-20), mkTf(-7), mkTf(-3)],
+      responses: [mkTf(0), mkTf(-3), mkTf(-20), mkTf(-7), mkTf(-12)],
     };
 
     const re = new Float64Array(1);
@@ -243,7 +243,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
     const START_HZ = 31.25;
     const BANDS = 10;
 
-    // Quarter symmetry: merStep=45 (M=3: 0=vert, 45=diag, 90=horiz), parStep=45 (P=5: 0,45,90,135,180)
+    // Quarter symmetry: merStep=45 (M=3: 0=horiz, 45=diag, 90=vert), parStep=45 (P=5: 0,45,90,135,180)
     // Total stored responses = 5 + 2 * (5 - 2) = 11
     const buildHornBalloon = (isHf: boolean): Uint8Array => {
       const responses: Uint8Array[] = [];
@@ -253,8 +253,8 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
         for (let p = 0; p < parCount; p++) {
           if (m > 0 && (p === 0 || p === parCount - 1)) continue;
           const parDeg = p * 45;
-          const merDeg = m * 45; // 0 = vertical (narrower 60 deg), 90 = horizontal (wider 90 deg)
-          const halfBeam = merDeg === 0 ? 30 : merDeg === 90 ? 45 : 37.5;
+          const merDeg = m * 45; // 0 = horizontal (wider 90 deg), 90 = vertical (narrower 60 deg)
+          const halfBeam = merDeg === 0 ? 45 : merDeg === 90 ? 30 : 37.5;
           const levels = Array.from({ length: BANDS }, (_, b) => {
             const f = START_HZ * Math.pow(2, b);
             const directivityScale = isHf || f >= 500 ? 1.0 : 0.25;
@@ -309,7 +309,15 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
           .raw(buildHornBalloon(isHf))
           .i32(0) // onAxisFlags = 0
           .f64(97.5) // onAxisLevel
-          .raw(onAxisTf),
+          .raw(onAxisTf)
+          .i32(0) // no impedance file
+          .f64(8) // rated impedance
+          .i32(0) // no impedance curve
+          .raw(wrapBlock(new BinaryBuilder().i16(0).i16(0).i16(0).f64(40).f64(40).f64(40))) // volts
+          .raw(new Array<number>(16).fill(0))
+          .f64(4) // measured voltage
+          .f64(1) // measured distance
+          .f64(15), // measured gain
       );
 
       return wrapBlock(new BinaryBuilder().i16(0).i16(0).str(key).raw(defBlock));
@@ -378,7 +386,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
       );
     };
 
-    // CaseGeometry with vertices in millimeters: depth=340mm (X), width=360mm (Y), height=600mm (Z)
+    // CaseGeometry with vertices in millimeters: width=360mm (X), depth=340mm (Y), height=600mm (Z)
     const mkVertex = (x: number, y: number, z: number) =>
       wrapBlock(new BinaryBuilder().i16(0).i16(0).i32(0).vec3(x, y, z).str('').u8(0));
     const caseGeom = wrapBlock(
@@ -389,10 +397,10 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
         .f64(0)
         .raw(
           wrapObjectBuffer([
-            mkVertex(-170, -180, -300),
-            mkVertex(170, 180, 300),
-            mkVertex(-170, 180, -300),
-            mkVertex(170, -180, 300),
+            mkVertex(-180, -170, -300),
+            mkVertex(180, 170, 300),
+            mkVertex(-180, 170, -300),
+            mkVertex(180, -170, 300),
           ]),
         )
         .raw(wrapObjectBuffer([])), // edges
@@ -422,7 +430,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
         .str('fg-hp')
         .f64(8.0),
     );
-    const inputCfg = wrapBlock(
+    const inputCfg = wrapObjectBuffer([
       wrapBlock(
         new BinaryBuilder()
           .i16(0)
@@ -431,7 +439,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
           .str('ic-passive')
           .raw(wrapObjectBuffer([boxInput])),
       ),
-    );
+    ]);
 
     const boxType = wrapBlock(
       new BinaryBuilder()
@@ -455,6 +463,24 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
         .f64(90.0), // horizontalOpeningAngle
     );
 
+    const mkAngle = (deg: number) =>
+      wrapBlock(
+        new BinaryBuilder()
+          .i16(0)
+          .i16(0)
+          .str(`${deg}`)
+          .f64((deg * Math.PI) / 180),
+      );
+    const connector = wrapBlock(
+      new BinaryBuilder()
+        .i16(1)
+        .i16(0)
+        .str('bx-aw122')
+        .str('bx-aw122')
+        .str('')
+        .raw(wrapObjectBuffer([mkAngle(0), mkAngle(5), mkAngle(7.5)])),
+    );
+
     const dbBlock = wrapBlock(
       new BinaryBuilder()
         .i16(0)
@@ -464,7 +490,7 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
         .i32(0) // 1. DataFiles count = 0
         .raw(wrapObjectBuffer([boxType])) // 2. BoxTypes
         .i32(0) // 3. Frames empty
-        .i32(0) // 4. Connectors empty
+        .raw(wrapObjectBuffer([connector])) // 4. Connectors
         .i32(0) // 5. Limits empty
         .raw(
           wrapObjectBuffer([
@@ -527,6 +553,19 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
     expect(spk.dimensionsMeters).toEqual({ width: 0.36, height: 0.6, depth: 0.34 });
     expect(spk.nominalDispersionDeg).toEqual({ horizontal: 90, vertical: 60 });
     expect(spk.sensitivity1W1mDbSpl).toBeGreaterThan(95);
+    // 40 V against the 4 V of the measurement, and 15 dB on top: nothing had to be made up
+    expect(spk.maxContinuousSpl1mDb - spk.sensitivity1W1mDbSpl).toBeCloseTo(35, 1);
+    expect(spk.importNotes).toBeUndefined();
+    expect(spk.maxSplayDeg).toBe(7.5);
+
+    // The crossover of the input configuration: a woofer without it would add 6 dB on the axis
+    const [{ inputConfigs }] = container!.boxTypes;
+    expect(inputConfigs.map(({ label, inputs }) => [label, inputs[0].sourceLinks.length])).toEqual([
+      ['Passive', 2],
+    ]);
+    const onAxis = [125, 8000].map((hz) => sampleDirectivityBalloon(spk.balloon, 0, 0, hz));
+    expect(Math.abs(onAxis[0].magnitudeDb - onAxis[1].magnitudeDb)).toBeLessThan(0.2);
+    expect(spk.sensitivity1W1mDbSpl).toBeLessThan(98.5);
 
     // Verify 3D balloon directional attenuation: wider in horizontal (mer=0) than vertical (mer=90) at 4 kHz!
     const h45 = sampleDirectivityBalloon(spk.balloon, 45, 0, 4000);

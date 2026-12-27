@@ -27,6 +27,21 @@ export function resolveWaveguideHeightM({
     : 0;
 }
 
+/**
+ * Height of the line that a box adds to an array: of its waveguide, of its stacked sources, or its own when
+ * its file names angles to the next box. 0 for a loudspeaker that is no box of a line array.
+ */
+export function resolveLineHeightM(speaker: SpeakerDefinition): number {
+  const waveguideHeightM = resolveWaveguideHeightM(speaker);
+  if (waveguideHeightM > 0) return waveguideHeightM;
+  if (!speaker.elements) {
+    return resolveMaxSplayDeg(speaker) === null ? 0 : speaker.dimensionsMeters.height;
+  }
+  const heights = speaker.elements.places.map(({ upM }) => upM);
+  const spanM = Math.max(...heights) - Math.min(...heights);
+  return (spanM * heights.length) / (heights.length - 1);
+}
+
 /** Largest angle to the next box in degrees, null when the loudspeaker names none. */
 export function resolveMaxSplayDeg({ maxSplayDeg }: SpeakerDefinition): number | null {
   return typeof maxSplayDeg === 'number' && maxSplayDeg > 0 && maxSplayDeg <= 90

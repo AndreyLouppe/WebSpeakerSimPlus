@@ -38,6 +38,28 @@ export interface SpeakerPresetEntry {
   readonly dsp: Partial<SourceDspConfig>;
 }
 
+/** Largest number of sources in one cabinet: each costs as much time as a loudspeaker. */
+export const MAX_SPEAKER_ELEMENTS = 8;
+
+/** Place and aim of one sound source inside a cabinet, seen from the acoustic centre of the cabinet. */
+export interface SpeakerElementPlace {
+  readonly forwardM: number;
+  readonly upM: number;
+  /** Aim above (+) or below (-) that of the cabinet. */
+  readonly tiltDeg: number;
+}
+
+/**
+ * Equal sources above each other in one cabinet, such as the slices of a line array box. The solvers sum
+ * them one by one: a single pattern for the box holds only far from it, and is too coarse in the highs.
+ */
+export interface SpeakerElements {
+  readonly places: readonly SpeakerElementPlace[];
+  readonly balloon: DirectivityBalloon;
+  /** Level of one of them on its axis against `maxContinuousSpl1mDb` of the cabinet. */
+  readonly levelDb: number;
+}
+
 /** Complete loudspeaker acoustic, physical, and directivity balloon model. */
 export interface SpeakerDefinition {
   readonly id: string;
@@ -46,8 +68,15 @@ export interface SpeakerDefinition {
   readonly category: SpeakerCategory;
   readonly origin: SpeakerOriginKind;
   readonly description?: string;
+  /** What its file left out and the import had to make up, in sentences. */
+  readonly importNotes?: readonly string[];
   readonly dimensionsMeters: CabinetDimensionsMeters;
   readonly acousticCenterOffset: Vec3;
+  /**
+   * Where the sound starts, from the center of the cabinet, as its file says. For a loudspeaker that stands by
+   * itself: in a subwoofer array and a line array, distances and delays are those between the sounds.
+   */
+  readonly soundOffsetM?: Vec3;
   readonly nominalDispersionDeg: NominalDispersionDeg;
   readonly passbandHz: SpeakerPassbandHz;
   /** Free-field (or half-space normalized to 1 m) sensitivity at 1 W / 2.83 V in dB SPL. */
@@ -59,5 +88,9 @@ export interface SpeakerDefinition {
   readonly waveguideHeightM?: number;
   /** Largest angle to the next box of a line array. Read it with `resolveMaxSplayDeg`. */
   readonly maxSplayDeg?: number;
+  /** Delay that its processor adds by itself, in milliseconds: the phases of `balloon` are without it. */
+  readonly ownDelayMs?: number;
+  /** Sources that make up the sound of `balloon`. Absent: the cabinet is one source. */
+  readonly elements?: SpeakerElements;
   readonly balloon: DirectivityBalloon;
 }

@@ -110,7 +110,7 @@ export function createProjectTools(root: string): ToolDefinition[] {
               info.name,
               info.manufacturer,
               info.category,
-              info.waveguideHeightM === undefined ? '' : 'line array',
+              info.isLineArrayBox ? 'line array' : '',
             ]
               .join(' ')
               .toLowerCase();
@@ -133,7 +133,7 @@ export function createProjectTools(root: string): ToolDefinition[] {
                   s.id,
                   s.name,
                   s.category +
-                    (s.waveguideHeightM === undefined ? '' : ', line array') +
+                    (s.isLineArrayBox ? ', line array' : '') +
                     (s.note === undefined ? '' : `. ${s.note}`),
                   `${short(s.horizontalDeg, 0)} x ${short(s.verticalDeg, 0)}`,
                   short(s.low3dBHz, 0),
@@ -567,6 +567,13 @@ function describeTrim(
   return parts.filter(Boolean).join(', ') || '–';
 }
 
+function describeLineArrayBox({ waveguideHeightM, maxSplayDeg }: SpeakerInfo): string {
+  const splay = `up to ${short(maxSplayDeg ?? MAX_SPLAY_DEG)}° between two boxes`;
+  return waveguideHeightM === undefined
+    ? `Box of a line array, ${splay}.`
+    : `Box of a line array: waveguide height ${short(waveguideHeightM)} m, ${splay}. The vertical degrees below leave the waveguide out.`;
+}
+
 function describeSpeakerInDetail(info: SpeakerInfo): string {
   const { width, height, depth } = info.dimensionsMeters;
   return [
@@ -574,11 +581,7 @@ function describeSpeakerInDetail(info: SpeakerInfo): string {
     ...(info.note === undefined ? [] : [`${info.note}.`]),
     `${short(info.low3dBHz, 0)} Hz to ${short(info.high3dBHz, 0)} Hz at -3 dB, ${short(info.maxContinuousSpl1mDb, 1)} dB continuous at 1 m, ${short(info.sensitivity1W1mDbSpl, 1)} dB for 1 W at 1 m`,
     `Nominal ${short(info.horizontalDeg, 0)} x ${short(info.verticalDeg, 0)} degrees; ${short(width)} x ${short(height)} x ${short(depth)} m (width, height, depth)`,
-    ...(info.waveguideHeightM === undefined
-      ? []
-      : [
-          `Box of a line array: waveguide height ${short(info.waveguideHeightM)} m, up to ${short(info.maxSplayDeg ?? MAX_SPLAY_DEG)}° between two boxes. The vertical degrees below leave the waveguide out.`,
-        ]),
+    ...(info.isLineArrayBox ? [describeLineArrayBox(info)] : []),
     '',
     table(
       ['Hz', 'horizontal deg', 'vertical deg', 'on axis dB'],

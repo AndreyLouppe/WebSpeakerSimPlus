@@ -85,6 +85,9 @@ file, or "reading this file").
 - **L18. Follow the advice before you print it.** **Why:** "more boxes, or a higher array" made the hole deeper each time in the review of
   F15, and the values offered for saving left out the height that they were made for. **Enforced by:** for each sentence that tells the user
   what to do, a test that does it and looks whether the figure gets better.
+- **L19. A reader of a foreign format is proven by foreign files only.** **Why:** our own test file had the same wrong layout and the same
+  turned axes as the reader, so every real horn lay on its side with all tests green (F32). **Enforced by:** before "done", real files with facts
+  that are printed elsewhere (angles, size, level); what they showed goes into a test file of our own.
 
 - **L03. Run checks through `npm run gate`, not one by one.** **Why:** the browser tests fail with
   "Executable doesn't exist" when Playwright does not find its own download; the gate points it to the

@@ -5,6 +5,7 @@
  * Loudspeaker file import dispatcher (`src/library/importers/index.ts`).
  */
 
+import { isUsableBalloon } from '../../physics/directivity-balloon.js';
 import type { SpeakerDefinition } from '../speaker-schema.js';
 import { parseClfText } from './clf-importer.js';
 import {
@@ -31,19 +32,11 @@ export {
 /** Shown for a loudspeaker file that cannot be read. */
 export const SPEAKER_FILE_DAMAGED = 'This file is damaged, or not a loudspeaker file.';
 
-/** What a balloon needs to give a level: a foreign file with a `name` and a `balloon` lacks it. */
+/** Refuses a foreign file with a `name` and a `balloon` that gives no level. */
 function assertUsable(speaker: SpeakerDefinition): SpeakerDefinition {
-  const { frequenciesHz, polarAnglesDeg, meridianAnglesDeg, ...curves } = speaker.balloon;
-  const cells = frequenciesHz.length * polarAnglesDeg.length * meridianAnglesDeg.length;
-  const isUsable =
-    cells > 0 &&
-    curves.attenuationDb.length === cells &&
-    curves.onAxisMagDb.length === frequenciesHz.length &&
-    curves.onAxisPhaseRad.length === frequenciesHz.length &&
-    [frequenciesHz, polarAnglesDeg, meridianAnglesDeg, curves.attenuationDb].every((values) =>
-      values.every(Number.isFinite),
-    );
-  if (!isUsable) throw new Error('Invalid .json speaker definition: its balloon is incomplete.');
+  if (!isUsableBalloon(speaker.balloon)) {
+    throw new Error('Invalid .json speaker definition: its balloon is incomplete.');
+  }
   return speaker;
 }
 

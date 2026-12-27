@@ -38,7 +38,7 @@ import {
   describeExactDistances,
   listUnknownSplayLimits,
 } from '../../physics/line-array-figures.js';
-import { resolveWaveguideHeightM } from '../../physics/waveguide.js';
+import { resolveLineHeightM } from '../../physics/waveguide.js';
 import type { AutoSplaySession } from '../auto-splay-session.js';
 import { renderAutoSplay } from './auto-splay-panel.js';
 
@@ -327,7 +327,7 @@ function renderBoxes(
   { autoSplay, gap, onPointAtGap, onFocusGap }: LineArrayUiState,
 ): TemplateResult {
   const speakers = store.getSpeakerMap();
-  const elements = [...speakers.values()].filter((speaker) => resolveWaveguideHeightM(speaker) > 0);
+  const elements = [...speakers.values()].filter((speaker) => resolveLineHeightM(speaker) > 0);
   const placed = placeLineArrayBoxes(la, speakers);
   const endOf = prepareAimEnd(store.scene);
   const { boxes } = la;
@@ -512,7 +512,7 @@ function renderBoxes(
           (speaker) =>
             speaker.origin !== 'builtin' &&
             speaker.category === 'point-source' &&
-            resolveWaveguideHeightM(speaker) === 0,
+            resolveLineHeightM(speaker) === 0,
         )
           ? html`<div class="sbus-insp-subtitle" data-testid="la-not-offered">
               Loudspeakers without a waveguide height are not offered: it gives a box its vertical

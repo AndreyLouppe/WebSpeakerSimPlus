@@ -13,7 +13,7 @@ import {
   compileDspChain,
   evaluateCompiledDspAtFrequency,
 } from 'stagebus/dsp';
-import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import type { SpeakerDefinition, SpeakerElementPlace } from '../library/speaker-schema.js';
 import type { LineArrayInstance, ProjectScene } from '../model/project-types.js';
 import { worldToSection } from '../model/section-plane.js';
 import { sampleDirectivityBalloon } from './directivity-balloon.js';
@@ -84,7 +84,11 @@ interface DriveTable {
   readonly im: Float64Array;
   /** Half its waveguide height, times the wavenumber the argument of sin(u)/u. */
   readonly halfHeightM: number;
+  /** Its sources, seen from the box: one in the middle, unless the loudspeaker has `elements`. */
+  readonly places: readonly SpeakerElementPlace[];
 }
+
+const IN_THE_MIDDLE: readonly SpeakerElementPlace[] = [{ forwardM: 0, upM: 0, tiltDeg: 0 }];
 
 /** A box in the vertical plane of the array. */
 interface PlacedFront {
@@ -196,14 +200,32 @@ export class SplaySolver {
     return moved < 0 ? fronts.length : moved;
   }
 
-  /** Adds the pressure of one box at every place and tone. The inner loop of the search. */
+  /** Adds the pressure of one box at every place and tone. */
   private addBox(sums: Float64Array, index: number, fronts: readonly PlacedFront[]): void {
     const table = this.tables[index];
     if (!table) return;
+    const { d, z, tiltDeg } = fronts[index];
+    const cos = Math.cos(tiltDeg * DEG_TO_RAD);
+    const sin = Math.sin(tiltDeg * DEG_TO_RAD);
+    for (const { forwardM, upM, tiltDeg: ownDeg } of table.places) {
+      const place = {
+        d: d + forwardM * cos - upM * sin,
+        z: z + forwardM * sin + upM * cos,
+        tiltDeg: tiltDeg + ownDeg,
+      };
+      this.addSource(sums, table, this.amplitudes[index], place);
+    }
+  }
+
+  /** The inner loop of the search. */
+  private addSource(
+    sums: Float64Array,
+    table: DriveTable,
+    amplitude: number,
+    { d, z, tiltDeg }: PlacedFront,
+  ): void {
     const { re: driveRe, im: driveIm, halfHeightM } = table;
     const { airGain, turnsPerM, placeD, placeZ } = this;
-    const amplitude = this.amplitudes[index];
-    const { d, z, tiltDeg } = fronts[index];
     const cos = Math.cos(tiltDeg * DEG_TO_RAD);
     const sin = Math.sin(tiltDeg * DEG_TO_RAD);
     let at = 0;
@@ -337,11 +359,15 @@ function tabulateDrive(
   array: LineArrayInstance,
   speaker: SpeakerDefinition,
 ): DriveTable {
-  const { balloon } = speaker;
+  const { balloon, levelDb, places } = speaker.elements ?? {
+    balloon: speaker.balloon,
+    levelDb: 0,
+    places: IN_THE_MIDDLE,
+  };
   const group = scene.dspGroups.find(({ id }) => id === array.dspGroupId);
   const chain = compileDspChain(group?.dsp ?? DEFAULT_SOURCE_DSP_CONFIG, {
-    gainDb: array.trimGainDb + speaker.maxContinuousSpl1mDb + scene.driveOffsetDb,
-    delayMs: array.trimDelayMs,
+    gainDb: array.trimGainDb + speaker.maxContinuousSpl1mDb + scene.driveOffsetDb + levelDb,
+    delayMs: array.trimDelayMs + (speaker.ownDelayMs ?? 0),
     invertPolarity: array.invertPolarity,
   });
   const responses = TONES_HZ.map((hz) =>
@@ -378,7 +404,7 @@ function tabulateDrive(
       }
     });
   });
-  return { re, im, halfHeightM: resolveWaveguideHeightM(speaker) / 2 };
+  return { re, im, halfHeightM: resolveWaveguideHeightM(speaker) / 2, places };
 }
 
 /** Loss in air for each step of the distance, then for each tone, as a factor of the pressure. */

@@ -38,7 +38,7 @@ import {
   preparePlanSurfaces,
   type CoverageStatistics,
 } from './coverage-stats.js';
-import { sampleDirectivityBalloon } from './directivity-balloon.js';
+import { sampleDirectivityBalloon, shorterTurnRad } from './directivity-balloon.js';
 import { layOutAxis } from './grid-steps.js';
 import { expandSceneRadiators, type ActiveRadiator } from './radiator-expander.js';
 import {
@@ -526,17 +526,23 @@ function computeSourcePhaseSteps(
   frequenciesHz: Float32Array,
 ): Float64Array {
   const { dspChain } = entry.radiator;
-  // With off-axis phase data the whole phase of the balloon depends on the direction: DSP only here
+  // With off-axis phase data, the phase of the balloon stands apart from that of the DSP
   const responses = Array.from(frequenciesHz, (hz, n) =>
     entry.hasOffAxisPhase
       ? evaluateCompiledDspAtFrequency(dspChain, hz)
       : { re: entry.onAxisDriveReIm[n * 2], im: entry.onAxisDriveReIm[n * 2 + 1] },
   );
+  // Its phase on the axis goes on by itself, as at single tones: the direction only adds its difference
+  const axisPhases = Array.from(frequenciesHz, (hz) =>
+    entry.hasOffAxisPhase ? sampleDirectivityBalloon(entry.radiator.balloon, 0, 0, hz).phaseRad : 0,
+  );
   const steps = new Float64Array(frequenciesHz.length);
   for (let n = 0; n + 1 < frequenciesHz.length; n++) {
     const delayStep =
       -2 * Math.PI * (frequenciesHz[n + 1] - frequenciesHz[n]) * dspChain.delaySeconds;
-    steps[n] = unwrapPhaseNear(computePhaseStepRad(responses[n], responses[n + 1]), delayStep);
+    steps[n] =
+      unwrapPhaseNear(computePhaseStepRad(responses[n], responses[n + 1]), delayStep) +
+      (entry.hasOffAxisPhase ? shorterTurnRad(axisPhases[n + 1] - axisPhases[n]) : 0);
   }
   return steps;
 }
