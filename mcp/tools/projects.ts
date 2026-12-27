@@ -4,6 +4,7 @@
 /** Tools that list loudspeakers and create, describe and change projects. */
 
 import { DEFAULT_ATMOSPHERE, computeSpeedOfSoundMpS } from 'stagebus/acoustics';
+import type { ParametricEqBand } from 'stagebus/dsp';
 import * as z from 'zod/v4';
 import { getBuiltinSpeakerMap } from '../../src/library/builtin-speakers.js';
 import { DEMO_VENUE_PRESETS } from '../../src/library/demo-presets.js';
@@ -19,6 +20,8 @@ import {
   type SetKind,
 } from '../../src/model/object-sets.js';
 import { prepareAimEnd, type AimEnd } from '../../src/model/aim-distance.js';
+import { readGlobalFilter } from '../../src/model/filter-chain.js';
+import { readSolo } from '../../src/model/group-solo.js';
 import { MAX_SPLAY_DEG, readLineArrays } from '../../src/model/line-arrays.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
 import { placeLineArrayBoxes } from '../../src/physics/line-array.js';
@@ -211,6 +214,10 @@ export function createProjectTools(root: string): ToolDefinition[] {
         '"power", or "hybrid": with phase up to "scene.summation.transitionHz" (250), as power above.\n' +
         '"scene.broadbandPrecision": tones per 1/3 octave of broadband levels: 4 (draft), 8 (default), 16, ' +
         '32 (four times slower), or 1 for the figures from before December 2026.\n' +
+        '"scene.globalFilter" acts on every loudspeaker, on top of its group: "scene.globalFilter.gainDb", ' +
+        '".highPass", ".lowPass", ".eqBands" (8 at most), ".bypassed" (all of it off). "subs.bypassed": true turns ' +
+        'the high pass, low pass and EQ of a group off, not its gain and delay. "scene.solo": ["subs"] mutes the ' +
+        'other groups, [] gives them their switches back.\n' +
         '"activate" switches on what a set holds and the rest of its kind off, to judge a part alone: ' +
         'the ID of a set of sources or areas, "all-sources" or "all-areas". It also unmutes the ' +
         'groups of the sources of the set. Afterwards the figures are those of that part only.\n' +
@@ -320,22 +327,18 @@ export function describeProject(project: Project): string {
     titled(
       'Groups',
       ['id', 'name', 'gain dB', 'delay ms', 'polarity', 'high pass', 'low pass', 'EQ'],
-      scene.dspGroups.map(({ id, name, dsp }) => [
+      scene.dspGroups.map(({ id, name, dsp, bypassed }) => [
         id,
         cleanName(name, 40),
-        short(dsp.gainDb) + (dsp.muted ? ' muted' : ''),
+        short(dsp.gainDb) + (dsp.muted ? ' muted' : '') + (bypassed === true ? ' bypassed' : ''),
         short(dsp.delayMs),
         dsp.invertPolarity ? 'inverted' : 'normal',
         describeFilter(dsp.highPass),
         describeFilter(dsp.lowPass),
-        dsp.eqBands
-          .map(
-            (eq) =>
-              `${eq.type} ${formatHertz(eq.frequencyHz)} ${short(eq.gainDb)} dB Q ${short(eq.q)}${eq.enabled ? '' : ' (off)'}`,
-          )
-          .join('; ') || '–',
+        describeEqBands(dsp.eqBands),
       ]),
     ),
+    describeGlobalFilter(scene),
     titled(
       'Loudspeakers',
       [
@@ -543,6 +546,31 @@ function describeSets(scene: ProjectScene, kind: SetKind): string {
       memberIds.map((member) => member + (known.has(member) ? '' : ' (gone)')).join(', ') || '–',
     ]),
   );
+}
+
+function describeEqBands(eqBands: readonly ParametricEqBand[]): string {
+  return (
+    eqBands
+      .map(
+        (eq) =>
+          `${eq.type} ${formatHertz(eq.frequencyHz)} ${short(eq.gainDb)} dB Q ${short(eq.q)}${eq.enabled ? '' : ' (off)'}`,
+      )
+      .join('; ') || '–'
+  );
+}
+
+/** The filter on top of all groups, and the groups in solo; empty without either. */
+function describeGlobalFilter(scene: ProjectScene): string {
+  const { gainDb, highPass, lowPass, eqBands, bypassed } = readGlobalFilter(scene);
+  const solo = readSolo(scene)?.groupIds ?? [];
+  return [
+    ...(scene.globalFilter === undefined
+      ? []
+      : [
+          `Global filter, on top of every group (scene.globalFilter)${bypassed ? ', bypassed' : ''}: gain ${short(gainDb)} dB, high pass ${describeFilter(highPass)}, low pass ${describeFilter(lowPass)}, EQ ${describeEqBands(eqBands)}`,
+        ]),
+    ...(solo.length === 0 ? [] : [`In solo (scene.solo): ${solo.join(', ')}`]),
+  ].join('\n');
 }
 
 function describeFilter(filter: {

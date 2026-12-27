@@ -8,7 +8,7 @@
  */
 
 import { renderEntityTreeSection } from 'stagebus/ui';
-import { html, type TemplateResult } from 'lit';
+import { html, nothing, type TemplateResult } from 'lit';
 import type { SceneObjectRef } from '../../model/group-edit.js';
 import {
   LAYOUT_PICTURE_VIEWS,
@@ -18,7 +18,10 @@ import {
 } from '../../model/layout-pictures.js';
 import { readLineArrays } from '../../model/line-arrays.js';
 import { isSameEntity } from '../../model/object-selection.js';
+import { GLOBAL_FILTER_NAME, isGroupBypassed, readGlobalFilter } from '../../model/filter-chain.js';
+import { readSolo, toggleSolo } from '../../model/group-solo.js';
 import type { ProjectStore, SelectedEntity } from '../../model/project-store.js';
+import type { ProjectScene } from '../../model/project-types.js';
 import { formatSubArrayBoxCount } from '../../physics/sub-array-designer.js';
 import './wss-object-sets.js';
 
@@ -211,35 +214,7 @@ export function renderSceneSidebar(
           onSelect: () => pick({ kind: 'line-array', id: la.id }),
         })),
       })}
-      ${renderEntityTreeSection({
-        title: `DSP Groups (${scene.dspGroups.length})`,
-        headerActions: html`
-          <button
-            class="sbus-btn sbus-btn-xs"
-            data-testid="btn-add-dsp-group"
-            @click=${() => store.addDspGroup()}
-          >
-            + Group
-          </button>
-        `,
-        items: scene.dspGroups.map((grp) => ({
-          id: grp.id,
-          title: grp.name,
-          selected: isSel({ kind: 'dsp-group', id: grp.id }),
-          color: grp.color,
-          badge: `${grp.dsp.delayMs.toFixed(1)} ms`,
-          testId: `tree-grp-${grp.id}`,
-          toggle: {
-            kind: 'button',
-            active: !grp.dsp.muted,
-            activeLabel: 'On',
-            inactiveLabel: 'Muted',
-            dangerWhenInactive: true,
-            onToggle: (nextActive) => store.updateDspGroup(grp.id, { dsp: { muted: !nextActive } }),
-          },
-          onSelect: () => store.setSelection({ kind: 'dsp-group', id: grp.id }),
-        })),
-      })}
+      ${renderGroupSection(store, isSel)}
       ${renderEntityTreeSection({
         title: `Audience & Stage Zones (${scene.surfaces.length})`,
         headerActions: html`
@@ -311,4 +286,133 @@ export function renderSceneSidebar(
       })}
     </div>
   `;
+}
+
+/** The global filter, then the DSP groups. The shared tree has room for one switch in a row, a group has two. */
+function renderGroupSection(
+  store: ProjectStore,
+  isSelected: (entity: SelectedEntity) => boolean,
+): TemplateResult {
+  const { scene } = store;
+  const inSolo = readSolo(scene)?.groupIds ?? [];
+  return html`
+    <div class="sbus-tree-section">
+      <div class="sbus-tree-header">
+        <span>DSP Groups (${scene.dspGroups.length})</span>
+        <div class="sbus-tree-actions">
+          <button
+            class="sbus-btn sbus-btn-xs"
+            data-testid="btn-add-dsp-group"
+            @click=${() => store.addDspGroup()}
+          >
+            + Group
+          </button>
+        </div>
+      </div>
+      <div class="sbus-tree-list">
+        ${renderFilterRow({
+          testId: 'sidebar-global-filter',
+          title: GLOBAL_FILTER_NAME,
+          color: null,
+          badges: [describeGlobalFilter(scene)],
+          isSelected: isSelected({ kind: 'global-filter' }),
+          onSelect: () => store.setSelection({ kind: 'global-filter' }),
+        })}
+        ${scene.dspGroups.map((group) => {
+          const { id, name, color, dsp } = group;
+          const isInSolo = inSolo.includes(id);
+          return renderFilterRow({
+            testId: `tree-grp-${id}`,
+            title: name,
+            color,
+            badges: [
+              `${dsp.delayMs.toFixed(1)} ms`,
+              ...(isGroupBypassed(group) ? ['Bypassed'] : []),
+            ],
+            isSelected: isSelected({ kind: 'dsp-group', id }),
+            onSelect: () => store.setSelection({ kind: 'dsp-group', id }),
+            switches: html`
+              <button
+                type="button"
+                class="sbus-btn sbus-btn-xs"
+                data-testid=${`grp-solo-${id}`}
+                data-on=${String(isInSolo)}
+                aria-pressed=${String(isInSolo)}
+                aria-label=${`Solo ${name}`}
+                title=${
+                  isInSolo
+                    ? 'End the solo of this group. The last one gives every group its switch back.'
+                    : 'Solo: mute the groups that are not in solo'
+                }
+                @click=${() => store.updateScene((s) => toggleSolo(s, id))}
+              >
+                S
+              </button>
+              <button
+                type="button"
+                class="sbus-btn sbus-btn-xs sbus-tree-toggle-btn ${dsp.muted ? 'sbus-btn-danger' : ''}"
+                aria-pressed=${String(!dsp.muted)}
+                @click=${() => store.updateDspGroup(id, { dsp: { muted: !dsp.muted } })}
+              >
+                ${dsp.muted ? 'Muted' : 'On'}<span class="sbus-sr-only"> (${name})</span>
+              </button>
+            `,
+          });
+        })}
+      </div>
+    </div>
+  `;
+}
+
+/** A row as the shared tree draws it, with any switches after it. */
+function renderFilterRow(row: {
+  readonly testId: string;
+  readonly title: string;
+  readonly color: string | null;
+  readonly badges: readonly string[];
+  readonly isSelected: boolean;
+  readonly onSelect: () => void;
+  readonly switches?: TemplateResult;
+}): TemplateResult {
+  const { testId, title, color, badges, isSelected, onSelect, switches } = row;
+  return html`
+    <div
+      class="sbus-tree-row"
+      data-testid=${testId}
+      data-selected=${String(isSelected)}
+      @click=${(ev: Event) => {
+        if (ev.target === ev.currentTarget) onSelect();
+      }}
+    >
+      <button
+        type="button"
+        class="sbus-tree-row-select"
+        aria-pressed=${String(isSelected)}
+        @click=${onSelect}
+      >
+        ${
+          color === null
+            ? nothing
+            : html`<span class="sbus-swatch" aria-hidden="true" style="background:${color}"></span>`
+        }
+        <span class="sbus-tree-row-title" title=${title}>${title}</span>
+        ${badges.map((badge) => html`<span class="sbus-badge">${badge}</span>`)}
+      </button>
+      ${switches ?? nothing}
+    </div>
+  `;
+}
+
+/** `Flat`, `Bypassed`, or the number of its filters with its gain. */
+function describeGlobalFilter(scene: ProjectScene): string {
+  const { gainDb, highPass, lowPass, eqBands, bypassed } = readGlobalFilter(scene);
+  if (bypassed) return 'Bypassed';
+  const count =
+    eqBands.filter(({ enabled }) => enabled).length +
+    [highPass, lowPass].filter(({ topology }) => topology !== 'off').length;
+  const parts = [
+    ...(gainDb === 0 ? [] : [`${gainDb > 0 ? '+' : ''}${Number(gainDb.toFixed(1))} dB`]),
+    ...(count === 0 ? [] : [`${count} filter${count === 1 ? '' : 's'}`]),
+  ];
+  return parts.join(' · ') || 'Flat';
 }

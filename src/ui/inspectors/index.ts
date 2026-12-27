@@ -22,6 +22,7 @@ import {
   type LayoutPictureUiState,
 } from './layout-picture-inspector.js';
 import { renderLineArrayInspector, type LineArrayUiState } from './line-array-inspector.js';
+import { renderGlobalFilterInspector } from './global-filter-inspector.js';
 import { renderPointSourceInspector } from './point-source-inspector.js';
 import { renderSectionButton } from './section-rows.js';
 import { renderSubArrayInspector } from './sub-array-inspector.js';
@@ -77,6 +78,8 @@ export function renderEntityInspector(
         ? renderDspGroupInspector(store, grp)
         : renderEnvironmentInspector(store, snapshot);
     }
+    case 'global-filter':
+      return renderGlobalFilterInspector(store);
     case 'surface': {
       const surf = scene.surfaces.find((s) => s.id === sel.id);
       return surf

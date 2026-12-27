@@ -8,12 +8,9 @@
  */
 
 import { computeAirAbsorptionTable, computeSpeedOfSoundMpS } from 'stagebus/acoustics';
-import {
-  DEFAULT_SOURCE_DSP_CONFIG,
-  compileDspChain,
-  evaluateCompiledDspAtFrequency,
-} from 'stagebus/dsp';
+import { evaluateCompiledDspAtFrequency } from 'stagebus/dsp';
 import type { SpeakerDefinition, SpeakerElementPlace } from '../library/speaker-schema.js';
+import { compileGroupChain } from '../model/filter-chain.js';
 import type { LineArrayInstance, ProjectScene } from '../model/project-types.js';
 import { worldToSection } from '../model/section-plane.js';
 import { sampleDirectivityBalloon } from './directivity-balloon.js';
@@ -365,7 +362,7 @@ function tabulateDrive(
     places: IN_THE_MIDDLE,
   };
   const group = scene.dspGroups.find(({ id }) => id === array.dspGroupId);
-  const chain = compileDspChain(group?.dsp ?? DEFAULT_SOURCE_DSP_CONFIG, {
+  const chain = compileGroupChain(scene, group, {
     gainDb: array.trimGainDb + speaker.maxContinuousSpl1mDb + scene.driveOffsetDb + levelDb,
     delayMs: array.trimDelayMs + (speaker.ownDelayMs ?? 0),
     invertPolarity: array.invertPolarity,

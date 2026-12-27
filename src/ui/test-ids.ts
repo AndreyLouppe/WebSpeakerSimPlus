@@ -80,6 +80,7 @@ export const WSS_TEST_IDS = {
   toastBanner: 'toast-banner',
   simErrorBanner: 'sim-error-banner',
   simRetryBtn: 'sim-retry-btn',
+  filterStateLine: 'filter-state-line',
   saveProjectDbBtn: 'btn-save-project-db',
 
   // Scene Tree Action Buttons & Fixed Rows
@@ -93,6 +94,29 @@ export const WSS_TEST_IDS = {
   addLayoutSectionBtn: 'btn-add-layout-section',
   layoutPictureInput: 'layout-picture-input',
   treeEnvironment: 'tree-environment',
+  sidebarGlobalFilter: 'sidebar-global-filter',
+
+  // Filters of a DSP Group & the Global Filter
+  globalFilterInspector: 'inspector-global-filter',
+  globalGainDb: 'global-gain-db',
+  globalBypassBtn: 'global-bypass',
+  globalResetBtn: 'global-reset',
+  globalHpfTopology: 'global-hpf-topology',
+  globalHpfFrequency: 'global-hpf-freq',
+  globalLpfTopology: 'global-lpf-topology',
+  globalLpfFrequency: 'global-lpf-freq',
+  globalAddEqBandBtn: 'global-add-eq-band',
+  groupBypassBtn: 'grp-bypass',
+  filtersMenuBtn: 'filters-menu',
+  filtersExportBtn: 'filters-export',
+  filtersCopyTextBtn: 'filters-copy-text',
+  filtersExportFrdBtn: 'filters-export-frd',
+  filtersImportBtn: 'filters-import',
+  filtersFileInput: 'filters-file-input',
+  filtersImportText: 'filters-import-text',
+  filtersReplaceBtn: 'filters-replace',
+  filtersCancelBtn: 'filters-cancel',
+  filtersMessage: 'filters-message',
 
   // Entity Inspectors
   pointSourceInspector: 'inspector-point-source',
@@ -274,6 +298,7 @@ export type WssTestId = (typeof WSS_TEST_IDS)[keyof typeof WSS_TEST_IDS];
 export const WSS_DYNAMIC_TEST_IDS = {
   treeRow: (prefix: 'ps' | 'sa' | 'grp' | 'surf' | 'mic', id: string) =>
     `tree-${prefix}-${id}` as const,
+  groupSolo: (id: string) => `grp-solo-${id}` as const,
   treeLayoutPicture: (view: 'plan' | 'section') => `tree-layout-${view}` as const,
   eqBand: (idx: number) => `eq-band-${idx}` as const,
   /** Change from front to back of one line; `null` for the whole system. */

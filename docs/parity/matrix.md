@@ -32,7 +32,7 @@ wanted here). [STATUS.md](STATUS.md) says where the open ones stand.
 | F16 | Standard input signals, band levels as an analyser reads them                          | 4.3        | Pink and a "music" contour, levels as if all power is there | planned |
 | F17 | Receivers tied to an audience area; response in bands, relative to a chosen receiver   | 4.6, 4.7   | Free microphones, absolute response                         | planned |
 | F18 | Background noise per band, signal-to-noise map                                         | 6.11       | Missing                                                     | planned |
-| F19 | Global filter, bypass and solo, filter file import and export                          | 6.4        | One EQ per group, no global filter                          | planned |
+| F19 | Global filter, bypass and solo, filter file import and export                          | 6.4        | One EQ per group, no global filter                          | done    |
 | F20 | Height limits, position from the lowest or highest point, snap to the ground           | 2.11, 6.3  | Position of the reference point only                        | planned |
 | F21 | Move the origin; enter areas as distance and angle, for a laser rangefinder            | 2.5, 6.10  | Missing                                                     | planned |
 | F22 | Grid and snap options, metres or feet                                                  | 5.1–5.3    | Fixed 5 cm snap, metres                                     | planned |

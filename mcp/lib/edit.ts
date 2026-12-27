@@ -5,6 +5,7 @@
 
 import { isDeepStrictEqual } from 'node:util';
 import type { SpeakerDefinition } from '../../src/library/speaker-schema.js';
+import { readSolo, settleSolo } from '../../src/model/group-solo.js';
 import { readLineArrays, withLineArrays } from '../../src/model/line-arrays.js';
 import {
   activateMembers,
@@ -77,6 +78,7 @@ export interface EditOutcome {
 export function editProject(project: Project, request: EditRequest): EditOutcome {
   const known = new Set(listProblems(project.scene).map(problemKey));
   const draft = createDraft(project);
+  const opened = draft.scene;
   const removed = request.remove ?? [];
   const speakers = request.speakers ?? [];
 
@@ -84,6 +86,8 @@ export function editProject(project: Project, request: EditRequest): EditOutcome
   const speakerIds = new Set([...project.speakers.keys(), ...speakers.map((s) => s.id)]);
   for (const id of removedSpeakerIds) speakerIds.delete(id);
   const added = [...speakers.map((s) => s.id), ...addObjects(draft, request.add ?? {})];
+  const settled = settleSolo(opened, draft.scene);
+  draft.scene = settled;
   const changes = applyChanges(draft, request.set ?? {});
   const activated = activateSets(draft, request.activate ?? []);
 
@@ -96,6 +100,7 @@ export function editProject(project: Project, request: EditRequest): EditOutcome
         .join('\n'),
     );
   }
+  draft.scene = settleSolo(settled, draft.scene);
   assertReferences(project.scene, draft.scene, speakerIds);
   assertSets(project.scene, draft.scene);
   const replaced = speakers.filter(({ id }) => project.storedSpeakerIds.has(id));
@@ -103,6 +108,7 @@ export function editProject(project: Project, request: EditRequest): EditOutcome
     ...replaced.map(({ id }) => `The loudspeaker ${id} of the file was replaced.`),
     ...activated,
     ...describeFreedSection(project.scene, draft.scene),
+    ...describeSoloEnd(project.scene, draft.scene),
     ...extendVenue(draft, project.scene.surfaces),
     ...describeZoneValues(project.scene, draft.scene, changes, request.add?.zones ?? []),
   ];
@@ -165,6 +171,12 @@ function describeFreedSection(before: ProjectScene, after: ProjectScene): string
   const object = nameSectionObject(before);
   if (object === '' || nameSectionObject(after) !== '') return [];
   return [`The section no longer follows ${object}: it lies ${describeSection(after)}.`];
+}
+
+function describeSoloEnd(before: ProjectScene, after: ProjectScene): string[] {
+  if (!readSolo(before) || readSolo(after)) return [];
+  const muted = after.dspGroups.filter(({ dsp }) => dsp.muted).map(({ id }) => id);
+  return [`The solo has ended. Muted groups: ${muted.join(', ') || 'none'}.`];
 }
 
 /** The project with `set` applied, for a calculation that writes nothing; itself if nothing changes. */

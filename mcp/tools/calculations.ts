@@ -13,6 +13,8 @@ import { evaluateCoverage, type CoverageRow } from '../lib/coverage.js';
 import { tryChanges } from '../lib/edit.js';
 import { ToolError, unlessRefused } from '../lib/errors.js';
 import { resolveProjectPath } from '../lib/files.js';
+import type { ProjectScene } from '../../src/model/project-types.js';
+import { isGroupBypassed } from '../../src/model/filter-chain.js';
 import { cleanName, level, position, short, signed, table } from '../lib/format.js';
 import { PRECISION_FIELD, createDraft, readValue } from '../lib/naming.js';
 import { meters } from '../lib/objects.js';
@@ -88,6 +90,18 @@ const RANKINGS: Readonly<Record<SweepRanking, string>> = {
   quiet: 'dB audience minus quiet points',
 };
 
+/** Without its filters, a group has another phase: the setting is not that of the system with them. */
+function warnOfBypass(scene: ProjectScene, groups: readonly { readonly id: string }[]): string[] {
+  const ids = scene.dspGroups
+    .filter((group) => isGroupBypassed(group) && groups.some(({ id }) => id === group.id))
+    .map(({ id }) => id);
+  return ids.length === 0
+    ? []
+    : [
+        `Calculated without the filters of ${ids.join(', ')}, which are bypassed: do not keep these delays. End the bypass, then align.`,
+      ];
+}
+
 /** Tools that calculate. Relative paths start from `root`. */
 export function createCalculationTools(root: string): ToolDefinition[] {
   /** The project with `set`, and the file as it is when `set` changes something. */
@@ -139,6 +153,7 @@ export function createCalculationTools(root: string): ToolDefinition[] {
         const whatIsOn = readWhatIsOn(opened.scene);
         const text = [
           ...listTexts(describeWhatIsOn(whatIsOn)),
+          ...warnOfBypass(opened.scene, result.groups),
           `At ${target.name} (${position(target)}):`,
           table(
             ['group', 'delay ms', 'polarity', 'before'],

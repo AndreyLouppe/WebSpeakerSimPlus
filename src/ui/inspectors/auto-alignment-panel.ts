@@ -6,8 +6,9 @@
  * the button that applies it.
  */
 
-import { css, html, type TemplateResult } from 'lit';
+import { css, html, nothing, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
+import { isGroupBypassed } from '../../model/filter-chain.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { DspGroup, VirtualMicInstance } from '../../model/project-types.js';
 import {
@@ -147,7 +148,7 @@ export function renderAutoAlignmentPanel(
         />
       </div>
 
-      ${renderResult(preview)}
+      ${renderResult(preview)} ${renderBypassNote(preview)}
       <button
         class="sbus-btn sbus-btn-primary"
         style="width:100%"
@@ -297,6 +298,24 @@ function renderNotes({
         </div>`
       : ''
   }`;
+}
+
+/** Without its filters, a group has another phase: the setting is not that of the system with them. */
+function renderBypassNote({
+  refGroup,
+  targetGroup,
+}: GroupAlignmentPreview): TemplateResult | typeof nothing {
+  const bypassed = [refGroup, targetGroup].filter((group) => group && isGroupBypassed(group));
+  if (bypassed.length === 0) return nothing;
+  const names = [...new Set(bypassed.map((group) => `“${group?.name}”`))].join(' and ');
+  return html`
+    <div class="align-readout" data-testid="align-bypass-note">
+      <div class="is-note">
+        Calculated without the filters of ${names}, which are bypassed. End the bypass before you
+        align.
+      </div>
+    </div>
+  `;
 }
 
 /** A group that is not heard now is named all the same: it is heard with the next set. */

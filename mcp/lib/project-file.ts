@@ -11,6 +11,7 @@ import type { SpeakerDefinition } from '../../src/library/speaker-schema.js';
 import { isBroadbandNoteDue, markBroadband } from '../../src/model/broadband-note.js';
 import type { ColormapConfig } from '../../src/model/colormap-config.js';
 import { readLineArrays, withLineArrays } from '../../src/model/line-arrays.js';
+import { repairGlobalFilter } from '../../src/model/filter-chain.js';
 import { repairObjectSets } from '../../src/model/object-sets.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
 import { deserializeProjectBundle } from '../../src/model/session-storage.js';
@@ -59,7 +60,10 @@ export function readProject(absolutePath: string): Project {
   }
   try {
     const { scene: stored, colormap, customSpeakers } = deserializeProjectBundle(text);
-    const scene = withLineArrays(repairObjectSets(stored), readLineArrays(stored));
+    const scene = withLineArrays(
+      repairGlobalFilter(repairObjectSets(stored)),
+      readLineArrays(stored),
+    );
     assertUsable(
       scene,
       customSpeakers.map(({ id }) => id),

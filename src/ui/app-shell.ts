@@ -90,6 +90,7 @@ import {
 import { dispatchAppShortcut, worksBehindDialog } from './keyboard-shortcuts.js';
 import './modals/wss-projects-modal.js';
 import './modals/wss-report-modal.js';
+import { renderFilterStateLine } from './filter-state-line.js';
 import { renderSimulationFailure } from './simulation-failure.js';
 import type { ReportData } from './modals/wss-report-modal.js';
 import {
@@ -890,6 +891,7 @@ export class WebSpeakerSimApp extends LitElement {
 
       <main class="workspace">
         <div class="center-column">
+          ${renderFilterStateLine(this.store.scene)}
           ${renderSimulationFailure(this.snapshot ?? {}, () => this.simController.retry())}
           <div
             class="viewports-grid"

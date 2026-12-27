@@ -7,6 +7,8 @@ import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
 import { DEMO_VENUE_PRESETS, getDemoPresetById } from '../library/demo-presets.js';
 import type { ProjectScene } from '../model/project-types.js';
 import { computeGroupAlignmentPreview, type GroupAlignmentPreview } from './group-alignment.js';
+import { observeGroup } from './group-sound.js';
+import { expandSceneRadiators } from './radiator-expander.js';
 import { evaluateVirtualMic } from './virtual-mic-solver.js';
 
 const speakers = getBuiltinSpeakerMap();
@@ -455,4 +457,52 @@ it('computes the preview in less than 20 ms on the demo venues (F28 AC8)', () =>
       expect(Math.min(...times)).toBeLessThan(20);
     }
   }
+});
+
+describe('with a global filter and a bypass (F19)', () => {
+  it('leaves the filters of the whole system out of the crossover', () => {
+    const plain = align(threeWay(), 'sub15', 'top');
+    const globalFilter = { highPass: lr24(30), lowPass: lr24(16000), gainDb: -3 };
+    const filtered = align({ ...threeWay(), globalFilter }, 'sub15', 'top');
+    expect(filtered.frequencyHz).toBe(plain.frequencyHz);
+    expect(filtered.after?.target.delayMs).toBeCloseTo(plain.after!.target.delayMs, 1);
+    expect(filtered.after?.target.invertPolarity).toBe(plain.after?.target.invertPolarity);
+  });
+
+  it('takes a bypassed group as one without filters', () => {
+    const off = { topology: 'off', frequencyHz: 100 } as const;
+    const open = threeWay({ top: { highPass: off } });
+    const scene = threeWay();
+    const bypassed = {
+      ...scene,
+      dspGroups: scene.dspGroups.map((g) =>
+        g.id === 'top' ? { ...g, bypassed: true as const } : g,
+      ),
+    };
+    const [a, b] = [bypassed, open].map((s) => align(s, 'sub18', 'top'));
+    expect(a.frequencyHz).toBe(b.frequencyHz);
+    expect(a.after).toEqual(b.after);
+    expect(a.loss).toEqual(b.loss);
+  });
+
+  it('knows the range of a group with what the global filter cuts, and without its own when bypassed', () => {
+    const scene = threeWay();
+    const edgesOf = (globalFilter?: ProjectScene['globalFilter'], bypassed?: true): number[] => {
+      const group = { ...scene.dspGroups.find(({ id }) => id === 'sub15')!, bypassed };
+      const dspGroups = scene.dspGroups.map((g) => (g.id === 'sub15' ? group : g));
+      const seen = observeGroup({ ...scene, globalFilter, dspGroups }, speakers, group, MIC)!;
+      return [seen.lowEdgeHz, seen.highEdgeHz];
+    };
+    expect(edgesOf()).toEqual([70, 175]);
+    expect(edgesOf({ highPass: lr24(90), lowPass: lr24(140) })).toEqual([90, 140]);
+    expect(edgesOf({ highPass: lr24(90), lowPass: lr24(140), bypassed: true })).toEqual([70, 175]);
+    // A filter that cuts everything leaves no range: the own one of the group stays
+    expect(edgesOf({ highPass: lr24(500) })).toEqual([70, 175]);
+    // Then the box alone limits it
+    const [{ speaker }] = expandSceneRadiators(threeWay(), speakers).filter(
+      ({ speaker: { id } }) => id === 'builtin-sub-15-reflex',
+    );
+    const { low3dB, high3dB } = speaker.passbandHz;
+    expect(edgesOf(undefined, true)).toEqual([low3dB, high3dB]);
+  });
 });

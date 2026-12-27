@@ -14,6 +14,7 @@ import {
   explainRefusedName,
   type ObjectSet,
 } from '../../src/model/object-sets.js';
+import { MAX_EQ_BANDS } from '../../src/model/filter-chain.js';
 import { MAX_LINE_ARRAY_BOXES, MAX_SPLAY_DEG } from '../../src/model/line-arrays.js';
 import { GROUP_PALETTE } from '../../src/model/project-store.js';
 import type { LineArrayInstance, ProjectScene } from '../../src/model/project-types.js';
@@ -103,6 +104,13 @@ const dsp = {
   eqBands: z.array(z.strictObject(eqBand)),
 };
 const group = { name: text, color, dsp: z.looseObject(dsp) };
+const globalFilter = {
+  gainDb,
+  highPass: z.strictObject(filter),
+  lowPass: z.strictObject(filter),
+  eqBands: dsp.eqBands.max(MAX_EQ_BANDS),
+  bypassed: z.boolean(),
+};
 const orientation = { azimuthDeg: number, tiltDeg: number, rollDeg: number };
 const pointSource = {
   name: text,
@@ -178,7 +186,7 @@ export const OBJECT_RULES: Readonly<Record<CollectionName, z.ZodType>> = {
       path: ['xEnd'],
       message: 'must be larger than xStart',
     }),
-  dspGroups: z.looseObject(group),
+  dspGroups: z.looseObject({ ...group, bypassed: z.boolean().optional() }),
   pointSources: z.looseObject(pointSource),
   subArrays: z
     .looseObject(subArray)
@@ -224,6 +232,7 @@ export const SCENE_RULES = z.looseObject({
     })
     .optional(),
   broadbandPrecision: z.literal(BROADBAND_PRECISIONS).optional(),
+  globalFilter: z.strictObject(globalFilter).partial().optional(),
   planBounds: z.looseObject({ xMin: meters, xMax: meters, yMin: meters, yMax: meters }),
   sectionBounds: z.looseObject({
     xMin: meters,

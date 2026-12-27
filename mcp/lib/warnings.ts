@@ -4,6 +4,7 @@
 /** Likely mistakes in a project: things the app accepts without a word and that spoil the figures. */
 
 import type { SpeakerDefinition } from '../../src/library/speaker-schema.js';
+import { readGroupDsp } from '../../src/model/filter-chain.js';
 import { readLineArrays } from '../../src/model/line-arrays.js';
 import { listSources, listSpeakerIds } from '../../src/model/object-sets.js';
 import {
@@ -275,7 +276,7 @@ function findFilterProblems(
   const warnings: string[] = [];
 
   for (const group of subGroups) {
-    if (group.dsp.lowPass.topology === 'off' && topGroups.length > 0) {
+    if (readGroupDsp(group).lowPass.topology === 'off' && topGroups.length > 0) {
       warnings.push(`The group ${group.id} feeds subwoofers without a low pass.`);
     }
     if (topGroups.includes(group)) {
@@ -284,7 +285,7 @@ function findFilterProblems(
   }
   for (const group of topGroups) {
     if (
-      group.dsp.highPass.topology === 'off' &&
+      readGroupDsp(group).highPass.topology === 'off' &&
       subGroups.length > 0 &&
       !subGroups.includes(group)
     ) {

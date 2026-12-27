@@ -13,9 +13,16 @@ import {
   type ColormapConfig,
   type RelativeToleranceDb,
 } from '../../src/model/colormap-config.js';
+import {
+  readGlobalFilter,
+  withGlobalFilter,
+  type GlobalFilter,
+} from '../../src/model/filter-chain.js';
+import { readSolo, withSolo } from '../../src/model/group-solo.js';
 import { mapLineArrays, readLineArrays, withLineArrays } from '../../src/model/line-arrays.js';
 import { ProjectStore } from '../../src/model/project-store.js';
 import type {
+  DspGroup,
   AudienceSurface,
   LineArrayInstance,
   ProjectScene,
@@ -109,6 +116,8 @@ const ZONE_DEFAULTS = {
 const TOLERANCE = 'colormap.relativeToleranceDb';
 /** Tones per 1/3 octave of broadband levels. Absent from a file when 8. */
 export const PRECISION_FIELD = 'scene.broadbandPrecision';
+/** IDs of the groups that are heard alone. Kept in a file with the switches from before. */
+const SOLO_FIELD = 'scene.solo';
 /** Fields that say where a free section lies. */
 const SECTION_PLACE = ['sliceYM', 'angleDeg', 'throughXM'];
 
@@ -126,6 +135,8 @@ export function applyChanges(
   changes: Readonly<Record<string, unknown>>,
 ): AppliedChange[] {
   const source = draft.scene;
+  // Asked now: the changes also reach the groups of `source`
+  const hadSolo = readSolo(source) !== null;
   draft.scene = withOptionalFields(source);
   const colormapBefore = draft.colormap;
   draft.colormap = withToleranceField(colormapBefore);
@@ -154,7 +165,7 @@ export function applyChanges(
     }
   }
 
-  draft.scene = withoutUnnamedFields(draft.scene, source, applied);
+  draft.scene = withoutUnnamedFields(draft.scene, source, applied, hadSolo);
   draft.colormap = withoutToleranceNull(draft.colormap, colormapBefore, applied);
   draft.scene = withNamedSection(draft.scene, source, applied);
   if (Object.keys(edges).length > 0) draft.scene = withVenueBounds(draft.scene, edges);
@@ -220,6 +231,15 @@ function withOptionalFields(scene: ProjectScene): ProjectScene {
     // In a draft, the default has its number
     broadbandPrecision: resolveBroadbandPrecision(scene) as ProjectScene['broadbandPrecision'],
     sectionBounds,
+    dspGroups: scene.dspGroups.map(
+      (group) => ({ bypassed: false, ...group }) as unknown as DspGroup,
+    ),
+    // A copy: a draft is written to, and the defaults are shared
+    globalFilter: structuredClone(
+      readGlobalFilter(scene),
+    ) as unknown as ProjectScene['globalFilter'],
+    // In a draft, the groups alone
+    solo: (readSolo(scene)?.groupIds ?? []) as unknown as ProjectScene['solo'],
   };
 }
 
@@ -290,6 +310,7 @@ function withoutUnnamedFields(
   edited: ProjectScene,
   source: ProjectScene,
   changes: readonly AppliedChange[],
+  hadSolo: boolean,
 ): ProjectScene {
   const names = new Set(changes.map(({ name }) => name));
   const scene = withoutUnnamedGains(edited, source, names);
@@ -325,7 +346,18 @@ function withoutUnnamedFields(
     });
     return Object.fromEntries(entries) as unknown as typeof zone;
   });
-  const { summation, broadbandPrecision, ...rest } = scene;
+  const dspGroups = scene.dspGroups.map((group, i) => {
+    const { bypassed, ...others } = group;
+    const isNamed =
+      names.has(`${group.id}.bypassed`) || names.has(`dspGroups:${group.id}.bypassed`);
+    // A wrong value must reach the check of the limits; only `false` is the default
+    const value: unknown = isNamed ? bypassed : source.dspGroups[i].bypassed;
+    return value === undefined || value === false
+      ? others
+      : ({ ...others, bypassed: value } as typeof group);
+  });
+  const { summation, broadbandPrecision, globalFilter, solo, ...rest } = scene;
+  const isGlobalNamed = [...names].some((name) => name.startsWith('scene.globalFilter'));
   const isSummationNamed = [...names].some((name) => name.startsWith('scene.summation'));
   // Not by `withBroadbandPrecision`, that repairs: a wrong value must reach the check of the limits
   const precision = names.has(PRECISION_FIELD)
@@ -333,13 +365,38 @@ function withoutUnnamedFields(
     : pickField(source, 'broadbandPrecision');
   const isDefaultPrecision =
     (precision.broadbandPrecision as unknown) === DEFAULT_BROADBAND_PRECISION;
-  return {
+  const kept = {
     ...rest,
+    dspGroups,
     subArrays,
     surfaces,
     ...(isSummationNamed ? { summation } : pickField(source, 'summation')),
     ...(!isDefaultPrecision && precision),
+    ...pickField(source, 'globalFilter'),
+    ...pickField(source, 'solo'),
   };
+  // Not repaired: a wrong value must reach the check of the limits
+  const filtered = isGlobalNamed ? withGlobalFilter(kept, globalFilter as GlobalFilter) : kept;
+  return names.has(SOLO_FIELD) ? withNamedSolo(filtered, solo, hadSolo) : filtered;
+}
+
+/** The scene with the groups of `value` in solo, after the mute switches were set. */
+function withNamedSolo(scene: ProjectScene, value: unknown, hadSolo: boolean): ProjectScene {
+  const ids = scene.dspGroups.map(({ id }) => id);
+  const wanted: unknown[] = Array.isArray(value) ? value : [value];
+  const unknown = wanted.filter((id) => typeof id !== 'string' || !ids.includes(id));
+  if (unknown.length > 0 || !Array.isArray(value)) {
+    throw new ToolError(
+      `${SOLO_FIELD}: give a list of group IDs, [] for none. Groups: ${listForMessage(ids)}.`,
+    );
+  }
+  // The switches of before the solo would be lost
+  if (hadSolo && !readSolo(scene)) {
+    throw new ToolError(
+      `${SOLO_FIELD}: the file already has a solo, which a mute switch ends. Set the switches and the solo in two calls.`,
+    );
+  }
+  return withSolo(scene, wanted as string[]);
 }
 
 /** `{ [key]: value }` when `scene` has the field, otherwise nothing. */

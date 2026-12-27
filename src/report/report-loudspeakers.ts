@@ -8,6 +8,7 @@ import { CROSSOVER_TOPOLOGY_OPTIONS, EQ_FILTER_TYPE_OPTIONS } from 'stagebus/aud
 import { DEFAULT_SOURCE_DSP_CONFIG, type CrossoverFilterConfig } from 'stagebus/dsp';
 import { GENERIC_MODEL_NOTE, isGenericModel } from '../library/builtin-speakers.js';
 import type { CabinetDimensionsMeters, SpeakerDefinition } from '../library/speaker-schema.js';
+import { GLOBAL_FILTER_NAME, isGroupBypassed, readGlobalFilter } from '../model/filter-chain.js';
 import { readLineArrays } from '../model/line-arrays.js';
 import type {
   DspGroup,
@@ -44,6 +45,8 @@ const TOTALS_NOTE =
   'Gain, delay and polarity are those of the box alone. The totals include its DSP group.';
 const GROUPS_NOTE =
   'These values are already in the totals of the boxes: set them for the group, or set the totals for each box, never both.';
+const GLOBAL_FILTER_NOTE =
+  'It acts on every loudspeaker, on top of its DSP group, and is not in the totals of the boxes: set it once, before the groups.';
 const UNKNOWN_NOTE =
   'The project does not contain this loudspeaker: it is not in the simulation, and its size is unknown.';
 /** The other filters have no gain, even when the project keeps one from before a change of type. */
@@ -259,33 +262,70 @@ function filterText({ topology, frequencyHz }: CrossoverFilterConfig): string {
   return `${label}, ${asTyped(frequencyHz)} Hz`;
 }
 
+const BYPASSED = ' (bypassed)';
+
+/** The global filter, null when the project has none. */
+function buildGlobalFilterTable(scene: ProjectScene): ReportTable | null {
+  const { gainDb, highPass, lowPass, eqBands, bypassed } = readGlobalFilter(scene);
+  const slopes = [highPass, lowPass];
+  if (gainDb === 0 && slopes.every(({ topology }) => topology === 'off') && eqBands.length === 0) {
+    return null;
+  }
+  return plainTable(
+    ['Name', 'Gain (dB)', 'High-pass', 'Low-pass'],
+    [[GLOBAL_FILTER_NAME + (bypassed ? BYPASSED : ''), one(gainDb), ...slopes.map(filterText)]],
+    null,
+    GLOBAL_FILTER_NOTE,
+  );
+}
+
 /** Section `dsp-groups`. */
 export function buildDspGroupTables({ scene }: ReportSource): ReportTable[] {
+  const global = buildGlobalFilterTable(scene);
+  const nameGroup = (group: DspGroup): string =>
+    markOff(group.name, group.dsp.muted) + (isGroupBypassed(group) ? BYPASSED : '');
   const groups = plainTable(
     ['Name', 'Gain (dB)', 'Delay (ms)', 'Polarity', 'High-pass', 'Low-pass'],
-    scene.dspGroups.map(({ name, dsp }) => [
-      markOff(name, dsp.muted),
-      one(dsp.gainDb),
-      two(dsp.delayMs),
-      polarity(dsp.invertPolarity),
-      filterText(dsp.highPass),
-      filterText(dsp.lowPass),
-    ]),
+    scene.dspGroups.map((group) => {
+      const { dsp } = group;
+      return [
+        nameGroup(group),
+        one(dsp.gainDb),
+        two(dsp.delayMs),
+        polarity(dsp.invertPolarity),
+        filterText(dsp.highPass),
+        filterText(dsp.lowPass),
+      ];
+    }),
     null,
     GROUPS_NOTE,
   );
-  const bands = scene.dspGroups.flatMap(({ name, dsp }) =>
-    dsp.eqBands.map((band, i) => [
-      markOff(name, dsp.muted),
+  const { eqBands: globalBands, bypassed } = readGlobalFilter(scene);
+  const owners = [
+    ...scene.dspGroups.map((group) => ({
+      name: nameGroup(group),
+      eqBands: group.dsp.eqBands,
+      isBypassed: isGroupBypassed(group),
+    })),
+    {
+      name: GLOBAL_FILTER_NAME + (bypassed ? BYPASSED : ''),
+      eqBands: globalBands,
+      isBypassed: bypassed,
+    },
+  ];
+  const bands = owners.flatMap(({ name, eqBands, isBypassed }) =>
+    eqBands.map((band, i) => [
+      name,
       String(i + 1),
       EQ_FILTER_TYPE_OPTIONS.find((o) => o.value === band.type)?.label ?? band.type,
       asTyped(band.frequencyHz),
       TYPES_WITH_GAIN.has(band.type) ? one(band.gainDb) : MISSING,
       asTyped(band.q),
-      band.enabled ? 'On' : 'Off',
+      band.enabled && !isBypassed ? 'On' : 'Off',
     ]),
   );
-  if (bands.length === 0) return [groups];
+  const tables = [groups, ...(global ? [global] : [])];
+  if (bands.length === 0) return tables;
   const columns = ['DSP group', 'Band', 'Type', 'Frequency (Hz)', 'Gain (dB)', 'Q', 'State'];
-  return [groups, plainTable(columns, bands, 'Equaliser')];
+  return [...tables, plainTable(columns, bands, 'Equaliser')];
 }

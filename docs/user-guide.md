@@ -351,6 +351,31 @@ With these values and `Bounce` on, 96 % of the audience is within ±3 dB of the 
 - **High-Pass & Low-Pass Crossovers:** `Butterworth` (`12`, `18`, `24`, `48 dB/oct`) and `Linkwitz-Riley` (`12`, `24`, `48 dB/oct`) filters.
 - **Parametric EQ (`1` to `8` bands):** `Peaking`, `Low Shelf`, `High Shelf`, `Notch`, and `All-Pass` bands (`192 kHz` analytical evaluation). Selecting a DSP Group while viewing the **`Magnitude (dB)`** chart overlays interactive green **`EQ1..EQn`** handles anchored to the passband SPL mean (`Drag` = Freq/Gain, **`Shift + Drag / Wheel`** = `Q`).
 
+### Filter the Whole System, Compare With and Without, Listen to One Group
+
+**`Global Filter`**, the first row under `DSP Groups`, acts on every loudspeaker, on top of the filter of its group: a gain, a high-pass, a low-pass, and up to `8` EQ bands. Use it for what the master of the processor or the console would do. Its bands have handles on the **`Magnitude (dB)`** chart like those of a group. It has no delay and no polarity, which would change no level when all loudspeakers get them. `Reset` makes it flat.
+
+- **`Bypass`** shows the sound without the filters, and keeps them. In a DSP group, it turns off the high-pass, the low-pass, and the EQ; gain, delay, polarity, and mute stay. In the global filter, it turns off everything, the gain included. A group without its crossover also has another phase: align groups with the bypass off.
+- **`S`** (solo), beside the mute switch of a group, mutes the other groups. Click `S` of several groups to hear them together. A second click takes a group out; with the last one, the solo ends and the others get back the state that they had before. When you move a mute switch by hand, or choose a set that moves one, the solo ends and the switches stay as they are.
+- While a solo or a bypass is on, a line over the maps says so, for example `Solo: Tops · Bypassed: Subs, Global Filter`. Pictures and the report say it too, and both are saved with the project. The global filter itself is in the report, in a table of its own: the totals of the boxes do not hold it.
+
+**`Filters ▾`**, in the inspector of a group and of the global filter, takes filters to other programs and back:
+
+| Entry                    | What it does                                                                                                   |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `Export…`                | Saves `<name>.wss-filter.json` with all settings except mute, for another group or project                     |
+| `Copy as text`           | Copies lines such as `Filter 1: ON PK Fc 63.0 Hz Gain -5.0 dB Q 4.00`, as Room EQ Wizard and Equalizer APO use |
+| `Export response (.frd)` | Saves level and phase of the filters alone, `20 Hz` to `20 kHz`, `48` points per octave                        |
+| `Import…`                | Reads a `.wss-filter.json` or such a text                                                                      |
+
+- An import first says what it will replace, what it leaves out, and what stays as it is. `Replace` does it, in one undo step. A file that cannot be read changes nothing.
+- A text replaces the EQ. Gain, high-pass, and low-pass change only when the text holds them. Delay and polarity are not part of such a text.
+- Up to `8` bands are read. Lines without a known filter, such as `Modal` or `LS 6dB`, are left out and named.
+- `LS 12dB` and `HS 12dB` name the corner of a shelf, as in Equalizer APO: the import turns it into the middle of the slope, which `Freq` is here, and says so.
+- Programs do not agree on the `Q` of a shelf, or on the width of a band given in octaves. Compare the curve after an import.
+- The `.frd` holds what the bypass turns off: for a group, no gain, delay, or polarity; for the global filter, its gain too.
+- EASE Focus filters (`.xgfb`) cannot be read or written: the format is not public.
+
 ### Virtual Microphone Inspector (`+ Mic` / `M`) & Bottom Chart Drawer
 
 <!-- screenshot

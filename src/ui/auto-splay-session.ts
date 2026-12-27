@@ -6,6 +6,7 @@
  * and its result as long as it is true.
  */
 
+import { readActiveGlobalFilter, readGroupDsp } from '../model/filter-chain.js';
 import { readLineArrays } from '../model/line-arrays.js';
 import type { ProjectStore } from '../model/project-store.js';
 import type { AudienceSurface, LineArrayInstance } from '../model/project-types.js';
@@ -234,7 +235,8 @@ export class AutoSplaySession {
     return [
       ['The array', [position, azimuthDeg, tiltDeg, setup, boxes, trimGainDb]],
       ['An audience zone', zones.map((zone) => ({ ...zone, name: '' }))],
-      ['The DSP group', [dspGroupId, group?.dsp]],
+      ['The DSP group', [dspGroupId, group && readGroupDsp(group)]],
+      ['The global filter', readActiveGlobalFilter(scene)],
       ['The air or the drive level', [scene.atmosphere, scene.driveOffsetDb]],
       ['A loudspeaker', used.map((id) => identify(speakers.get(id)))],
     ].map(([name, value]) => ({ name: String(name), json: JSON.stringify(value) }));

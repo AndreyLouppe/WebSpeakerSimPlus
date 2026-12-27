@@ -527,7 +527,8 @@ export interface WssChartSceneInput {
   readonly mics: readonly VirtualMicInstance[];
   readonly responses: readonly VirtualMicResponse[];
   readonly planGrid: PlanGridResult | null;
-  readonly activeDspGroup: DspGroup | null;
+  /** The group whose bands get handles, or the global filter in its place. */
+  readonly activeDspGroup: { readonly dsp: Pick<DspGroup['dsp'], 'eqBands'> } | null;
   /** Class width of the histogram, 2 dB when absent. */
   readonly classWidthDb?: DistributionClassWidthDb;
   /** Names and colors of the lines of `level-distance`; no line without it. */

@@ -7,8 +7,9 @@
  */
 
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
-import { DEFAULT_SOURCE_DSP_CONFIG, compileDspChain, type CompiledDspChain } from 'stagebus/dsp';
+import type { CompiledDspChain } from 'stagebus/dsp';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import { compileGroupChain } from '../model/filter-chain.js';
 import { readLineArrays } from '../model/line-arrays.js';
 import type { DspGroup, LineArrayInstance, ProjectScene } from '../model/project-types.js';
 import type { DirectivityBalloon } from './directivity-balloon.js';
@@ -128,8 +129,7 @@ export function expandSceneRadiators(
     const speaker = speakerMap.get(params.speakerId);
     if (!speaker) return;
 
-    const groupDsp = groupMap.get(params.dspGroupId)?.dsp ?? DEFAULT_SOURCE_DSP_CONFIG;
-    const dspChain = compileDspChain(groupDsp, {
+    const dspChain = compileGroupChain(scene, groupMap.get(params.dspGroupId), {
       gainDb: params.trimGainDb,
       delayMs: params.trimDelayMs + (speaker.ownDelayMs ?? 0),
       invertPolarity: params.invertPolarity,

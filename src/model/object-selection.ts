@@ -9,21 +9,24 @@ import { readLineArrays } from './line-arrays.js';
 import type { SelectedEntity } from './project-store.js';
 import type { ProjectScene } from './project-types.js';
 
-/** Whether several of its kind can be selected: not a DSP group, a layout picture, nor the venue. */
+/** Whether several of its kind can be selected: not a DSP group, the global filter, a layout picture, nor the venue. */
 export function isSceneObject(entity: SelectedEntity): entity is SceneObjectRef {
   return (
-    entity.kind !== 'dsp-group' && entity.kind !== 'layout-picture' && entity.kind !== 'environment'
+    entity.kind !== 'dsp-group' &&
+    entity.kind !== 'global-filter' &&
+    entity.kind !== 'layout-picture' &&
+    entity.kind !== 'environment'
   );
 }
 
-/** Whether both name the same object, or both the venue. */
+/** Whether both name the same object, or both the venue or the global filter. */
 export function isSameEntity(a: SelectedEntity, b: SelectedEntity): boolean {
   return a.kind === b.kind && ('id' in a ? a.id : '') === ('id' in b ? b.id : '');
 }
 
 /** False for what an undo has taken away. */
 export function isInScene(scene: ProjectScene, entity: SelectedEntity): boolean {
-  if (entity.kind === 'environment') return true;
+  if (entity.kind === 'environment' || entity.kind === 'global-filter') return true;
   if (entity.kind === 'layout-picture') return resolveLayoutPicture(scene, entity.id) !== null;
   const lists = {
     'point-source': scene.pointSources,

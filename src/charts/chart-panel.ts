@@ -15,15 +15,16 @@ import {
   type EqBandDragDetail,
   type MagnitudeSpanMode,
 } from 'stagebus/charts';
+import type { ParametricEqBand } from 'stagebus/dsp';
 import { css, html, nothing, type TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import '../export/picture-button.js';
 import type { FineMapProvider, PictureDrawer } from '../export/picture-button.js';
 import { pictureBandText, pictureFileName } from '../export/picture-caption.js';
 import { renderChartPicture } from '../export/view-picture.js';
+import { isGroupBypassed, readGlobalFilter } from '../model/filter-chain.js';
 import { listActiveTexts } from '../model/object-sets.js';
 import type { ProjectStore } from '../model/project-store.js';
-import type { DspGroup } from '../model/project-types.js';
 import { resolveBandwidthOctaves } from '../physics/analysis-bands.js';
 import type { SimulationSnapshot } from '../physics/sim-controller.js';
 import { resolveSummationSettings } from '../physics/summation-mode.js';
@@ -562,18 +563,29 @@ export class WssChartPanel extends SbusChartPanelBase {
     `;
   }
 
-  private getSelectedDspGroup(): DspGroup | null {
-    if (!this.store || this.store.selectedEntity?.kind !== 'dsp-group') {
-      return null;
+  /** The bands of the selected group, by its ID, or of the global filter, by `null`. */
+  private getSelectedEqBands(): {
+    readonly groupId: string | null;
+    readonly eqBands: readonly ParametricEqBand[];
+    readonly isBypassed: boolean;
+  } | null {
+    if (!this.store) return null;
+    const { scene, selectedEntity } = this.store;
+    if (selectedEntity?.kind === 'global-filter') {
+      const { eqBands, bypassed } = readGlobalFilter(scene);
+      return { groupId: null, eqBands, isBypassed: bypassed };
     }
-    const groupId = this.store.selectedEntity.id;
-    return this.store.scene.dspGroups.find((g) => g.id === groupId) ?? null;
+    if (selectedEntity?.kind !== 'dsp-group') return null;
+    const group = scene.dspGroups.find((g) => g.id === selectedEntity.id);
+    if (!group) return null;
+    return { groupId: group.id, eqBands: group.dsp.eqBands, isBypassed: isGroupBypassed(group) };
   }
 
   protected onEqBandDrag(detail: EqBandDragDetail): void {
-    const grp = this.getSelectedDspGroup();
-    if (!grp) return;
-    const nextBands = grp.dsp.eqBands.map((b, idx) =>
+    const selected = this.getSelectedEqBands();
+    if (!selected) return;
+    const { groupId, eqBands } = selected;
+    const nextBands = eqBands.map((b, idx) =>
       idx === detail.bandIndex
         ? {
             ...b,
@@ -583,10 +595,14 @@ export class WssChartPanel extends SbusChartPanelBase {
           }
         : b,
     );
+    if (groupId === null) {
+      this.store.updateGlobalFilter({ eqBands: nextBands }, `chart-eq-global:${detail.bandIndex}`);
+      return;
+    }
     this.store.updateDspGroup(
-      grp.id,
+      groupId,
       { dsp: { eqBands: nextBands } },
-      `chart-eq:${grp.id}:${detail.bandIndex}`,
+      `chart-eq:${groupId}:${detail.bandIndex}`,
     );
   }
 
@@ -596,13 +612,18 @@ export class WssChartPanel extends SbusChartPanelBase {
   }
 
   protected buildChartScene(): ChartScene {
+    const selected = this.getSelectedEqBands();
+    // Without effect, a band gets no handle
+    const eqBands = selected?.eqBands.map((band) =>
+      selected.isBypassed ? { ...band, enabled: false } : band,
+    );
     return buildWssChartScene({
       plotType: this.plotType,
       magSpanMode: this.magSpanMode,
       mics: this.store?.scene.virtualMics ?? [],
       responses: this.snapshot?.virtualMics ?? [],
       planGrid: this.snapshot?.planGrid ?? null,
-      activeDspGroup: this.getSelectedDspGroup(),
+      activeDspGroup: eqBands ? { dsp: { eqBands } } : null,
       classWidthDb: this.classWidthDb,
       scene: this.store?.scene,
       levelProfile: this.snapshot?.levelProfile,

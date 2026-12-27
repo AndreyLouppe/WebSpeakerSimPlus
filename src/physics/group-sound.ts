@@ -5,6 +5,7 @@
 
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import { readActiveGlobalFilter, readGroupDsp } from '../model/filter-chain.js';
 import { mapLineArrays, readLineArrays, withLineArrays } from '../model/line-arrays.js';
 import { listSources } from '../model/object-sets.js';
 import type { DspGroup, ProjectScene } from '../model/project-types.js';
@@ -51,7 +52,7 @@ export function observeGroup(
   if (radiators.length === 0) return null;
   const speedMpS = computeSpeedOfSoundMpS(scene.atmosphere);
   const passbands = radiators.map(({ speaker }) => speaker.passbandHz);
-  const { highPass, lowPass } = group.dsp;
+  const { highPass, lowPass } = readGroupDsp(group);
 
   const pressure = (frequenciesHz: Float32Array): Float64Array => {
     const mic = { id: 'at', name: 'at', color: '#ffffff', position: point, enabled: true };
@@ -72,14 +73,15 @@ export function observeGroup(
 
   return {
     group,
-    lowEdgeHz:
+    ...narrowByGlobalFilter(
+      scene,
       highPass.topology === 'off'
         ? Math.min(...passbands.map(({ low3dB }) => low3dB))
         : highPass.frequencyHz,
-    highEdgeHz:
       lowPass.topology === 'off'
         ? Math.max(...passbands.map(({ high3dB }) => high3dB))
         : lowPass.frequencyHz,
+    ),
     arrivalMs: Math.min(
       ...radiators.map(
         ({ position, dspChain }) =>
@@ -100,6 +102,20 @@ export function observeGroup(
       return known;
     },
   };
+}
+
+/** The band that the global filter leaves of one; the whole of it when it would leave nothing. */
+function narrowByGlobalFilter(
+  scene: ProjectScene,
+  lowEdgeHz: number,
+  highEdgeHz: number,
+): Pick<GroupAtPoint, 'lowEdgeHz' | 'highEdgeHz'> {
+  const global = readActiveGlobalFilter(scene);
+  const from = global && global.highPass.topology !== 'off' ? global.highPass.frequencyHz : 0;
+  const to = global && global.lowPass.topology !== 'off' ? global.lowPass.frequencyHz : Infinity;
+  const low = Math.max(lowEdgeHz, from);
+  const high = Math.min(highEdgeHz, to);
+  return low < high ? { lowEdgeHz: low, highEdgeHz: high } : { lowEdgeHz, highEdgeHz };
 }
 
 /** A group as `observeGroup` hears it; one that is not heard, as if it and all its sources were on. */
@@ -183,7 +199,7 @@ export function findLowestSharedOctave(a: GroupAtPoint, b: GroupAtPoint): number
 
 /** Frequency where the filters hand over from `low` to `high`. Null without filters, or for the same band. */
 export function findCrossover(low: GroupAtPoint, high: GroupAtPoint): number | null {
-  const filters = [low.group.dsp.lowPass, high.group.dsp.highPass].filter(
+  const filters = [readGroupDsp(low.group).lowPass, readGroupDsp(high.group).highPass].filter(
     (filter) => filter.topology !== 'off',
   );
   if (filters.length === 0 || isSameBand(low, high)) return null;

@@ -5,8 +5,10 @@
 
 import { DEFAULT_SOURCE_DSP_CONFIG } from 'stagebus/dsp';
 import { describe, expect, it } from 'vitest';
+import { pictureFileName } from '../export/picture-caption.js';
 import { getBuiltinSpeakerMap } from '../library/builtin-speakers.js';
 import { DEMO_VENUE_PRESETS } from '../library/demo-presets.js';
+import { toggleSolo } from '../model/group-solo.js';
 import { activateMembers, saveCurrentSet } from '../model/object-sets.js';
 import type { ProjectScene } from '../model/project-types.js';
 import { expandSubwooferArray } from '../physics/sub-array-designer.js';
@@ -372,5 +374,45 @@ describe('how to read places and angles', () => {
     expect(tables({ ...club, surfaces: [out, ...others] }, 'zones')[0].note).toBe(
       `${floor.name}: This zone is outside the venue: it is not on the map and not counted. Enlarge the venue or move the zone.`,
     );
+  });
+});
+
+describe('global filter, bypass and solo (F19)', () => {
+  const [mains, ...others] = club.dspGroups;
+  const eqBands = [
+    { id: 'a', enabled: true, type: 'peaking', frequencyHz: 160, gainDb: -4, q: 2 },
+  ] as const;
+  const bypassedMains = {
+    ...mains,
+    dsp: { ...mains.dsp, eqBands: [...eqBands] },
+    bypassed: true as const,
+  };
+  const highPass = { topology: 'butterworth-24', frequencyHz: 35 } as const;
+
+  it('has a table of its own for the global filter, and tells what is off', () => {
+    const scene: ProjectScene = {
+      ...club,
+      dspGroups: [bypassedMains, ...others],
+      globalFilter: { gainDb: -3, highPass, eqBands },
+    };
+    const [groups, global, equaliser] = tables(scene, 'dsp-groups');
+    expect(groups.rows[0][0]).toBe(`${mains.name} (bypassed)`);
+    expect(global.rows).toEqual([['Global Filter', '-3.0', 'BW 24 dB/oct, 35 Hz', 'Off']]);
+    expect(global.note).toContain('not in the totals');
+    expect(equaliser.rows.map((r) => [r[0], r[6]])).toEqual([
+      [`${mains.name} (bypassed)`, 'Off'],
+      ['Global Filter', 'On'],
+    ]);
+    const off = { ...scene, globalFilter: { ...scene.globalFilter, bypassed: true as const } };
+    expect(tables(off, 'dsp-groups')[1].rows[0][0]).toBe('Global Filter (bypassed)');
+    expect(tables(off, 'dsp-groups')[2].rows[1][6]).toBe('Off');
+    expect(tables(club, 'dsp-groups')).toHaveLength(1);
+  });
+
+  it('says solo and bypass at the top of the report, in captions and in names of files', () => {
+    const scene = toggleSolo({ ...club, dspGroups: [bypassedMains, ...others] }, mains.id);
+    const { activeTexts } = buildReportModel(source(scene), new Set());
+    expect(activeTexts.slice(0, 2)).toEqual([`Solo: ${mains.name}`, `Bypassed: ${mains.name}`]);
+    expect(pictureFileName('Club', 'plan', '1 kHz', activeTexts)).toContain('solo-');
   });
 });

@@ -3,6 +3,7 @@
 
 /** Named combinations of the sources, or of the audience areas, that are on. No DOM. */
 
+import { listFilterStateTexts } from './group-solo.js';
 import { mapLineArrays, readLineArrays } from './line-arrays.js';
 import type {
   LineArrayInstance,
@@ -265,11 +266,12 @@ export function describeActive(scene: ProjectScene, kind: SetKind): string | nul
   return name === undefined ? count : `${name} (${count})`;
 }
 
-/** What a picture or a report says when not all is on: `Sources: Subs only (2 of 5)`. Empty when all is. */
+/** What a picture or a report says when not all is on: `Solo: Subs`, `Sources: Subs only (2 of 5)`. Empty when all is. */
 export function listActiveTexts(scene: ProjectScene): string[] {
   const sources = describeActive(scene, 'source');
   const areas = describeActive(scene, 'area');
   return [
+    ...listFilterStateTexts(scene),
     ...(sources === null ? [] : [`Sources: ${sources}`]),
     ...(areas === null ? [] : [`Areas: ${areas}`]),
   ];

@@ -9,6 +9,8 @@
 import type { AtmosphericConditions, FrequencyWeighting } from 'stagebus/acoustics';
 import type { SourceDspConfig } from 'stagebus/dsp';
 import type { EulerOrientationDeg, PlanarReflector, Vec3 } from '../physics/transform3d.js';
+import type { StoredGlobalFilter } from './filter-chain.js';
+import type { GroupSolo } from './group-solo.js';
 import type { LayoutPictures } from './layout-pictures.js';
 import type { ObjectSet } from './object-sets.js';
 import { prepareEarHeight } from './zone-geometry.js';
@@ -68,6 +70,8 @@ export interface DspGroup {
   readonly name: string;
   readonly color: string;
   readonly dsp: SourceDspConfig;
+  /** High-pass, low-pass and equaliser off; gain, delay, polarity and mute stay. Absent: they are on. */
+  readonly bypassed?: true;
 }
 
 /** Placed full-range point-source loudspeaker instance in the 3D venue scene. */
@@ -254,6 +258,10 @@ export interface ProjectScene {
   readonly sourceSets?: readonly ObjectSet[];
   /** Sets of audience zones. Read them with `readObjectSets`. */
   readonly areaSets?: readonly ObjectSet[];
+  /** On top of the filter of every group. Read it with `readGlobalFilter`. */
+  readonly globalFilter?: StoredGlobalFilter;
+  /** Groups heard alone. No calculation reads it, only the mute switches. Read it with `readSolo`. */
+  readonly solo?: GroupSolo;
 }
 
 /**

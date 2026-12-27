@@ -10,6 +10,7 @@ import { DEFAULT_SOURCE_DSP_CONFIG, type SourceDspConfig } from 'stagebus/dsp';
 import { numVal } from 'stagebus/ui';
 import { html, nothing, type TemplateResult } from 'lit';
 import type { CabinetDimensionsMeters } from '../../library/speaker-schema.js';
+import { readGroupDsp } from '../../model/filter-chain.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import type {
   SubArrayInstance,
@@ -66,8 +67,8 @@ export function renderSubArrayInspector(
   const subSpeakers = store.getAllSpeakers().filter((s) => s.category === 'subwoofer');
   const allSpeakers = subSpeakers.length > 0 ? subSpeakers : store.getAllSpeakers();
   const box = store.getSpeakerById(sa.speakerId)?.dimensionsMeters ?? SUB_ARRAY_FALLBACK_BOX;
-  const groupDsp =
-    scene.dspGroups.find((g) => g.id === sa.dspGroupId)?.dsp ?? DEFAULT_SOURCE_DSP_CONFIG;
+  const group = scene.dspGroups.find((g) => g.id === sa.dspGroupId);
+  const groupDsp = group ? readGroupDsp(group) : DEFAULT_SOURCE_DSP_CONFIG;
   const layout = resolveSubArrayLayout(sa, box);
 
   return html`

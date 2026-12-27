@@ -96,6 +96,9 @@ x. The `section` of `evaluate_points` takes `through`, or `y`, `x` and `angleDeg
 the section of the project, which `edit_project` sets:
 `{"scene.sectionBounds.attachedTo": "main"}`, or `sliceYM`, `throughXM` and `angleDeg` there.
 
+`{"scene.globalFilter.gainDb": -3}` filters every loudspeaker, `{"grp-subs.bypassed": true}` turns off the filters of a
+group, and `{"scene.solo": ["grp-subs"]}` mutes the other groups; `[]` ends the solo and gives the switches back.
+
 Only `create_project`, `edit_project`, `auto_splay` with `apply` and `render_view` with `saveAs` write files. A file is replaced
 only by the edit you ask for, or with `overwrite: true`.
 

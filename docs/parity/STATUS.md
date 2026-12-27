@@ -1,8 +1,8 @@
 # Status
 
-Written on 27 December 2026, 01:00 UTC, and again at every merge and every stop.
+Written on 27 December 2026, 01:30 UTC, and again at every merge and every stop.
 
-**Next step:** F19, then F16 and F20, one at a time (asked for by the user on 26 December).
+**Next step:** F16, then F20, one at a time (asked for by the user on 26 December).
 
 ## Open
 
@@ -10,6 +10,8 @@ Nothing in this branch.
 
 ## Merged
 
+- **F19 Global filter, bypass, solo, filter files.** Full gate and review. Not tried: a filter file that another program wrote, a real phone, Firefox,
+  Safari. A deleted group leaves the solo; the last one gives the others their switches back.
 - **F32 Real GLL files come in right.** Full gate and review. Checked with eight files of one maker, which are not in the repository. Not checked: other
   makers, EASE Focus itself. Loudspeakers imported before have to be imported again. Still open from the algorithm review: real CLF text files are
   refused; FIR and Bessel filters of a file are replaced by simple ones; the group delay curve wraps for late arrivals; the mean of an audience is one of

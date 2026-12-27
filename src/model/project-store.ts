@@ -29,6 +29,7 @@ import {
   type ColormapRangeMode,
   type IsolineStepDb,
 } from './colormap-config.js';
+import { readGlobalFilter, withGlobalFilter, type GlobalFilter } from './filter-chain.js';
 import {
   copyObjects,
   pasteObjects,
@@ -36,6 +37,7 @@ import {
   type CopyResult,
   type SceneObjectRef,
 } from './group-edit.js';
+import { settleSolo } from './group-solo.js';
 import type { LayoutImage } from './layout-images.js';
 import {
   resolveLayoutPicture,
@@ -84,6 +86,7 @@ export type SelectedEntity =
   | { readonly kind: 'dsp-group'; readonly id: string }
   | { readonly kind: 'virtual-mic'; readonly id: string }
   | { readonly kind: 'layout-picture'; readonly id: LayoutPictureView }
+  | { readonly kind: 'global-filter' }
   | { readonly kind: 'environment' };
 
 /** Category of state mutation emitted by `ProjectStore`. */
@@ -430,7 +433,7 @@ export class ProjectStore {
     let isSameAgain = false;
     this.sceneStore.update((prev) => {
       // An attached section stays where it was when its object is deleted, whatever deletes it
-      const next = releaseLostSection(prev, updater(prev));
+      const next = settleSolo(prev, releaseLostSection(prev, updater(prev)));
       // No undo step without a change: a field that is typed into can store its value once more. An edit
       // without a key is a choice, which may change what is only kept beside the values, such as a preset
       isSameAgain =
@@ -649,6 +652,22 @@ export class ProjectStore {
       }),
       txKey,
     );
+  }
+
+  /** Fields without a value in `patch` stay. */
+  public updateGlobalFilter(patch: Partial<GlobalFilter>, txKey?: string): void {
+    this.updateScene((s) => withGlobalFilter(s, { ...readGlobalFilter(s), ...patch }), txKey);
+  }
+
+  public setGroupBypassed(groupId: string, isBypassed: boolean): void {
+    this.updateScene((s) => ({
+      ...s,
+      dspGroups: s.dspGroups.map((group) => {
+        if (group.id !== groupId) return group;
+        const { bypassed: _previous, ...rest } = group;
+        return isBypassed ? { ...rest, bypassed: true } : rest;
+      }),
+    }));
   }
 
   public removeDspGroup(groupId: string): void {

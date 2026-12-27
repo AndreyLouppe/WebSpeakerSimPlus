@@ -3,6 +3,8 @@
 
 /** Words for the precision of broadband maps: Analysis popover, captions, report and MCP server. */
 
+import type { ParametricEqBand } from 'stagebus/dsp';
+import { readActiveGlobalFilter, readGroupDsp } from '../../model/filter-chain.js';
 import {
   DEFAULT_BROADBAND_PRECISION,
   resolveBroadbandPrecision,
@@ -87,7 +89,10 @@ export function resolvePrecisionOption(
 /** What the words for the error depend on; without a selection, the full range with A weighting. */
 export type ErrorScene = Pick<ProjectScene, 'broadbandPrecision'> &
   Partial<
-    Pick<ProjectScene, 'bandSelection' | 'dspGroups' | 'pointSources' | 'subArrays' | 'lineArrays'>
+    Pick<
+      ProjectScene,
+      'bandSelection' | 'dspGroups' | 'pointSources' | 'subArrays' | 'lineArrays' | 'globalFilter'
+    >
   >;
 
 /** Largest and usual error in dB, as `PrecisionOption` has them for the full range in dBA. */
@@ -142,7 +147,7 @@ function findErrorFigures(scene: ErrorScene) {
   return { largest, usual, unit: `dB${weighting}` };
 }
 
-/** A raising equaliser filter so narrow that it stands between the tones, in a group that is heard. */
+/** A raising equaliser filter so narrow that it stands between the tones, in a group that is heard or on all of them. */
 function hasNarrowRaisingFilter(scene: ErrorScene): boolean {
   const sources = [
     ...(scene.pointSources ?? []),
@@ -150,11 +155,12 @@ function hasNarrowRaisingFilter(scene: ErrorScene): boolean {
     ...(scene.lineArrays ?? []),
   ];
   const heard = new Set(sources.filter(({ muted }) => !muted).map(({ dspGroupId }) => dspGroupId));
+  const isNarrow = ({ enabled, gainDb, q }: ParametricEqBand): boolean =>
+    enabled && gainDb > 6 && q > 10;
+  if (heard.size > 0 && readActiveGlobalFilter(scene)?.eqBands.some(isNarrow)) return true;
   return (scene.dspGroups ?? []).some(
-    ({ id, dsp }) =>
-      heard.has(id) &&
-      !dsp.muted &&
-      (dsp.eqBands ?? []).some(({ enabled, gainDb, q }) => enabled && gainDb > 6 && q > 10),
+    (group) =>
+      heard.has(group.id) && !group.dsp.muted && (readGroupDsp(group).eqBands ?? []).some(isNarrow),
   );
 }
 

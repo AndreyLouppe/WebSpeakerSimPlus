@@ -7,10 +7,11 @@
 
 import { renderDspChainEditor } from 'stagebus/audio-ui';
 import type { ParametricEqBand } from 'stagebus/dsp';
-import { createId } from 'stagebus/utils';
 import { html, type TemplateResult } from 'lit';
+import { MAX_EQ_BANDS, isGroupBypassed } from '../../model/filter-chain.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { DspGroup } from '../../model/project-types.js';
+import { createEqBand, renderFilterBar } from './global-filter-inspector.js';
 
 /** Renders the property inspector for a DSP processor group. */
 export function renderDspGroupInspector(store: ProjectStore, grp: DspGroup): TemplateResult {
@@ -18,16 +19,10 @@ export function renderDspGroupInspector(store: ProjectStore, grp: DspGroup): Tem
   const canDelete = store.scene.dspGroups.length > 1;
 
   const addEqBand = () => {
-    if (dsp.eqBands.length >= 8) return;
-    const nextBand: ParametricEqBand = {
-      id: createId('eq'),
-      enabled: true,
-      type: 'peaking',
-      frequencyHz: 250 * Math.pow(2, dsp.eqBands.length % 4),
-      gainDb: -3,
-      q: 2.0,
-    };
-    store.updateDspGroup(grp.id, { dsp: { eqBands: [...dsp.eqBands, nextBand] } });
+    if (dsp.eqBands.length >= MAX_EQ_BANDS) return;
+    store.updateDspGroup(grp.id, {
+      dsp: { eqBands: [...dsp.eqBands, createEqBand(dsp.eqBands)] },
+    });
   };
 
   const patchEqBand = (
@@ -73,12 +68,18 @@ export function renderDspGroupInspector(store: ProjectStore, grp: DspGroup): Tem
               store.updateDspGroup(grp.id, { name: (ev.target as HTMLInputElement).value })}
           />
         </div>
+        ${renderFilterBar(store, grp.id, {
+          testId: 'grp-bypass',
+          isBypassed: isGroupBypassed(grp),
+          note: 'High-pass, low-pass and EQ of this group are off. Gain, delay, polarity and mute stay.',
+          onBypass: (isBypassed) => store.setGroupBypassed(grp.id, isBypassed),
+        })}
       </div>
 
       ${renderDspChainEditor({
         entityId: grp.id,
         dsp,
-        maxEqBands: 8,
+        maxEqBands: MAX_EQ_BANDS,
         muteLabel: 'Mute Group',
         tipText: 'Tip: Drag EQ handles on Magnitude chart; Shift + Drag or Wheel for Q.',
         testIds: {

@@ -4,8 +4,9 @@
 /** Delay and polarity that bring the sound of one DSP group in phase with that of another, at one point. */
 
 import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
-import { compileDspChain, evaluateCompiledDspAtFrequency } from 'stagebus/dsp';
+import { evaluateCompiledDspAtFrequency } from 'stagebus/dsp';
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
+import { compileGroupChain } from '../model/filter-chain.js';
 import type { DspGroup, ProjectScene } from '../model/project-types.js';
 import {
   findCrossover,
@@ -359,9 +360,15 @@ function recommendFirstArrival(
   );
 }
 
-/** Phase in radians of the filters of a group, without its delay and polarity. */
+/**
+ * Phase in radians of the filters of a group, without its delay and polarity. The global filter is left
+ * out: it turns the phase of both groups alike.
+ */
 function filterPhaseAt(group: DspGroup, frequencyHz: number): number {
-  const chain = compileDspChain({ ...group.dsp, delayMs: 0, invertPolarity: false });
+  const chain = compileGroupChain(
+    {},
+    { ...group, dsp: { ...group.dsp, delayMs: 0, invertPolarity: false } },
+  );
   const response = evaluateCompiledDspAtFrequency(chain, frequencyHz);
   return Math.atan2(response.im, response.re);
 }
