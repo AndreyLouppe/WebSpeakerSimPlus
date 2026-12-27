@@ -65,6 +65,11 @@ async function listProjects(page: Page): Promise<string[]> {
   await expect(page.getByTestId('btn-save-project-db')).toBeVisible();
   const names = await page.locator('wss-projects-modal .proj-card strong').allTextContents();
   await page.keyboard.press('Escape');
+  // The browser tells the app of the closing in a later task, which would also close a list opened before it
+  await page.waitForFunction(() => {
+    const app = document.querySelector('web-speaker-sim-app')!;
+    return !app.shadowRoot!.querySelector('wss-projects-modal')!.open;
+  });
   return names;
 }
 

@@ -6,7 +6,8 @@ Written on 27 December 2026, 01:30 UTC, and again at every merge and every stop.
 
 ## Open
 
-Nothing in this branch.
+- **F30, to look into:** in 1 of 120 runs of `parity-F30.spec.ts` ("an edit right before the tab closes"), with 8 browsers on 4 cores, the work of the
+  closed tab was not in `Projects`. Not known: whether its last word was never written, or the other tab wrote before it saw it. Seen under overload only.
 
 ## Merged
 

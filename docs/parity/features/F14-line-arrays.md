@@ -104,7 +104,7 @@ rounding leaves over goes to the lowest gaps. `placeLineArrayBoxes` ignores the 
 - [x] AC6 (E2E): add, type angles key by key, preset, drag, tilt handle, copy setup, save, reload, delete, undo.
 - [x] AC7 (E2E): the level under the pointer is that of a microphone at 1/3 octave; aim distances agree with the section.
 - [x] AC8 (MCP): create, edit one splay angle, sweep an angle, describe, report.
-- [x] AC9: map time with 2 × 12 boxes against 24 point sources: within 1.3 times.
+- [x] AC9: map time with 2 × 12 boxes against 24 point sources: within 1.3 times (1.4 in a band since F31, whose bands are right in every direction).
 
 ## Out of scope
 

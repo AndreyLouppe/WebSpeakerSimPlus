@@ -16,6 +16,8 @@ import { ProjectStore } from '../model/project-store.js';
 import { applySplayPreset } from './line-array.js';
 
 const HIGHEST_RATIO = 1.3;
+/** Since F31, a box is two rays in a band, right off the aim too: 1.28 in the middle of 16 runs, 1.24 to 1.30. */
+const HIGHEST_BAND_RATIO = 1.4;
 const THIRD: AnalysisBandSelection = {
   kind: 'single',
   frequencyHz: 1000,
@@ -58,11 +60,11 @@ function ratioOf(
 }
 
 it.each([
-  ['coarse', 'broadband', BROADBAND],
-  ['fine', 'broadband', BROADBAND],
-  ['coarse', 'a third octave', THIRD],
-] as const)('%s map, %s', SPEED_TEST_OPTIONS, (quality, _name, bandSelection) => {
-  expect(ratioOf(12, quality, bandSelection)).toBeLessThanOrEqual(HIGHEST_RATIO);
+  ['coarse', 'broadband', BROADBAND, HIGHEST_RATIO],
+  ['fine', 'broadband', BROADBAND, HIGHEST_RATIO],
+  ['coarse', 'a third octave', THIRD, HIGHEST_BAND_RATIO],
+] as const)('%s map, %s', SPEED_TEST_OPTIONS, (quality, _name, bandSelection, highest) => {
+  expect(ratioOf(12, quality, bandSelection)).toBeLessThanOrEqual(highest);
 });
 
 it('notices half as many boxes more', SPEED_TEST_OPTIONS, () => {

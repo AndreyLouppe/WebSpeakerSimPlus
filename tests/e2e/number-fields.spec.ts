@@ -100,8 +100,10 @@ test('unfinished text stores nothing, and a change from elsewhere shows', async 
   await expect(field).toHaveValue('1.50');
   expect(await stored(page, path)).toBe(1.5);
 
-  // Undo and a move while the focus stays
-  await page.evaluate(() => {
+  // Undo and a move while the focus stays. No hand is as fast as a script, which can undo within the task of
+  // the last key, when the field still keeps its text: that task ends first
+  await page.evaluate(async () => {
+    await new Promise((resolve) => setTimeout(resolve));
     document.querySelector<WebSpeakerSimApp>('web-speaker-sim-app')!.store.undo();
   });
   await expect(field).not.toHaveValue('1.50');
