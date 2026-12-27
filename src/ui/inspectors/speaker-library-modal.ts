@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 /**
- * `<wss-speaker-library-modal>` Lit 3 modal combining Catalog, Datasheet Spec Builder,
+ * `<wss-speaker-library-modal>` Lit 3 modal combining Catalog, Build from a data sheet,
  * and client-side `.gll` / `.clf` / `.frd` / `.csv` / `.json` Loudspeaker File Importer.
  */
 
@@ -26,6 +26,7 @@ import {
   renderSpecBuilderTab,
   type SpecBuilderDraft,
 } from './spec-builder-tab.js';
+import { themeControls } from '../theme.js';
 
 type LibraryModalTab = 'catalog' | 'spec-builder' | 'import';
 
@@ -35,6 +36,7 @@ export class WssSpeakerLibraryModal extends LitElement {
   static styles = [
     sbusTokensCss,
     sbusControlsCss,
+    themeControls,
     css`
       :where(button, select, input, a, [tabindex]):focus-visible {
         outline: 2px solid var(--_sbus-accent-bright);
@@ -43,36 +45,30 @@ export class WssSpeakerLibraryModal extends LitElement {
 
       .tabs {
         display: flex;
-        gap: 6px;
-        padding: 8px 14px;
-        background: var(--_sbus-bg-input);
+        gap: 18px;
+        padding: 0 18px;
         border-bottom: 1px solid var(--_sbus-border-subtle);
       }
 
       .tab-btn {
-        position: relative;
+        padding: 10px 0 9px;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        background: none;
+        color: var(--_sbus-text-muted);
         font: inherit;
-        background: var(--_sbus-bg-elevated);
-        color: var(--_sbus-text-secondary);
-        border: 1px solid var(--_sbus-border-card);
-        border-radius: var(--_sbus-radius-sm, 3px);
-        padding: 4px 10px;
-        font-size: 11.5px;
-        font-weight: 500;
+        font-size: 12.5px;
         cursor: pointer;
       }
 
-      .tab-btn:is([aria-selected='true'], [data-active='true']) {
-        background: var(--_sbus-accent);
-        border-color: var(--_sbus-accent-bright);
-        color: var(--_sbus-text-on-accent);
+      .tab-btn:hover {
+        color: var(--_sbus-text-primary);
       }
 
-      .tab-btn:is([aria-selected='true'], [data-active='true'])::after {
-        content: '';
-        position: absolute;
-        inset: auto 2px 0;
-        border-block-end: 2px solid var(--_sbus-accent-bright);
+      .tab-btn:is([aria-selected='true'], [data-active='true']) {
+        border-bottom-color: var(--_sbus-accent);
+        color: var(--_sbus-text-primary);
+        font-weight: 600;
       }
 
       .body {
@@ -81,50 +77,81 @@ export class WssSpeakerLibraryModal extends LitElement {
         flex: 1;
       }
 
+      .spk-group {
+        margin: 18px 0 4px;
+        font-size: 12.5px;
+        font-weight: 600;
+      }
+
+      .spk-group:first-child {
+        margin-top: 2px;
+      }
+
       .spk-list {
         display: flex;
         flex-direction: column;
-        gap: 6px;
       }
 
-      .spk-card-wrap {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
+      .spk-card-wrap + .spk-card-wrap {
+        border-top: 1px solid var(--_sbus-border-subtle);
       }
 
+      /* Coverage, band and level stand under each other, to compare one loudspeaker with the next */
       .spk-card {
-        display: flex;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 72px 104px 96px auto;
         align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 8px 10px;
-        background: var(--_sbus-bg-card);
-        border: 1px solid var(--_sbus-border-subtle);
-        border-radius: var(--_sbus-radius-md, 4px);
+        gap: 12px;
+        padding: 8px 0;
+        font-size: 12.5px;
+      }
+
+      .spk-card > span {
+        color: var(--_sbus-text-secondary);
+        white-space: nowrap;
+      }
+
+      .spk-name {
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+
+      .spk-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 4px;
+        min-inline-size: 136px;
+      }
+
+      .spk-actions .sbus-btn {
+        background: transparent;
+        color: var(--_sbus-text-muted);
+      }
+
+      .spk-actions .sbus-btn:hover {
+        background: var(--_sbus-bg-hover);
+        color: var(--_sbus-text-primary);
       }
 
       .spk-acoustics-preview {
-        padding: 0 2px 4px;
+        padding: 0 0 12px;
       }
 
       .spk-meta {
-        font-size: 11px;
-        color: var(--_sbus-text-muted);
         margin-top: 2px;
-        font-family: var(--_sbus-font-mono);
+        color: var(--_sbus-text-muted);
+        font-size: 12px;
       }
 
-      .badge {
-        display: inline-block;
-        font-size: 9.5px;
-        text-transform: uppercase;
-        padding: 1px 5px;
-        border-radius: var(--_sbus-radius-sm, 3px);
-        background: var(--_sbus-bg-elevated);
-        border: 1px solid var(--_sbus-border-strong);
-        color: var(--_sbus-accent-bright);
-        margin-left: 6px;
+      @media (max-width: 720px) {
+        .spk-card {
+          grid-template-columns: repeat(3, auto);
+          justify-content: start;
+        }
+
+        .spk-card > div {
+          grid-column: 1 / -1;
+        }
       }
 
       .form-grid {
@@ -180,7 +207,7 @@ export class WssSpeakerLibraryModal extends LitElement {
         border-radius: var(--_sbus-radius-md, 4px);
         background: var(--_sbus-bg-header);
         border: 1px solid var(--_sbus-accent-bright);
-        font-size: 11.5px;
+        font-size: 12px;
       }
     `,
   ];
@@ -328,8 +355,8 @@ export class WssSpeakerLibraryModal extends LitElement {
     return html`
       <sbus-modal
         .open=${this.open}
-        modalTitle="Loudspeaker Library, Spec Builder & File Importer"
-        maxWidth="700px"
+        modalTitle="Loudspeaker library"
+        maxWidth="820px"
         docRegion="speaker-library-modal"
         dialogTestId="speaker-library-modal"
         closeButtonTestId="btn-close-library-modal"
@@ -386,7 +413,7 @@ export class WssSpeakerLibraryModal extends LitElement {
             tabindex=${this.activeTab === 'spec-builder' ? '0' : '-1'}
             @click=${() => (this.activeTab = 'spec-builder')}
           >
-            Datasheet Spec Builder
+            Build from a data sheet
           </button>
           <button
             type="button"
@@ -400,7 +427,7 @@ export class WssSpeakerLibraryModal extends LitElement {
             tabindex=${this.activeTab === 'import' ? '0' : '-1'}
             @click=${() => (this.activeTab = 'import')}
           >
-            Import .gll / .clf / .frd / .json
+            Import a file
           </button>
         </div>
 

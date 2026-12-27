@@ -75,7 +75,7 @@ export const WSS_HELP_SHORTCUTS: readonly HelpShortcutItem[] = [
     keys: 'Delete / Backspace',
     action: 'Delete the selected objects (a layout picture: Delete only)',
   },
-  { keys: 'L', action: 'Open Loudspeaker Library, Spec Builder & Importer' },
+  { keys: 'L', action: 'Open the loudspeaker library' },
   { keys: '1 / 2 / 3', action: 'Switch Viewport Layout (Split / Plan / Section)' },
   { keys: 'Cmd / Ctrl + S', action: 'Save project directly to .wss-project.json file' },
   { keys: 'Cmd / Ctrl + Z', action: 'Undo last scene or colormap edit' },

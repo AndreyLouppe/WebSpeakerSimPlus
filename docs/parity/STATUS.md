@@ -11,6 +11,9 @@ Written on 27 December 2026, 01:30 UTC, and again at every merge and every stop.
 
 ## Merged
 
+- **F33 Interface with priorities** (asked for by the user on 27 December). New names for many buttons and parts: see
+  [F33](features/F33-interface.md). Full gate and review. The pictures of the guide are new. Not tried: a real phone (touch
+  was simulated in Chromium), Firefox, Safari, a screen reader, the installed app.
 - **F19 Global filter, bypass, solo, filter files.** Full gate and review. Not tried: a filter file that another program wrote, a real phone, Firefox,
   Safari. A deleted group leaves the solo; the last one gives the others their switches back.
 - **F32 Real GLL files come in right.** Full gate and review. Checked with eight files of one maker, which are not in the repository. Not checked: other
@@ -21,8 +24,7 @@ Written on 27 December 2026, 01:30 UTC, and again at every merge and every stop.
 - **F30 Work kept per tab, failures said (from the original project).** Full gate and review. Not tried: Firefox, Safari, a real private window,
   a computer that sleeps. Known: a crash can take the last minute of the last tab; without Web Locks (old browsers), three or more copies of one
   tab can lose a state; two tabs on the same file on disk: the last to save wins; a loudspeaker deleted in one tab is missing in another that uses it.
-- **F29 Precise and fast broadband maps.** Full gate and review. Not tried: imported GLL and CLF files with it, a phone, Firefox, Safari. Two
-  pictures of the guide still show the old figures (`03-frontfills-coverage-histogram`, `t06-02-outdoor-endfire-delay-ring`).
+- **F29 Precise and fast broadband maps.** Full gate and review. Not tried: imported GLL and CLF files with it, a phone, Firefox, Safari.
 - **F15 Auto splay.** Full gate and review. Not tried: imported loudspeakers with off-axis phase, a real touch screen, Firefox, Safari. The
   offline start of its worker was tried by hand only.
 - **F14 Line arrays.** Full gate and review. The boxes are generic models. Not tried: printing the report with arrays, GLL and CLF

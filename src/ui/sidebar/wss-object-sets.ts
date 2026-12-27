@@ -28,6 +28,7 @@ import {
   type SetKind,
 } from '../../model/object-sets.js';
 import type { ProjectStore } from '../../model/project-store.js';
+import { themeControls } from '../theme.js';
 
 const ROWS = [
   { kind: 'source', title: 'Sources', oneOf: 'source' },
@@ -57,6 +58,7 @@ export class WssObjectSets extends LitElement {
   static styles = [
     sbusTokensCss,
     sbusControlsCss,
+    themeControls,
     css`
       :host {
         display: block;
@@ -64,8 +66,14 @@ export class WssObjectSets extends LitElement {
 
       .sets {
         display: grid;
-        gap: 4px;
-        margin-block-end: 8px;
+        gap: 6px;
+        margin: 18px 4px 8px 8px;
+      }
+
+      .heading {
+        color: var(--_sbus-text-primary);
+        font-size: 12.5px;
+        font-weight: 600;
       }
 
       .row {
@@ -255,7 +263,8 @@ export class WssObjectSets extends LitElement {
     const rows = ROWS.filter(({ kind }) => listMemberIds(this.store.scene, kind).length > 1);
     if (rows.length === 0) return nothing;
     return html`
-      <div class="sets">
+      <div class="sets" role="group" aria-label="Sets: what is on together">
+        <span class="heading">Sets</span>
         ${rows.map((row) =>
           this.edit?.kind === row.kind ? this.renderEdit(row, this.edit) : this.renderList(row),
         )}

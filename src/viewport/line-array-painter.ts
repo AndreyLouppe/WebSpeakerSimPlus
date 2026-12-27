@@ -20,12 +20,7 @@ import {
 import type { PlacedBox } from '../physics/line-array.js';
 import { listLineArrayTwins } from '../physics/radiator-expander.js';
 import { DEG_TO_RAD, type Vec3 } from '../physics/transform3d.js';
-import {
-  FAR_OPACITY,
-  FAR_TEXT_OPACITY,
-  chooseBestRectPlacement,
-  nameWithDistance,
-} from './cad-entity-painter.js';
+import { FAR_OPACITY, FAR_TEXT_OPACITY, nameWithDistance } from './cad-entity-painter.js';
 import type { OccupiedPillRect, ViewportMode } from './cad-grid-ruler.js';
 import {
   endOfAim,
@@ -33,6 +28,13 @@ import {
   type LineArrayLayout,
   type ScreenPoint,
 } from './line-array-layout.js';
+import {
+  addMapLabel,
+  LABEL_RANK,
+  MAP_LABEL_FONT,
+  writeOnMap,
+  type MapLabelQueue,
+} from './map-labels.js';
 import { worldToScreen, type ViewportCamera2D } from './viewport-coords.js';
 
 /** Radius of the coverage in plan, as for point sources. */
@@ -47,6 +49,7 @@ interface ViewParams {
   readonly cssWidth: number;
   readonly cssHeight: number;
   readonly occupiedPills?: OccupiedPillRect[];
+  readonly labels?: MapLabelQueue;
 }
 
 /** Draws every line array with its symmetric counterpart. */
@@ -247,7 +250,7 @@ function drawAim(
 
 function drawName(
   ctx: CanvasRenderingContext2D,
-  { cssWidth, cssHeight, occupiedPills }: ViewParams,
+  { cssWidth, cssHeight, occupiedPills, labels }: ViewParams,
   { name, boxes, muted }: LineArrayInstance,
   at: {
     readonly px: number;
@@ -259,36 +262,39 @@ function drawName(
 ): void {
   const { px, py } = at;
   occupiedPills?.push({ x: px - 9, y: py - 9, w: 18, h: 18 });
-  const label = `${at.isSelected ? nameWithDistance(name, at.offM) : name} [${boxes.length}]${muted ? ' (M)' : ''}`;
-  ctx.font = 'bold 10px -apple-system, BlinkMacSystemFont, sans-serif';
+  const shownName = at.isSelected ? nameWithDistance(name, at.offM) : name;
+  const mutedTag = muted ? ' (M)' : '';
+  ctx.font = MAP_LABEL_FONT;
   if (at.isFar && !muted) ctx.globalAlpha = FAR_TEXT_OPACITY;
-  const width = ctx.measureText(label).width;
+  const text = `${shownName} [${boxes.length}]${mutedTag}`;
+  const width = ctx.measureText(text).width;
   const height = 13;
   const place = (x: number, y: number, penalty?: number) => ({
     x: Math.max(6, Math.min(cssWidth - width - 6, x)),
     y: Math.max(4, Math.min(cssHeight - height - 4, y)),
     penalty,
   });
-  const { x, y } = chooseBestRectPlacement(
-    [
-      place(px + 10, py - 18),
-      place(px - width / 2, py - 24, 4),
-      place(px - width - 10, py - 18, 6),
-      place(px + 10, py + 8, 8),
-    ],
-    width,
-    height,
-    occupiedPills ?? [],
+  addMapLabel(
+    ctx,
+    occupiedPills,
+    {
+      rank: at.isSelected ? LABEL_RANK.selected : LABEL_RANK.source,
+      forms: [
+        {
+          width,
+          height,
+          places: [
+            place(px + 10, py - 18),
+            place(px - width / 2, py - 24, 4),
+            place(px - width - 10, py - 18, 6),
+            place(px + 10, py + 8, 8),
+          ],
+          draw: (to) => writeOnMap(ctx, text, to, { font: MAP_LABEL_FONT, color: '#f8fafc' }),
+        },
+      ],
+    },
+    labels,
   );
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.strokeStyle = 'rgba(6, 9, 17, 0.9)';
-  ctx.lineWidth = 3;
-  ctx.lineJoin = 'round';
-  ctx.strokeText(label, x, y);
-  ctx.fillStyle = '#f8fafc';
-  ctx.fillText(label, x, y);
-  occupiedPills?.push({ x: x - 2, y: y - 1, w: width + 4, h: height + 2 });
 }
 
 function tracePolygon(ctx: CanvasRenderingContext2D, points: readonly ScreenPoint[]): void {

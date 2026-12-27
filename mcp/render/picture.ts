@@ -120,6 +120,7 @@ export async function drawPicture(project: Project, request: PictureRequest): Pr
     scene,
     speakerMap: speakers,
     selected: null,
+    keepNames: true,
     virtualMicResponses: heatmap
       ? scene.virtualMics
           .filter((mic) => mic.enabled)

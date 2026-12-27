@@ -28,6 +28,15 @@ import {
 } from '../physics/sub-array-designer.js';
 import { DEG_TO_RAD, RAD_TO_DEG, type Vec3 } from '../physics/transform3d.js';
 import { traceRoundRect, type OccupiedPillRect, type ViewportMode } from './cad-grid-ruler.js';
+import {
+  addMapLabel,
+  LABEL_RANK,
+  MAP_LABEL_FONT,
+  MAP_NOTE_FONT,
+  writeOnMap,
+  type LabelForm,
+  type MapLabelQueue,
+} from './map-labels.js';
 import { worldToScreen, type ViewportCamera2D, type WorldPoint2D } from './viewport-coords.js';
 
 const AIM_HANDLE_LENGTH_M = 3.2;
@@ -47,47 +56,6 @@ const SAME_PLACE_M = 0.05;
 type AnglePart = Pick<SectionPlane, 'angleDeg'>;
 type PlanePart = Pick<SectionPlane, 'xM' | 'yM' | 'angleDeg'>;
 const AT_ZERO: PlanePart = { xM: 0, yM: 0, angleDeg: 0 };
-
-function rectOverlapArea(
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  occupied: readonly OccupiedPillRect[],
-): number {
-  let area = 0;
-  for (const r of occupied) {
-    const ox = Math.min(x + w, r.x + r.w) - Math.max(x, r.x);
-    const oy = Math.min(y + h, r.y + r.h) - Math.max(y, r.y);
-    if (ox > 0 && oy > 0) {
-      area += ox * oy;
-    }
-  }
-  return area;
-}
-
-/** The first place without an overlap, or the one with the least. */
-export function chooseBestRectPlacement(
-  candidates: ReadonlyArray<{ readonly x: number; readonly y: number; readonly penalty?: number }>,
-  w: number,
-  h: number,
-  occupied: readonly OccupiedPillRect[],
-): { readonly x: number; readonly y: number } {
-  let best = candidates[0];
-  let bestScore = Infinity;
-  for (const c of candidates) {
-    const overlap = rectOverlapArea(c.x, c.y, w, h, occupied);
-    const score = overlap + (c.penalty ?? 0);
-    if (overlap === 0 && (c.penalty ?? 0) === 0) {
-      return { x: c.x, y: c.y };
-    }
-    if (score < bestScore) {
-      bestScore = score;
-      best = c;
-    }
-  }
-  return { x: best.x, y: best.y };
-}
 
 /**
  * A direction of a source as a view shows it: across and up, 1 long when it lies in the view. The
@@ -156,6 +124,7 @@ export function drawSubArrays(
     readonly cssWidth: number;
     readonly cssHeight: number;
     readonly occupiedPills?: OccupiedPillRect[];
+    readonly labels?: MapLabelQueue;
   },
 ): void {
   const {
@@ -168,6 +137,7 @@ export function drawSubArrays(
     cssWidth,
     cssHeight,
     occupiedPills,
+    labels,
   } = params;
 
   const plane = resolveSectionPlane(scene);
@@ -239,7 +209,7 @@ export function drawSubArrays(
       h: 18,
     });
 
-    ctx.font = 'bold 10px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.font = MAP_LABEL_FONT;
     if (opacity < 1) ctx.globalAlpha = FAR_TEXT_OPACITY;
     const modeTag =
       sa.mode === 'cardioid-csa'
@@ -249,27 +219,40 @@ export function drawSubArrays(
           : sa.mode === 'delay-arc'
             ? 'ARC'
             : 'BS';
-    const saLabel = `${isSel ? nameWithDistance(sa.name, offM) : sa.name} [${formatSubArrayBoxCount(sa)} ${modeTag}]${sa.muted ? ' (M)' : ''}`;
-    const saTw = ctx.measureText(saLabel).width;
-    const saTh = 13;
-    const clampSaX = (x: number) => Math.max(6, Math.min(cssWidth - saTw - 6, x));
-    const clampSaY = (y: number) => Math.max(4, Math.min(cssHeight - saTh - 4, y));
-    const saCandidates = [
-      { x: clampSaX(originScr.px + 10), y: clampSaY(originScr.py - 18) },
-      { x: clampSaX(originScr.px + 10), y: clampSaY(originScr.py + 8) },
-      { x: clampSaX(originScr.px - saTw - 10), y: clampSaY(originScr.py - 18), penalty: 6 },
-      { x: clampSaX(originScr.px - saTw * 0.5), y: clampSaY(originScr.py + 16), penalty: 8 },
-    ];
-    const saPos = chooseBestRectPlacement(saCandidates, saTw, saTh, occupiedPills ?? []);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.strokeStyle = 'rgba(6, 9, 17, 0.9)';
-    ctx.lineWidth = 3;
-    ctx.lineJoin = 'round';
-    ctx.strokeText(saLabel, saPos.x, saPos.y);
-    ctx.fillStyle = '#fde68a';
-    ctx.fillText(saLabel, saPos.x, saPos.y);
-    occupiedPills?.push({ x: saPos.x - 2, y: saPos.y - 1, w: saTw + 4, h: saTh + 2 });
+    const name = isSel ? nameWithDistance(sa.name, offM) : sa.name;
+    const mutedTag = sa.muted ? ' (M)' : '';
+    const writeForm = (text: string): LabelForm => {
+      const width = ctx.measureText(text).width;
+      const height = 13;
+      const place = (x: number, y: number, penalty?: number) => ({
+        x: Math.max(6, Math.min(cssWidth - width - 6, x)),
+        y: Math.max(4, Math.min(cssHeight - height - 4, y)),
+        penalty,
+      });
+      return {
+        width,
+        height,
+        places: [
+          place(originScr.px + 10, originScr.py - 18),
+          place(originScr.px + 10, originScr.py + 8),
+          place(originScr.px - width - 10, originScr.py - 18, 6),
+          place(originScr.px - width * 0.5, originScr.py + 16, 8),
+        ],
+        draw: (at) => writeOnMap(ctx, text, at, { font: MAP_LABEL_FONT, color: '#fde68a' }),
+      };
+    };
+    addMapLabel(
+      ctx,
+      occupiedPills,
+      {
+        rank: isSel ? LABEL_RANK.selected : LABEL_RANK.source,
+        forms: [
+          writeForm(`${name} [${formatSubArrayBoxCount(sa)} ${modeTag}]${mutedTag}`),
+          writeForm(`${name}${mutedTag}`),
+        ],
+      },
+      labels,
+    );
     ctx.restore();
   }
 }
@@ -288,10 +271,20 @@ export function drawPointSources(
     readonly cssWidth: number;
     readonly cssHeight: number;
     readonly occupiedPills?: OccupiedPillRect[];
+    readonly labels?: MapLabelQueue;
   },
 ): void {
-  const { mode, scene, speakerMap, groupColors, camera, cssWidth, cssHeight, occupiedPills } =
-    params;
+  const {
+    mode,
+    scene,
+    speakerMap,
+    groupColors,
+    camera,
+    cssWidth,
+    cssHeight,
+    occupiedPills,
+    labels,
+  } = params;
 
   const plane = resolveSectionPlane(scene);
   for (const ps of scene.pointSources) {
@@ -334,6 +327,7 @@ export function drawPointSources(
         isMirroredTwin: true,
         muted: ps.muted,
         occupiedPills,
+        labels,
       });
     }
 
@@ -353,6 +347,7 @@ export function drawPointSources(
       isMirroredTwin: false,
       muted: ps.muted,
       occupiedPills,
+      labels,
     });
   }
 }
@@ -370,9 +365,10 @@ export function drawVirtualMics(
     readonly cssWidth: number;
     readonly cssHeight: number;
     readonly occupiedPills: OccupiedPillRect[];
+    readonly labels?: MapLabelQueue;
   },
 ): void {
-  const { mode, scene, micSplMap, camera, cssWidth, cssHeight, occupiedPills } = params;
+  const { mode, scene, micSplMap, camera, cssWidth, cssHeight, occupiedPills, labels } = params;
   const plane = resolveSectionPlane(scene);
   const activeMics = scene.virtualMics
     .filter((mic) => mic.enabled)
@@ -418,65 +414,113 @@ export function drawVirtualMics(
     occupiedPills.push({ x: p.px - 9, y: p.py - 9, w: 18, h: 18 });
   }
 
-  // Pass 2: Place and draw all mic pills against all zones, speakers, sub arrays, and mic dots
-  for (const { mic, name, opacity, screen: p } of activeMics) {
-    ctx.save();
+  // Pass 2: The readings, which get their place before the names of the loudspeakers and zones
+  for (const { mic, isSel, name, opacity, screen: p } of activeMics) {
     const splVal = micSplMap.get(mic.id);
-    const badge =
-      splVal !== undefined && splVal > -100 ? `${name} · ${formatFixed(splVal, 1)} dBA` : name;
-    ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
-    const bw = ctx.measureText(badge).width + 10;
-    const bh = 19;
-    const clampX = (x: number) => Math.max(6, Math.min(cssWidth - bw - 6, x));
-    const clampY = (y: number) => Math.max(6, Math.min(cssHeight - bh - 6, y));
-    const candidates = [
-      { x: clampX(p.px + 11), y: clampY(p.py - bh * 0.5) },
-      { x: clampX(p.px - bw * 0.5), y: clampY(p.py - bh - 11), penalty: 2 },
-      { x: clampX(p.px - bw * 0.5), y: clampY(p.py + 11), penalty: 2 },
-      { x: clampX(p.px - 11 - bw), y: clampY(p.py - bh * 0.5), penalty: 4 },
-      { x: clampX(p.px + 10), y: clampY(p.py - bh - 10), penalty: 6 },
-      { x: clampX(p.px + 10), y: clampY(p.py + 10), penalty: 6 },
-      { x: clampX(p.px - bw - 10), y: clampY(p.py - bh - 10), penalty: 8 },
-      { x: clampX(p.px - bw - 10), y: clampY(p.py + 10), penalty: 8 },
-      { x: clampX(p.px - bw * 0.5), y: clampY(p.py - bh - 32), penalty: 12 },
-      { x: clampX(p.px - bw * 0.5), y: clampY(p.py + 32), penalty: 12 },
-    ];
-    const chosen = chooseBestRectPlacement(candidates, bw, bh, occupiedPills);
-    const bx = chosen.x;
-    const by = chosen.y;
-    occupiedPills.push({ x: bx - 3, y: by - 3, w: bw + 6, h: bh + 6 });
-
-    const nearX = Math.max(bx, Math.min(bx + bw, p.px));
-    const nearY = Math.max(by, Math.min(by + bh, p.py));
-    const edgeDist = Math.hypot(nearX - p.px, nearY - p.py);
-    if (edgeDist > 9) {
-      const ux = (nearX - p.px) / edgeDist;
-      const uy = (nearY - p.py) / edgeDist;
-      ctx.strokeStyle = mic.color;
-      ctx.globalAlpha = 0.72 * opacity;
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.moveTo(p.px + ux * 7, p.py + uy * 7);
-      ctx.lineTo(nearX, nearY);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1.0;
-
-    ctx.fillStyle = 'rgba(6, 9, 17, 0.90)';
-    ctx.strokeStyle = mic.color;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    traceRoundRect(ctx, bx, by, bw, bh, 4);
-    ctx.fill();
-    ctx.stroke();
-
-    // Always on a dark ground: another label must not shine through
-    ctx.fillStyle = opacity < 1 ? '#94a3b8' : '#f8fafc';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(badge, bx + 5, by + bh * 0.5);
-    ctx.restore();
+    const reading =
+      splVal !== undefined && splVal > -100 ? `${formatFixed(splVal, 1)} dBA` : undefined;
+    const full = formReading(ctx, { p, color: mic.color, opacity, cssWidth, cssHeight }, [
+      name,
+      reading,
+    ]);
+    addMapLabel(
+      ctx,
+      occupiedPills,
+      {
+        rank: isSel ? LABEL_RANK.selected : LABEL_RANK.reading,
+        forms: reading
+          ? [
+              full,
+              // Its color tells which microphone it is
+              formReading(ctx, { p, color: mic.color, opacity, cssWidth, cssHeight }, [
+                undefined,
+                reading,
+              ]),
+            ]
+          : [full],
+      },
+      labels,
+    );
   }
+}
+
+/** The name of a microphone in grey, and its level, which counts, in white. */
+function formReading(
+  ctx: CanvasRenderingContext2D,
+  at: {
+    readonly p: { readonly px: number; readonly py: number };
+    readonly color: string;
+    readonly opacity: number;
+    readonly cssWidth: number;
+    readonly cssHeight: number;
+  },
+  [name, reading]: readonly [string | undefined, string | undefined],
+): LabelForm {
+  const { p, color, opacity, cssWidth, cssHeight } = at;
+  const widthOf = (text: string | undefined, font: string): number => {
+    if (!text) return 0;
+    ctx.font = font;
+    return ctx.measureText(text).width;
+  };
+  const nameWidth = widthOf(name, MAP_NOTE_FONT);
+  const gap = name && reading ? 7 : 0;
+  const bw = nameWidth + gap + widthOf(reading, MAP_LABEL_FONT) + 14;
+  const bh = 20;
+  const place = (x: number, y: number, penalty?: number) => ({
+    x: Math.max(6, Math.min(cssWidth - bw - 6, x)),
+    y: Math.max(6, Math.min(cssHeight - bh - 6, y)),
+    penalty,
+  });
+  return {
+    width: bw,
+    height: bh,
+    places: [
+      place(p.px + 11, p.py - bh * 0.5),
+      place(p.px - bw * 0.5, p.py - bh - 11, 2),
+      place(p.px - bw * 0.5, p.py + 11, 2),
+      place(p.px - 11 - bw, p.py - bh * 0.5, 4),
+      place(p.px + 10, p.py - bh - 10, 6),
+      place(p.px + 10, p.py + 10, 6),
+      place(p.px - bw - 10, p.py - bh - 10, 8),
+      place(p.px - bw - 10, p.py + 10, 8),
+      place(p.px - bw * 0.5, p.py - bh - 32, 12),
+      place(p.px - bw * 0.5, p.py + 32, 12),
+    ],
+    draw: ({ x: bx, y: by }) => {
+      const nearX = Math.max(bx, Math.min(bx + bw, p.px));
+      const nearY = Math.max(by, Math.min(by + bh, p.py));
+      const edgeDist = Math.hypot(nearX - p.px, nearY - p.py);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = color;
+      if (edgeDist > 9) {
+        ctx.globalAlpha = 0.72 * opacity;
+        ctx.beginPath();
+        ctx.moveTo(p.px + ((nearX - p.px) / edgeDist) * 7, p.py + ((nearY - p.py) / edgeDist) * 7);
+        ctx.lineTo(nearX, nearY);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(12, 13, 16, 0.92)';
+      ctx.beginPath();
+      traceRoundRect(ctx, bx, by, bw, bh, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const middle = by + bh * 0.5 + 0.5;
+      if (name) {
+        ctx.font = MAP_NOTE_FONT;
+        ctx.fillStyle = '#b4bac6';
+        ctx.fillText(name, bx + 7, middle);
+      }
+      if (reading) {
+        ctx.font = MAP_LABEL_FONT;
+        ctx.fillStyle = opacity < 1 ? '#b4bac6' : '#ffffff';
+        ctx.fillText(reading, bx + 7 + nameWidth + gap, middle);
+      }
+    },
+  };
 }
 
 function drawSinglePointSourceGlyph(
@@ -498,6 +542,7 @@ function drawSinglePointSourceGlyph(
     isMirroredTwin: boolean;
     muted: boolean;
     occupiedPills?: OccupiedPillRect[];
+    labels?: MapLabelQueue;
   },
 ): void {
   const {
@@ -511,6 +556,7 @@ function drawSinglePointSourceGlyph(
     speaker,
     color,
     occupiedPills,
+    labels,
   } = params;
   const at = placeInView(mode, plane, position);
   const p = worldToScreen(camera, cssWidth, cssHeight, at.u, at.v);
@@ -618,31 +664,43 @@ function drawSinglePointSourceGlyph(
 
   occupiedPills?.push({ x: p.px - 9, y: p.py - 9, w: 18, h: 18 });
 
-  ctx.font = 'bold 10px -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.font = MAP_LABEL_FONT;
   const name = params.isSelected ? nameWithDistance(params.label, params.offM) : params.label;
-  const psLabel = `${name}${params.muted ? ' (M)' : ''}`;
+  const text = `${name}${params.muted ? ' (M)' : ''}`;
   if (isFar && !params.muted) ctx.globalAlpha = FAR_TEXT_OPACITY;
-  const psTw = ctx.measureText(psLabel).width;
-  const psTh = 13;
-  const clampPsX = (x: number) => Math.max(6, Math.min(cssWidth - psTw - 6, x));
-  const clampPsY = (y: number) => Math.max(4, Math.min(cssHeight - psTh - 4, y));
-  const psCandidates = [
-    { x: clampPsX(p.px + 10), y: clampPsY(p.py - 18) },
-    { x: clampPsX(p.px + 10), y: clampPsY(p.py + 8) },
-    { x: clampPsX(p.px - psTw - 10), y: clampPsY(p.py - 18), penalty: 4 },
-    { x: clampPsX(p.px - psTw * 0.5), y: clampPsY(p.py - 24), penalty: 6 },
-    { x: clampPsX(p.px - psTw * 0.5), y: clampPsY(p.py + 12), penalty: 6 },
-  ];
-  const psPos = chooseBestRectPlacement(psCandidates, psTw, psTh, occupiedPills ?? []);
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.strokeStyle = 'rgba(6, 9, 17, 0.9)';
-  ctx.lineWidth = 3;
-  ctx.lineJoin = 'round';
-  ctx.strokeText(psLabel, psPos.x, psPos.y);
-  ctx.fillStyle = '#f8fafc';
-  ctx.fillText(psLabel, psPos.x, psPos.y);
-  occupiedPills?.push({ x: psPos.x - 2, y: psPos.y - 1, w: psTw + 4, h: psTh + 2 });
+  const width = ctx.measureText(text).width;
+  const height = 13;
+  const place = (x: number, y: number, penalty?: number) => ({
+    x: Math.max(6, Math.min(cssWidth - width - 6, x)),
+    y: Math.max(4, Math.min(cssHeight - height - 4, y)),
+    penalty,
+  });
+  addMapLabel(
+    ctx,
+    occupiedPills,
+    {
+      rank: params.isSelected
+        ? LABEL_RANK.selected
+        : params.isMirroredTwin
+          ? LABEL_RANK.twin
+          : LABEL_RANK.source,
+      forms: [
+        {
+          width,
+          height,
+          places: [
+            place(p.px + 10, p.py - 18),
+            place(p.px + 10, p.py + 8),
+            place(p.px - width - 10, p.py - 18, 4),
+            place(p.px - width * 0.5, p.py - 24, 6),
+            place(p.px - width * 0.5, p.py + 12, 6),
+          ],
+          draw: (at) => writeOnMap(ctx, text, at, { font: MAP_LABEL_FONT, color: '#f8fafc' }),
+        },
+      ],
+    },
+    labels,
+  );
 
   ctx.restore();
 }

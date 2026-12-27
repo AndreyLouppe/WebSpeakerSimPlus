@@ -14,7 +14,7 @@ test.describe('WebSpeakerSim End-to-End Application Suite', () => {
 
     await expect(page.getByTestId('app-topbar')).toBeVisible();
     const topbarBox = await page.getByTestId('app-topbar').boundingBox();
-    expect(topbarBox?.height).toBe(40);
+    expect(topbarBox?.height).toBe(48);
     await expect(page.getByTestId('viewport-plan')).toBeVisible();
     await expect(page.getByTestId('viewport-section')).toBeVisible();
     await expect(page.getByTestId('chart-drawer')).toBeVisible();
@@ -115,7 +115,7 @@ test.describe('WebSpeakerSim End-to-End Application Suite', () => {
     const metrics = page.getByTestId('coverage-metrics');
 
     // A broadband selection has no width to set
-    await expect(analysisBtn).toHaveText('Wide');
+    await expect(analysisBtn).toHaveText('Precision');
     await analysisBtn.click();
     await expect(bandwidthSelect).toBeDisabled();
     await analysisBtn.click();
@@ -157,7 +157,7 @@ test.describe('WebSpeakerSim End-to-End Application Suite', () => {
     // The top bar still holds in one row: its last button is in view
     await page.setViewportSize({ width: 1280, height: 720 });
     await expect(page.getByTestId('btn-help')).toBeInViewport();
-    expect((await page.getByTestId('app-topbar').boundingBox())?.height).toBe(40);
+    expect((await page.getByTestId('app-topbar').boundingBox())?.height).toBe(48);
   });
 
   test('takes distances typed key by key in the Subwoofer Array inspector', async ({ page }) => {

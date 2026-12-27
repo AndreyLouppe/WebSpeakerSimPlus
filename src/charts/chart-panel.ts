@@ -62,12 +62,12 @@ import {
 } from './wss-chart-adapter.js';
 
 const PLOT_TABS: readonly { readonly id: SimPlotType; readonly shortLabel: string }[] = [
-  { id: 'magnitude', shortLabel: 'Magnitude (dB)' },
-  { id: 'phase', shortLabel: 'Phase (°)' },
-  { id: 'group-delay', shortLabel: 'Group Delay' },
+  { id: 'magnitude', shortLabel: 'Response' },
+  { id: 'phase', shortLabel: 'Phase' },
+  { id: 'group-delay', shortLabel: 'Group delay' },
   { id: 'arrivals', shortLabel: 'Arrivals' },
-  { id: 'histogram', shortLabel: 'SPL Histogram' },
-  { id: 'level-distance', shortLabel: 'Level / Distance' },
+  { id: 'histogram', shortLabel: 'Spread' },
+  { id: 'level-distance', shortLabel: 'By distance' },
 ];
 
 /** From here on, the pattern of a pure tone is finer than the points of a line. */
@@ -180,41 +180,70 @@ export class WssChartPanel extends SbusChartPanelBase {
     sbusChartPanelStyles,
     css`
       :host {
+        container: chart / inline-size;
         display: grid;
         grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
       }
 
       .chart-header {
         grid-column: 1 / -1;
-        min-height: 29px;
-        height: 30px;
-        padding: 4px 10px;
-        font-size: 11px;
+        min-height: 36px;
+        height: 36px;
+        padding: 0 10px 0 14px;
+        gap: 16px;
+        font-family: var(--sbus-font-sans, system-ui, sans-serif);
+        font-size: 12px;
+      }
+
+      .header-left {
+        align-self: stretch;
       }
 
       .tab-group {
         display: flex;
-        align-items: center;
-        gap: 4px;
+        align-self: stretch;
+        gap: 16px;
         flex-shrink: 0;
       }
 
-      .tab-btn {
-        padding: 2px 8px;
-        font-size: 10.5px;
+      .tab-btn,
+      .tab-btn[data-active='true'] {
+        padding: 2px 0 0;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+        color: var(--sbus-text-muted, #979eab);
+        font-size: 12px;
+        font-weight: 400;
+      }
+
+      .tab-btn:hover {
+        color: var(--sbus-text-primary, #f1f2f4);
+      }
+
+      .tab-btn[data-active='true'] {
+        border-bottom-color: var(--sbus-accent, #d99a62);
+        color: var(--sbus-text-primary, #f1f2f4);
+        font-weight: 600;
+      }
+
+      .tab-btn::after {
+        display: none;
       }
 
       .span-select {
-        padding: 1px 22px 1px 6px;
-        background-position: right 6px center;
-        font-size: 10.5px;
-        margin-left: 4px;
+        padding: 3px 22px 3px 8px;
+        border-color: transparent;
+        background-position: right 7px center;
+        font-size: 12px;
       }
 
       .span-label {
-        color: var(--sbus-text-muted, #94a3b8);
-        font-size: 10px;
-        margin-left: 6px;
+        color: var(--sbus-text-muted, #979eab);
+        font-size: 12px;
+        margin-left: 10px;
       }
 
       /* In the empty strip between the header and the top of the graph */
@@ -287,22 +316,67 @@ export class WssChartPanel extends SbusChartPanelBase {
       /* Stays in view when the tabs are wider than the panel */
       wss-picture-button {
         position: sticky;
-        right: 0;
+        right: -10px;
         z-index: 1;
-        margin: 1px 0 1px auto;
+        margin: 1px -10px 1px auto;
+        padding-inline: 6px 10px;
+        background: var(--sbus-bg-header);
       }
 
       .legend-bar {
         display: flex;
         align-items: center;
         gap: 12px;
-        font-size: 10.5px;
-        color: var(--sbus-text-secondary, #cbd5e1);
-        font-family: var(--sbus-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        color: var(--sbus-text-muted, #979eab);
         min-width: 0;
         overflow-x: auto;
         white-space: nowrap;
         scrollbar-width: none;
+      }
+
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+      }
+
+      .legend-item .dot {
+        flex-shrink: 0;
+      }
+
+      .mic-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      /* Without room for both, the names stay: the levels are on the maps and in the panels */
+      @container chart (max-width: 1080px) {
+        .legend-bar:has(.legend-item:nth-of-type(2)) strong {
+          display: none;
+        }
+      }
+
+      @media (max-width: 720px) {
+        .stage {
+          touch-action: pan-y;
+        }
+
+        :host([data-handles]) .stage {
+          touch-action: none;
+        }
+      }
+
+      .sr-only {
+        position: absolute;
+        clip-path: inset(50%);
+      }
+
+      .legend-bar strong {
+        color: var(--sbus-text-primary, #f1f2f4);
+        font-weight: 600;
       }
 
       .legend-bar::-webkit-scrollbar {
@@ -513,6 +587,7 @@ export class WssChartPanel extends SbusChartPanelBase {
       }
     }
     super.updated(changed);
+    this.toggleAttribute('data-handles', (this.getSelectedEqBands()?.eqBands.length ?? 0) > 0);
     if (changed.has('cursorDomainX') || changed.has('plotType')) this.pointAtSplay();
   }
 
@@ -723,7 +798,7 @@ export class WssChartPanel extends SbusChartPanelBase {
           ${
             this.plotType === 'magnitude'
               ? html`
-                  <label class="span-label" for="wss-mag-span-select">Span:</label>
+                  <label class="sr-only" for="wss-mag-span-select">Span</label>
                   <select
                     id="wss-mag-span-select"
                     name="chart-mag-span"
@@ -737,13 +812,13 @@ export class WssChartPanel extends SbusChartPanelBase {
                     }}
                   >
                     <option value="auto-30" ?selected=${this.magSpanMode === 'auto-30'}>
-                      30 dB (Zoom)
+                      30 dB
                     </option>
                     <option value="auto-60" ?selected=${this.magSpanMode === 'auto-60'}>
-                      60 dB (Std)
+                      60 dB
                     </option>
                     <option value="auto-80" ?selected=${this.magSpanMode === 'auto-80'}>
-                      80 dB (Wide)
+                      80 dB
                     </option>
                   </select>
                 `
@@ -753,10 +828,11 @@ export class WssChartPanel extends SbusChartPanelBase {
         </div>
         <div class="legend-bar">
           ${buildMicLegend(mics, responses).map(
-            ({ color, name, detail }) => html`
-              <span class="legend-item">
+            ({ color, name, detail }, i) => html`
+              <span class="legend-item" title="${name} ${detail}">
                 <span class="dot" aria-hidden="true" style="background:${color}"></span>
-                ${name} ${detail}
+                <span class="mic-name">${name}</span>
+                <strong>${responses[i].broadbandSplADb.toFixed(1)} dBA</strong>
               </span>
             `,
           )}

@@ -10,6 +10,7 @@ import { sbusControlsCss, sbusTokensCss } from 'stagebus/ui';
 import { LitElement, css, html } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { SavedProjectRecord } from '../../model/session-storage.js';
+import { themeControls } from '../theme.js';
 
 @customElement('wss-projects-modal')
 /** Modal dialog for managing saved IndexedDB projects and workspace session resets. */
@@ -17,6 +18,7 @@ export class WssProjectsModal extends LitElement {
   static styles = [
     sbusTokensCss,
     sbusControlsCss,
+    themeControls,
     css`
       *,
       *::before,
@@ -84,7 +86,7 @@ export class WssProjectsModal extends LitElement {
     return html`
       <sbus-modal
         .open=${this.open}
-        modalTitle="Saved Browser Projects (IndexedDB)"
+        modalTitle="Projects saved in this browser"
         maxWidth="560px"
         docRegion="projects-modal"
         dialogTestId="projects-modal"
@@ -97,16 +99,19 @@ export class WssProjectsModal extends LitElement {
             data-testid="btn-save-project-db"
             @click=${this.onSaveCurrent}
           >
-            Save Current Scene ("${this.sceneName}")
+            Save “${this.sceneName}” here
           </button>
-          <button type="button" class="sbus-btn sbus-btn-danger" @click=${this.onResetAutosave}>
+          <button type="button" class="sbus-btn" @click=${this.onResetAutosave}>
             Reset Local Autosave
           </button>
         </div>
 
         ${
           this.savedProjects.length === 0
-            ? html`<div class="empty-note">No projects saved in IndexedDB yet.</div>`
+            ? html`<div class="empty-note">
+                Nothing saved here yet. Save the open project to come back to it later, or to try a
+                variant without losing this one.
+              </div>`
             : html`
                 <div class="proj-list">
                   ${this.savedProjects.map(
@@ -121,7 +126,7 @@ export class WssProjectsModal extends LitElement {
                         <div class="proj-btns">
                           <button
                             type="button"
-                            class="sbus-btn sbus-btn-primary"
+                            class="sbus-btn"
                             data-testid="btn-load-proj-${proj.id}"
                             @click=${() => this.onLoadProject(proj)}
                           >
@@ -129,7 +134,7 @@ export class WssProjectsModal extends LitElement {
                           </button>
                           <button
                             type="button"
-                            class="sbus-btn sbus-btn-danger"
+                            class="sbus-btn"
                             @click=${() => this.onDeleteProject(proj.id)}
                           >
                             Delete

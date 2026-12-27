@@ -98,7 +98,7 @@ test('AC10: the tab opens in a header of the same height, the column beside the 
   const wss = await openTab(page);
   const header = panel(page).locator('.chart-header');
   const { height } = await boxOf(header);
-  await expect(panel(page).getByRole('tab').last()).toHaveText('Level / Distance');
+  await expect(panel(page).getByRole('tab').last()).toHaveText('By distance');
   await expect(figures(page)).toBeVisible();
   await expect(panel(page).locator('.legend-item')).toHaveCount(0);
   const [graph, column, whole] = [
@@ -221,7 +221,7 @@ for (const font of [null, 'DejaVu Sans']) {
       await wss.selectChartTab('magnitude');
       const header = panel(page).locator('.chart-header');
       const { height } = await boxOf(header);
-      const tab = panel(page).getByRole('tab', { name: 'Level / Distance' });
+      const tab = panel(page).getByRole('tab', { name: 'By distance' });
       const picture = panel(page).getByTestId(WSS_TEST_IDS.pictureBtn);
       if (width >= 960 && !font) {
         // Without scrolling
@@ -238,7 +238,7 @@ for (const font of [null, 'DejaVu Sans']) {
       expect((await boxOf(header)).height).toBe(height);
       // Whole, and not under the picture button, which stays in view
       expect((await boxOf(tab)).right).toBeLessThanOrEqual((await boxOf(picture)).x + 0.5);
-      await panel(page).getByRole('tab', { name: 'Magnitude' }).click();
+      await panel(page).getByRole('tab', { name: 'Response' }).click();
       await expect(tab).toHaveAttribute('aria-selected', 'false');
     });
   }

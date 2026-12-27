@@ -40,11 +40,12 @@ export function formatAnalysisButtonLabel(store: ProjectStore): string {
   const width =
     store.scene.bandSelection.kind === 'single'
       ? resolveBandwidthOption(store.analysisBandwidthOctaves).shortLabel
-      : 'Wide';
+      : null;
   const { mode } = resolveSummationSettings(store.scene);
-  return [width, nameUnusualPrecision(store.scene), nameUnusualSummation(mode)]
-    .filter((part) => part !== null)
-    .join(' · ');
+  const parts = [width, nameUnusualPrecision(store.scene), nameUnusualSummation(mode)].filter(
+    (part) => part !== null,
+  );
+  return parts.join(' · ') || 'Precision';
 }
 
 /** Precision of a broadband selection, its error, and the note of an old project. */
@@ -116,7 +117,7 @@ export function renderAnalysisPopover(props: AnalysisPopoverProps): TemplateResu
         }
       }}
     >
-      <div class="sbus-popover-title">Analysis</div>
+      <div class="sbus-popover-title">Precision and summation</div>
       <div class="sbus-popover-grid">
         <div class="sbus-popover-row">
           <label for="analysis-bandwidth-select">Bandwidth</label>

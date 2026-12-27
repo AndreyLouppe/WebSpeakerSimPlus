@@ -7,7 +7,7 @@
  * Audience/Stage Surfaces, Virtual Microphones, Layout Pictures, and Venue Environment.
  */
 
-import { renderEntityTreeSection } from 'stagebus/ui';
+import { type EntityTreeRowItem, renderEntityTreeSection } from 'stagebus/ui';
 import { html, nothing, type TemplateResult } from 'lit';
 import type { SceneObjectRef } from '../../model/group-edit.js';
 import {
@@ -79,183 +79,97 @@ export function renderSceneSidebar(
       data-doc-region="scene-sidebar"
       @click=${readModifier}
     >
-      <wss-object-sets .store=${store}></wss-object-sets>
       ${renderEntityTreeSection({
-        title: `Layout Pictures (${pictures.length})`,
-        headerActions: html`${LAYOUT_PICTURE_VIEWS.map((view) => {
-          const hasPicture = pictures.some((other) => other.view === view);
-          return html`
-            <button
-              class="sbus-btn sbus-btn-xs"
-              data-testid=${PICTURE_VIEWS[view].testId}
-              title=${
-                hasPicture
-                  ? 'This view has a picture. Delete it to add another one.'
-                  : `Put a drawing or a photo behind the ${PICTURE_VIEWS[view].name} view`
-              }
-              ?disabled=${hasPicture || importingView !== null}
-              @click=${() => onAdd(view)}
-            >
-              ${importingView === view ? 'Reading…' : `+ ${PICTURE_VIEWS[view].name}`}
-            </button>
-          `;
-        })}`,
-        items: pictures.map(({ view, picture }) => ({
-          id: `layout-${view}`,
-          title: picture.name,
-          selected: isSel({ kind: 'layout-picture', id: view }),
-          color: '#94a3b8',
-          badge: PICTURE_VIEWS[view].name,
-          testId: `tree-layout-${view}`,
-          toggle: {
-            kind: 'button',
-            active: picture.visible,
-            activeLabel: 'On',
-            inactiveLabel: 'Off',
-            onToggle: (nextActive) => store.updateLayoutPicture(view, { visible: nextActive }),
-          },
-          onSelect: () => store.setSelection({ kind: 'layout-picture', id: view }),
-        })),
-      })}
-      ${
-        pictures.every(({ view }) => canShowLayoutPicture(scene, view))
-          ? ''
-          : html`<div class="sbus-insp-subtitle" data-testid="lp-angle-hint">
-              Section picture: 0° only
-            </div>`
-      }
-      ${renderEntityTreeSection({
-        title: `Point Sources (${scene.pointSources.length})`,
-        headerActions: html`
-          <button
+        title: 'Loudspeakers',
+        headerActions: html`<button
             class="sbus-btn sbus-btn-xs"
             data-testid="btn-add-point-source"
             title="Add Point Source (P)"
             @click=${() => store.addPointSource()}
           >
-            + Top
-          </button>
-        `,
-        items: scene.pointSources.map((ps) => ({
-          id: ps.id,
-          title: ps.name,
-          selected: isSel({ kind: 'point-source', id: ps.id }),
-          color: groupColor(ps.dspGroupId),
-          badge: ps.mirrorLeftRight ? 'L/R' : undefined,
-          testId: `tree-ps-${ps.id}`,
-          toggle: {
-            kind: 'button',
-            active: !ps.muted,
-            activeLabel: 'On',
-            inactiveLabel: 'Muted',
-            dangerWhenInactive: true,
-            onToggle: (nextActive) => store.updatePointSource(ps.id, { muted: !nextActive }),
-          },
-          onSelect: () => pick({ kind: 'point-source', id: ps.id }),
-        })),
-      })}
-      ${renderEntityTreeSection({
-        title: `Subwoofer Arrays (${scene.subArrays.length})`,
-        headerActions: html`
-          <button
+            + Top</button
+          ><button
             class="sbus-btn sbus-btn-xs"
             data-testid="btn-add-sub-array"
             title="Add Subwoofer Array (S)"
             @click=${() => store.addSubArray()}
           >
-            + Sub
-          </button>
-        `,
-        items: scene.subArrays.map((sa) => ({
-          id: sa.id,
-          title: sa.name,
-          selected: isSel({ kind: 'sub-array', id: sa.id }),
-          color: groupColor(sa.dspGroupId),
-          badge: `${formatSubArrayBoxCount(sa)} ${sa.mode}`,
-          testId: `tree-sa-${sa.id}`,
-          toggle: {
-            kind: 'button',
-            active: !sa.muted,
-            activeLabel: 'On',
-            inactiveLabel: 'Muted',
-            dangerWhenInactive: true,
-            onToggle: (nextActive) => store.updateSubArray(sa.id, { muted: !nextActive }),
-          },
-          onSelect: () => pick({ kind: 'sub-array', id: sa.id }),
-        })),
-      })}
-      ${renderEntityTreeSection({
-        title: `Line Arrays (${lineArrays.length})`,
-        headerActions: html`
-          <button
+            + Sub</button
+          ><button
             class="sbus-btn sbus-btn-xs"
             data-testid="btn-add-line-array"
             title="Add a flown line array of six boxes"
             @click=${() => store.addLineArray()}
           >
             + Line
-          </button>
-        `,
-        items: lineArrays.map((la) => ({
-          id: la.id,
-          title: la.name,
-          selected: isSel({ kind: 'line-array', id: la.id }),
-          color: groupColor(la.dspGroupId),
-          badge: `${la.boxes.length}${la.mirrorLeftRight ? ' L/R' : ''}`,
-          testId: `tree-la-${la.id}`,
-          toggle: {
-            kind: 'button',
-            active: !la.muted,
-            activeLabel: 'On',
-            inactiveLabel: 'Muted',
-            dangerWhenInactive: true,
-            onToggle: (nextActive) => store.updateLineArray(la.id, { muted: !nextActive }),
-          },
-          onSelect: () => pick({ kind: 'line-array', id: la.id }),
-        })),
+          </button>`,
+        items: [
+          ...scene.pointSources.map((ps): EntityTreeRowItem => ({
+            id: ps.id,
+            title: ps.name,
+            selected: isSel({ kind: 'point-source', id: ps.id }),
+            color: groupColor(ps.dspGroupId),
+            badge: ps.mirrorLeftRight ? 'L/R' : undefined,
+            testId: `tree-ps-${ps.id}`,
+            toggle: {
+              kind: 'button',
+              active: !ps.muted,
+              activeLabel: 'On',
+              inactiveLabel: 'Muted',
+              dangerWhenInactive: true,
+              onToggle: (nextActive) => store.updatePointSource(ps.id, { muted: !nextActive }),
+            },
+            onSelect: () => pick({ kind: 'point-source', id: ps.id }),
+          })),
+          ...scene.subArrays.map((sa): EntityTreeRowItem => ({
+            id: sa.id,
+            title: sa.name,
+            selected: isSel({ kind: 'sub-array', id: sa.id }),
+            color: groupColor(sa.dspGroupId),
+            badge: formatSubArrayBoxCount(sa),
+            testId: `tree-sa-${sa.id}`,
+            toggle: {
+              kind: 'button',
+              active: !sa.muted,
+              activeLabel: 'On',
+              inactiveLabel: 'Muted',
+              dangerWhenInactive: true,
+              onToggle: (nextActive) => store.updateSubArray(sa.id, { muted: !nextActive }),
+            },
+            onSelect: () => pick({ kind: 'sub-array', id: sa.id }),
+          })),
+          ...lineArrays.map((la): EntityTreeRowItem => ({
+            id: la.id,
+            title: la.name,
+            selected: isSel({ kind: 'line-array', id: la.id }),
+            color: groupColor(la.dspGroupId),
+            badge: `${la.boxes.length}${la.mirrorLeftRight ? ' L/R' : ''}`,
+            testId: `tree-la-${la.id}`,
+            toggle: {
+              kind: 'button',
+              active: !la.muted,
+              activeLabel: 'On',
+              inactiveLabel: 'Muted',
+              dangerWhenInactive: true,
+              onToggle: (nextActive) => store.updateLineArray(la.id, { muted: !nextActive }),
+            },
+            onSelect: () => pick({ kind: 'line-array', id: la.id }),
+          })),
+        ],
       })}
+      <wss-object-sets .store=${store}></wss-object-sets>
       ${renderGroupSection(store, isSel)}
       ${renderEntityTreeSection({
-        title: `Audience & Stage Zones (${scene.surfaces.length})`,
-        headerActions: html`
-          <button
-            class="sbus-btn sbus-btn-xs"
-            data-testid="btn-add-surface"
-            @click=${() => store.addSurface()}
-          >
-            + Zone
-          </button>
-        `,
-        items: scene.surfaces.map((sf) => ({
-          id: sf.id,
-          title: sf.name,
-          selected: isSel({ kind: 'surface', id: sf.id }),
-          color: sf.role === 'stage' ? '#f59e0b' : '#22c55e',
-          badge: sf.role,
-          testId: `tree-surf-${sf.id}`,
-          toggle: {
-            kind: 'button',
-            active: sf.enabled,
-            activeLabel: 'On',
-            inactiveLabel: 'Off',
-            onToggle: (nextActive) => store.updateSurface(sf.id, { enabled: nextActive }),
-          },
-          onSelect: () => pick({ kind: 'surface', id: sf.id }),
-        })),
-      })}
-      ${renderEntityTreeSection({
-        title: `Virtual Mics (${scene.virtualMics.length})`,
-        headerActions: html`
-          <button
-            class="sbus-btn sbus-btn-xs"
-            data-testid="btn-add-virtual-mic"
-            title="Add Virtual Measurement Mic (M)"
-            @click=${() => store.addVirtualMic()}
-          >
-            + Mic
-          </button>
-        `,
-        items: scene.virtualMics.map((mic) => ({
+        title: 'Microphones',
+        headerActions: html`<button
+          class="sbus-btn sbus-btn-xs"
+          data-testid="btn-add-virtual-mic"
+          title="Add Virtual Measurement Mic (M)"
+          @click=${() => store.addVirtualMic()}
+        >
+          + Mic
+        </button>`,
+        items: scene.virtualMics.map((mic): EntityTreeRowItem => ({
           id: mic.id,
           title: mic.name,
           selected: isSel({ kind: 'virtual-mic', id: mic.id }),
@@ -272,18 +186,87 @@ export function renderSceneSidebar(
         })),
       })}
       ${renderEntityTreeSection({
+        title: 'Venue',
+        headerActions: html`<button
+          class="sbus-btn sbus-btn-xs"
+          data-testid="btn-add-surface"
+          @click=${() => store.addSurface()}
+        >
+          + Zone
+        </button>`,
         items: [
-          {
-            id: 'environment',
-            title: 'Atmosphere, Colormap & Venue Bounds',
-            selected: isSel({ kind: 'environment' }),
+          ...scene.surfaces.map((sf): EntityTreeRowItem => ({
+            id: sf.id,
+            title: sf.name,
+            selected: isSel({ kind: 'surface', id: sf.id }),
+            color: sf.role === 'stage' ? '#f59e0b' : '#22c55e',
+            badge: sf.role,
+            testId: `tree-surf-${sf.id}`,
+            toggle: {
+              kind: 'button',
+              active: sf.enabled,
+              activeLabel: 'On',
+              inactiveLabel: 'Off',
+              onToggle: (nextActive) => store.updateSurface(sf.id, { enabled: nextActive }),
+            },
+            onSelect: () => pick({ kind: 'surface', id: sf.id }),
+          })),
+          ...pictures.map(({ view, picture }): EntityTreeRowItem => ({
+            id: `layout-${view}`,
+            title: picture.name,
+            selected: isSel({ kind: 'layout-picture', id: view }),
             color: '#94a3b8',
-            badge: `${scene.atmosphere.temperatureCelsius}°C`,
-            testId: 'tree-environment',
-            onSelect: () => store.setSelection({ kind: 'environment' }),
-          },
+            badge: PICTURE_VIEWS[view].name,
+            testId: `tree-layout-${view}`,
+            toggle: {
+              kind: 'button',
+              active: picture.visible,
+              activeLabel: 'On',
+              inactiveLabel: 'Off',
+              onToggle: (nextActive) => store.updateLayoutPicture(view, { visible: nextActive }),
+            },
+            onSelect: () => store.setSelection({ kind: 'layout-picture', id: view }),
+          })),
+          ...[
+            {
+              id: 'environment',
+              title: 'Venue and display',
+              selected: isSel({ kind: 'environment' }),
+              color: '#94a3b8',
+              badge: `${scene.atmosphere.temperatureCelsius}°C`,
+              testId: 'tree-environment',
+              onSelect: () => store.setSelection({ kind: 'environment' }),
+            },
+          ],
         ],
       })}
+      <div class="list-note">
+        <span>Picture behind</span>${LAYOUT_PICTURE_VIEWS.map((view) => {
+          const hasPicture = pictures.some((other) => other.view === view);
+          return html`
+            <button
+              class="sbus-btn sbus-btn-xs"
+              data-testid=${PICTURE_VIEWS[view].testId}
+              title=${
+                hasPicture
+                  ? 'This view has a picture. Delete it to add another one.'
+                  : `Put a drawing or a photo behind the ${PICTURE_VIEWS[view].name} view`
+              }
+              ?disabled=${hasPicture || importingView !== null}
+              @click=${() => onAdd(view)}
+            >
+              ${importingView === view ? 'Reading…' : `+ ${PICTURE_VIEWS[view].name}`}
+            </button>
+          `;
+        })}
+      </div>
+      ${
+        pictures.every(({ view }) => canShowLayoutPicture(scene, view))
+          ? ''
+          : html`<div class="sbus-insp-subtitle" data-testid="lp-angle-hint">
+              Section picture: 0° only
+            </div>`
+      }
     </div>
   `;
 }
@@ -298,7 +281,7 @@ function renderGroupSection(
   return html`
     <div class="sbus-tree-section">
       <div class="sbus-tree-header">
-        <span>DSP Groups (${scene.dspGroups.length})</span>
+        <span>Processing</span>
         <div class="sbus-tree-actions">
           <button
             class="sbus-btn sbus-btn-xs"

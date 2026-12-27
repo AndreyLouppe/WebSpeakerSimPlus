@@ -100,6 +100,7 @@ export function renderViewPicture(source: ViewPictureSource): HTMLCanvasElement 
       scene,
       speakerMap: source.speakerMap,
       selected: null,
+      keepNames: true,
       virtualMicResponses: snapshot.virtualMics,
       camera,
       cssWidth,

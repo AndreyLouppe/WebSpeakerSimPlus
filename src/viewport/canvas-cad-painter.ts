@@ -33,6 +33,7 @@ import {
 import { drawSurfaces } from './cad-zone-painter.js';
 import { drawMissingLayoutPicture } from './layout-picture-painter.js';
 import { drawLineArrays } from './line-array-painter.js';
+import { drawMapLabels, type MapLabelQueue } from './map-labels.js';
 import { drawSectionLine } from './section-line.js';
 import { drawSplayRegion, type SplayRegionShape } from './splay-region-overlay.js';
 import type { ViewportCamera2D } from './viewport-coords.js';
@@ -57,6 +58,8 @@ export interface CadPaintOptions {
   readonly effectiveSplRange?: SplRange;
   /** The layout picture of the view, when its image cannot be shown: drawn as an outline. */
   readonly missingLayoutPicture?: LayoutPicture | null;
+  /** For a picture: no loudspeaker without its name, even where the names touch. */
+  readonly keepNames?: boolean;
   /** Draws the handle that turns the section: on screen only, a picture cannot be dragged. */
   readonly hasHandles?: boolean;
   /** The handles of the selected zone, as the pointer finds them: on screen only too. */
@@ -113,6 +116,7 @@ export function paintViewportCadOverlay(
   if (mode === 'section') drawGroundLine(ctx, scene, camera, cssWidth, cssHeight);
   else drawSectionLine(ctx, scene, camera, cssWidth, cssHeight, occupiedPills, opts.hasHandles);
 
+  const labels: MapLabelQueue = [];
   drawSurfaces(ctx, {
     mode,
     scene,
@@ -122,6 +126,7 @@ export function paintViewportCadOverlay(
     cssWidth,
     cssHeight,
     occupiedPills,
+    labels,
   });
 
   // Under the objects, which the pointer finds first too
@@ -140,6 +145,7 @@ export function paintViewportCadOverlay(
     cssWidth,
     cssHeight,
     occupiedPills,
+    labels,
   });
 
   drawLineArrays(ctx, {
@@ -153,6 +159,7 @@ export function paintViewportCadOverlay(
     cssWidth,
     cssHeight,
     occupiedPills,
+    labels,
   });
   if (opts.splayRegion && mode === 'section') {
     drawSplayRegion(ctx, opts.splayRegion, camera, cssWidth, cssHeight, occupiedPills);
@@ -169,6 +176,7 @@ export function paintViewportCadOverlay(
     cssWidth,
     cssHeight,
     occupiedPills,
+    labels,
   });
 
   drawVirtualMics(ctx, {
@@ -181,7 +189,10 @@ export function paintViewportCadOverlay(
     cssWidth,
     cssHeight,
     occupiedPills,
+    labels,
   });
+
+  drawMapLabels(labels, occupiedPills, opts.keepNames);
 
   if (opts.zoneHandles) drawZoneReadout(ctx, opts.zoneHandles, cssWidth, cssHeight);
   if (opts.ruler) {

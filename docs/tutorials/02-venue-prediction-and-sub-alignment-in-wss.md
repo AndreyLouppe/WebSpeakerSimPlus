@@ -6,7 +6,7 @@ Before rolling cases out of the truck, acoustic prediction lets you verify horn 
 
 ## 1. Venue Coordinates, Presets & Direct Project Saving (`Cmd/Ctrl + S`)
 
-Click the **`Scene`** pill at the top left and load **`Live Club — 12" Mains + Cardioid Subs + Front Fills`** from **`Load Demo Venue Preset`**. At any point during your design, press **`Cmd / Ctrl + S`** (or click **`Save .json`** inside **`Scene ▾`**) to save your venue, colormap settings, and custom loudspeakers directly to a portable `.wss-project.json` file on disk—subsequent `Cmd / Ctrl + S` presses overwrite that file in place without re-prompting.
+Click the first button of the top bar, with the name of the project, and load **`Live Club — 12" Mains + Cardioid Subs + Front Fills`** from **`Start from an example`**. At any point during your design, press **`Cmd / Ctrl + S`** (or click **`Save .json`** inside **`Scene ▾`**) to save your venue, colormap settings, and custom loudspeakers directly to a portable `.wss-project.json` file on disk—subsequent `Cmd / Ctrl + S` presses overwrite that file in place without re-prompting.
 
 <!-- screenshot
 app: wss
@@ -17,7 +17,7 @@ description: Open Scene & Project File popover showing the 3 built-in demo venue
 annotations:
   - badge: 1
     target: "[data-testid='preset-select']"
-    label: "Load Demo Venue Preset"
+    label: "Start from an example"
     placement: right
   - badge: 2
     target: "[data-testid='btn-save-project-file']"
@@ -25,7 +25,7 @@ annotations:
     placement: bottom
   - badge: 3
     target: "[data-testid='btn-projects']"
-    label: "Browser Snapshots"
+    label: "Saved in this browser"
     placement: bottom
 -->
 
@@ -57,7 +57,7 @@ Notice two key details:
 ### Unmuting Stage-Lip Front Fills & Checking Broadband Evenness
 
 1. Click **`Muted`** → **`On`** next to **`Front Fill L`** (`8"` stage-lip enclosures laid horizontally with `Roll = 90°` at `Z = 1.05 m`, `Y = ±1.6 m`, and **`Tilt = +4°`**—angling gently upward from the `1.05 m` stage lip toward `1.65 m` standing ear height).
-2. Switch **`Band`** to **`Broadband Pink (dBA)`**, click **`Stepped`** off, set **`Scale`** to **`Auto ±6 dB`** with **`2 dB`** contours, and open the **`SPL Histogram`** tab in the bottom chart drawer.
+2. Switch **`Band`** to **`Broadband Pink (dBA)`**, click **`Stepped`** off, set **`SPL Color Window`** to **`Auto ±6 dB`** with **`2 dB`** contours, and open the **`Spread`** tab in the bottom chart drawer.
 
 ![Balanced Broadband Club Coverage & Audience SPL Histogram](../images/03-frontfills-coverage-histogram.png)
 
@@ -91,12 +91,12 @@ annotations:
 
 Subwoofers stacked along the downstage edge sit closer to vocal and drum microphones on stage (`X = -1.5 m`) than to the audience (`X = 2.5–18.5 m`). Compare an omnidirectional broadside line against a quarter-wave **Cardioid Stack (`CSA`)**:
 
-1. Set **`Band`** to **`63 Hz`**, **`Contours`** to **`3 dB`**, and **`Scale`** to **`Auto 36 dB`**.
+1. Set **`Band`** to **`63 Hz`**, **`Contours`** to **`3 dB`**, and **`SPL Color Window`** to **`Auto 36 dB`**.
 2. Select **`Center Cardioid Subs`** under **Subwoofer Arrays** and set **`Array Mode`** to **`Broadside Line`**.
 
 ![Omnidirectional Broadside Sub Array Flooding the Stage at 63 Hz](../images/04-subs-broadside-63hz.png)
 
-Notice **`Stage Rej: -4.6 dB`** in the top bar—at `63 Hz`, the stage deck is `4.6 dB` _louder_ than the audience average.
+Notice **`-4.6 dB` `Quieter on stage`** in the top bar—at `63 Hz`, the stage deck is `4.6 dB` _louder_ than the audience average.
 
 3. Switch **`Array Mode`** to **`Cardioid Stack (CSA)`**, verify **`Tune Freq (Hz)`** is **`63`**, and click **`Set λ/4 (1.36m)`**:
    - Rear-facing cabinets (`#2` and `#4` at `X = -0.18 m`) rotate `180°`, invert polarity (`Ø`), and apply quarter-wave electronic delay ($\tau = d / c = 3.96\text{ ms}$ for `d = 1.36 m` at `c = 343.2 m/s`):
@@ -128,7 +128,7 @@ annotations:
 
 ![CSA Subwoofer Array Designer & Generated Enclosure Schedule](./images/t02-03-csa-enclosure-schedule.png)
 
-**`Stage Rej`** improves by **`10.2 dB`** (from `-4.6 dB` to **`+5.6 dB`**), turning the stage deck cool blue while preserving full low-end impact out front. Copy the place of each cabinet (`Fwd` and `Left` of the origin), the `3.96 ms` delay, and the `Ø` polarity directly from **`GENERATED ENCLOSURE SCHEDULE (4)`** at the bottom right.
+**`Quieter on stage`** improves by **`10.2 dB`** (from `-4.6 dB` to **`+5.6 dB`**), turning the stage deck cool blue while preserving full low-end impact out front. Copy the place of each cabinet (`Fwd` and `Left` of the origin), the `3.96 ms` delay, and the `Ø` polarity directly from **`GENERATED ENCLOSURE SCHEDULE (4)`** at the bottom right.
 
 ---
 
@@ -136,7 +136,7 @@ annotations:
 
 ### One-Click Inter-Group Alignment
 
-1. Select **`FOH Mix Position`** (`X = 13.5 m, Y = 0 m, Z = 1.65 m`) under **Virtual Mics** and open the **`Phase (°)`** tab in the bottom chart drawer.
+1. Select **`FOH Mix Position`** (`X = 13.5 m, Y = 0 m, Z = 1.65 m`) under **Microphones** and open the **`Phase`** tab in the bottom chart drawer.
 2. In the **Auto Time-Alignment** section of the Virtual Mic inspector:
    - Set **`Reference`** to **`Cardioid Sub Array`** (the latest-arriving acoustic group due to low-pass crossover group delay and quarter-wave CSA delay).
    - Set **`Target`** to **`Main L/R Tops`** and leave **`Align Freq (Hz)`** empty: it shows the `90 Hz` `LR24` crossover in gray.
@@ -167,9 +167,9 @@ annotations:
 
 ### Sculpting Crossovers & Draggable DSP Group EQ Handles
 
-1. Under **DSP Groups**, click **`Main L/R Tops`** (`LR 24 dB/oct` high-pass @ `90 Hz`) and switch the bottom chart back to **`Magnitude (dB)`**.
+1. Under **Processing**, click **`Main L/R Tops`** (`LR 24 dB/oct` high-pass @ `90 Hz`) and switch the bottom chart back to **`Response`**.
 2. Click **`+ Add Band`** under **Parametric EQ** to insert corrective filters.
-3. Drag the green **`EQ1..EQ3`** handles directly on the **Magnitude (dB)** chart:
+3. Drag the green **`EQ1..EQ3`** handles directly on the **Response** chart:
    - **Horizontal drag** sweeps **Frequency (`Hz`)**.
    - **Vertical drag** adjusts **Gain (`dB`)**.
    - **`Shift + Vertical Drag`** or **`Shift + Mouse Wheel`** narrows or widens **`Q`**.
@@ -201,8 +201,8 @@ annotations:
 
 ## 5. Custom Loudspeakers & Exporting Predicted `.FRD` Curves
 
-- **Loudspeaker Library (`L` / `Speaker Library / Import`):** Click **`Speaker Library / Import`** in the top bar to browse built-in enclosures, synthesize a 3D directivity balloon from a PDF datasheet in the **`Datasheet Spec Builder`** tab (`H° × V°` coverage, `-3 dB` passband cuts, and continuous Max SPL @ `1 m`), or import `.gll`, `.clf`, and `.frd` files into `IndexedDB`.
-- **Exporting `.FRD` Targets:** Select **`FOH Mix Position`** under **Virtual Mics** and click **`Export Predicted .FRD`** inside **`Predicted Level & Arrival`** to save `foh-mix-position-predicted.frd` for field verification on site.
+- **Loudspeaker library (`L`):** Click **`Speakers`** in the top bar to browse built-in enclosures, synthesize a 3D directivity balloon from a PDF datasheet in the **`Datasheet Spec Builder`** tab (`H° × V°` coverage, `-3 dB` passband cuts, and continuous Max SPL @ `1 m`), or import `.gll`, `.clf`, and `.frd` files into `IndexedDB`.
+- **Exporting `.FRD` Targets:** Select **`FOH Mix Position`** under **Microphones** and click **`Export response (.frd)`** inside **`Predicted here`** to save `foh-mix-position-predicted.frd` for field verification on site.
 
 ---
 

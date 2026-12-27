@@ -9,6 +9,7 @@ import { numVal } from 'stagebus/ui';
 import { html, type TemplateResult } from 'lit';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { PointSourceInstance } from '../../model/project-types.js';
+import { renderInspectorHeader } from './inspector-header.js';
 
 /** Renders the property inspector for a point-source loudspeaker enclosure. */
 export function renderPointSourceInspector(
@@ -22,21 +23,10 @@ export function renderPointSourceInspector(
 
   return html`
     <div data-testid="inspector-point-source">
-      <div class="sbus-insp-header">
-        <span class="sbus-insp-title">Point Source</span>
-        <button
-          class="sbus-btn sbus-btn-xs sbus-btn-danger"
-          data-testid="btn-delete-entity"
-          @click=${() => store.removePointSource(ps.id)}
-        >
-          Delete
-        </button>
-      </div>
-
-      ${arrangeSection}
+      ${renderInspectorHeader({ name: ps.name, kind: ps.mirrorLeftRight ? 'Loudspeaker, left and right' : 'Loudspeaker', onDelete: () => store.removePointSource(ps.id) })}
 
       <div class="sbus-form-section">
-        <div class="sbus-form-section-title">Enclosure & Routing</div>
+        <div class="sbus-form-section-title">Loudspeaker</div>
         <div class="field-row">
           <label class="field-label" for="ps-name-input">Name</label>
           <input
@@ -134,10 +124,10 @@ export function renderPointSourceInspector(
       </div>
 
       <div class="sbus-form-section">
-        <div class="sbus-form-section-title">3D Position & Aiming</div>
+        <div class="sbus-form-section-title">Position and aim</div>
         <div class="sbus-xyz-grid" style="margin-bottom:6px">
           <label class="sbus-mini-field">
-            <span>X Throw (m)</span>
+            <span>X, throw (m)</span>
             <input
               type="number"
               name="ps-pos-x"
@@ -153,7 +143,7 @@ export function renderPointSourceInspector(
             />
           </label>
           <label class="sbus-mini-field">
-            <span>Y Lateral (m)</span>
+            <span>Y, side (m)</span>
             <input
               type="number"
               name="ps-pos-y"
@@ -169,7 +159,7 @@ export function renderPointSourceInspector(
             />
           </label>
           <label class="sbus-mini-field">
-            <span>Z Height (m)</span>
+            <span>Z, height (m)</span>
             <input
               type="number"
               name="ps-pos-z"
@@ -253,7 +243,7 @@ export function renderPointSourceInspector(
       </div>
 
       <div class="sbus-form-section">
-        <div class="sbus-form-section-title">Cabinet Trim</div>
+        <div class="sbus-form-section-title">Level and delay</div>
         <div class="sbus-xy-grid">
           <label class="sbus-mini-field">
             <span>Trim Gain (dB)</span>
@@ -302,6 +292,7 @@ export function renderPointSourceInspector(
           </label>
         </div>
       </div>
+      ${arrangeSection}
     </div>
   `;
 }

@@ -73,6 +73,8 @@ export class WssViewportPanel extends LitElement {
         height: 100%;
         min-height: 140px;
         background: var(--sbus-bg-app);
+        font-family: var(--_sbus-font-sans);
+        font-variant-numeric: tabular-nums;
         border: 1px solid var(--sbus-border-subtle);
         border-radius: var(--sbus-radius-md);
         overflow: hidden;
@@ -85,10 +87,12 @@ export class WssViewportPanel extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        padding: 4px 10px;
+        box-sizing: border-box;
+        min-height: 35px;
+        padding: 4px 6px 4px 12px;
         background: var(--sbus-bg-header);
         border-bottom: 1px solid var(--sbus-border-subtle);
-        font-size: 11px;
+        font-size: 12px;
         color: var(--sbus-text-secondary);
         z-index: 3;
       }
@@ -125,8 +129,8 @@ export class WssViewportPanel extends LitElement {
       }
 
       .cursor-readout {
-        font-family: var(--sbus-font-mono);
-        font-size: 10.5px;
+        font-size: 12px;
+        font-weight: 400;
         color: var(--sbus-text-muted);
       }
 
@@ -137,28 +141,35 @@ export class WssViewportPanel extends LitElement {
       }
 
       .cursor-spl {
-        color: var(--sbus-accent-bright);
+        color: var(--sbus-text-primary);
         font-weight: 600;
       }
 
       .vp-btn {
-        background: var(--_sbus-bg-elevated);
-        color: #e2e8f0;
-        border: 1px solid var(--sbus-border-strong);
+        min-height: 26px;
+        padding: 2px 9px;
+        border: 0;
         border-radius: var(--sbus-radius-sm);
-        padding: 2px 7px;
-        font-size: 10.5px;
+        background: transparent;
+        color: var(--sbus-text-secondary);
+        font: inherit;
+        font-size: 12px;
         cursor: pointer;
       }
 
-      .vp-btn:hover {
-        background: #334155;
+      .vp-btn:hover,
+      .vp-btn[data-active='true'] {
+        background: var(--sbus-bg-hover);
+        color: var(--sbus-text-primary);
       }
 
       .vp-btn[data-active='true'] {
-        background: var(--sbus-accent);
-        border-color: var(--sbus-accent-bright);
-        color: #ffffff;
+        box-shadow: inset 0 -2px 0 var(--sbus-accent);
+      }
+
+      .vp-btn:focus-visible {
+        outline: 2px solid var(--sbus-accent-bright);
+        outline-offset: 1px;
       }
 
       .canvas-stage {
@@ -170,6 +181,13 @@ export class WssViewportPanel extends LitElement {
         cursor: crosshair;
         /* Otherwise the browser takes a finger that moves for a scroll and ends the drag */
         touch-action: none;
+      }
+
+      /* The maps are as wide as the phone: a finger scrolls the page, unless it is on the selected object */
+      @media (max-width: 720px) {
+        .canvas-stage {
+          touch-action: pan-y;
+        }
       }
 
       canvas {
@@ -301,9 +319,16 @@ export class WssViewportPanel extends LitElement {
   private sectionPlane: SectionPlane | null = null;
   /** The pointer that drags. A second finger would make the object jump from one to the other. */
   private activePointerId: number | null = null;
+  /** Off beside a map that shows the same scale already. */
+  @property({ type: Boolean, attribute: 'without-legend' })
+  public withoutLegend = false;
+
   /** The last gap that was told. */
   private pointedGap: number | null = null;
   private pointerDownPos: { readonly x: number; readonly y: number } | null = null;
+
+  /** The finger that is down scrolls the page or taps, on a phone. */
+  private isPageFinger = false;
 
   private isInsideLegendBar(px: number, py: number): boolean {
     const { cssWidth, cssHeight } = this.stageController.dimensions;
@@ -313,6 +338,7 @@ export class WssViewportPanel extends LitElement {
     );
     const corner = legendBarCorner(relative !== undefined);
     return (
+      !this.withoutLegend &&
       !this.rulerActive &&
       !this.scalePoints &&
       cssWidth > 220 &&
@@ -625,7 +651,7 @@ export class WssViewportPanel extends LitElement {
           cssHeight,
           ruler: this.gestures?.rulerOverlay ?? null,
           colormap: this.store.colormap,
-          effectiveSplRange: effectiveRange,
+          effectiveSplRange: this.withoutLegend ? undefined : effectiveRange,
           missingLayoutPicture: isShown ? null : picture,
           hasHandles: true,
           zoneHandles: this.gestures?.layOutZoneHandles(this.camera, cssWidth, cssHeight),
@@ -633,6 +659,44 @@ export class WssViewportPanel extends LitElement {
         });
         ctx.restore();
       }
+    }
+  }
+
+  /** On a phone, whether a finger here is for the map and not for the page. */
+  private keepsFinger(px: number, py: number): boolean {
+    if (this.rulerActive || this.scalePoints) return true;
+    const { cssWidth, cssHeight } = this.stageController.dimensions;
+    if (!this.camera) return false;
+    const picture = draggablePicture(this.store, this.mode);
+    if (picture) {
+      const world = screenToWorld(this.camera, cssWidth, cssHeight, px, py);
+      if (isOnLayoutPicture(picture, world)) return true;
+    }
+    const hit = hitTestViewport(
+      this.mode,
+      this.store.scene,
+      this.camera,
+      cssWidth,
+      cssHeight,
+      px,
+      py,
+      this.gestures?.layOutZoneHandles(this.camera, cssWidth, cssHeight),
+      this.store.getSpeakerMap(),
+    );
+    if (!hit) return false;
+    if (hit.kind === 'slice-handle' || hit.kind === 'zone-handle') return true;
+    if (hit.kind === 'slice-line') return false;
+    const id = hit.kind === 'aim-handle' ? hit.sourceId : hit.id;
+    return this.store.selectedObjects.some((selected) => selected.id === id);
+  }
+
+  /** `touch-action` cannot depend on what is under the finger. */
+  private handleTouchStart(ev: TouchEvent): void {
+    if (!isPhoneWidth() || !ev.cancelable) return;
+    const rect = this.stageController.overlayCanvas?.getBoundingClientRect();
+    const touch = ev.touches[0];
+    if (rect && this.keepsFinger(touch.clientX - rect.left, touch.clientY - rect.top)) {
+      ev.preventDefault();
     }
   }
 
@@ -647,6 +711,8 @@ export class WssViewportPanel extends LitElement {
     if (this.isInsideLegendBar(px, py)) {
       return;
     }
+    this.isPageFinger = ev.pointerType === 'touch' && isPhoneWidth() && !this.keepsFinger(px, py);
+    if (this.isPageFinger) return;
     cadCanvas.setPointerCapture(ev.pointerId);
     this.activePointerId = ev.pointerId;
     if (this.scalePoints) {
@@ -760,6 +826,12 @@ export class WssViewportPanel extends LitElement {
       const px = ev.clientX - rect.left;
       const py = ev.clientY - rect.top;
       const dist = Math.hypot(px - this.pointerDownPos.x, py - this.pointerDownPos.y);
+      if (this.isPageFinger) {
+        this.isPageFinger = false;
+        this.pointerDownPos = null;
+        if (dist < 10 && ev.type !== 'pointercancel') this.tap(ev, px, py);
+        return;
+      }
       if (dist < 5 && this.isInsideLegendBar(px, py)) {
         this.pointerDownPos = null;
         this.dispatchEvent(
@@ -780,6 +852,14 @@ export class WssViewportPanel extends LitElement {
     if (ev.type === 'pointercancel') this.gestures?.onPointerCancel();
     else this.gestures?.onPointerUp();
     this.movedText = '';
+  }
+
+  /** Selects what is under a finger that did not scroll. */
+  private tap(ev: PointerEvent, px: number, py: number): void {
+    const { cssWidth, cssHeight } = this.stageController.dimensions;
+    if (!this.camera) return;
+    this.gestures?.onPointerDown(ev, this.camera, cssWidth, cssHeight, px, py);
+    this.gestures?.onPointerUp();
   }
 
   /** Two points that are close together make a double click too. */
@@ -811,10 +891,10 @@ export class WssViewportPanel extends LitElement {
   render() {
     const title =
       this.mode === 'plan'
-        ? 'Plan View (Top X–Y)'
+        ? 'Plan'
         : this.store
           ? titleOfSection(resolveSectionPlane(this.store.scene))
-          : 'Side Section';
+          : 'Section';
 
     return html`
       <div class="vp-header">
@@ -847,6 +927,7 @@ export class WssViewportPanel extends LitElement {
           <button
             class="vp-btn"
             data-active=${String(this.rulerActive)}
+            aria-pressed=${this.rulerActive}
             title="Measure distance & flight time (or Shift+Drag)"
             @click=${this.toggleRuler}
           >
@@ -864,6 +945,7 @@ export class WssViewportPanel extends LitElement {
       </div>
       <div
         class="canvas-stage"
+        @touchstart=${this.handleTouchStart}
         @pointerdown=${this.handlePointerDown}
         @pointermove=${this.handlePointerMove}
         @pointerup=${this.handlePointerUp}
@@ -887,13 +969,18 @@ export class WssViewportPanel extends LitElement {
   }
 }
 
+/** Where the maps stand under each other in a page that scrolls (`app-shell-styles.ts`). */
+function isPhoneWidth(): boolean {
+  return window.matchMedia('(max-width: 720px)').matches;
+}
+
 /** At 0° as ever: the distance along the section is X. */
 function titleOfSection(plane: SectionPlane): string {
   if (plane.angleDeg !== 0) {
-    return `Side section (D–Z @ ${describeSectionPlane(plane).replace(/^at /, '')})`;
+    return `Section ${describeSectionPlane(plane)}`;
   }
   const through = plane.attachedTo ? ` through ${plane.attachedTo.name}` : '';
-  return `Side Section (X–Z @ Y = ${formatShort(plane.yM, 1)} m${through})`;
+  return `Section at Y = ${formatShort(plane.yM, 1)} m${through}`;
 }
 
 function describeScaleStep({ a, b }: ScalePoints): string {

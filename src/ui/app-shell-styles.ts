@@ -13,13 +13,17 @@ import { autoSplayStyles } from './inspectors/auto-splay-panel.js';
 import { filterInspectorStyles } from './inspectors/global-filter-inspector.js';
 import { layoutPictureStyles } from './inspectors/layout-picture-inspector.js';
 import { lineArrayStyles } from './inspectors/line-array-inspector.js';
+import { inspectorHeaderStyles } from './inspectors/inspector-header.js';
 import { surfaceInspectorStyles } from './inspectors/surface-inspector.js';
+import { themeControls, themeTokens } from './theme.js';
 
 /** Lit CSS stylesheet array for `<web-speaker-sim-app>` workspace and inspector layout. */
 export const appShellStyles = [
   sbusTokensCss,
   sbusControlsCss,
   sbusPanelsCss,
+  themeTokens,
+  themeControls,
   css`
     :host {
       display: flex;
@@ -42,7 +46,7 @@ export const appShellStyles = [
       box-sizing: border-box;
     }
 
-    /* --- Main Workspace Split --- */
+    /* --- Work areas: maps, then the objects and the properties of the selected one --- */
     .workspace {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 340px;
@@ -53,25 +57,30 @@ export const appShellStyles = [
 
     @media (max-width: 980px) {
       .workspace {
-        grid-template-columns: minmax(0, 1fr) 290px;
+        grid-template-columns: minmax(0, 1fr) 300px;
       }
     }
 
     .center-column {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      padding: 6px;
+      gap: 8px;
+      padding: 8px;
       min-width: 0;
       min-height: 0;
       overflow: hidden;
     }
 
-    .viewports-grid {
-      display: grid;
-      gap: 6px;
+    .viewports {
+      container: viewports / size;
       flex: 1;
       min-height: 0;
+    }
+
+    .viewports-grid {
+      display: grid;
+      gap: 8px;
+      height: 100%;
     }
 
     .sim-error {
@@ -90,13 +99,20 @@ export const appShellStyles = [
       grid-template-columns: 1fr 1fr;
     }
 
+    /* A venue is longer than it is high: where the maps have the height, one above the other shows it larger */
+    @container viewports (max-aspect-ratio: 3 / 2) and (min-height: 480px) {
+      .viewports-grid[data-layout='split'] {
+        grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr);
+      }
+    }
+
     .viewports-grid[data-layout='plan'],
     .viewports-grid[data-layout='section'] {
       grid-template-columns: 1fr;
     }
 
     .chart-drawer {
-      height: 225px;
+      height: 232px;
       min-height: 170px;
       flex-shrink: 0;
     }
@@ -117,14 +133,81 @@ export const appShellStyles = [
       max-height: 46%;
       overflow-y: auto;
       border-bottom: 1px solid var(--_sbus-border-subtle);
-      padding: 6px 8px;
+      padding: 10px 8px;
     }
 
     .inspector-pane {
       flex: 1;
       min-height: 0;
       overflow-y: auto;
-      padding: 8px 10px 16px;
+      padding: 14px 16px 24px;
+    }
+
+    /* With the room, the objects stand on the left and the properties keep the whole height on the right */
+    @media (min-width: 1360px) {
+      .workspace {
+        grid-template-columns: 272px minmax(0, 1fr) 328px;
+      }
+
+      .right-dock {
+        display: contents;
+      }
+
+      .scene-sidebar {
+        grid-area: 1 / 1;
+        max-height: none;
+        border-right: 1px solid var(--_sbus-border-subtle);
+        border-bottom: 0;
+        background: var(--_sbus-bg-panel);
+      }
+
+      .center-column {
+        grid-area: 1 / 2;
+      }
+
+      .inspector-pane {
+        grid-area: 1 / 3;
+        border-left: 1px solid var(--_sbus-border-subtle);
+        background: var(--_sbus-bg-panel);
+      }
+    }
+
+    /* On a phone the maps stay in view, and the rest scrolls under them */
+    @media (max-width: 720px) {
+      :host {
+        --sbus-toast-right: 12px;
+      }
+
+      .workspace {
+        display: block;
+        overflow-y: auto;
+      }
+
+      /* One map under the other, each as wide as the phone; the page scrolls */
+      .viewports {
+        container-type: normal;
+        flex: none;
+      }
+
+      .viewports-grid[data-layout] {
+        grid-template: none / minmax(0, 1fr);
+        grid-auto-rows: 240px;
+      }
+
+      .chart-drawer {
+        height: 220px;
+      }
+
+      .right-dock {
+        display: block;
+        overflow: visible;
+        border-top: 1px solid var(--_sbus-border-subtle);
+        border-left: 0;
+      }
+
+      .scene-sidebar {
+        max-height: none;
+      }
     }
 
     /* --- Compact 2-Column Horizontal Inspector Field Rows & Schedule Table --- */
@@ -132,8 +215,8 @@ export const appShellStyles = [
       display: grid;
       grid-template-columns: 96px minmax(0, 1fr);
       align-items: center;
-      gap: 6px;
-      margin-bottom: 5px;
+      gap: 8px;
+      margin-bottom: 7px;
     }
 
     .field-row:last-child {
@@ -151,15 +234,14 @@ export const appShellStyles = [
     }
 
     .field-label {
-      font-size: 11px;
+      font-size: 12px;
       color: var(--_sbus-text-secondary);
     }
 
     .cabinet-table {
       width: 100%;
       border-collapse: collapse;
-      font-family: var(--_sbus-font-mono);
-      font-size: 10px;
+      font-size: 11px;
       color: var(--_sbus-text-secondary);
     }
 
@@ -167,7 +249,7 @@ export const appShellStyles = [
     .cabinet-table td {
       padding: 2px;
       text-align: right;
-      border-bottom: 1px solid #131c2e;
+      border-bottom: 1px solid var(--_sbus-border-subtle);
     }
 
     .cabinet-table :is(th, td):nth-child(5),
@@ -187,6 +269,31 @@ export const appShellStyles = [
       font-weight: 400;
     }
 
+    .mic-figures {
+      display: grid;
+      grid-template-columns: repeat(3, auto);
+      justify-content: space-between;
+      margin-bottom: 10px;
+      color: var(--_sbus-text-muted);
+      font-size: 12px;
+    }
+
+    .mic-figures strong {
+      color: var(--_sbus-text-primary);
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .list-note {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px 0 0 8px;
+      color: var(--_sbus-text-muted);
+      font-size: 12px;
+    }
+
     /* --- Inspector Fields That Follow Another One & Readouts That Turn Amber or Red --- */
     .sbus-mini-field input[data-derived='true'] {
       color: var(--_sbus-text-muted);
@@ -202,8 +309,8 @@ export const appShellStyles = [
     .readout {
       flex: 1;
       min-width: 0;
-      font-size: 10.5px;
-      line-height: 1.35;
+      font-size: 12px;
+      line-height: 1.45;
       color: var(--_sbus-text-secondary);
     }
 
@@ -228,4 +335,5 @@ export const appShellStyles = [
   layoutPictureStyles,
   lineArrayStyles,
   surfaceInspectorStyles,
+  inspectorHeaderStyles,
 ];

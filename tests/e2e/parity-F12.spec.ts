@@ -219,8 +219,8 @@ for (const fails of [false, true]) {
 test('AC9: the figures are those of the top bar and the inspectors', async ({ page }) => {
   const wss = await openClub(page);
   const metrics = await page.getByTestId(WSS_TEST_IDS.coverageMetrics).innerText();
-  const [, mean] = /Mean\s*([\d.]+)/i.exec(metrics)!;
-  const [, share] = /±3dB\s*(\d+)%/i.exec(metrics)!;
+  const [, mean] = /Average\s*([\d.]+)/i.exec(metrics)!;
+  const [, share] = /±3 dB\s*(\d+)%/i.exec(metrics)!;
   await wss.selectVirtualMic('mic-foh');
   const readout = await page.getByTestId('mic-predicted-readout').innerText();
   const levels = [/([\d.]+)\s*dBA/, /([\d.]+)\s*dBC/, /([\d.]+)\s*ms/].map(

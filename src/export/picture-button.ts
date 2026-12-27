@@ -53,6 +53,12 @@ export class WssPictureButton extends LitElement {
         box-sizing: border-box;
         inline-size: 26px;
         padding: 0;
+        border-color: transparent;
+        background: transparent;
+      }
+
+      .trigger:hover:not(:disabled) {
+        background: var(--_sbus-bg-hover);
       }
 
       .sbus-popover {

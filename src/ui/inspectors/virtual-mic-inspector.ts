@@ -12,6 +12,7 @@ import type { VirtualMicInstance } from '../../model/project-types.js';
 import type { SimulationSnapshot } from '../../physics/sim-controller.js';
 import { exportVirtualMicToFrd } from '../../physics/virtual-mic-solver.js';
 import { renderAutoAlignmentPanel, type AlignmentUiState } from './auto-alignment-panel.js';
+import { renderInspectorHeader } from './inspector-header.js';
 
 /** Renders the property inspector for a virtual measurement microphone. */
 export function renderVirtualMicInspector(
@@ -25,21 +26,38 @@ export function renderVirtualMicInspector(
 
   return html`
     <div data-testid="inspector-virtual-mic">
-      <div class="sbus-insp-header">
-        <span class="sbus-insp-title">Virtual Measurement Mic</span>
-        <button
-          class="sbus-btn sbus-btn-xs sbus-btn-danger"
-          data-testid="btn-delete-entity"
-          @click=${() => store.removeVirtualMic(mic.id)}
-        >
-          Delete
-        </button>
-      </div>
-
-      ${arrangeSection}
+      ${renderInspectorHeader({ name: mic.name, kind: 'Microphone', onDelete: () => store.removeVirtualMic(mic.id) })}
+      ${
+        micRes
+          ? html`
+              <div class="sbus-form-section" data-testid="mic-predicted-readout">
+                <div class="sbus-form-section-title">Predicted here</div>
+                <div class="mic-figures">
+                  <div><strong>${micRes.broadbandSplADb.toFixed(1)}</strong> dBA</div>
+                  <div><strong>${micRes.broadbandSplCDb.toFixed(1)}</strong> dBC</div>
+                  <div><strong>${micRes.referenceDelayMs.toFixed(2)}</strong> ms arrival</div>
+                </div>
+                <button
+                  class="sbus-btn sbus-btn-xs"
+                  style="width:100%;margin-top:8px"
+                  data-testid="btn-export-mic-frd"
+                  title="Export predicted Magnitude + Phase curve as .frd for WebSoundMeter comparison"
+                  @click=${() => {
+                    const frdText = exportVirtualMicToFrd(micRes);
+                    const slug = slugifyFilename(mic.name, 'virtual-mic');
+                    downloadTextFile(frdText, `${slug}-predicted.frd`, 'text/plain;charset=utf-8');
+                    alignUi.onNotify(`Exported "${mic.name}" predicted response (.frd)`);
+                  }}
+                >
+                  Export response (.frd)
+                </button>
+              </div>
+            `
+          : ''
+      }
 
       <div class="sbus-form-section">
-        <div class="sbus-form-section-title">Microphone Coordinates</div>
+        <div class="sbus-form-section-title">Position</div>
         <div class="field-row">
           <label class="field-label" for="mic-name-input">Name</label>
           <input
@@ -104,38 +122,7 @@ export function renderVirtualMicInspector(
         </div>
       </div>
 
-      ${
-        micRes
-          ? html`
-              <div class="sbus-form-section" data-testid="mic-predicted-readout">
-                <div class="sbus-form-section-title">Predicted Level & Arrival</div>
-                <div
-                  class="sbus-xyz-grid"
-                  style="font-family:var(--_sbus-font-mono);font-size:11px"
-                >
-                  <div><strong>${micRes.broadbandSplADb.toFixed(1)}</strong> dBA</div>
-                  <div><strong>${micRes.broadbandSplCDb.toFixed(1)}</strong> dBC</div>
-                  <div><strong>${micRes.referenceDelayMs.toFixed(2)}</strong> ms</div>
-                </div>
-                <button
-                  class="sbus-btn sbus-btn-xs"
-                  style="width:100%;margin-top:8px"
-                  data-testid="btn-export-mic-frd"
-                  title="Export predicted Magnitude + Phase curve as .frd for WebSoundMeter comparison"
-                  @click=${() => {
-                    const frdText = exportVirtualMicToFrd(micRes);
-                    const slug = slugifyFilename(mic.name, 'virtual-mic');
-                    downloadTextFile(frdText, `${slug}-predicted.frd`, 'text/plain;charset=utf-8');
-                    alignUi.onNotify(`Exported "${mic.name}" predicted response (.frd)`);
-                  }}
-                >
-                  Export Predicted .FRD
-                </button>
-              </div>
-            `
-          : ''
-      }
-      ${renderAutoAlignmentPanel(store, mic, alignUi)}
+      ${renderAutoAlignmentPanel(store, mic, alignUi)} ${arrangeSection}
     </div>
   `;
 }

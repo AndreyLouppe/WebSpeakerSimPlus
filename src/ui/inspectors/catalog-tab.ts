@@ -22,32 +22,30 @@ export function renderCatalogTab(params: {
   readonly onDeleteCustom: (speakerId: string) => void;
 }): TemplateResult {
   const { allSpeakers, expandedSpeakerId, onTogglePreview, onExportJson, onDeleteCustom } = params;
+  const isSub = ({ category }: SpeakerDefinition): boolean => category === 'subwoofer';
+  const sorted = [...allSpeakers.filter((spk) => !isSub(spk)), ...allSpeakers.filter(isSub)];
+  const firstSub = sorted.findIndex(isSub);
   return html`
     <div class="spk-list" data-testid="catalog-speaker-list">
-      ${allSpeakers.map((spk) => {
+      ${sorted.map((spk, i) => {
         const isExpanded = expandedSpeakerId === spk.id;
         return html`
+          ${i === 0 && firstSub !== 0 ? html`<h3 class="spk-group">Tops and line arrays</h3>` : nothing}
+          ${i === firstSub ? html`<h3 class="spk-group">Subwoofers</h3>` : nothing}
           <div class="spk-card-wrap" data-testid="catalog-item-${spk.id}">
             <div class="spk-card">
               <div>
-                <div>
-                  <strong>${spk.name}</strong>
-                  <span style="color:#94a3b8"> — ${spk.manufacturer}</span>
-                  <span class="badge">${spk.origin}</span>
-                  <span class="badge">${spk.category}</span>
-                </div>
+                <div class="spk-name">${spk.name}</div>
                 <div class="spk-meta">
-                  ${spk.nominalDispersionDeg.horizontal}°×${spk.nominalDispersionDeg.vertical}° ·
-                  ${spk.passbandHz.low3dB}–${spk.passbandHz.high3dB} Hz · Max 1m:
-                  ${spk.maxContinuousSpl1mDb} dB SPL
+                  ${spk.origin === 'builtin' ? 'Built in' : spk.manufacturer}${
+                    isGenericModel(spk) ? ` · ${GENERIC_MODEL_NOTE}` : nothing
+                  }
                 </div>
-                ${
-                  isGenericModel(spk)
-                    ? html`<div class="spk-meta">${GENERIC_MODEL_NOTE}</div>`
-                    : nothing
-                }
               </div>
-              <div style="display:flex;gap:6px">
+              <span title="Coverage, horizontal by vertical">${describeCoverage(spk)}</span>
+              <span title="Band">${spk.passbandHz.low3dB}–${spk.passbandHz.high3dB} Hz</span>
+              <span title="Highest level at 1 m">${spk.maxContinuousSpl1mDb} dB at 1 m</span>
+              <div class="spk-actions">
                 ${
                   onTogglePreview
                     ? html`
@@ -97,4 +95,9 @@ export function renderCatalogTab(params: {
       })}
     </div>
   `;
+}
+
+function describeCoverage({ nominalDispersionDeg }: SpeakerDefinition): string {
+  const { horizontal, vertical } = nominalDispersionDeg;
+  return horizontal >= 360 && vertical >= 360 ? 'All around' : `${horizontal}° × ${vertical}°`;
 }

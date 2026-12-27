@@ -20,6 +20,7 @@ import { resolveEffectiveSplRange } from '../../model/colormap-config.js';
 import type { SimulationSnapshot } from '../../physics/sim-controller.js';
 import { renderToleranceOptions, SET_BY_HIGHLIGHT_TITLE } from '../topbar/heatmap-popover.js';
 import { renderSectionPlaneRows } from './section-rows.js';
+import { renderInspectorHeader } from './inspector-header.js';
 
 /** Renders the atmosphere, ground reflection, colormap, and venue bounds inspector. */
 export function renderEnvironmentInspector(
@@ -37,12 +38,10 @@ export function renderEnvironmentInspector(
 
   return html`
     <div data-testid="inspector-environment">
-      <div class="sbus-insp-header">
-        <span class="sbus-insp-title">Atmosphere, Colormap & Venue Bounds</span>
-      </div>
+      ${renderInspectorHeader({ name: 'Venue and display', kind: 'Level, air, ground, map colours and calculated area' })}
 
       <div class="sbus-form-section">
-        <div class="sbus-form-section-title">Project & Drive Level</div>
+        <div class="sbus-form-section-title">Project and level</div>
         <div class="field-row">
           <label class="field-label" for="env-project-name">Project Name</label>
           <input
@@ -75,7 +74,7 @@ export function renderEnvironmentInspector(
 
       <div class="sbus-form-section">
         <div class="sbus-form-section-title">
-          <span>ISO 9613-1 Atmosphere</span>
+          <span>Air</span>
           <span>c = ${speedOfSound.toFixed(1)} m/s</span>
         </div>
         <div class="sbus-xyz-grid">
@@ -136,9 +135,9 @@ export function renderEnvironmentInspector(
       </div>
 
       <div class="sbus-form-section">
-        <div class="sbus-form-section-title">Ground-Plane Reflection (Z = 0)</div>
+        <div class="sbus-form-section-title">Ground reflection</div>
         <div class="field-row">
-          <label class="field-label" for="env-ground-reflect">ReflectFactor</label>
+          <label class="field-label" for="env-ground-reflect">Reflection</label>
           <input
             type="number"
             id="env-ground-reflect"
@@ -158,7 +157,7 @@ export function renderEnvironmentInspector(
       </div>
 
       <div class="sbus-form-section">
-        <div class="sbus-form-section-title">SPL Colormap & Contours</div>
+        <div class="sbus-form-section-title">Map colours</div>
         <div class="field-row">
           <label class="field-label" for="env-cmap-relative">Highlight Outside</label>
           <select
@@ -299,7 +298,7 @@ export function renderEnvironmentInspector(
       </div>
 
       <div class="sbus-form-section">
-        <div class="sbus-form-section-title">Venue Grid Bounds (m)</div>
+        <div class="sbus-form-section-title">Calculated area (m)</div>
         <div class="sbus-xy-grid">
           <label class="sbus-mini-field">
             <span>X Min (m)</span>

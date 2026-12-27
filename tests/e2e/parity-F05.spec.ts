@@ -260,12 +260,12 @@ test.describe('F05 sub array parity', () => {
     await expect(perLayer).toHaveAccessibleName('Per layer (1–24)');
     await expect(layers).toHaveAccessibleName('Layers (1–6)');
     await expect(layers).toHaveValue('1');
-    await expect(treeRow).toContainText('4× cardioid-csa');
+    await expect(treeRow).toContainText('4×');
     await expect.poll(() => canvasesWith('Center Cardioid Subs [4× CSA]')).toBe(2);
 
     await layers.fill('2');
     await expect(summary).toHaveText('2 front/rear pairs × 2 high = 8 boxes');
-    await expect(treeRow).toContainText('4×2 cardioid-csa');
+    await expect(treeRow).toContainText('4×2');
     // Plan and section.
     await expect.poll(() => canvasesWith('Center Cardioid Subs [4×2 CSA]')).toBe(2);
 

@@ -46,12 +46,12 @@ export {
 const DOWNLOAD_TIMEOUT_MS = 20_000;
 
 const CHART_TAB_LABELS: Record<SimPlotType, string> = {
-  magnitude: 'Magnitude (dB)',
-  phase: 'Phase (°)',
-  'group-delay': 'Group Delay',
+  magnitude: 'Response',
+  phase: 'Phase',
+  'group-delay': 'Group delay',
   arrivals: 'Arrivals',
-  histogram: 'SPL Histogram',
-  'level-distance': 'Level / Distance',
+  histogram: 'Spread',
+  'level-distance': 'By distance',
 };
 
 export class WssPageDriver extends SbusPageDriverBase<WssTestId> {
@@ -63,7 +63,7 @@ export class WssPageDriver extends SbusPageDriverBase<WssTestId> {
   async waitForSimulationReady(): Promise<void> {
     const metrics = this.byTestId(WSS_TEST_IDS.coverageMetrics);
     await expect(metrics).toBeVisible({ timeout: 8000 });
-    await expect(metrics).toContainText('Mean');
+    await expect(metrics).toContainText('Average');
     await expect(metrics).toContainText('dB');
     await this.waitForUiSettled();
   }

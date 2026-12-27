@@ -204,8 +204,7 @@ test.describe('F03 distribution graph', () => {
       await wss.waitForUiSettled();
       heights[tab] = await headerHeight(page);
     }
-    // 30 px, 8 px of padding and 1 px of border, as before this feature.
-    for (const [where, height] of Object.entries(heights)) expect(height, where).toBe(39);
+    for (const [where, height] of Object.entries(heights)) expect(height, where).toBe(37);
   });
 
   test('AC7: the column shows its nine lines without scrolling, beside the graph', async ({
@@ -261,7 +260,8 @@ test.describe('F03 distribution graph', () => {
       await wss.selectBand(band);
       await wss.waitForUiSettled();
       const topBar = (await page.getByTestId('coverage-metrics').textContent()) ?? '';
-      const [, mean, within3] = /Mean\s+(-?\d+\.\d) dB\s+±3dB\s+(\d+)%/.exec(topBar) ?? [];
+      const [, mean, within3] =
+        /Average\s+(-?\d+\.\d) dB\s+Within ±3 dB\s+(\d+)%/.exec(topBar) ?? [];
       expect(mean, `top bar: ${topBar}`).toBeDefined();
       await expect(page.getByTestId('dist-average'), band).toContainText(mean);
       const share = Number.parseFloat(await page.getByTestId('dist-within-3').innerText());

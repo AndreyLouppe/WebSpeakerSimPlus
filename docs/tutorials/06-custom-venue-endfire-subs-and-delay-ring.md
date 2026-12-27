@@ -8,19 +8,19 @@ Beyond small standing clubs, real-world productions span multi-tier raked theate
 
 Every venue in **WebSpeakerSim** is built from two foundational ingredients: **Venue Grid Bounds** (the simulated 3D volume) and **Audience / Stage Zones** (trapezoidal flat, raked, or elevated listening planes).
 
-1. Click **`Atmosphere, Colormap & Venue Bounds`** at the bottom of the right-hand **Scene Tree**:
+1. Click **`Venue and display`** at the end of the **list of objects**:
    - Under **`Venue Grid Bounds (m)`**, enter your room or field dimensions: **`X Min`** (upstage wall, e.g. `-5 m`), **`X Max`** (rear wall, e.g. `28 m`), **`Y Min` / `Y Max`** (side walls, e.g. `-10` to `+10 m`), and **`Ceiling Z Max`** (`10 m`).
    - Double-click inside **Plan View** and **Side Section** (or click **`Fit`** in each viewport header) to frame the updated grid.
 
 <!-- screenshot
 app: wss
 scene: t06-04-venue-bounds-and-slice
-regions: [viewport-section, right-dock]
+regions: [viewport-section, inspector-pane]
 description: Side Section slice alongside the Atmosphere, Colormap & Venue Grid Bounds inspector showing ISO 9613-1 temperature/humidity and editable X/Y/Z bounds + Section Slice Y.
 annotations:
   - badge: 1
     target: "[data-testid='env-temp-c']"
-    label: "ISO 9613-1 Atmosphere"
+    label: "Air"
     placement: left
   - badge: 2
     target: "[data-testid='env-bounds-xmax']"
@@ -35,8 +35,8 @@ annotations:
 ![Atmosphere, Ground Reflection & Editable Venue Grid Bounds Inspector](./images/t06-04-venue-bounds-and-slice-inspector.png)
 
 2. **Creating Stage, Raked Orchestra & Overhanging Balcony Zones (`+ Zone`):**
-   - Load **`Raked Auditorium & Balcony — Multi-Tier Point Sources`** in the **`Scene ▾`** dropdown (or click **`+ Zone`** under **Audience & Stage Zones** to add surfaces manually) and select **`Upper Balcony Tier`**:
-     - **`Role`:** Set to **`Audience`** for seating areas (included in `Mean`, `±3dB`, and `SPL Histogram`) or **`Stage`** for the performance deck (`Stage Rej`).
+   - Load **`Raked Auditorium & Balcony — Multi-Tier Point Sources`** under **`Start from an example`** in the project menu (or click **`+ Zone`** under **Venue** to add surfaces manually) and select **`Upper Balcony Tier`**:
+     - **`Role`:** Set to **`Audience`** for seating areas (included in `Average`, `Within ±3 dB`, and `Spread`) or **`Stage`** for the performance deck (`Quieter on stage`).
      - **Splayed Trapezoid Widths:** Set **`Width Start (m)`** (`17 m`) and **`Width End (m)`** (`18 m`) around **`Y Center (m)`** (`0 m`) to model fan-shaped auditoriums.
      - **Sloped Rakes & Elevated Balconies:** Set **`Deck Z Start (m)`** and **`Deck Z End (m)`**—for example, `Raked Orchestra Seating` rises from `0.0 m` at `X = 2 m` to `2.6 m` at `X = 24 m`, while `Upper Balcony Tier` overhangs `X = 15–26 m` with deck height rising from **`4.8 m` to `7.0 m`**. Adding **`Ear Height (m)`** (`1.20 m` seated) places balcony listener ears at **`6.0–8.2 m`** (`cyan` dashed ear-line in Side Section).
      - **Overhang Priority:** Where an elevated balcony overhangs the rear orchestra in **Plan View**, WebSpeakerSim displays the highest active audience surface at `(X, Y)`, while **Side Section** slices cleanly through both tiers at **`Point Y (m)`** (`3.5 m`).
@@ -70,7 +70,7 @@ annotations:
 
 ## 2. Outdoor Festival Design: End-Fire Subs & `26 m` Delay Towers
 
-Switch **`Scene ▾`** in the top bar to **`Outdoor Field — 15" Mains + End-Fire Subs + Delay Ring`** (`55 m × 30 m` festival field, `26 °C`, `45% RH`).
+Open the project menu and choose, under **`Start from an example`**, **`Outdoor Field — 15" Mains + End-Fire Subs + Delay Ring`** (`55 m × 30 m` festival field, `26 °C`, `45% RH`).
 
 <!-- screenshot
 app: wss
@@ -99,7 +99,7 @@ annotations:
 Select **`Center 4-Deep End-Fire Subs`** under **Subwoofer Arrays** (`Array Mode: End-Fire`, `4` dual-18" enclosures spaced `1.25 m` front-to-back along `+X`, tuned to `68 Hz`):
 
 - Unlike a `CSA` stack (which flips rear cabinets backward), **every cabinet in an End-Fire line faces forward (`+X`)** with normal polarity (`+`).
-- **WebSpeakerSim** applies progressive electronic delay $\tau_k = k \cdot d / c$ from the rear box (`0.00 ms` at `X = -1.48 m`) forward to the front box (`10.80 ms` at `X = +2.28 m`) so each rear wave catches up and **sums coherently in phase toward the field (`+X`)**, while spreading arrivals backward onto the stage into multi-tap comb cancellation (`Stage Rej` stays positive even with `4` dual-18" boxes on the downstage lip).
+- **WebSpeakerSim** applies progressive electronic delay $\tau_k = k \cdot d / c$ from the rear box (`0.00 ms` at `X = -1.48 m`) forward to the front box (`10.80 ms` at `X = +2.28 m`) so each rear wave catches up and **sums coherently in phase toward the field (`+X`)**, while spreading arrivals backward onto the stage into multi-tap comb cancellation (`Quieter on stage` stays positive even with `4` dual-18" boxes on the downstage lip).
 
 ---
 
@@ -128,12 +128,12 @@ annotations:
 ![Measuring Throw Distance & Acoustic Flight Time with Shift + Drag Ruler](./images/t06-03-acoustic-ruler-delay-check.png)
 
 2. **Exact Phase Alignment & Arrival Inspection at the Hand-Off Mic:**
-   - Select **`Rear Field (42 m)`** under **Virtual Mics**, switch the bottom chart drawer to **`Arrivals`** to inspect direct vs. dashed ground-bounce arrival stems, set **`Reference`** to **`Main 15" L/R`** (including its `9.2 ms` end-fire sub alignment delay) and **`Target`** to **`26 m Delay Towers`**, and click **`Apply Delay & Polarity`** (`~84.5 ms` total electronic delay—combining the `~75 ms` air flight delta from mains to the delay mast plus the mains' `9.2 ms` base delay so arrivals lock coherently in the overlap zone).
+   - Select **`Rear Field (42 m)`** under **Microphones**, switch the bottom chart drawer to **`Arrivals`** to inspect direct vs. dashed ground-bounce arrival stems, set **`Reference`** to **`Main 15" L/R`** (including its `9.2 ms` end-fire sub alignment delay) and **`Target`** to **`26 m Delay Towers`**, and click **`Apply Delay & Polarity`** (`~84.5 ms` total electronic delay—combining the `~75 ms` air flight delta from mains to the delay mast plus the mains' `9.2 ms` base delay so arrivals lock coherently in the overlap zone).
 
 <!-- screenshot
 app: wss
 scene: t06-05-delay-ring-handoff-alignment
-regions: [chart-drawer, right-dock]
+regions: [chart-drawer, inspector-pane]
 description: Rear Field (42 m) Virtual Mic selected with the Arrivals impulse stem plot open and Auto Time-Alignment locking the 26 m Delay Towers to the Main 15-inch L/R arrival.
 annotations:
   - badge: 1

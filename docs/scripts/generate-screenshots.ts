@@ -30,6 +30,8 @@ export const ALL_REGISTERED_SCENE_IDS: ReadonlySet<string> = new Set([
 ]);
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
+/** Preinstalled Chromium, as for the browser tests. */
+const chromiumPath = process.env.WSS_E2E_CHROMIUM_PATH;
 const WSS_PORT = Number(process.env.WSS_SCREENSHOT_PORT || 5374);
 
 const WSS_MANIFEST_GROUPS: readonly ManifestScreenshotGroup[] = [
@@ -79,7 +81,10 @@ export async function runScreenshotGeneration(): Promise<void> {
 
   let browser: Browser | undefined;
   try {
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({
+      ...{ headless: true },
+      ...(chromiumPath ? { executablePath: chromiumPath } : {}),
+    });
 
     await captureWssGuideScenes({
       browser,

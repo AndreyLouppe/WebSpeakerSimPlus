@@ -12,6 +12,7 @@ import { MAX_EQ_BANDS, isGroupBypassed } from '../../model/filter-chain.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { DspGroup } from '../../model/project-types.js';
 import { createEqBand, renderFilterBar } from './global-filter-inspector.js';
+import { renderInspectorHeader } from './inspector-header.js';
 
 /** Renders the property inspector for a DSP processor group. */
 export function renderDspGroupInspector(store: ProjectStore, grp: DspGroup): TemplateResult {
@@ -44,19 +45,10 @@ export function renderDspGroupInspector(store: ProjectStore, grp: DspGroup): Tem
 
   return html`
     <div data-testid="inspector-dsp-group">
-      <div class="sbus-insp-header">
-        <span class="sbus-insp-title">DSP Processor Group</span>
-        <button
-          class="sbus-btn sbus-btn-xs sbus-btn-danger"
-          ?disabled=${!canDelete}
-          @click=${() => store.removeDspGroup(grp.id)}
-        >
-          Delete
-        </button>
-      </div>
+      ${renderInspectorHeader({ name: grp.name, kind: 'Processing group', onDelete: () => store.removeDspGroup(grp.id), canDelete })}
 
       <div class="sbus-form-section">
-        <div class="sbus-form-section-title">Group Identity</div>
+        <div class="sbus-form-section-title">Group</div>
         <div class="field-row">
           <label class="field-label" for="dsp-group-name-input">Group Name</label>
           <input
@@ -81,7 +73,7 @@ export function renderDspGroupInspector(store: ProjectStore, grp: DspGroup): Tem
         dsp,
         maxEqBands: MAX_EQ_BANDS,
         muteLabel: 'Mute Group',
-        tipText: 'Tip: Drag EQ handles on Magnitude chart; Shift + Drag or Wheel for Q.',
+        tipText: 'Tip: Drag the EQ handles in the Response graph; Shift + Drag or Wheel for Q.',
         testIds: {
           gainDb: 'grp-gain-db',
           delayMs: 'grp-delay-ms',

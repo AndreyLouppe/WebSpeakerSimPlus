@@ -126,7 +126,7 @@ export function renderHeatmapPopover(props: HeatmapPopoverProps): TemplateResult
         if (popoverRoot) syncAnchoredPopoverToggle(ev, popoverRoot);
       }}
     >
-      <div class="sbus-popover-title">SPL Heatmap &amp; Contours</div>
+      <div class="sbus-popover-title">Colours of the maps</div>
       <div class="sbus-popover-grid">
         <div class="sbus-popover-row">
           <label for="relative-tolerance-select">Highlight Outside</label>

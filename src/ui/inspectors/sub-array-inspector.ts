@@ -37,6 +37,7 @@ import {
   formatPolarity,
   SUB_ARRAY_MODES,
 } from './sub-array-readouts.js';
+import { renderInspectorHeader } from './inspector-header.js';
 
 const ROW_PLACEMENTS: readonly { readonly value: SubArrayRowPlacement; readonly label: string }[] =
   [
@@ -73,21 +74,10 @@ export function renderSubArrayInspector(
 
   return html`
     <div data-testid="inspector-sub-array">
-      <div class="sbus-insp-header">
-        <span class="sbus-insp-title">Subwoofer Array Designer</span>
-        <button
-          class="sbus-btn sbus-btn-xs sbus-btn-danger"
-          data-testid="btn-delete-entity"
-          @click=${() => store.removeSubArray(sa.id)}
-        >
-          Delete
-        </button>
-      </div>
-
-      ${arrangeSection}
+      ${renderInspectorHeader({ name: sa.name, kind: 'Subwoofers', onDelete: () => store.removeSubArray(sa.id) })}
 
       <div class="sbus-form-section">
-        <div class="sbus-form-section-title">Topology & Model</div>
+        <div class="sbus-form-section-title">Boxes</div>
         <div class="field-row">
           <label class="field-label" for="sa-name-input">Name</label>
           <input
@@ -190,7 +180,7 @@ export function renderSubArrayInspector(
       </div>
 
       ${renderGeometry(store, sa, layout, box, speedOfSound, groupDsp)}
-      ${renderSchedule(sa, layout, box, speedOfSound, groupDsp)}
+      ${renderSchedule(sa, layout, box, speedOfSound, groupDsp)} ${arrangeSection}
     </div>
   `;
 }
@@ -210,7 +200,7 @@ function renderGeometry(
   return html`
     <div class="sbus-form-section">
       <div class="sbus-form-section-title">
-        <span>Geometry & Spacing</span>
+        <span>Position and spacing</span>
         <button
           class="sbus-btn sbus-btn-xs"
           data-testid="btn-sa-quarter-wave"
@@ -435,7 +425,7 @@ function renderSchedule(
 
   return html`
     <div class="sbus-form-section">
-      <div class="sbus-form-section-title">Generated Enclosure Schedule (${rows.length})</div>
+      <div class="sbus-form-section-title">List of boxes (${rows.length})</div>
       <div class="sbus-insp-subtitle">${describeSubArrayReference(sa, groupDsp)}</div>
       ${
         sa.mode === 'cardioid-csa' && layout.boxesPerLayer > 1

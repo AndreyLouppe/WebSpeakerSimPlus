@@ -154,7 +154,7 @@ export function renderGlobalFilterInspector(store: ProjectStore): TemplateResult
           entityId: 'global-filter',
           dsp: { ...DEFAULT_SOURCE_DSP_CONFIG, gainDb, highPass, lowPass, eqBands: [...eqBands] },
           maxEqBands: MAX_EQ_BANDS,
-          tipText: 'Tip: Drag EQ handles on Magnitude chart; Shift + Drag or Wheel for Q.',
+          tipText: 'Tip: Drag the EQ handles in the Response graph; Shift + Drag or Wheel for Q.',
           testIds: {
             // The hidden part keeps its fields: none of them may pass for a visible one
             gainDb: 'global-hidden-gain',

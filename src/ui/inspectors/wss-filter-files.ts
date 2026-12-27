@@ -30,6 +30,7 @@ import {
   type FilterOwner,
 } from '../../model/filter-files.js';
 import type { ProjectStore } from '../../model/project-store.js';
+import { themeControls } from '../theme.js';
 
 /** What stands under the menu. */
 type Message =
@@ -47,6 +48,7 @@ export class WssFilterFiles extends LitElement {
   static styles = [
     sbusTokensCss,
     sbusControlsCss,
+    themeControls,
     css`
       :host {
         display: block;

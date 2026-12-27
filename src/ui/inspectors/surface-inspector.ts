@@ -21,6 +21,7 @@ import {
   type ZoneKind,
 } from '../../model/zone-geometry.js';
 import { describeFloor, describeVenueCut, nameZoneShape } from '../../model/zone-text.js';
+import { renderInspectorHeader } from './inspector-header.js';
 
 /** Styles of the breaks, the drawing of the floor and the list of zones to copy to. */
 export const surfaceInspectorStyles = css`
@@ -97,21 +98,10 @@ export function renderSurfaceInspector(
 ): TemplateResult {
   return html`
     <div data-testid="inspector-surface">
-      <div class="sbus-insp-header">
-        <span class="sbus-insp-title">Audience / Stage Surface</span>
-        <button
-          class="sbus-btn sbus-btn-xs sbus-btn-danger"
-          data-testid="btn-delete-entity"
-          @click=${() => store.removeSurface(surf.id)}
-        >
-          Delete
-        </button>
-      </div>
-
-      ${arrangeSection}
+      ${renderInspectorHeader({ name: surf.name, kind: surf.role === 'stage' ? 'Stage area' : 'Audience area', onDelete: () => store.removeSurface(surf.id) })}
 
       <div class="sbus-form-section">
-        <div class="sbus-form-section-title">Classification</div>
+        <div class="sbus-form-section-title">Area</div>
         <div class="field-row">
           <label class="field-label" for="surf-name-input">Name</label>
           <input
@@ -142,7 +132,7 @@ export function renderSurfaceInspector(
         </div>
       </div>
 
-      ${renderShapeSection(store, surf)} ${renderFloorSection(store, surf)}
+      ${renderShapeSection(store, surf)} ${renderFloorSection(store, surf)} ${arrangeSection}
     </div>
   `;
 }

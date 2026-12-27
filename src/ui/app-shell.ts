@@ -893,52 +893,55 @@ export class WebSpeakerSimApp extends LitElement {
         <div class="center-column">
           ${renderFilterStateLine(this.store.scene)}
           ${renderSimulationFailure(this.snapshot ?? {}, () => this.simController.retry())}
-          <div
-            class="viewports-grid"
-            data-layout=${this.layoutMode}
-            @open-heatmap-popover=${() => {
-              (
-                this.renderRoot.querySelector('wss-topbar') as WssTopbar | null
-              )?.openHeatmapPopover();
-            }}
-          >
-            ${
-              this.layoutMode !== 'section'
-                ? html`
-                    <wss-viewport-panel
-                      data-testid="viewport-plan"
-                      data-doc-region="viewport-plan"
-                      mode="plan"
-                      .scalePoints=${this.scaleSetting?.view === 'plan' ? this.scaleSetting : null}
-                      .onScalePoint=${this.handleScalePoint}
-                      .store=${this.store}
-                      .snapshot=${this.snapshot}
-                      .revision=${this.storeRevision}
-                      .whenFineMap=${this.whenFineMap}
-                    ></wss-viewport-panel>
-                  `
-                : ''
-            }
-            ${
-              this.layoutMode !== 'plan'
-                ? html`
-                    <wss-viewport-panel
-                      data-testid="viewport-section"
-                      data-doc-region="viewport-section"
-                      mode="section"
-                      .splayRegions=${this.listSplayRegions()}
-                      .splayGap=${this.splayGap}
-                      @splay-gap=${this.handleSplayGap}
-                      .scalePoints=${this.scaleSetting?.view === 'section' ? this.scaleSetting : null}
-                      .onScalePoint=${this.handleScalePoint}
-                      .store=${this.store}
-                      .snapshot=${this.snapshot}
-                      .revision=${this.storeRevision}
-                      .whenFineMap=${this.whenFineMap}
-                    ></wss-viewport-panel>
-                  `
-                : ''
-            }
+          <div class="viewports">
+            <div
+              class="viewports-grid"
+              data-layout=${this.layoutMode}
+              @open-heatmap-popover=${() => {
+                (
+                  this.renderRoot.querySelector('wss-topbar') as WssTopbar | null
+                )?.openHeatmapPopover();
+              }}
+            >
+              ${
+                this.layoutMode !== 'section'
+                  ? html`
+                      <wss-viewport-panel
+                        data-testid="viewport-plan"
+                        data-doc-region="viewport-plan"
+                        mode="plan"
+                        .scalePoints=${this.scaleSetting?.view === 'plan' ? this.scaleSetting : null}
+                        .onScalePoint=${this.handleScalePoint}
+                        .store=${this.store}
+                        .snapshot=${this.snapshot}
+                        .revision=${this.storeRevision}
+                        .whenFineMap=${this.whenFineMap}
+                      ></wss-viewport-panel>
+                    `
+                  : ''
+              }
+              ${
+                this.layoutMode !== 'plan'
+                  ? html`
+                      <wss-viewport-panel
+                        data-testid="viewport-section"
+                        data-doc-region="viewport-section"
+                        mode="section"
+                        ?without-legend=${this.layoutMode === 'split'}
+                        .splayRegions=${this.listSplayRegions()}
+                        .splayGap=${this.splayGap}
+                        @splay-gap=${this.handleSplayGap}
+                        .scalePoints=${this.scaleSetting?.view === 'section' ? this.scaleSetting : null}
+                        .onScalePoint=${this.handleScalePoint}
+                        .store=${this.store}
+                        .snapshot=${this.snapshot}
+                        .revision=${this.storeRevision}
+                        .whenFineMap=${this.whenFineMap}
+                      ></wss-viewport-panel>
+                    `
+                  : ''
+              }
+            </div>
           </div>
 
           ${

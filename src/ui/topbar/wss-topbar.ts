@@ -16,6 +16,7 @@ import {
   sbusTopbarCss,
   toggleAnchoredPopover,
 } from 'stagebus/ui';
+import { themeControls } from '../theme.js';
 import { LitElement, css, nothing, type PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { ProjectStore } from '../../model/project-store.js';
@@ -31,6 +32,7 @@ export class WssTopbar extends LitElement {
     sbusControlsCss,
     sbusPanelsCss,
     sbusTopbarCss,
+    themeControls,
     css`
       :host {
         display: block;
@@ -43,6 +45,168 @@ export class WssTopbar extends LitElement {
       *::before,
       *::after {
         box-sizing: border-box;
+      }
+
+      .sbus-topbar:not([data-wco-visible='true']) {
+        min-block-size: calc(48px + env(safe-area-inset-top, 0px));
+        block-size: calc(48px + env(safe-area-inset-top, 0px));
+      }
+
+      .sbus-tb-pill,
+      .sbus-tb-select,
+      .sbus-split-pill,
+      .sbus-segmented {
+        block-size: 28px;
+        min-block-size: 28px;
+        border-color: transparent;
+        font-size: 12px;
+      }
+
+      .sbus-tb-pill,
+      .sbus-split-pill > button,
+      .sbus-seg-btn {
+        font-size: 12px;
+      }
+
+      .sbus-tb-select {
+        font-weight: 500;
+      }
+
+      .sbus-pill-val {
+        font-weight: 500;
+      }
+
+      @media (hover: hover) {
+        .sbus-tb-pill:hover:not(:disabled),
+        .sbus-tb-select:hover {
+          border-color: transparent;
+          background-color: var(--_sbus-bg-hover);
+        }
+      }
+
+      .sbus-tb-pill:is([aria-pressed='true'], [aria-expanded='true']) {
+        border-color: transparent;
+        background: var(--_sbus-bg-hover);
+      }
+
+      .sbus-tb-pill[aria-pressed='true'] {
+        box-shadow: inset 0 -2px 0 var(--_sbus-accent);
+      }
+
+      .sbus-segmented {
+        border: 0;
+      }
+
+      .sbus-seg-btn {
+        min-block-size: 24px;
+        font-weight: 500;
+      }
+
+      .sbus-seg-btn[aria-pressed='true'],
+      .sbus-split-pill > button[aria-pressed='true'] {
+        border-color: transparent;
+        background: var(--_sbus-bg-hover);
+        box-shadow: inset 0 -2px 0 var(--_sbus-accent);
+        font-weight: 500;
+      }
+
+      .sbus-split-pill > button[aria-pressed='false'] {
+        color: var(--_sbus-text-muted);
+      }
+
+      /* The answer that the settings beside it lead to: the largest figures of the window */
+      .wss-results {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-inline: 12px 4px;
+      }
+
+      .result {
+        display: flex;
+        flex-direction: column-reverse;
+        white-space: nowrap;
+      }
+
+      .result-value {
+        color: var(--_sbus-text-primary);
+        font-size: 16px;
+        font-weight: 600;
+        line-height: 19px;
+      }
+
+      .result-value.good {
+        color: var(--_sbus-success);
+      }
+
+      .result-name {
+        color: var(--_sbus-text-muted);
+        font-size: 11px;
+        line-height: 14px;
+      }
+
+      /* --- Menus --- */
+      .sbus-popover {
+        padding: 14px;
+        border-color: var(--_sbus-border-card);
+        border-radius: var(--_sbus-radius-lg);
+      }
+
+      .sbus-popover-title {
+        color: var(--_sbus-text-primary);
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0;
+        text-transform: none;
+      }
+
+      .sbus-popover-row > label {
+        color: var(--_sbus-text-secondary);
+        font-size: 12px;
+      }
+
+      .menu {
+        display: grid;
+        margin: 0 -6px;
+      }
+
+      .menu + .menu {
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid var(--_sbus-border-subtle);
+      }
+
+      .menu-end {
+        margin-top: 8px;
+        padding-top: 12px;
+        border-top: 1px solid var(--_sbus-border-subtle);
+      }
+
+      .menu button {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 24px;
+        min-block-size: 30px;
+        padding: 6px 8px;
+        border: 0;
+        border-radius: var(--_sbus-radius-sm);
+        background: transparent;
+        color: var(--_sbus-text-primary);
+        font-size: 12.5px;
+        text-align: start;
+        cursor: pointer;
+      }
+
+      .menu button small {
+        color: var(--_sbus-text-muted);
+        font-size: 12px;
+      }
+
+      @media (hover: hover) {
+        .menu button:hover {
+          background: var(--_sbus-bg-hover);
+        }
       }
 
       .wss-scene-pill {
@@ -123,9 +287,10 @@ export class WssTopbar extends LitElement {
       }
 
       .wss-popover-note {
-        padding: 6px 8px;
-        border-left: 2px solid var(--_sbus-accent-bright, #38bdf8);
-        color: var(--_sbus-text, #e2e8f0);
+        padding: 8px 10px;
+        border-radius: var(--_sbus-radius-sm);
+        background: var(--_sbus-accent-bg);
+        color: var(--_sbus-text-primary);
       }
 
       #wss-heatmap-popover :disabled {
@@ -142,22 +307,23 @@ export class WssTopbar extends LitElement {
       }
 
       .wss-sim-time {
-        font-family: var(--_sbus-font-mono, monospace);
-        font-variant-numeric: tabular-nums;
-        font-size: 10.5px;
+        font-size: 12px;
         color: var(--_sbus-text-muted, #94a3b8);
       }
 
       /* The scene pill keeps its name and drops its "Scene" caption, so that the row still fits */
       @container topbar (max-width: 1499px) {
+        .sbus-brand-name {
+          display: none;
+        }
         .wss-scene-pill {
-          max-inline-size: 132px;
+          max-inline-size: 176px;
         }
         .wss-scene-pill .sbus-pill-k {
           display: none;
         }
         .wss-band-select {
-          inline-size: 150px;
+          inline-size: 176px;
         }
       }
 
@@ -166,7 +332,7 @@ export class WssTopbar extends LitElement {
           max-inline-size: 106px;
         }
         .wss-band-select {
-          inline-size: 142px;
+          inline-size: 172px;
         }
       }
 
@@ -232,6 +398,80 @@ export class WssTopbar extends LitElement {
         }
         .wss-band-select {
           inline-size: 90px;
+        }
+      }
+
+      /* The figures come before the words of the buttons */
+      @container topbar (max-width: 1379px) {
+        .wss-library-label {
+          display: none;
+        }
+        .wss-results {
+          gap: 14px;
+          margin-inline: 8px 0;
+        }
+      }
+
+      @media (pointer: coarse) {
+        .sbus-tb-pill,
+        .sbus-tb-select,
+        .sbus-split-pill,
+        .sbus-segmented {
+          block-size: 36px;
+          min-block-size: 36px;
+        }
+
+        .sbus-seg-btn {
+          min-block-size: 32px;
+        }
+      }
+
+      /* A phone shows the settings in a row that scrolls sideways, and the result in full under it */
+      @media (max-width: 720px) {
+        :host {
+          position: relative;
+        }
+
+        .sbus-topbar:not([data-wco-visible='true']) {
+          block-size: calc(96px + env(safe-area-inset-top, 0px));
+          padding-block-end: 48px;
+        }
+
+        /* Not a container, which would keep the results inside the row */
+        .sbus-topbar-track {
+          container-type: normal;
+        }
+
+        .sbus-topbar-zone,
+        .sbus-topbar-zone:has(> .wss-band-select) {
+          flex: 0 0 auto;
+          min-inline-size: max-content;
+        }
+
+        .sbus-brand,
+        .wss-scene-pill .sbus-pill-k,
+        .wss-library-label {
+          display: none;
+        }
+
+        .wss-scene-pill {
+          max-inline-size: 110px;
+        }
+
+        .wss-band-select {
+          flex-shrink: 0;
+          inline-size: 150px;
+        }
+
+        .wss-results {
+          position: absolute;
+          inset: auto 0 0;
+          justify-content: space-between;
+          block-size: 48px;
+          margin: 0;
+          padding-inline: 14px;
+          border-top: 1px solid var(--_sbus-border-subtle);
+          background: var(--_sbus-bg-panel);
         }
       }
     `,

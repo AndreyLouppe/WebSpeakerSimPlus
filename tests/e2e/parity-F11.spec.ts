@@ -95,6 +95,8 @@ test.describe('at a device pixel ratio of 2', () => {
 
   test('AC5: draws the map of the WebGL canvas', async ({ page }) => {
     const wss = await openClub(page);
+    // The picture has no selection: the names would have other places
+    await wss.selectEnvironment();
     await wss.setIsolineStep(0);
     await wss.waitForUiSettled();
     for (const viewId of [viewportPlan, viewportSection]) {

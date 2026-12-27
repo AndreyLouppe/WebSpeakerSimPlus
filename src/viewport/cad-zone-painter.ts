@@ -18,6 +18,13 @@ import {
   resolveZoneShape,
 } from '../model/zone-geometry.js';
 import type { OccupiedPillRect, ViewportMode } from './cad-grid-ruler.js';
+import {
+  addMapLabel,
+  LABEL_RANK,
+  MAP_NOTE_FONT,
+  writeOnMap,
+  type MapLabelQueue,
+} from './map-labels.js';
 import { worldToScreen, type ScreenPoint2D, type ViewportCamera2D } from './viewport-coords.js';
 
 /** An arc is drawn as chords that are off by less than anyone sees. */
@@ -35,9 +42,10 @@ export function drawSurfaces(
     readonly cssWidth: number;
     readonly cssHeight: number;
     readonly occupiedPills?: OccupiedPillRect[];
+    readonly labels?: MapLabelQueue;
   },
 ): void {
-  const { mode, scene, camera, cssWidth, cssHeight, occupiedPills } = params;
+  const { mode, scene, camera, cssWidth, cssHeight, occupiedPills, labels } = params;
 
   const plane = resolveSectionPlane(scene);
   for (const surf of scene.surfaces) {
@@ -68,25 +76,47 @@ export function drawSurfaces(
       ctx.lineWidth = isSel ? 2.4 : 1.5;
       ctx.stroke();
 
-      ctx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
-      const tw = ctx.measureText(surf.name).width;
+      ctx.font = MAP_NOTE_FONT;
+      const width = ctx.measureText(surf.name).width;
+      const height = 13;
+      const place = (x: number, y: number, penalty?: number) => ({
+        x: Math.max(6, Math.min(cssWidth - width - 6, x)),
+        y: Math.max(6, Math.min(cssHeight - 16, y)),
+        penalty,
+      });
       // The corner of a turned or curved zone can leave no room beside it: its name stands inside, beside its
       // center line, where a section often runs
       const middle = toScreen(middleOf(surf, 0.7, 0.5));
-      const at = isAlongX
-        ? { px: frontLeft.px + 6, py: frontLeft.py + 5 }
-        : { px: middle.px - tw / 2, py: middle.py - 6 };
-      const lx = Math.max(6, Math.min(cssWidth - tw - 6, at.px));
-      const ly = Math.max(6, Math.min(cssHeight - 16, at.py));
-      ctx.strokeStyle = 'rgba(6, 9, 17, 0.85)';
-      ctx.lineWidth = 2.5;
-      ctx.lineJoin = 'round';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.strokeText(surf.name, lx, ly);
-      ctx.fillStyle = isStage ? '#fcd34d' : '#e2e8f0';
-      ctx.fillText(surf.name, lx, ly);
-      occupiedPills?.push({ x: lx - 2, y: ly - 1, w: tw + 4, h: 13 });
+      const right = Math.max(...corners.map(({ px }) => px));
+      const bottom = Math.max(...corners.map(({ py }) => py));
+      const places = isAlongX
+        ? [
+            place(frontLeft.px + 6, frontLeft.py + 5),
+            place(right - width - 6, frontLeft.py + 5, 1),
+            place(frontLeft.px + 6, bottom - height - 5, 1),
+            place(right - width - 6, bottom - height - 5, 1),
+          ]
+        : [place(middle.px - width / 2, middle.py - 6)];
+      addMapLabel(
+        ctx,
+        occupiedPills,
+        {
+          rank: isSel ? LABEL_RANK.selected : LABEL_RANK.zone,
+          forms: [
+            {
+              width,
+              height,
+              places,
+              draw: (at) =>
+                writeOnMap(ctx, surf.name, at, {
+                  font: MAP_NOTE_FONT,
+                  color: isStage ? '#fcd34d' : '#e2e8f0',
+                }),
+            },
+          ],
+        },
+        labels,
+      );
       ctx.restore();
     } else {
       const { pieces, inSlice } = layOutInSection(plane, surf);
@@ -122,20 +152,40 @@ export function drawSurfaces(
       strokeAbove(surf.earHeightM);
       ctx.setLineDash([]);
 
-      const secLabel = `${surf.name} (+${surf.earHeightM.toFixed(2)}m)`;
-      ctx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
-      const tw = ctx.measureText(secLabel).width;
-      const lx = Math.max(6, Math.min(cssWidth - tw - 6, e0.px + 4));
-      const ly = Math.max(15, Math.min(cssHeight - 6, e0.py - 3));
-      ctx.strokeStyle = 'rgba(6, 9, 17, 0.85)';
-      ctx.lineWidth = 2.5;
-      ctx.lineJoin = 'round';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'bottom';
-      ctx.strokeText(secLabel, lx, ly);
-      ctx.fillStyle = isStage ? '#fcd34d' : '#bae6fd';
-      ctx.fillText(secLabel, lx, ly);
-      occupiedPills?.push({ x: lx - 2, y: ly - 12, w: tw + 4, h: 13 });
+      const text = `${surf.name} (+${surf.earHeightM.toFixed(2)}m)`;
+      ctx.font = MAP_NOTE_FONT;
+      const width = ctx.measureText(text).width;
+      const height = 13;
+      const place = (x: number, y: number, penalty?: number) => ({
+        x: Math.max(6, Math.min(cssWidth - width - 6, x)),
+        y: Math.max(2, Math.min(cssHeight - height - 6, y)),
+        penalty,
+      });
+      const last = pieces[pieces.length - 1];
+      const e1 = toScreen(last.dEnd, last.zEnd + surf.earHeightM);
+      addMapLabel(
+        ctx,
+        occupiedPills,
+        {
+          rank: isSel ? LABEL_RANK.selected : LABEL_RANK.zone,
+          forms: [
+            {
+              width,
+              height,
+              places: [
+                place(e0.px + 4, e0.py - 3 - height),
+                place(e1.px - width - 4, e1.py - 3 - height, 1),
+              ],
+              draw: (at) =>
+                writeOnMap(ctx, text, at, {
+                  font: MAP_NOTE_FONT,
+                  color: isStage ? '#fcd34d' : '#bae6fd',
+                }),
+            },
+          ],
+        },
+        labels,
+      );
       ctx.restore();
     }
   }

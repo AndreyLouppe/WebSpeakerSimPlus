@@ -47,7 +47,7 @@ export function renderEntityInspector(
     return renderEnvironmentInspector(store, snapshot);
   }
   if (store.selectedObjects.length > 1) return renderGroupInspector(store, arrangeUi);
-  // Above the rest of each inspector: the section is changed while the object is adjusted
+  // Under the properties: the name and the values of an object come first
   const arrange = html`
     ${isSceneObject(sel) ? renderSectionButton(store, sel) : nothing}
     ${renderArrangeSection(store, arrangeUi)}

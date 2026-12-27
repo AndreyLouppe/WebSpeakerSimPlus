@@ -102,7 +102,7 @@ test('chooses, undoes and reloads a precision, for broadband only', async ({ pag
   await select.selectOption('1');
   await expect(error).toHaveText(OLD_ERROR);
   await closePanel(page);
-  await expect(page.getByTestId(ID.analysisPopoverBtn)).toHaveText('Wide · As before');
+  await expect(page.getByTestId(ID.analysisPopoverBtn)).toHaveText('As before');
   const before = await readMap(page);
   const largest = (a: readonly number[], b: readonly number[]): number =>
     Math.max(...a.map((level, i) => Math.abs(level - b[i])));

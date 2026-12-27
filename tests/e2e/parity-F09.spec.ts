@@ -292,7 +292,7 @@ test('AC7: graph, captions and report name the angle and the object, and no X', 
 
 test('AC9: at 0° the section is drawn as ever', async ({ page }) => {
   const wss = await openClub(page);
-  await expect(viewOf(page, 'section')).toContainText('Side Section (X–Z @ Y = 0.0 m)');
+  await expect(viewOf(page, 'section')).toContainText('Section at Y = 0.0 m');
   const texts = await textsDuring(page, async () => {
     await wss.selectVirtualMic('mic-foh');
     await wss.waitForUiSettled();

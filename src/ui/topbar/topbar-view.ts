@@ -273,7 +273,7 @@ export function renderTopbar(
               @click=${() => store.setGroundReflection(!groundEnabled)}
             >
               ${renderGroundBounceIconSvg()}
-              <span class="sbus-hide-below-medium">Bounce</span>
+              <span class="sbus-hide-below-medium">Ground</span>
             </button>
             <button
               type="button"
@@ -283,14 +283,14 @@ export function renderTopbar(
               popovertarget="wss-heatmap-popover"
               aria-label="Heatmap Scale, Palette and Contours"
               aria-expanded="false"
-              title="Configure SPL Color Window, Palette, Isobar Contours & Stepped Bands"
+              title=${`Colours of the maps: range ${rangeShort}, contours ${contourShort}`}
             >
               <span
                 class="wss-palette-swatch"
                 style="background:${relative ? RELATIVE_SWATCH_CSS : PALETTE_SWATCH_CSS[cmap.palette]}"
                 aria-hidden="true"
               ></span>
-              <span class="sbus-hide-below-medium">${rangeShort} · ${contourShort}</span>
+              <span class="sbus-hide-below-medium">${relative ? rangeShort : 'Colours'}</span>
               ${renderChevronDownSvg()}
             </button>
           </div>
@@ -303,43 +303,25 @@ export function renderTopbar(
           })}
 
           <div
-            class="sbus-lcd"
+            class="wss-results"
             data-testid="coverage-metrics"
             role="group"
-            aria-label="Audience Coverage Telemetry"
+            aria-label="Level in the audience"
           >
-            <span class="sbus-lcd-kv">
-              <span class="sbus-lcd-k">Mean</span>
-              <span
-                class="sbus-lcd-v"
-                style="inline-size:7.4ch;color:var(--_sbus-accent-bright, #38bdf8)"
-              >
-                ${hasStats && stats ? `${stats.meanAudienceSplDb.toFixed(1)} dB` : '—'}
-              </span>
-            </span>
-            <span class="sbus-lcd-sep sbus-hide-below-narrow" aria-hidden="true"></span>
-            <span class="sbus-lcd-kv sbus-hide-below-narrow">
-              <span class="sbus-lcd-k">±3dB</span>
-              <span
-                class="sbus-lcd-v ${
-                  hasStats && stats && stats.homogeneityPlusMinus3DbPercent >= 75 ? 'good' : ''
-                }"
-                style="inline-size:3.8ch"
-              >
-                ${hasStats && stats ? `${stats.homogeneityPlusMinus3DbPercent.toFixed(0)}%` : '—'}
-              </span>
-            </span>
-            <span class="sbus-lcd-sep sbus-hide-below-full" aria-hidden="true"></span>
-            <span class="sbus-lcd-kv sbus-hide-below-full">
-              <span class="sbus-lcd-k">Stage Rej</span>
-              <span class="sbus-lcd-v" style="inline-size:6.6ch">
-                ${
-                  hasStats && stats && stats.audienceToStageRejectionDb !== null
-                    ? `${stats.audienceToStageRejectionDb.toFixed(1)} dB`
-                    : '—'
-                }
-              </span>
-            </span>
+            ${renderResult('Average', hasStats && stats ? `${stats.meanAudienceSplDb.toFixed(1)} dB` : '—', '7ch')}
+            ${renderResult(
+              'Within ±3 dB',
+              hasStats && stats ? `${stats.homogeneityPlusMinus3DbPercent.toFixed(0)}%` : '—',
+              '4ch',
+              hasStats && stats ? stats.homogeneityPlusMinus3DbPercent >= 75 : false,
+            )}
+            ${renderResult(
+              'Quieter on stage',
+              hasStats && stats && stats.audienceToStageRejectionDb !== null
+                ? `${stats.audienceToStageRejectionDb.toFixed(1)} dB`
+                : '—',
+              '6ch',
+            )}
           </div>
         </div>
 
@@ -349,14 +331,14 @@ export function renderTopbar(
         <div class="sbus-topbar-zone">
           <button
             type="button"
-            class="sbus-tb-pill sbus-tb-primary"
+            class="sbus-tb-pill"
             data-testid="btn-speaker-library"
             aria-label="Speakers"
-            title="Open Loudspeaker Library, Spec Builder & .gll/.clf/.frd Importer (L)"
+            title="Loudspeaker library: browse, build from a data sheet, import .gll/.clf/.frd (L)"
             @click=${cb.onOpenSpeakerLibrary}
           >
             ${renderSpeakerCabinetIconSvg()}
-            <span class="sbus-hide-below-medium">Speakers</span>
+            <span class="wss-library-label">Speakers</span>
           </button>
 
           <div class="sbus-segmented" role="group" aria-label="Viewport layout">
@@ -427,5 +409,17 @@ export function renderTopbar(
         </div>
       </div>
     </header>
+  `;
+}
+
+/** A figure with its name under it. The name comes first for a screen reader. */
+function renderResult(name: string, value: string, width: string, isGood = false): TemplateResult {
+  return html`
+    <span class="result">
+      <span class="result-name">${name}</span>
+      <span class="result-value ${isGood ? 'good' : ''}" style="min-inline-size:${width}"
+        >${value}</span
+      >
+    </span>
   `;
 }

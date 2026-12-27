@@ -39,7 +39,7 @@ All spatial coordinates use a right-handed metric coordinate system in **meters 
 
 ### Scene, Project & History Controls
 
-- **`Scene ▾` Popover:** Displays the active venue name (with a cyan indicator dot when modified from a preset) and opens a popover to load any of the `3` built-in demo venues, **`Save .json`** (`Cmd / Ctrl + S` direct in-place `.wss-project.json` file save on Chromium with automatic file-handle recall across reloads, or download fallback), **`Open .json`**, **`Export .json / Save As…`**, **`Save Snapshot`**, or open **`Saved Projects`** (`IndexedDB` manager + **`Reset Local Autosave`**).
+- **Project menu (first button):** Shows the name of the project (with a dot when it differs from its example) and opens the **`Project`** menu: **`Save file`** (`Cmd / Ctrl + S` direct in-place `.wss-project.json` file save on Chromium with automatic file-handle recall across reloads, or download fallback), **`Save a copy…`**, **`Open file…`**, **`Save in this browser`**, **`Saved in this browser…`** (the list, with **`Reset Local Autosave`**), **`Report…`**, and `3` examples to start from.
 - **`Undo` / `Redo` (`↶` / `↷`):** Steps backward/forward through up to `60` scene mutations (continuous CAD drags and EQ handle scrubs coalesce via `txKey` into single undo steps).
 - **Window Controls Overlay (Installed PWA):** When installed as a desktop PWA, the locked `40 px` studio bar merges directly into the native OS titlebar (`window-controls-overlay`).
 
@@ -56,7 +56,7 @@ description: Live Club venue analyzed at 4 kHz with stage-lip front fills muted 
 - **`Band`:**
   - **Broadband Weighted Spectra:** `Broadband Pink (dBA)`, `Broadband Pink (dBC)`, `Broadband Pink (dBZ)`, `Live Music Contour (dBA)`, `Live Music Contour (dBC)`, `Subband Average (31.5–100 Hz dBC)`.
   - **Single Bands:** Every ISO 1/3-octave center from `25 Hz` to `20 kHz`. A frequency from a project file or a link that is not in the list appears as an extra entry with its real value.
-- **`Analysis ▾` Popover:** The button next to `Band` always shows the width in force: `Tone`, `1/3 oct`, `1 oct`, `3 oct`, or `Wide` for a broadband spectrum. It adds the summation between sources when that is not the default: `1/3 oct · Hybrid`, `Wide · Power`, and the precision of a broadband spectrum when it is not `Standard`: `Wide · High`.
+- **`Precision ▾`:** The button next to `Band` always shows the width in force: `Tone`, `1/3 oct`, `1 oct`, `3 oct`, or `Precision` for a broadband spectrum. It adds the summation between sources when that is not the default: `1/3 oct · Hybrid`, `Power`, and the precision of a broadband spectrum when it is not `Standard`: `High`.
   - **`Bandwidth`:** `Pure tone` (default), `1/3 octave`, `1 octave`, or `3 octaves` around the single band's center. A pure tone shows the interference at one exact frequency; a band shows the mean energy of pink noise over its width, so narrow comb-filter nulls fill in and the coverage itself becomes readable. The level is a mean, not a sum: a source with a flat response shows the same `dB` at every width. A band stops at `20 Hz` and `20 kHz`, where the loudspeaker data end.
   - The width stays in force when you choose another center, also after a broadband spectrum. `Undo`, project files, and the page address keep it. With `3 octaves`, the coarse map during a drag can be `0.7 dB` off in the demo venues; the fine map that follows corrects it.
   - **What the level of a single band means:** Every loudspeaker plays its whole maximum level in the band you look at, as with a tone. A `132 dB` top therefore shows `132 dB` at `1 m` in every band. Pink noise spreads its power over all bands, so an analyser shows about `15 dB` less in each 1/3 octave. Compare places and bands with these maps; read the level of music from a broadband spectrum.
@@ -76,23 +76,23 @@ description: Live Club venue analyzed at 4 kHz with stage-lip front fills muted 
     - `Hybrid`: with phase in the low end, as power above. Outdoors, with wind and tens of meters between two boxes, the fine interference pattern of the high end does not hold still: hybrid leaves it out and shows the coverage, but keeps the interference between subs and mains.
   - **`Phase up to (Hz)`:** The middle of the change in `Hybrid`, `250 Hz` by default, from `20` to `20000`. The change takes one octave: all phase half an octave below, half and half at this frequency, all power half an octave above.
   - A left/right pair is two sources. The boxes of one subwoofer array are one source, and so are a source and its ground reflection: they always add with their phase. `Undo` and project files keep the setting; the page address does not.
-  - `Phase`, `Group Delay`, `Arrivals`, the `.frd` export, and the automatic time alignment always use the sum with phase, because they are compared with measurements. The `Magnitude` tab says so when the setting is not the default.
-- **`Bounce` (`G`) + Heatmap `▾` Split-Pill:** Left button toggles the 1st-order `Z = 0 m` planar image-source reflection (`+6 dB` coherent sub coupling and midband floor comb filtering); right button (or clicking the bottom-right SPL colorbar legend inside either viewport) opens the **SPL Heatmap & Contours** popover:
-  - **`Highlight Outside`:** `Off` (default), or `±2`, `±3`, `±4` or `±6 dB around the average`. The relative map paints what lies within this tolerance in one grey-green, what is louder in orange and what is quieter in blue, darkest at twice the tolerance and beyond. The average is that of the levels in dB over the audience areas that are on (the `Mean` of the top bar); the ground and the stage have no say in it. Below the control: `Average 102.0 dBA. Within ±3 dB: 71 % of the audience, louder: 12 %, quieter: 17 %`, also written in the caption of saved pictures; the share within ±3 dB is the `±3dB` figure of the top bar. The colour bar counts from the average (`0`) and its ends hold everything beyond (`≤ −6`, `≥ +6 dB` for ±3), the button of the menu shows `±3 rel`, and the color window, palette and stepped isobars wait until you choose `Off`. The same control is in the inspector of the venue. Without sound in any audience area, the map keeps its usual colours and their controls.
+  - `Phase`, `Group delay`, `Arrivals`, the `.frd` export, and the automatic time alignment always use the sum with phase, because they are compared with measurements. The `Response` tab says so when the setting is not the default.
+- **`Ground` (`G`) and `Colours ▾`:** The left button toggles the 1st-order `Z = 0 m` planar image-source reflection (`+6 dB` coherent sub coupling and midband floor comb filtering); the right button, or a click on the color scale in a map, opens the **Colours of the maps** popover:
+  - **`Highlight Outside`:** `Off` (default), or `±2`, `±3`, `±4` or `±6 dB around the average`. The relative map paints what lies within this tolerance in one grey-green, what is louder in orange and what is quieter in blue, darkest at twice the tolerance and beyond. The average is that of the levels in dB over the audience areas that are on (the same as in the top bar); the ground and the stage have no say in it. Below the control: `Average 102.0 dBA. Within ±3 dB: 71 % of the audience, louder: 12 %, quieter: 17 %`, also written in the caption of saved pictures; the share within ±3 dB is the `Within ±3 dB` figure of the top bar. The colour bar counts from the average (`0`) and its ends hold everything beyond (`≤ −6`, `≥ +6 dB` for ±3), the button of the menu shows `±3 rel`, and the color window, palette and stepped isobars wait until you choose `Off`. The same control is in the inspector of the venue. Without sound in any audience area, the map keeps its usual colours and their controls.
   - **`SPL Color Window`:** `Auto ±3 dB` (`6 dB` window), `Auto ±6 dB` (`12 dB` window), `Auto 21 dB` (default), `Auto 36 dB` (wide range for stage sub rejection), or `Manual Min / Max`. Both Plan and Section heatmaps lock to the Audience Plan grid scale so colors match across viewports.
   - **`Color Palette`:** `Rainbow` (`Turbo` high-contrast), `Thermal` (`Inferno` monotonic luminance), or `Viridis` (perceptually uniform, colorblind-safe).
   - **`Isobar Contours` & `Stepped Isobars`:** Overlays `1 dB`, `2 dB`, `3 dB`, or `6 dB` isolines (`Off` disables contours) and quantizes continuous gradients into discrete dB bands, alongside the live worker **`Solver`** compute time in `ms`.
 - **Task — find where the audience is too quiet:**
   1. Open the heatmap menu and set `Highlight Outside` to `±3 dB`: blue areas are too quiet, orange ones too loud.
   2. Read the shares under the control. A front row that is much louder raises the average, so check the orange areas first.
-  3. Choose `4 kHz` under `Band`, then `1/3 octave` under `Analysis`: a broadband map can look even while the highs are missing. A pure tone does not judge coverage: it shows interference stripes, so choose 1/3 octave or wider. The menu says both when they apply.
+  3. Choose `4 kHz` under `Band`, then `1/3 octave` under `Precision`: a broadband map can look even while the highs are missing. A pure tone does not judge coverage: it shows interference stripes, so choose 1/3 octave or wider. The menu says both when they apply.
   4. Aim, move or add a loudspeaker toward the blue, and watch the share of `quieter` fall.
 - **Task — choose the precision of a broadband map:**
   1. Stay with `Standard` to aim, compare and report. Its error at single places is smaller than what you can hear, and the mean of the audience and the share within `±3 dB` hardly change above it.
   2. When two layouts differ by a few tenths of a dB, choose `High` for both, and look whether the difference stays.
-  3. When you open an old project, its broadband figures have changed: about the same on average, different at single places, by up to `4 dB` in most cases and by more in subwoofer and other narrow ranges. The share within `±3 dB` of the mean moved by up to `5` points in the demos (club from `82` to `86 %`). A dot on the `Analysis` button and a note in its panel say so once. To compare with a report from before December 2026, choose `As before`, read the figures, then go back with `Undo`.
+  3. When you open an old project, its broadband figures have changed: about the same on average, different at single places, by up to `4 dB` in most cases and by more in subwoofer and other narrow ranges. The share within `±3 dB` of the mean moved by up to `5` points in the demos (club from `82` to `86 %`). A dot on the `Precision` button and a note in its panel say so once. To compare with a report from before December 2026, choose `As before`, read the figures, then go back with `Undo`.
   4. Do not take the error under the control for that of the real event. It is the error of the calculation alone. Temperature, humidity and wind, the ground, walls and people, and the tolerances of the boxes and their placement easily make 1 dB and more, above all in the high end and far away. `Very high` makes none of this smaller: measure on site.
-- **`Speakers` (`L`):** Opens the 3-tab Loudspeaker Catalog, Datasheet Spec Builder, and `.gll` / `.clf` / `.frd` file importer modal.
+- **`Speakers` (`L`):** Opens the loudspeaker library: `Catalog`, `Build from a data sheet`, and `Import a file` (`.gll`, `.clf`, `.frd`).
 
 ### Live Coverage Metrics & Layout Switcher
 
@@ -104,9 +104,11 @@ description: Balanced Broadband Pink (dBA) club coverage with stage-lip front fi
 
 ![Balanced Broadband Coverage & Audience SPL Histogram](./images/03-frontfills-coverage-histogram.png)
 
-- **`Mean`:** Mean SPL across active `'audience'` surface cells for the currently selected `Band`.
-- **`±3dB`:** Percentage of active audience cells within `±3 dB` of `Mean`.
-- **`Stage Rej`:** `Mean Audience SPL − Mean Stage SPL` in dB (positive values mean the audience is louder than the stage deck; negative values mean stage wash exceeds audience level).
+The largest figures of the top bar are the answer for the audience:
+
+- **`Average`:** Mean SPL across active `'audience'` surface cells for the currently selected `Band`.
+- **`Within ±3 dB`:** Percentage of active audience cells within `±3 dB` of `Average`, green from `75%`.
+- **`Quieter on stage`:** `Mean Audience SPL − Mean Stage SPL` in dB (positive values mean the audience is louder than the stage deck; negative values mean stage wash exceeds audience level).
 - **`Sim`:** Worker evaluation time in `ms` (interactive drags compute a fast `~46×46` coarse grid immediately followed `95 ms` later by a `~96×96` fine grid).
 - **No maps:** When the calculation fails, or does not answer for `10` seconds, a red line above the maps says so. The maps, levels and curves of before are taken away, because the project may have changed since: an empty map does not mean silence. **`Retry`** starts the calculation anew; until an answer comes, the button reads `Starting again…`, at most for another `10` seconds. When it fails again, undo the last change (`Cmd / Ctrl + Z`), or save the project and reload the page. A slow computer that is still at work does not bring this line.
 - **Layout Buttons (`Split` / `Plan` / `Section` / `Charts`):** View both CAD panes side by side (`1`), solo Plan (`2`) or Section (`3`), and toggle the bottom Virtual Mic chart drawer.
@@ -115,7 +117,7 @@ description: Balanced Broadband Pink (dBA) club coverage with stage-lip front fi
 
 ## 3. Synchronized CAD Viewports (`Plan View` & `Side Section`)
 
-Each viewport header contains its own **`Ruler`** toggle, **`Fit`** camera reset button, and **`Picture`** button (camera icon, see below), plus a bottom-right SPL colorbar legend.
+Each viewport header contains its own **`Ruler`** toggle, **`Fit`** camera reset button, and **`Picture`** button (camera icon, see below), plus the color scale at the bottom right; with both maps in view, it stands once, in the plan.
 
 | Gesture                                                   | Action                                                                                                   |
 | :-------------------------------------------------------- | :------------------------------------------------------------------------------------------------------- |
@@ -134,15 +136,15 @@ Each viewport header contains its own **`Ruler`** toggle, **`Fit`** camera reset
 | **`Shift + Drag`** (or **`Ruler`** mode + drag)           | Draws an acoustic distance & flight-time ruler (`m` and `ms` at current atmospheric speed of sound $c$). |
 | **Double-click viewport** (or click **`Fit`**)            | Fits the camera cleanly to the venue grid bounds.                                                        |
 
-> **In-canvas Virtual Mic pills:** Badges next to Virtual Microphones in Plan and Side Section always display each mic's **broadband `dBA`** level for quick reference, while topbar `Mean` / `±3dB` / `Stage Rej` track the active `Band`.
+> **In-canvas Virtual Mic pills:** Badges next to Virtual Microphones in Plan and Side Section always display each mic's **broadband `dBA`** level for quick reference, while topbar `Average` / `Within ±3 dB` / `Quieter on stage` track the active `Band`.
 
 ### See the Section Along a Turned Loudspeaker
 
-1. Click the loudspeaker, then **`Section through it`** at the top of its inspector.
+1. Click the loudspeaker, then **`Section through it`** at the end of its panel.
 2. The dashed line in the plan runs along its aim; the Side Section shows its beam and what it covers.
-3. Turn or move the loudspeaker: the section follows. **`Level / Distance`** follows too.
+3. Turn or move the loudspeaker: the section follows. **`By distance`** follows too.
 4. Drag the handle or the label of the line for another direction: the section is then free again.
-5. To go back, click an empty place of the plan, open **`Atmosphere, Colormap & Venue Bounds`**, and under **`Section`** choose `Free position`, `Point Y` `0`, `Angle` `0`.
+5. To go back, click an empty place of the plan, or **`Venue and display`** in the list, and under **`Section`** choose `Free position`, `Point Y` `0`, `Angle` `0`.
 
 Good to know:
 
@@ -157,17 +159,17 @@ Good to know:
 
 Each view can have one picture behind it: a site plan or an aerial photo behind the Plan View, a side drawing or a photo behind the Side Section. To place loudspeakers on an aerial photo of a field:
 
-1. In the Scene Tree, under **`Layout Pictures`**, press **`+ Plan`** and choose a `JPEG`, `PNG`, or `WebP` file. Save a page of a `PDF` as a picture first. The photo appears at half strength under the map, as wide as the venue.
+1. Under the list of objects, beside **`Picture behind`**, press **`+ Plan`** and choose a `JPEG`, `PNG`, or `WebP` file. Save a page of a `PDF` as a picture first. The photo appears at half strength under the map, as wide as the venue.
 2. Press **`Set scale…`**. The Plan View shows the photo alone. Click `A`, then `B`, at both ends of a distance that you know: a long one, such as the length of a pitch or the side of a building, is more precise. The wheel zooms, and dragging moves the view. Another click moves the nearer point, and `Escape` cancels.
 3. Type the distance in meters and press **`Apply`**. `A` stays where it is, and the photo grows or shrinks around it. The view then shows the whole photo and the venue. Setting the scale again later moves a stage that is already in place.
 4. Drag the photo until the front edge of the stage is at `X = 0`, on the centerline `Y = 0`, or type the position of `A`. It snaps to `5 cm`.
 5. Turn the photo with **`Rotation`** or its slider until the audience is to the right of the stage: in the Plan View, the sound goes toward `+X`. It turns around `X = 0`, `Y = 0`, so the stage stays there.
 6. Tick **`Locked`**. Dragging now moves the view again, and the photo stays in place while you work.
-7. The map only covers the venue bounds. For a field, enlarge them under `Atmosphere, Colormap & Venue Bounds`, then place the zones and the loudspeakers.
+7. The map only covers the venue bounds. For a field, enlarge them under `Venue and display`, then place the zones and the loudspeakers.
 
-- **Dragging:** Only a picture that is selected, visible, and not locked can be dragged. Loudspeakers, microphones, and handles come first. A click never selects a picture: use its line in the Scene Tree. A picture that covers the view leaves no empty space to drag: move the view with `Alt + Drag`, or lock the picture.
+- **Dragging:** Only a picture that is selected, visible, and not locked can be dragged. Loudspeakers, microphones, and handles come first. A click never selects a picture: use its line in the list of objects. A picture that covers the view leaves no empty space to drag: move the view with `Alt + Drag`, or lock the picture.
 - **`Picture opacity`** and **`Map opacity`:** The map covers its zones and the whole section, so lower its opacity to see the picture through it. At `100 %`, the zones have the exact colors of the scale.
-- **`Visible`**, or the `On` / `Off` button in the Scene Tree, hides a picture without losing its scale. **`Delete`** or the `Delete` key removes it, and Undo brings it back.
+- **`Visible`**, or the `On` / `Off` button in the list of objects, hides a picture without losing its scale. **`Delete`** or the `Delete` key removes it, and Undo brings it back.
 - **Side Section:** There, the picture turns around `A`.
 - **Where it is kept:** In this browser, and in the `.wss-project.json` file. The original file is not changed or needed again: the application keeps a copy of at most `4096` pixels on its longest side, without the place and time that a phone writes in its photos. When the browser cannot keep it, a message asks you to save the project file.
 - The pictures are also in the exported views and in the report. `Fit` ignores them.
@@ -184,18 +186,18 @@ The picture shows the view as it is framed on the screen, with the ruler if ther
 A strip under the view makes the picture clear to someone who does not have the project:
 
 - the project name, with the date and time of the export;
-- the view and, for the maps, the histogram and `Level / Distance`, the analyzed band with its width, the precision when it is not `Standard`, and the summation between sources, for example `63 Hz, 1/3 octave, power sum` or `Broadband Pink (A-Weighted), high precision`;
+- the view and, for the maps, the histogram and `By distance`, the analyzed band with its width, the precision when it is not `Standard`, and the summation between sources, for example `63 Hz, 1/3 octave, power sum` or `Broadband Pink (A-Weighted), high precision`;
 - when not all is on, which [sources and areas](#listen-to-a-part-of-the-system-sources-and-areas) are, for example `Sources: Subs only (2 of 5)`;
 - for a map, the color scale with its unit, `dBA`, `dBC`, `dBZ`, or `dB` for a single band; for a chart, the color, the level, and the arrival time of each microphone;
 - a line that explains the rest: the step between contour lines, the units of the axes, the average of the histogram, and, on the map of a single band, that the microphone labels show all bands in `dBA`.
 
-The picture of `Level / Distance` lists its lines with their levels at the front and rear edges and the change between them, and names the areas that are dashed or dotted.
+The picture of `By distance` lists its lines with their levels at the front and rear edges and the change between them, and names the areas that are dashed or dotted.
 
-The other figures beside the `SPL Histogram` (`Within ±3 dB`, `Points`…) are not in the picture.
+The other figures beside the `Spread` (`Within ±3 dB`, `Points`…) are not in the picture.
 
 ### Print a Report
 
-**`Scene ▾` → `Report…`** opens a document with what is needed to set up the system on site: the conditions of the calculation, the plan, the section and the magnitude chart, the coverage figures, the zones, every box with its position, angles, lowest and highest point, gain, delay and polarity, the settings of the DSP groups, and the microphones. A mirrored source has its own line, and `(off)` marks what is muted or disabled. The totals of a box include its DSP group: in the processor, set the values of the group and those of the box, or the totals alone. A box at the top of the first page says how to read places and angles; `X`, `Y` and `Z` are the center of a box, and `Lowest point` is its height above the floor.
+**`Report…`** in the project menu opens a document with what is needed to set up the system on site: the conditions of the calculation, the plan, the section and the magnitude chart, the coverage figures, the zones, every box with its position, angles, lowest and highest point, gain, delay and polarity, the settings of the DSP groups, and the microphones. A mirrored source has its own line, and `(off)` marks what is muted or disabled. The totals of a box include its DSP group: in the processor, set the values of the group and those of the box, or the totals alone. A box at the top of the first page says how to read places and angles; `X`, `Y` and `Z` are the center of a box, and `Lowest point` is its height above the floor.
 
 When not all sources or audience areas are on, a line under the title says which are: the figures and the pictures are then those of that part only.
 
@@ -206,9 +208,9 @@ Tick the sections at the left; the preview at the right is the document that is 
 
 ---
 
-## 4. Scene Tree & Property Inspectors
+## 4. List of Objects & Property Panels
 
-The Scene Tree, at the top right, starts with the lists **`Sources`** and **`Areas`**, which choose what is on. Under them, it lists every object of the project, with an `On` / `Muted` or `On` / `Off` button. The inspector under it shows the selected object.
+The list of objects has four parts: `Loudspeakers`, `Processing` (the filters and the groups), `Microphones` and `Venue`, each object with an `On` / `Muted` or `On` / `Off` button. Under them, **`Sets`** (`Sources` and `Areas`) choose what is on together. The panel of the selected object is on the right of the maps, or under the list in a window narrower than `1360 px`.
 
 ### Listen to a Part of the System (`Sources` and `Areas`)
 
@@ -221,9 +223,9 @@ Which part of the system causes what you hear at a place? Is the balcony alone e
 - The pencil opens the list of all sets. Change a name in its field, then press `Enter` or leave the field. The bin deletes the name; what is on stays on. The pencil or `Escape` closes the list. Sets are saved with the project.
 - A set also turns on the DSP groups of its sources: a muted group would keep them silent. It mutes no group. `All` turns on everything, also what you had muted for another reason; Undo brings that back.
 - A mirrored source and its twin go on and off together. An object that you add later is in no set: `Subs (6 of 14)` tells you that the set does not hold all of them. To add it, switch it on with the others and save under the same name.
-- An area that is off is left out of `Mean`, `±3dB`, the histogram, and the other coverage figures. Stage zones and microphones never change.
+- An area that is off is left out of `Average`, `Within ±3 dB`, the histogram, and the other coverage figures. Stage zones and microphones never change.
 - **Before you compare two sets, fix the colors.** The automatic color range follows the areas that are on and the sources that are heard, so the same color can mean another level on each map. Choose `Manual Min / Max` under `SPL Color Window`.
-- The map, the charts, and the figures then show that part only, not the whole system. Pictures and the report say so, and in `Level / Distance` the white line is then called `Heard` instead of `All`.
+- The map, the charts, and the figures then show that part only, not the whole system. Pictures and the report say so, and in `By distance` the white line is then called `Heard` instead of `All`.
 
 ### Several Objects at Once (`Arrange`)
 
@@ -248,16 +250,16 @@ While you type in a number field, the text stays as you type it, `-0.5` or `1.50
 
 ### Point Source Inspector (`+ Top` / `P`)
 
-- **Enclosure & Routing:** Editable **`Name`**, **`Loudspeaker`** model selector, **`DSP Group`** assignment, **`Symmetric L/R Pair`** (`Main L` automatically generates a mirrored `Main R` across `Y = 0` with inverted `Y`, `Azimuth`, and `Roll`), and **`Mute`**.
-- **3D Position & Aiming:** `X Throw (m)`, `Y Lateral (m)`, `Z Height (m)`, `Azimuth (°)`, `Tilt (°)`, and `Roll (°)`.
-- **Cabinet Trim vs. DSP Group Processing:** Individual enclosures provide **`Trim Gain (dB)`**, **`Trim Delay (ms)`**, and **`Invert Cabinet Polarity (Ø)`** for per-box shading/time-smearing, while crossovers, multi-band EQ, and system alignment delays live on the assigned **DSP Group**.
+- **Loudspeaker:** Editable **`Name`**, **`Loudspeaker`** model selector, **`DSP Group`** assignment, **`Symmetric L/R Pair`** (`Main L` automatically generates a mirrored `Main R` across `Y = 0` with inverted `Y`, `Azimuth`, and `Roll`), and **`Mute`**.
+- **Position and aim:** `X, throw (m)`, `Y, side (m)`, `Z, height (m)`, `Azimuth (°)`, `Tilt (°)`, and `Roll (°)`.
+- **Level and delay:** Individual enclosures provide **`Trim Gain (dB)`**, **`Trim Delay (ms)`**, and **`Invert Cabinet Polarity (Ø)`** for per-box shading/time-smearing, while crossovers, multi-band EQ, and system alignment delays live on the assigned **DSP Group**.
 
 ### Subwoofer Array Designer (`+ Sub` / `S`)
 
 <!-- screenshot
 app: wss
 scene: wss-guide-04-subs-broadside-63hz
-description: Omnidirectional Broadside Line subwoofer array at 63 Hz spilling low-frequency energy backward onto the stage deck (-4.6 dB Stage Rej).
+description: Omnidirectional Broadside Line subwoofer array at 63 Hz spilling low-frequency energy backward onto the stage deck (-4.6 dB on stage).
 -->
 
 ![Broadside Subwoofer Array Spilling 63 Hz Energy onto Stage](./images/04-subs-broadside-63hz.png)
@@ -265,7 +267,7 @@ description: Omnidirectional Broadside Line subwoofer array at 63 Hz spilling lo
 <!-- screenshot
 app: wss
 scene: wss-guide-05-subs-cardioid-63hz
-description: Quarter-wave Cardioid Stack (CSA) subwoofer array at 63 Hz steering constructive bass forward while carving a deep cancellation null across the stage (+5.6 dB Stage Rej).
+description: Quarter-wave Cardioid Stack (CSA) subwoofer array at 63 Hz steering constructive bass forward while carving a deep cancellation null across the stage (+5.6 dB on stage).
 -->
 
 ![Quarter-Wave Cardioid Subwoofer Stack Carving a Stage Null at 63 Hz](./images/05-subs-cardioid-63hz.png)
@@ -299,16 +301,16 @@ A line array is one source made of 1 to 24 boxes whose front edges touch. `+ Lin
 2. In `Splay preset`, choose `J`: the upper boxes stay together for the far rows, the lower ones open towards the front. The preset stays while you change `First to last (°)` or add a box, until you change an angle by hand or remove a box.
 3. Lower `Tilt, top box (°)` until box 1 shows an `Aim m` a little short of the last row: `-9.5°` gives `25.6 m`.
 4. Raise `First to last (°)` until the last box aims at the first rows: `18°` gives `5.5 m`. `over` means past the last row, `below` in front of the first one.
-5. Look at the plan at `4 kHz`, then at `8 kHz`, each in `1/3 oct` (`1/3 octave` under `Analysis`; a pure tone shows interference stripes): open a box where it is too loud, close it where it is too quiet. Even out what is left with the gain (`dB`) of single boxes.
-6. Then look at `100 Hz`, `250 Hz` and `1 kHz`, each in `1/3 oct`, with `Bounce` on. At `1 kHz` the angles still count. At `100 Hz` and `250 Hz` they change little, and not always for the better, so do not chase an even map there with the splay: what decides is elsewhere, such as the two arrays of a pair against each other, the ground reflection, and the height.
+5. Look at the plan at `4 kHz`, then at `8 kHz`, each in `1/3 oct` (`1/3 octave` under `Precision`; a pure tone shows interference stripes): open a box where it is too loud, close it where it is too quiet. Even out what is left with the gain (`dB`) of single boxes.
+6. Then look at `100 Hz`, `250 Hz` and `1 kHz`, each in `1/3 oct`, with `Ground` on. At `1 kHz` the angles still count. At `100 Hz` and `250 Hz` they change little, and not always for the better, so do not chase an even map there with the splay: what decides is elsewhere, such as the two arrays of a pair against each other, the ground reflection, and the height.
 7. Clear what the inspector shows in amber: an angle wider than the box allows, or less than `2.5 m` above the audience.
 
-With these values and `Bounce` on, 96 % of the audience is within ±3 dB of the average (broadband, A-weighted). With all angles at `0°`, it is 84 %. In `1/3 oct`:
+With these values and `Ground` on, 96 % of the audience is within ±3 dB of the average (broadband, A-weighted). With all angles at `0°`, it is 84 %. In `1/3 oct`:
 
 | Band     | All angles `0°` | These angles | What the angles can do                                                                                    |
 | -------- | --------------- | ------------ | --------------------------------------------------------------------------------------------------------- |
 | `100 Hz` | 41 %            | 40 %         | Nothing. One array alone gives 86 %: the two of the pair interfere.                                       |
-| `250 Hz` | 16 %            | 15 %         | Nothing. With `Bounce` off it is 45 %: the ground reflection decides. `Z` at `8 m` gives 39 % with it on. |
+| `250 Hz` | 16 %            | 15 %         | Nothing. With `Ground` off it is 45 %: the ground reflection decides. `Z` at `8 m` gives 39 % with it on. |
 | `1 kHz`  | 31 %            | 67 %         | Much.                                                                                                     |
 | `4 kHz`  | 28 %            | 87 %         | Most of the work.                                                                                         |
 | `8 kHz`  | 22 %            | 76 %         | Most of the work.                                                                                         |
@@ -319,14 +321,14 @@ With these values and `Bounce` on, 96 % of the audience is within ±3 dB of the 
 2. Click `Auto splay…` above the list of boxes. Keep a tick at each zone that this array has to cover; only zones on its axis are listed. Leave `Free angles`: no angle is then smaller than the one above it, except under a box of a mixed array that allows no more. `One angle` and `Growing angles` are easier to hang and less even, `Keep the tilt` leaves the tilt. All zones are ticked again for another array or project.
 3. Click `Calculate`. Nothing changes yet. Compare `now` and `new`, where `✓` marks the better one: `Mean` is the level, `Spread` how uneven it is, `Weakest` how far the weakest place is under the mean, `at m` where that is. **Read the level with the spread:** hung straight at `0°`, this array sounds even too (`1.6 dB` before and after), because it shoots over everybody; the proposal is `14.7 dB` louder.
 4. Click `Apply`: one step to undo. Here: tilt `-7°`, then `0.5 · 1 · 1 · 1 · 2 · 6.5 · 10°`.
-5. Judge it on the map, all sources on, `Bounce` as on site: `1 kHz`, `2 kHz`, `4 kHz` and `8 kHz`, each in `1/3 oct` (`1/3 octave` under `Analysis`). Here about 93 % of the audience is within ±3 dB at `4 kHz` and 95 % at `8 kHz`, against 87 % and 76 % with the `J` above.
+5. Judge it on the map, all sources on, `Ground` as on site: `1 kHz`, `2 kHz`, `4 kHz` and `8 kHz`, each in `1/3 oct` (`1/3 octave` under `Precision`). Here about 93 % of the audience is within ±3 dB at `4 kHz` and 95 % at `8 kHz`, against 87 % and 76 % with the `J` above.
 6. Then `100 Hz`, `250 Hz` and `500 Hz`, each in `1/3 oct`, before and after `Apply`. The angles change the lows too, but the calculation does not look at them: here `500 Hz` gets better (45 % to 59 %) and `250 Hz` worse (22 % to 14 %). If the lows are uneven, change the height, the distance between the arrays or the subwoofers, and calculate again after a new height.
 
 - **What it judges:** Direct sound of this array alone, muted or not, along its axis at ear height: not its symmetric counterpart, the ground, the other sources, or the seats beside the axis. It is a starting point for generic boxes, not the proposal of a manufacturer.
 - **What it says in amber:** What angles cannot do, such as `The weakest place stays 9 dB under the mean at 8 kHz, near the array (3.5 m): more boxes, or a front fill`. What may help depends on where that place is: near the array, a lower array (only one flown high enough), more boxes, or a front fill; far away, more boxes or a higher array; in between, nothing is proposed. With `Keep the tilt`, the kept tilt is named instead: calculate without it to compare.
 - **`changed: calculate again`:** The array, a zone, its DSP group, the air or a loudspeaker is no longer what the result was made for. Selecting something else stops a calculation; a finished result waits until you come back.
 
-**Find the angle that makes a peak or a hole:** open `Level / Distance` under the views and choose `Section through it`. Point at a `Splay°` field, or go to it with `Tab`: the space between the aims of its two boxes is marked in the section, with the audience that lies between them, and in the graph the distances of that audience. An aisle or the space under a balcony where nobody sits belongs to no pair of boxes, so the marks can come in several pieces. The other way round, point at the graph or between two aims in the section, or tap there: the field of that angle is framed, and scrolls into view. Saved pictures are without the marks.
+**Find the angle that makes a peak or a hole:** open `By distance` under the views and choose `Section through it`. Point at a `Splay°` field, or go to it with `Tab`: the space between the aims of its two boxes is marked in the section, with the audience that lies between them, and in the graph the distances of that audience. An aisle or the space under a balcony where nobody sits belongs to no pair of boxes, so the marks can come in several pieces. The other way round, point at the graph or between two aims in the section, or tap there: the field of that angle is framed, and scrolls into view. Saved pictures are without the marks.
 
 - **`Setup`:** `Flown` hangs from the front top edge of the top box, `Ground-stacked` stands on the front bottom edge of the lowest one. `X`, `Y`, `Z`, and the tilt are those of that box. Boxes are always counted from the top.
 - **Splay angle:** The angle between a box and the one above, `0°` to `15°`. The first line of the table sets the loudspeaker or the angle of all boxes.
@@ -335,7 +337,7 @@ With these values and `Bounce` on, 96 % of the audience is within ±3 dB of the 
 - **`Arrange` and groups:** Line arrays move, turn, flip, and copy like other sources, alone or in a group. `On top`, `Next to`, and the ground use the real outline of the curved array, not its reference point.
 - **Alignment:** A DSP group of line arrays can be the reference or the target in `Auto Time-Alignment` of a microphone, such as with the subwoofers at `90 Hz`.
 - **`Copy setup to…`:** Gives the setup, boxes, angles, gains, tilt, and height of this array to others. They keep `X`, `Y`, and their direction.
-- **A box of your own:** Enter `Waveguide height (m)` in the `Datasheet Spec Builder`, in metres from `0.05` to `1` (`25 cm` is `0.25`), and `Largest splay (°)` if you know it; left empty, the inspector says that no largest angle is known. A loudspeaker without a waveguide height is not offered in line arrays: the height gives a box its vertical pattern. One that a project puts in an array plays like a point source, and the inspector says so.
+- **A box of your own:** Enter `Waveguide height (m)` under `Build from a data sheet`, in metres from `0.05` to `1` (`25 cm` is `0.25`), and `Largest splay (°)` if you know it; left empty, the inspector says that no largest angle is known. A loudspeaker without a waveguide height is not offered in line arrays: the height gives a box its vertical pattern. One that a project puts in an array plays like a point source, and the inspector says so.
 - **`Symmetric L/R Pair` over uneven ground:** the lowest edge and the warning under `2.5 m` are those of the lower of the two arrays, and name its side.
 
 **What the model can and cannot say:**
@@ -349,11 +351,11 @@ With these values and `Bounce` on, 96 % of the audience is within ±3 dB of the 
 
 - **Group Output:** `Gain (dB)`, `Delay (ms)`, `Invert Polarity (Ø)`, and `Mute Group`.
 - **High-Pass & Low-Pass Crossovers:** `Butterworth` (`12`, `18`, `24`, `48 dB/oct`) and `Linkwitz-Riley` (`12`, `24`, `48 dB/oct`) filters.
-- **Parametric EQ (`1` to `8` bands):** `Peaking`, `Low Shelf`, `High Shelf`, `Notch`, and `All-Pass` bands (`192 kHz` analytical evaluation). Selecting a DSP Group while viewing the **`Magnitude (dB)`** chart overlays interactive green **`EQ1..EQn`** handles anchored to the passband SPL mean (`Drag` = Freq/Gain, **`Shift + Drag / Wheel`** = `Q`).
+- **Parametric EQ (`1` to `8` bands):** `Peaking`, `Low Shelf`, `High Shelf`, `Notch`, and `All-Pass` bands (`192 kHz` analytical evaluation). Selecting a DSP Group while viewing the **`Response`** chart overlays interactive green **`EQ1..EQn`** handles anchored to the passband SPL mean (`Drag` = Freq/Gain, **`Shift + Drag / Wheel`** = `Q`).
 
 ### Filter the Whole System, Compare With and Without, Listen to One Group
 
-**`Global Filter`**, the first row under `DSP Groups`, acts on every loudspeaker, on top of the filter of its group: a gain, a high-pass, a low-pass, and up to `8` EQ bands. Use it for what the master of the processor or the console would do. Its bands have handles on the **`Magnitude (dB)`** chart like those of a group. It has no delay and no polarity, which would change no level when all loudspeakers get them. `Reset` makes it flat.
+**`Global Filter`**, the first row under `Processing`, acts on every loudspeaker, on top of the filter of its group: a gain, a high-pass, a low-pass, and up to `8` EQ bands. Use it for what the master of the processor or the console would do. Its bands have handles on the **`Response`** chart like those of a group. It has no delay and no polarity, which would change no level when all loudspeakers get them. `Reset` makes it flat.
 
 - **`Bypass`** shows the sound without the filters, and keeps them. In a DSP group, it turns off the high-pass, the low-pass, and the EQ; gain, delay, polarity, and mute stay. In the global filter, it turns off everything, the gain included. A group without its crossover also has another phase: align groups with the bypass off.
 - **`S`** (solo), beside the mute switch of a group, mutes the other groups. Click `S` of several groups to hear them together. A second click takes a group out; with the last one, the solo ends and the others get back the state that they had before. When you move a mute switch by hand, or choose a set that moves one, the solo ends and the switches stay as they are.
@@ -386,7 +388,7 @@ description: Raked Auditorium & Balcony preset with Upper Balcony Virtual Mic se
 
 ![Raked Auditorium Balcony Time Alignment on Virtual Mic Phase Plot](./images/06-virtual-mic-time-alignment.png)
 
-- **Predicted Level & Arrival:** Displays broadband **`dBA`**, **`dBC`**, **`dBZ`**, first-arrival flight reference **`t₀ (ms)`**, and per-radiator arrival breakdown (direct hangs + ground reflections).
+- **`Predicted here`:** Displays broadband **`dBA`**, **`dBC`**, **`dBZ`**, first-arrival flight reference **`t₀ (ms)`**, and per-radiator arrival breakdown (direct hangs + ground reflections).
 - **Auto Time-Alignment:** Sets the delay and the polarity of a **`Target`** DSP group so that its sound adds up with that of a **`Reference`** group at this microphone.
   - **`Align Freq (Hz)`:** Leave it empty: it shows in gray the crossover found in the filters of the two groups. The delay and the polarity are then those that give the loudest sum over the octave around it, filters included. Type a frequency (`20` to `20000`) to align around another one; it is forgotten when you choose other groups.
   - **`none: first arrivals`:** The groups share no crossover, such as mains and a front fill or a delay tower. Their first sounds are brought together, and the polarity does not change.
@@ -395,16 +397,16 @@ description: Raked Auditorium & Balcony preset with Upper Balcony Virtual Mic se
   - **Cardioid in two groups:** When subwoofers that face the audience and subwoofers turned backwards have a group each, both get the same change: the cardioid stays as you set it. The panel names the group that moves along. A half that is muted moves along too, marked `(muted)`: otherwise the cardioid would be wrong once you turn it on again.
   - **Other groups:** The panel names a group, muted or not, that will no longer be in phase with one that moves, such as the subwoofers when you align the kicks with the tops. Align it again afterwards. With three ways, start with the tops and go down, always with the group just aligned as the reference.
   - **`Apply Delay & Polarity`:** Changes all these groups in one undo step. It is disabled when the groups are already aligned, when one makes no sound, when first arrivals together would lower the sum (one group is inverted: type a frequency), and when both play the same band but are turned away from each other: a subwoofer turned backwards needs the delay of a cardioid pair, not this one.
-- **`Export Predicted .FRD`:** Downloads `<mic-slug>-predicted.frd` (`20 Hz – 20 kHz` complex response phase-referenced to earliest acoustic arrival `t₀`) for field verification in `WebSoundMeter`. The curve is always the sum with phase, whatever `Between sources` says.
-- **Chart Tabs:** `Magnitude (dB)` (with `Span: 30 / 60 / 80 dB`), `Phase (°)`, `Group Delay` (magnitude-gated within `50 dB` of peak so deep comb nulls do not distort the `ms` scale), `Arrivals` (stem plot of direct vs. dashed ground-reflection arrivals), `SPL Histogram` (with `Class: 1 / 2 / 3 / 6 dB`), and `Level / Distance` (level of each group from the first row to the last one).
-- **`Span: 30 dB (Zoom)`:** For the details of mids and highs. With subwoofers far above them, the window stays with the mids and highs (from `125 Hz` up), and the bass goes out at the top. One note above the graph, and in saved pictures under the names of the microphones, then gives the highest level that you do not see, of all curves: `Above the window: up to 136.2 dB at 63 Hz`. To compare the bass with the rest, take `60 dB`.
-- **`SPL Histogram`:** Shows how evenly the level of the selected `Band` is spread over the enabled `Audience` zones. Stage zones and the floor outside the zones never count.
+- **`Export response (.frd)`:** Downloads `<mic-slug>-predicted.frd` (`20 Hz – 20 kHz` complex response phase-referenced to earliest acoustic arrival `t₀`) for field verification in `WebSoundMeter`. The curve is always the sum with phase, whatever `Between sources` says.
+- **Chart Tabs:** `Response` (over `30`, `60` or `80 dB`), `Phase`, `Group delay` (magnitude-gated within `50 dB` of peak so deep comb nulls do not distort the `ms` scale), `Arrivals` (stem plot of direct vs. dashed ground-reflection arrivals), `Spread` (with `Class: 1 / 2 / 3 / 6 dB`), and `By distance` (level of each group from the first row to the last one).
+- **`Response` over `30 dB`:** For the details of mids and highs. With subwoofers far above them, the window stays with the mids and highs (from `125 Hz` up), and the bass goes out at the top. One note above the graph, and in saved pictures under the names of the microphones, then gives the highest level that you do not see, of all curves: `Above the window: up to 136.2 dB at 63 Hz`. To compare the bass with the rest, take `60 dB`.
+- **`Spread`:** Shows how evenly the level of the selected `Band` is spread over the enabled `Audience` zones. Stage zones and the floor outside the zones never count.
   - **`Class`:** Width of one bar, `2 dB` by default. One bar is centered on the average (dashed line), and bars that lie entirely within `±3 dB` of it are green. With `6 dB`, the center bar is the share of the audience within `±3 dB`; with `3 dB`, the share within `±1.5 dB`. The width is not saved with the project and returns to `2 dB` when the charts are closed.
   - **Range:** The graph covers the quietest and the loudest point, but at least `12 dB` and at most `24 dB` on each side of the average, completed to a whole bar. Points farther away are not drawn: the last line of the column gives their shares, `above` and `below`.
-  - **Figures:** `Average` (the `Mean` of the top bar), `Std deviation` (the smaller, the more even), `Minimum`, `Maximum`, the shares `Within ±3 dB` (green from `75%`) and `Within ±6 dB` (green from `90%`, a common goal for even coverage), the number of `Points`, and the share of them `In the graph`.
+  - **Figures:** `Average` (the same as in the top bar), `Std deviation` (the smaller, the more even), `Minimum`, `Maximum`, the shares `Within ±3 dB` (green from `75%`) and `Within ±6 dB` (green from `90%`, a common goal for even coverage), the number of `Points`, and the share of them `In the graph`.
   - **Cursor:** Hover a bar to read its limits, its share, and its distance from the average.
   - **Empty graph:** The column says why: `No audience zone` (none is enabled) or `No sound in the audience` (for example when every source is muted).
-- **`Level / Distance`:** Shows how the level of the selected `Band` falls from the first row to the last one, for all sources together (`All`, white; `Heard` when some are off) and for each DSP group alone, in its color. Subs that lose 12 dB over the audience and tops that lose 5 are in balance at one distance only: here you see where.
+- **`By distance`:** Shows how the level of the selected `Band` falls from the first row to the last one, for all sources together (`All`, white; `Heard` when some are off) and for each DSP group alone, in its color. Subs that lose 12 dB over the audience and tops that lose 5 are in balance at one distance only: here you see where.
   - **Where:** In the plane of the side section, at ear height on each enabled `Audience` zone that it cuts. Drag the label of the section line in the plan, or type `Point Y (m)` in the venue settings, to look beside the axis. The horizontal axis is `X`, the distance from the stage edge, not the distance to a loudspeaker. When the section is turned, it is the distance `D` along the section, and `Start` replaces `Front`. The first zone is drawn solid, the second dashed, the third dotted: under a balcony, you see both floors.
   - **Column:** `Front (dB)` is the level at the front edge of each zone, `Change` what it gains or loses up to the rear edge, `−12.1`. A smaller change is not always better: when a group is badly delayed, `All` can lose level in the middle and fall less. Look at the line between both edges too. A group that is too quiet for the graph leaves it at the bottom; below `0 dB`, where nobody hears it, it has no figure. The column is hidden in a narrow window.
   - **Cursor:** Hover the graph, or slide a finger over it, to read each line, with its change since the front edge of its zone in brackets. To find where the balance changes, compare the brackets of two groups in one zone: when the subs have lost 6 dB more than the tops, they are 6 dB lower in the mix than in the first row. The brackets start again in each zone: from one zone to the next, compare the levels.
@@ -422,14 +424,14 @@ description: Raked Auditorium & Balcony preset with Upper Balcony Virtual Mic se
 <!-- screenshot
 app: wss
 scene: wss-guide-08-zone-and-env-inspectors
-regions: [viewport-section, right-dock]
+regions: [viewport-section, inspector-pane]
 description: Side Section slice through raked orchestra and overhanging upper balcony paired with the Atmosphere, Colormap & Venue Grid Bounds inspector.
 -->
 
 ![Raked Auditorium Side Section & Editable Venue Grid Bounds Inspector](./images/08-zone-and-environment-inspectors.png)
 
 - **Audience / Stage Zone Inspector:**
-  - **`Role`:** `Audience` (contributes to `Mean`, `±3dB`, and `SPL Histogram`; overhanging elevated balconies take precedence over lower orchestra floors in Plan View) or `Stage` (contributes to `Stage Rej`).
+  - **`Role`:** `Audience` (contributes to `Average`, `Within ±3 dB`, and `Spread`; overhanging elevated balconies take precedence over lower orchestra floors in Plan View) or `Stage` (contributes to `Quieter on stage`).
   - **`Shape`:** `Trapezoid` (equal widths make a rectangle), `Right-angled` with its left or right side straight, `Circular sector` and `Ring sector`. A change of shape keeps the front, the depth and about the size. The sweep angle and the inner radius stay with the zone while its shape has no use for them, and come back with a sector or a ring. Left and right are those of someone who stands at the front and looks along the zone.
   - **`Direction (°)`:** Seen from above, `0°` leads away from the stage, positive towards stage left, like the azimuth of a loudspeaker. The zone turns around the middle of its front edge. A trapezoid at `0°` shows `X Start (m)`, `X End (m)` and `Y Center`; every other zone shows `Front X (m)`, `Front Y (m)` and `Depth (m)`.
   - **Size:** `Front width (m)` and `Back width (m)`, or `Sweep angle (°)` and `Inner radius (m)`. A sector begins at its corner. The front of a ring is the middle of its inner arc, the edge towards the stage.
@@ -438,7 +440,7 @@ description: Side Section slice through raked orchestra and overhanging upper ba
   - **`X Start` past `X End`:** The zone is then taken the other way round, as a trapezoid with one slope: the inspector says that breaks, shape and direction do not count. Turning it forwards again with a handle or `Direction` keeps the breaks, each at its place, and drops shape and direction.
   - **`Copy the slope to…`:** Gives heights, breaks and ear height to the zones you choose. The breaks are stretched to their depth.
   - **`Continue behind`:** Adds a zone that begins at the back of this one, in the same direction, as wide, level at the height of that back.
-  - **Beyond the venue:** `Only 34 % of this zone is inside the venue: …` or `This zone is outside the venue: …` says that the map, the average and the other figures leave the rest out. Enlarge the venue under `Atmosphere, Colormap & Venue Bounds`, or move the zone. The report says it under its list of zones.
+  - **Beyond the venue:** `Only 34 % of this zone is inside the venue: …` or `This zone is outside the venue: …` says that the map, the average and the other figures leave the rest out. Enlarge the venue under `Venue and display`, or move the zone. The report says it under its list of zones.
   - **`Continue beside`** (sector and ring): Adds the same zone to the left, turned about the centre of the circle by the sweep angle, and selects it, so that the next one goes on from there. Widen the venue if the note says that it lies beyond.
   - **Shared ground:** `Shares 12.0 m² with …` names a second zone on the same ground. The map counts each place once: the higher audience zone, and the audience before the stage. This is meant for a balcony; between two zones on the ground, turn or move one of them until the note is gone.
 
@@ -448,21 +450,21 @@ description: Side Section slice through raked orchestra and overhanging upper ba
 2. Under `Floor`, set `Floor at back (m)` to the height reached at the end: 11 m at 8 % are `0.88`.
 3. Click `Add a break`, and set `From front (m)` to `6` and its `Floor (m)` to `0`.
 4. Read the line under the drawing: `level for 6 m, then 8 % up for 11 m`.
-5. Click `Section through it` at the top: the side section shows the floor and, dashed, the ears.
+5. Click `Section through it`: the side section shows the floor and, dashed, the ears.
 
-- **Atmosphere, Colormap & Venue Bounds Inspector:**
+- **`Venue and display`:**
   - **`Project Name` & `Drive Offset (dB)`:** Global system headroom offset relative to each loudspeaker's continuous Max SPL @ `1 m`.
-  - **ISO 9613-1 Atmosphere:** `Temp (°C)`, `Humidity (%)`, and `Pressure (kPa)` with live speed-of-sound readout (`c = 343.2 m/s`).
-  - **Ground-Plane Reflection (`Z = 0`):** `ReflectFactor` (`0.00` anechoic free-field to `1.00` rigid concrete acoustic mirror).
-  - **SPL Colormap & Contours:** Full range, palette, contour step, manual `Min`/`Max`, `Stepped Isobar Color Bands`, and **`Show SPL Outside Audience Zones`**.
-  - **Venue Grid Bounds (`m`):** Editable **`X Min`**, **`X Max`**, **`Y Min`**, **`Y Max`** and **`Ceiling Z Max`**.
+  - **Air** (ISO 9613-1): `Temp (°C)`, `Humidity (%)`, and `Pressure (kPa)` with live speed-of-sound readout (`c = 343.2 m/s`).
+  - **Ground reflection (`Z = 0`):** `Reflection` (`0.00` anechoic free-field to `1.00` rigid concrete acoustic mirror).
+  - **Map colours:** Full range, palette, contour step, manual `Min`/`Max`, `Stepped Isobar Color Bands`, and **`Show SPL Outside Audience Zones`**.
+  - **Calculated area (m):** Editable **`X Min`**, **`X Max`**, **`Y Min`**, **`Y Max`** and **`Ceiling Z Max`**.
   - **Section:** What the side section goes **`Through`**, or a free **`Point X (m)`**, **`Point Y (m)`** and **`Angle (°)`** (from above, like an azimuth).
 
 ---
 
 ## 5. Loudspeaker Library, Spec Builder & Importers (`L`)
 
-### Datasheet Spec Builder Tab
+### Build From a Data Sheet
 
 <!-- screenshot
 app: wss
@@ -494,7 +496,7 @@ description: Loudspeaker Library modal after importing a custom polar dispersion
     - A box stands by its center, and sounds from where its drivers are: a cardioid box that plays backwards sounds from its rear. In a subwoofer array and a line array, the places are those of the sound.
     - A horn that throws wider to one side, such as `90L`, is not turned round by `Symmetric L/R Pair`. Place each side by itself, with `90L` on one and `90R` on the other.
     - The delay in the file is part of the sound, up to `30 ms` for subwoofers. The delays that you set come on top.
-    - The maximum is the continuous level: for full-range boxes in their own file about `12 dB` below the peak level of a data sheet. The same box in the file of another system can be up to `7 dB` lower. For subwoofers, data sheets count differently, often with `6 dB` for a floor; here the floor is `Bounce`.
+    - The maximum is the continuous level: for full-range boxes in their own file about `12 dB` below the peak level of a data sheet. The same box in the file of another system can be up to `7 dB` lower. For subwoofers, data sheets count differently, often with `6 dB` for a floor; here the floor is `Ground`.
     - When a file holds no measured pattern or no maximum level, the message after the import says what was made up.
     - Files imported before 27 December 2026 have width and height of their horns swapped, and an estimated level. Import them again: boxes with the same id are replaced, and the message names them. Delete the other old ones, and choose the new ones in your projects.
   - **`.clf`:** Parses `CLF` text polar tables (`<HORIZONTAL>` / `<VERTICAL>`) into quadrant-symmetric 3D balloons.
@@ -507,17 +509,17 @@ description: Loudspeaker Library modal after importing a custom polar dispersion
 ## 6. Persistence & Keyboard Shortcuts
 
 - **Autosave & URL Sync:** Scene and colormap edits debounce-save to `localStorage` after **`220 ms`**. Unmodified built-in presets keep `?preset=<id>` in the URL for quick sharing; once you customize the scene, `?preset=` is cleared from the URL so browser reloads restore your exact `localStorage` design rather than resetting to the factory preset. The analysis band is in the URL too: `?band=1000&bw=octave` opens the `1 kHz` band one octave wide (`bw=third`, `octave`, or `three`; a pure tone without `bw`).
-- **`Saved Projects`:** Keeps named projects in this browser, until its data are cleared. A `.wss-project.json` file is the only copy that also outlives the browser and goes to other computers.
+- **`Saved in this browser…`:** Keeps named projects in this browser, until its data are cleared. A `.wss-project.json` file is the only copy that also outlives the browser and goes to other computers.
 
 ### Can I Close This Tab?
 
 Yes, as long as nothing below was said. Each tab keeps its own work: a reload, or opening a closed tab again, brings back what was in it. A new tab starts with the last work of any tab.
 
-**A crash:** The browser writes the autosave to the disk a little late. When the browser or the computer is killed, the last minute of the work in the last tab can be lost. Save the project file, or `Save` it to `Saved Projects`, before anything that you cannot repeat.
+**A crash:** The browser writes the autosave to the disk a little late. When the browser or the computer is killed, the last minute of the work in the last tab can be lost. Save the project file, or choose `Save in this browser`, before anything that you cannot repeat.
 
-**Several tabs:** A new or duplicated tab says `Also open in another tab. Each tab keeps its own work.` Nothing is locked. The browser remembers only one last work for new tabs, so when you edit in a second tab, the work of the first one goes to `Scene ▾` → `Saved Projects` as `Unsaved work of another tab: <name>, 26 Dec, 14:05`. You can load or delete it like any project. It is out of sight while the autosave holds newer work of that tab. Only work is put aside: a preset as delivered, or a saved project that nobody has changed, is not, also not for other colours, isolines, layout or band. `5` entries are kept; those out of sight leave first, then the oldest. A file that `Cmd / Ctrl + S` writes to belongs to the tab that opened it; do not open one file in two tabs, since the last one that saves wins.
+**Several tabs:** A new or duplicated tab says `Also open in another tab. Each tab keeps its own work.` Nothing is locked. The browser remembers only one last work for new tabs, so when you edit in a second tab, the work of the first one goes to `Saved in this browser…` of the project menu as `Unsaved work of another tab: <name>, 26 Dec, 14:05`. You can load or delete it like any project. It is out of sight while the autosave holds newer work of that tab. Only work is put aside: a preset as delivered, or a saved project that nobody has changed, is not, also not for other colours, isolines, layout or band. `5` entries are kept; those out of sight leave first, then the oldest. A file that `Cmd / Ctrl + S` writes to belongs to the tab that opened it; do not open one file in two tabs, since the last one that saves wins.
 
-**`The browser could not keep your work. Save it as a file.`** The storage of the browser is full, switched off (as in some private windows), or does not answer. Your work is still in this tab, but may be gone when you close it. Press `Scene ▾` → `Export .json`. The autosave says it once, and tries again with each edit; `Saved Projects` and the loudspeaker library say it each time. To make room, delete projects or loudspeakers that you no longer need.
+**`The browser could not keep your work. Save it as a file.`** The storage of the browser is full, switched off (as in some private windows), or does not answer. Your work is still in this tab, but may be gone when you close it. Choose `Save a copy…` in the project menu. The autosave says it once, and tries again with each edit; the list of saved projects and the loudspeaker library say it each time. To make room, delete projects or loudspeakers that you no longer need.
 
 **`This file is damaged, or not a project of WebSpeakerSim.`** Your open project stays as it is. Try another copy of the file: one that was cut while it was downloaded cannot be repaired.
 
@@ -547,4 +549,4 @@ Yes, as long as nothing below was said. Each tab keeps its own work: a reload, o
 
 ## 7. Working with an AI Assistant
 
-`mcp/` holds a server that gives an AI assistant, such as Claude Code or Claude Desktop, the same engine and the same views as the application. It reads and writes `.wss-project.json` files: save your project, let the assistant change or compare it, then open the result here with **Open .json** in the scene menu. See [`mcp/README.md`](../mcp/README.md) to connect it.
+`mcp/` holds a server that gives an AI assistant, such as Claude Code or Claude Desktop, the same engine and the same views as the application. It reads and writes `.wss-project.json` files: save your project, let the assistant change or compare it, then open the result here with **`Open file…`** in the project menu. See [`mcp/README.md`](../mcp/README.md) to connect it.

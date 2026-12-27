@@ -8,11 +8,11 @@ import { formatAnalysisButtonLabel } from './analysis-popover.js';
 describe('formatAnalysisButtonLabel', () => {
   it('adds the summation between sources to the width, except the default', () => {
     const store = new ProjectStore();
-    expect(formatAnalysisButtonLabel(store)).toBe('Wide');
+    expect(formatAnalysisButtonLabel(store)).toBe('Precision');
     store.setSummation({ mode: 'power' });
-    expect(formatAnalysisButtonLabel(store)).toBe('Wide · Power');
+    expect(formatAnalysisButtonLabel(store)).toBe('Power');
     store.setBroadbandPrecision(4);
-    expect(formatAnalysisButtonLabel(store)).toBe('Wide · Draft · Power');
+    expect(formatAnalysisButtonLabel(store)).toBe('Draft · Power');
     // A single band has no precision to name
     store.setBandSelection({ kind: 'single', frequencyHz: 1000 });
     expect(formatAnalysisButtonLabel(store)).toBe('Tone · Power');

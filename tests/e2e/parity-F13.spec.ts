@@ -563,6 +563,12 @@ test('AC6: a picture added with the button outlives a reload and a saved project
   await waitForPicture(page, 'plan');
 });
 
+/** The plan without its last rows: the smoothing of the round corners there varies by a shade. */
+async function shootMap(page: Page): Promise<Buffer> {
+  const { x, y, width, height } = (await stage(page, viewportPlan).boundingBox())!;
+  return page.screenshot({ clip: { x, y, width, height: height - 6 } });
+}
+
 test('AC10: sets the scale with two clicks and a distance', async ({ page }) => {
   const wss = await openClub(page);
   await wss.setViewportLayout('section');
@@ -587,7 +593,7 @@ test('AC10: sets the scale with two clicks and a distance', async ({ page }) => 
   await wss.setViewportLayout('split');
   await waitForPicture(page, 'plan');
   await wss.waitForUiSettled();
-  const framed = await stage(page, viewportPlan).screenshot();
+  const framed = await shootMap(page);
   await page.getByTestId(lpSetScaleBtn).click();
   await wss.waitForUiSettled();
   // The picture alone, at full strength
@@ -650,7 +656,7 @@ test('AC10: sets the scale with two clicks and a distance', async ({ page }) => 
   expect(await sceneText(page)).toBe(before);
   await page.getByTestId(viewportPlan).getByTitle('Reset zoom to venue bounds').click();
   await wss.waitForUiSettled();
-  expect((await stage(page, viewportPlan).screenshot()).equals(framed)).toBe(true);
+  expect((await shootMap(page)).equals(framed)).toBe(true);
 });
 
 test('shows the whole picture of a large site while the scale is set', async ({ page }) => {

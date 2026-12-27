@@ -31,7 +31,7 @@ const readScene = (page: Page) =>
 async function readMeanDb(wss: WssPageDriver, page: Page): Promise<number> {
   await wss.waitForSimulationReady();
   const text = await page.getByTestId(WSS_TEST_IDS.coverageMetrics).innerText();
-  return Number(/Mean\D*([\d.]+)/i.exec(text)?.[1]);
+  return Number(/Average\D*([\d.]+)/i.exec(text)?.[1]);
 }
 
 /** Middle of the first handle on the magnitudes, in the window. */

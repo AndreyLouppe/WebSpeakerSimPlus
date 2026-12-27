@@ -97,7 +97,7 @@ for (const [width, height] of [
   [1440, 900],
   [1280, 720],
 ]) {
-  test(`stays on one line of 40 px at ${width} px`, async ({ page }) => {
+  test(`stays on one line of 48 px at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const wss = await openClub(page);
     await wss.selectBand('hz-12500');
@@ -124,7 +124,7 @@ for (const [width, height] of [
         };
       });
       expect(row.count).toBeGreaterThan(8);
-      expect(row.height).toBe(40);
+      expect(row.height).toBe(48);
       expect(row.overflowPx).toBeLessThanOrEqual(0);
       expect(row.right).toBeLessThanOrEqual(width);
       expect(row.spreadPx).toBeLessThan(3);

@@ -267,9 +267,9 @@ test.describe('F26 AC2: a project made only with the tools', () => {
     };
     const metrics = WSS_TEST_IDS.coverageMetrics;
     const [{ meanDb, within3DbPercent }] = results[0].rows;
-    const mean = await shown(metrics, /Mean\s*(-?[\d.]+) dB/);
+    const mean = await shown(metrics, /Average\s*(-?[\d.]+) dB/);
     expect(Math.abs(mean - meanDb)).toBeLessThan(0.06);
-    const share = await shown(metrics, /±3dB\s*(\d+)%/);
+    const share = await shown(metrics, /±3 dB\s*(\d+)%/);
     expect(Math.abs(share - within3DbPercent)).toBeLessThan(0.6);
     for (const [i, id] of ['hall-foh', 'hall-side'].entries()) {
       await wss.treeRow('mic', id).click();

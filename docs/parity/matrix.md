@@ -49,6 +49,7 @@ wanted here). [STATUS.md](STATUS.md) says where the open ones stand.
 | F30 | Work kept per tab, a word when calculation or storage fails (from the original project) | none | Two tabs overwrote each other, failures were silent | done   |
 | F31 | Bands of line arrays right in every direction                                           | 4.2  | Up to 6 dB wrong off the aim                        | done   |
 | F32 | Real GLL files come in right, line array boxes with their own sources                   | 3.2  | Horns on their side, no crossover, level invented   | done   |
+| F33 | Interface with priorities: result first, then the selected object                       | none | Everything had the same weight                      | done   |
 
 ## Out of reach
 

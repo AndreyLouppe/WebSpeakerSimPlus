@@ -41,6 +41,7 @@ import {
 import { resolveLineHeightM } from '../../physics/waveguide.js';
 import type { AutoSplaySession } from '../auto-splay-session.js';
 import { renderAutoSplay } from './auto-splay-panel.js';
+import { renderInspectorHeader } from './inspector-header.js';
 
 const SETUPS: readonly { readonly value: LineArraySetup; readonly label: string }[] = [
   { value: 'flown', label: 'Flown' },
@@ -147,19 +148,10 @@ export function renderLineArrayInspector(
 ): TemplateResult {
   return html`
     <div data-testid="inspector-line-array">
-      <div class="sbus-insp-header">
-        <span class="sbus-insp-title">Line Array</span>
-        <button
-          class="sbus-btn sbus-btn-xs sbus-btn-danger"
-          data-testid="btn-delete-entity"
-          @click=${() => store.removeLineArray(la.id)}
-        >
-          Delete
-        </button>
-      </div>
-      ${renderRouting(store, la)} ${arrangeSection} ${renderPlacement(store, la)}
-      ${renderBoxes(store, la, ui)} ${renderFigures(store, la)}
-      ${keyed(la.id, renderCopySetup(store, la))} ${renderTrim(store, la)}
+      ${renderInspectorHeader({ name: la.name, kind: 'Line array', onDelete: () => store.removeLineArray(la.id) })}
+      ${renderRouting(store, la)} ${renderPlacement(store, la)} ${renderBoxes(store, la, ui)}
+      ${renderFigures(store, la)} ${keyed(la.id, renderCopySetup(store, la))}
+      ${renderTrim(store, la)} ${arrangeSection}
     </div>
   `;
 }

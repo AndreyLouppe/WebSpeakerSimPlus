@@ -17,6 +17,7 @@ import {
 } from '../../report/report-model.js';
 import { renderReportPictures } from '../../report/report-pictures.js';
 import { WSS_DYNAMIC_TEST_IDS } from '../test-ids.js';
+import { themeControls } from '../theme.js';
 
 /** The project as the report describes it. */
 export type ReportData = Parameters<typeof renderReportPictures>[0];
@@ -35,6 +36,7 @@ export class WssReportModal extends LitElement {
   static styles = [
     sbusTokensCss,
     sbusControlsCss,
+    themeControls,
     css`
       .layout {
         display: grid;
