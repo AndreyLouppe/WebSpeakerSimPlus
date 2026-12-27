@@ -206,7 +206,8 @@ test.describe('at a device pixel ratio of 2', () => {
         const result = await compareColours(page, viewId, first, second);
         expect(result.compared).toBeGreaterThan(result.total / 2);
         expect(result.coverages).toBeGreaterThan(1);
-        expect(result.share).toBeGreaterThanOrEqual(0.999);
+        // A saved picture also has the names that found no room on the screen: about 0.4 % of its pixels
+        expect(result.share).toBeGreaterThanOrEqual(first === today ? 0.999 : 0.995);
       }
 
       await withStore(page, view, { visible: false });
