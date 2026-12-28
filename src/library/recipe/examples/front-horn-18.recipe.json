@@ -1,0 +1,43 @@
+{
+  "format": "wss-recipe-v1",
+  "name": "Front-loaded horn, 18 inch",
+  "manufacturer": "DIY",
+  "links": [],
+  "bandHz": [63, 220],
+  "sizeCm": {
+    "width": 60,
+    "height": 67,
+    "depth": 75
+  },
+  "driver": {
+    "model": "18-inch driver, 8 ohm",
+    "ohm": 8,
+    "powerW": 1000,
+    "xmaxMm": 5.25,
+    "sdCm2": 1250,
+    "reOhm": 5.3,
+    "leMh": 1.64,
+    "mechanical": {
+      "blTm": 25.24,
+      "cmsMmPerN": 0.0713,
+      "mmdG": 150.12,
+      "rmsKgPerS": 5.18
+    }
+  },
+  "box": {
+    "type": "front-horn",
+    "rearVolumeL": 79.6,
+    "chamber": {
+      "volumeL": 51.33,
+      "areaCm2": 2915
+    },
+    "path": {
+      "areasCm2": [801, 987, 1400, 3676],
+      "lengthsCm": [12, 28, 37],
+      "shape": "conical"
+    }
+  },
+  "assumed": [
+    "The driver exists in several versions. Power (1000 W) and Xmax (5.25 mm) are those of version 3."
+  ]
+}
