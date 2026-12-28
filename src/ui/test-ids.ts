@@ -286,9 +286,12 @@ export const WSS_TEST_IDS = {
   specCategorySelect: 'spec-category-select',
   specHDeg: 'spec-h-deg',
   specVDeg: 'spec-v-deg',
-  specMaxSpl: 'spec-max-spl',
   createSpecSpeakerBtn: 'btn-create-spec-speaker',
   speakerFileInput: 'speaker-file-input',
+  curveForm: 'curve-form',
+  curveResult: 'curve-result',
+  addCurveBtn: 'btn-add-curve',
+  skipCurveBtn: 'btn-skip-curve',
 } as const;
 
 /** Union of static `data-testid` identifiers used in WebSpeakerSim. */

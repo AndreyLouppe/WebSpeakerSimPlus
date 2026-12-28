@@ -289,6 +289,39 @@ const speakerSpec = z
 
 const newSet = z.strictObject({ id: id.optional(), ...objectSet });
 
+const sizeCm = z.number().min(5).max(300);
+
+/** What a response curve cannot say about its box. Nothing is required: gaps are filled and reported. */
+const curveFacts = z
+  .strictObject({
+    category: z.enum(['point-source', 'subwoofer']),
+    origin: z.enum(['measured', 'simulated', 'datasheet']),
+    place: z
+      .enum(['floor', 'free'])
+      .describe(
+        'Where the box stood: "floor" (half space, "Ang 2.0 x Pi" of Hornresp) or free in the air. The application adds the floor of the venue itself',
+      ),
+    lowHz: z.number().min(10).max(20000),
+    highHz: z.number().min(10).max(20000),
+    sizeCm: z.strictObject({ width: sizeCm, height: sizeCm, depth: sizeCm }),
+    horizontalDeg: z.number().min(10).max(180),
+    verticalDeg: z.number().min(10).max(180),
+    maxLevel: z.union([
+      z.strictObject({
+        db: z.number().min(80).max(160).describe('Continuous level at 1 m of the data sheet'),
+        isPeak: z.boolean().optional().describe('The figure is a peak level'),
+      }),
+      z.strictObject({
+        watts: z.number().min(1).max(20000).describe('Continuous power of all drivers together'),
+        ohms: z.number().min(0.5).max(64),
+      }),
+    ]),
+  })
+  .partial();
+
+/** Answers about the box of a response curve. */
+export type CurveFactsInput = z.infer<typeof curveFacts>;
+
 /** Objects that `edit_project` can add. */
 export const additionsSchema = z
   .strictObject({
@@ -299,6 +332,9 @@ export const additionsSchema = z
             file: text.describe('.wss-speaker.json, .gll, .clf, .tab, .frd, .csv or .txt'),
             id: id.optional(),
             name: text.optional(),
+            curve: curveFacts
+              .optional()
+              .describe('For .frd, .csv and .txt: what is known of the box. Leave out what is not'),
           }),
           z.strictObject({ spec: speakerSpec }),
         ]),

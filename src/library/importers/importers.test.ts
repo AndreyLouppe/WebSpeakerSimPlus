@@ -10,7 +10,7 @@ import {
   importSpeakerArrayBuffer,
   inflateZlibBlock,
   parseClfText,
-  parseFrdCurveText,
+  readCurveText,
   parseGllBuffer,
   serializeSpeakerToJson,
 } from './index.js';
@@ -185,7 +185,7 @@ describe('Loudspeaker Importers (.gll, .clf, .frd, .json)', () => {
 4000  98.5  -45.0
 16000 94.0 -130.0
 `;
-    const curve = parseFrdCurveText(frdText);
+    const { curve } = readCurveText(frdText);
     expect(curve.frequenciesHz).toHaveLength(5);
     expect(curve.magnitudeDb[2]).toBeCloseTo(99.0, 2);
 
@@ -193,10 +193,10 @@ describe('Loudspeaker Importers (.gll, .clf, .frd, .json)', () => {
       name: 'Measured 12-inch Top',
       horizontalDispersionDeg: 90,
       verticalDispersionDeg: 60,
-      maxContinuousSpl1mDb: 132,
+      maxLevel: { from: 'datasheet', db: 132 },
     });
     expect(spk.origin).toBe('frd');
-    expect(spk.sensitivity1W1mDbSpl).toBeCloseTo(99.0, 1);
+    expect(spk.maxContinuousSpl1mDb).toBe(132);
 
     // Lossless JSON serialization round-trip
     const specSpeaker = buildSpeakerFromSpec({

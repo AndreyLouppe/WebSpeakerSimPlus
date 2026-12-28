@@ -37,6 +37,7 @@ import {
   formatPolarity,
   SUB_ARRAY_MODES,
 } from './sub-array-readouts.js';
+import { renderEstimates } from './estimates-line.js';
 import { renderInspectorHeader } from './inspector-header.js';
 
 const ROW_PLACEMENTS: readonly { readonly value: SubArrayRowPlacement; readonly label: string }[] =
@@ -128,6 +129,7 @@ export function renderSubArrayInspector(
             )}
           </select>
         </div>
+        ${renderEstimates(store.getSpeakerById(sa.speakerId))}
 
         <div class="field-row">
           <label class="field-label" for="sa-group-select">DSP Group</label>

@@ -5,9 +5,15 @@
 
 import path from 'node:path';
 import { getBuiltinSpeakerMap } from '../../src/library/builtin-speakers.js';
-import { importSpeakerArrayBuffer } from '../../src/library/importers/index.js';
+import { describeEstimates, resolveDataSources } from '../../src/library/data-sources.js';
+import {
+  CurveFileError,
+  importSpeakerArrayBuffer,
+  readCurveFile,
+  type FrdImportOptions,
+} from '../../src/library/importers/index.js';
 import { buildSpeakerFromSpec } from '../../src/library/spec-builder.js';
-import type { SpeakerDefinition } from '../../src/library/speaker-schema.js';
+import type { SpeakerDataSources, SpeakerDefinition } from '../../src/library/speaker-schema.js';
 import { sampleDirectivityBalloon } from '../../src/physics/directivity-balloon.js';
 import { GENERIC_MODEL_NOTE, isGenericModel } from '../../src/library/builtin-speakers.js';
 import {
@@ -19,7 +25,7 @@ import { ToolError, listForMessage } from './errors.js';
 import { readFile, resolvePath } from './files.js';
 import { cleanName, isPlain } from './format.js';
 import { RESERVED_IDS } from './naming.js';
-import type { Additions } from './objects.js';
+import type { Additions, CurveFactsInput } from './objects.js';
 
 const EXTENSIONS = ['.json', '.gll', '.clf', '.tab', '.frd', '.csv', '.txt'];
 const DETAIL_FREQUENCIES_HZ = [63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
@@ -47,6 +53,8 @@ export interface SpeakerInfo {
   readonly maxSplayDeg?: number;
   /** Delay of the maker's processing, already part of the sound. */
   readonly ownDelayMs?: number;
+  /** Where response, coverage and maximum level come from; a part left out is not known. */
+  readonly dataSources: SpeakerDataSources;
   /** "Generic model, not a product", or what its file left out. */
   readonly note?: string;
   readonly beamwidth?: readonly BeamwidthEntry[];
@@ -83,9 +91,34 @@ export async function loadSpeakers(
   return speakers;
 }
 
+function toCurveOptions(facts: CurveFactsInput): Partial<FrdImportOptions> {
+  const { sizeCm, horizontalDeg, verticalDeg, maxLevel, ...same } = facts;
+  return {
+    ...same,
+    horizontalDispersionDeg: horizontalDeg,
+    verticalDispersionDeg: verticalDeg,
+    ...(sizeCm && {
+      dimensionsMeters: {
+        width: sizeCm.width / 100,
+        height: sizeCm.height / 100,
+        depth: sizeCm.depth / 100,
+      },
+    }),
+    ...(maxLevel && {
+      maxLevel:
+        'watts' in maxLevel ? { from: 'power', ...maxLevel } : { from: 'datasheet', ...maxLevel },
+    }),
+  };
+}
+
 async function readSpeakerFile(
   root: string,
-  request: { readonly file: string; readonly id?: string; readonly name?: string },
+  request: {
+    readonly file: string;
+    readonly id?: string;
+    readonly name?: string;
+    readonly curve?: CurveFactsInput;
+  },
 ): Promise<SpeakerDefinition[]> {
   const absolutePath = resolvePath(root, request.file);
   const fileName = path.basename(absolutePath);
@@ -96,8 +129,18 @@ async function readSpeakerFile(
   let speakers: SpeakerDefinition[];
   try {
     const buffer = new Uint8Array(bytes).buffer;
-    speakers = await importSpeakerArrayBuffer(fileName, buffer);
-  } catch {
+    if (request.curve && !readCurveFile(fileName, buffer)) {
+      throw new ToolError(`"${fileName}" says all about its box itself: leave out "curve".`);
+    }
+    speakers = await importSpeakerArrayBuffer(
+      fileName,
+      buffer,
+      toCurveOptions(request.curve ?? {}),
+    );
+  } catch (error) {
+    if (error instanceof ToolError) throw error;
+    // Its message is written by the reader, and quotes nothing
+    if (error instanceof CurveFileError) throw new ToolError(`"${fileName}": ${error.message}`);
     // The parsers may quote the file in their message, which must not reach the caller.
     throw new ToolError(`"${fileName}" cannot be read as a loudspeaker file.`);
   }
@@ -120,7 +163,9 @@ export function describeSpeaker(
   stored: boolean,
   detailed: boolean = false,
 ): SpeakerInfo {
-  const { balloon, importNotes } = speaker;
+  const { balloon } = speaker;
+  const estimates = describeEstimates(speaker);
+  const notes = [...(estimates ? [`${estimates}.`] : []), ...(speaker.importNotes ?? [])];
   const waveguideHeightM = resolveWaveguideHeightM(speaker);
   const maxSplayDeg = resolveMaxSplayDeg(speaker);
   return {
@@ -140,8 +185,9 @@ export function describeSpeaker(
     ...(waveguideHeightM > 0 && { waveguideHeightM }),
     ...(maxSplayDeg !== null && { maxSplayDeg }),
     ...(speaker.ownDelayMs && { ownDelayMs: speaker.ownDelayMs }),
+    dataSources: resolveDataSources(speaker),
     ...(isGenericModel(speaker) && { note: GENERIC_MODEL_NOTE }),
-    ...(importNotes && { note: importNotes.join(' ').replace(/\.$/, '') }),
+    ...(notes.length > 0 && { note: notes.join(' ').replace(/\.$/, '') }),
     ...(detailed && {
       beamwidth: DETAIL_FREQUENCIES_HZ.map((frequencyHz) => ({
         frequencyHz,

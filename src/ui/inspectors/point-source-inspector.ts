@@ -9,6 +9,7 @@ import { numVal } from 'stagebus/ui';
 import { html, type TemplateResult } from 'lit';
 import type { ProjectStore } from '../../model/project-store.js';
 import type { PointSourceInstance } from '../../model/project-types.js';
+import { renderEstimates } from './estimates-line.js';
 import { renderInspectorHeader } from './inspector-header.js';
 
 /** Renders the property inspector for a point-source loudspeaker enclosure. */
@@ -69,6 +70,7 @@ export function renderPointSourceInspector(
                 <div class="sbus-insp-subtitle">
                   Max SPL @ 1m: ${activeSpk.maxContinuousSpl1mDb} dB · Passband:
                   ${activeSpk.passbandHz.low3dB}–${activeSpk.passbandHz.high3dB} Hz
+                  ${renderEstimates(activeSpk)}
                 </div>
               `
             : ''

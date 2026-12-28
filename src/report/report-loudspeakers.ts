@@ -7,6 +7,7 @@ import { computeSpeedOfSoundMpS } from 'stagebus/acoustics';
 import { CROSSOVER_TOPOLOGY_OPTIONS, EQ_FILTER_TYPE_OPTIONS } from 'stagebus/audio-ui';
 import { DEFAULT_SOURCE_DSP_CONFIG, type CrossoverFilterConfig } from 'stagebus/dsp';
 import { GENERIC_MODEL_NOTE, isGenericModel } from '../library/builtin-speakers.js';
+import { isLevelEstimated } from '../library/data-sources.js';
 import type { CabinetDimensionsMeters, SpeakerDefinition } from '../library/speaker-schema.js';
 import { GLOBAL_FILTER_NAME, isGroupBypassed, readGlobalFilter } from '../model/filter-chain.js';
 import { readLineArrays } from '../model/line-arrays.js';
@@ -110,8 +111,23 @@ function speakerName(speaker: SpeakerDefinition | undefined, id: string): string
   return speaker?.name ?? `Unknown model (${id})`;
 }
 
+/** Names the loudspeakers whose loudest level is a guess: every decibel of the report rests on it. */
+function listEstimatedLevels(
+  { speakerMap }: ReportSource,
+  speakerIds: readonly string[],
+): readonly string[] {
+  const names = [...new Set(speakerIds)].flatMap((id) => {
+    const speaker = speakerMap.get(id);
+    return speaker && isLevelEstimated(speaker) ? [speaker.name] : [];
+  });
+  return names.length > 0
+    ? [`Loudest level estimated, so that levels in dB are a guess: ${names.join(', ')}.`]
+    : [];
+}
+
 /** Section `sources`. */
-export function buildPointSourceTables({ scene, speakerMap }: ReportSource): ReportTable[] {
+export function buildPointSourceTables(report: ReportSource): ReportTable[] {
+  const { scene, speakerMap } = report;
   const columns = [
     'Name',
     'Loudspeaker',
@@ -149,6 +165,10 @@ export function buildPointSourceTables({ scene, speakerMap }: ReportSource): Rep
     PLACE_NOTE,
     TOTALS_NOTE,
     ...(hasUnknown ? [`Unknown model: ${UNKNOWN_NOTE}`] : []),
+    ...listEstimatedLevels(
+      report,
+      scene.pointSources.map(({ speakerId }) => speakerId),
+    ),
   ].join(' ');
   return [plainTable(columns, rows, null, note)];
 }
@@ -158,10 +178,8 @@ export function buildSubArrayTables(source: ReportSource): ReportTable[] {
   return source.scene.subArrays.map((array) => buildSubArrayTable(source, array));
 }
 
-function buildSubArrayTable(
-  { scene, speakerMap }: ReportSource,
-  array: SubArrayInstance,
-): ReportTable {
+function buildSubArrayTable(report: ReportSource, array: SubArrayInstance): ReportTable {
+  const { scene, speakerMap } = report;
   const speaker = speakerMap.get(array.speakerId);
   const group = findGroup(scene, array.dspGroupId);
   const isOff = array.muted || Boolean(group?.dsp.muted);
@@ -179,7 +197,8 @@ function buildSubArrayTable(
   ]
     .join(' · ')
     .concat(`. ${PLACE_NOTE} ${TOTALS_NOTE}`)
-    .concat(speaker ? '' : ` ${UNKNOWN_NOTE}`);
+    .concat(speaker ? '' : ` ${UNKNOWN_NOTE}`)
+    .concat(...listEstimatedLevels(report, [array.speakerId]).map((note) => ` ${note}`));
   const rows = boxes.map((box) => [
     markOff(box.label, isOff),
     ...placeCells(box.position, box.orientation.azimuthDeg),
@@ -198,10 +217,8 @@ export function buildLineArrayTables(source: ReportSource): ReportTable[] {
   return readLineArrays(source.scene).map((array) => buildLineArrayTable(source, array));
 }
 
-function buildLineArrayTable(
-  { scene, speakerMap }: ReportSource,
-  array: LineArrayInstance,
-): ReportTable {
+function buildLineArrayTable(report: ReportSource, array: LineArrayInstance): ReportTable {
+  const { scene, speakerMap } = report;
   const { position, boxes, setup } = array;
   const isFlown = setup === 'flown';
   const group = findGroup(scene, array.dspGroupId);
@@ -247,6 +264,10 @@ function buildLineArrayTable(
     })
       ? [`${GENERIC_MODEL_NOTE}.`]
       : []),
+    ...listEstimatedLevels(
+      report,
+      boxes.map(({ speakerId }) => speakerId),
+    ),
     NO_RIGGING_PLAN,
   ].join(' ');
   const columns = [

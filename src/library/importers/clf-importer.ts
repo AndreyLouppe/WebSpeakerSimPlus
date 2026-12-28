@@ -6,6 +6,7 @@
  * (`src/library/importers/clf-importer.ts`).
  */
 
+import { NOTE_NO_MAX_LEVEL } from '../data-sources.js';
 import type { DirectivityBalloon } from '../../physics/directivity-balloon.js';
 import { DEG_TO_RAD } from '../../physics/transform3d.js';
 import type { SpeakerCategory, SpeakerDefinition } from '../speaker-schema.js';
@@ -23,7 +24,7 @@ export function parseClfText(
   let name = fallbackName.replace(/\.(clf|tab|txt)$/i, '');
   let manufacturer = 'Imported CLF';
   let sensitivity = 98;
-  let maxSpl = 130;
+  let maxSpl: number | null = null;
   let category: SpeakerCategory = 'point-source';
 
   let freqs: number[] = [];
@@ -181,6 +182,10 @@ export function parseClfText(
     manufacturer,
     category,
     origin: 'clf',
+    importNotes: [
+      ...(maxSpl === null ? [NOTE_NO_MAX_LEVEL] : []),
+      'No size in the file: a typical one is used.',
+    ],
     description: 'Imported from CLF polar text table',
     dimensionsMeters:
       category === 'subwoofer'
@@ -190,7 +195,7 @@ export function parseClfText(
     nominalDispersionDeg: { horizontal: hNom, vertical: vNom },
     passbandHz: { low3dB: freqs[0], high3dB: freqs[F - 1] },
     sensitivity1W1mDbSpl: sensitivity,
-    maxContinuousSpl1mDb: maxSpl,
+    maxContinuousSpl1mDb: maxSpl ?? 130,
     balloon,
   };
 }

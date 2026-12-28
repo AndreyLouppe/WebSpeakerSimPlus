@@ -56,6 +56,8 @@ apps/WebSpeakerSim/
 │   ├── library/                               # Loudspeaker Schema, Spec Builder & File Importers
 │   │   ├── speaker-schema.ts                  # SpeakerDefinition, BalloonData & PresetFilterGroup types
 │   │   ├── spec-builder.ts                    # Synthesize 3D balloon from PDF datasheet parameters
+│   │   ├── data-sources.ts                    # Labels: measured, simulated, data sheet, estimated
+│   │   ├── max-level.ts                       # Loudest level out of data sheet or power, floor once
 │   │   ├── builtin-speakers.ts                # Built-in tops & subwoofers
 │   │   ├── demo-presets.ts                    # Club, Festival, Auditorium & Arena demo venues
 │   │   └── importers/
@@ -67,7 +69,9 @@ apps/WebSpeakerSim/
 │   │       │   ├── gll-container-parser.ts    # Header, GenSystem, BoxTypes, CaseGeometry, Sources & FilterGroups
 │   │       │   └── gll-speaker-builder.ts     # Coherent multi-driver BoxType summation & -6 dB beamwidth solver
 │   │       ├── clf-importer.ts                # Tab-delimited .clf / .tab polar importer
-│   │       └── frd-importer.ts                # .frd curve (stagebus/acoustics) -> 3D speaker & JSON serializer
+│   │       ├── curve-text.ts                  # Text of a curve (Hornresp, REW, .frd, .csv) -> curve
+│   │       ├── curve-speaker.ts               # Curve + answers about the box -> 3D speaker
+│   │       └── frd-importer.ts                # JSON reader and writer of loudspeakers
 │   ├── model/                                 # Project Scene State, Undo/Redo & Persistence
 │   │   ├── project-types.ts                   # Venue surfaces, PointSources, SubArrays, DspGroups, VirtualMics
 │   │   ├── colormap-config.ts                 # Turbo/Inferno/Viridis palettes, Auto/Manual range & isoline config

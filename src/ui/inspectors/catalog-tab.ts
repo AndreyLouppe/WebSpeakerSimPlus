@@ -10,6 +10,11 @@ import { html, nothing, type TemplateResult } from 'lit';
 import 'stagebus/audio-ui';
 import { buildAcousticProfileSummary } from 'stagebus/contracts';
 import { GENERIC_MODEL_NOTE, isGenericModel } from '../../library/builtin-speakers.js';
+import {
+  describeEstimates,
+  isLevelEstimated,
+  listDataSources,
+} from '../../library/data-sources.js';
 import { toWssSpeakerJson } from '../../library/importers/frd-importer.js';
 import type { SpeakerDefinition } from '../../library/speaker-schema.js';
 
@@ -29,6 +34,7 @@ export function renderCatalogTab(params: {
     <div class="spk-list" data-testid="catalog-speaker-list">
       ${sorted.map((spk, i) => {
         const isExpanded = expandedSpeakerId === spk.id;
+        const estimates = describeEstimates(spk);
         return html`
           ${i === 0 && firstSub !== 0 ? html`<h3 class="spk-group">Tops and line arrays</h3>` : nothing}
           ${i === firstSub ? html`<h3 class="spk-group">Subwoofers</h3>` : nothing}
@@ -41,10 +47,14 @@ export function renderCatalogTab(params: {
                     isGenericModel(spk) ? ` · ${GENERIC_MODEL_NOTE}` : nothing
                   }
                 </div>
+                ${estimates ? html`<div class="spk-estimate">${estimates}</div>` : nothing}
               </div>
               <span title="Coverage, horizontal by vertical">${describeCoverage(spk)}</span>
               <span title="Band">${spk.passbandHz.low3dB}–${spk.passbandHz.high3dB} Hz</span>
-              <span title="Highest level at 1 m">${spk.maxContinuousSpl1mDb} dB at 1 m</span>
+              <span title="Loudest level at 1 m, in free air"
+                >${isLevelEstimated(spk) ? '≈ ' : nothing}${spk.maxContinuousSpl1mDb} dB at 1
+                m</span
+              >
               <div class="spk-actions">
                 ${
                   onTogglePreview
@@ -55,7 +65,7 @@ export function renderCatalogTab(params: {
                           aria-expanded=${String(isExpanded)}
                           @click=${() => onTogglePreview(spk.id)}
                         >
-                          ${isExpanded ? 'Hide' : 'Acoustics'}
+                          ${isExpanded ? 'Hide' : 'About'}
                         </button>
                       `
                     : nothing
@@ -83,6 +93,7 @@ export function renderCatalogTab(params: {
               isExpanded
                 ? html`
                     <div class="spk-acoustics-preview">
+                      ${renderDataSources(spk)}
                       <sbus-speaker-acoustics-card
                         .summary=${buildAcousticProfileSummary(toWssSpeakerJson(spk))}
                       ></sbus-speaker-acoustics-card>
@@ -94,6 +105,33 @@ export function renderCatalogTab(params: {
         `;
       })}
     </div>
+  `;
+}
+
+/** Where each part comes from, what the reader should not do with it, and what the import made up. */
+function renderDataSources(spk: SpeakerDefinition): TemplateResult {
+  if (spk.origin === 'builtin') {
+    return html`<p class="spk-meta">
+      A model with typical figures for its size, not a product. Good for trying out a layout.
+    </p>`;
+  }
+  return html`
+    <dl class="data-lines" data-testid="data-sources-${spk.id}">
+      ${listDataSources(spk).map(
+        ({ label, source, advice }) => html`
+          <dt>${label}</dt>
+          <dd>${source}</dd>
+          <dd class="advice">${advice ?? ''}</dd>
+        `,
+      )}
+    </dl>
+    ${
+      spk.importNotes?.length
+        ? html`<ul class="data-notes">
+            ${spk.importNotes.map((note) => html`<li>${note}</li>`)}
+          </ul>`
+        : nothing
+    }
   `;
 }
 

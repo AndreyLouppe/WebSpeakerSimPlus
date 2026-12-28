@@ -60,6 +60,15 @@ export interface SpeakerElements {
   readonly levelDb: number;
 }
 
+/** Where a figure of a loudspeaker comes from. */
+export type SpeakerDataSource = 'measured' | 'simulated' | 'datasheet' | 'estimated' | 'maker-file';
+
+/** Parts of a loudspeaker that can come from different places. */
+export type SpeakerDataPart = 'response' | 'coverage' | 'maxLevel';
+
+/** Origin of each part; one that is left out is not known. */
+export type SpeakerDataSources = Readonly<Partial<Record<SpeakerDataPart, SpeakerDataSource>>>;
+
 /** Complete loudspeaker acoustic, physical, and directivity balloon model. */
 export interface SpeakerDefinition {
   readonly id: string;
@@ -70,6 +79,8 @@ export interface SpeakerDefinition {
   readonly description?: string;
   /** What its file left out and the import had to make up, in sentences. */
   readonly importNotes?: readonly string[];
+  /** Read it with `resolveDataSources`: older loudspeakers have none. */
+  readonly dataSources?: SpeakerDataSources;
   readonly dimensionsMeters: CabinetDimensionsMeters;
   readonly acousticCenterOffset: Vec3;
   /**

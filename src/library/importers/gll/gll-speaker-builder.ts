@@ -21,6 +21,7 @@ import {
   type Mat3,
   type Vec3,
 } from '../../../physics/transform3d.js';
+import { NOTE_NO_MAX_LEVEL, NOTE_NO_PATTERN } from '../../data-sources.js';
 import {
   MAX_SPEAKER_ELEMENTS,
   type CabinetDimensionsMeters,
@@ -654,8 +655,8 @@ function describeGaps(
 ): Pick<SpeakerDefinition, 'importNotes'> {
   const wideSide = category === 'subwoofer' ? null : findWideSide(balloon);
   const notes = [
-    ...(isMeasured ? [] : ['No measured pattern in the file: a simple one was made up.']),
-    ...(maxLevelDbSpl === null ? ['No maximum level in the file: estimated.'] : []),
+    ...(isMeasured ? [] : [NOTE_NO_PATTERN]),
+    ...(maxLevelDbSpl === null ? [NOTE_NO_MAX_LEVEL] : []),
     ...(isMeasured && wideSide
       ? [
           `Throws wider to its ${wideSide}. A mirrored pair does not turn the horn round: place each side by itself, with the version that throws the other way.`,

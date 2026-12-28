@@ -476,7 +476,11 @@ description: Loudspeaker Library modal open on the Datasheet Spec Builder tab fo
 
 ![Loudspeaker Library Datasheet Spec Builder Modal](./images/07-speaker-library-spec-builder.png)
 
-Synthesizes a 3D frequency-dependent directivity balloon from published manufacturer datasheet specs: **`Model Name`**, **`Manufacturer`**, **`Category`** (`Top / Full-Range` vs. `Subwoofer`), **`Horizontal Coverage (°)`**, **`Vertical Coverage (°)`**, **`Low -3 dB Cut (Hz)`**, **`High -3 dB Cut (Hz)`**, and **`Max Continuous SPL @ 1 m (dB)`**.
+For a loudspeaker whose maker offers no file. Type what the data sheet says, and leave out what it doesn't: the app takes a typical value and marks it as estimated.
+
+- **Loudest level:** the continuous level at 1 m. From a peak level the app takes `6 dB` off, and marks the result as estimated.
+- **Where was this level measured?** Asked for subwoofers. Their data sheets mostly count a floor (`half space`, `2π`). The app adds the floor of your venue itself, so it takes `6 dB` off such a figure.
+- The response is a typical one for the range that you type: a data sheet holds no curve that the app can read. If you have the curve as a file, import it instead.
 
 ### Catalog & File Import Tab (`.GLL`, `.CLF`, `.FRD`, `.JSON`)
 
@@ -490,7 +494,18 @@ description: Loudspeaker Library modal after importing a custom polar dispersion
 
 ![Loudspeaker Library File Import Tab with Imported Polar Balloon](./images/09-projects-and-speaker-import.png)
 
-- **Catalog Tab:** Inspects built-in and custom enclosures, exports individual custom speakers as portable `.wss-speaker.json` files, or deletes custom speakers from `IndexedDB`.
+- **Catalog:** All loudspeakers, built in and your own. `About` shows the curve, the pattern, and where the figures come from. `JSON` saves one as a file for somebody else. `Delete` is for your own only.
+
+#### Which figures can be trusted
+
+`About` gives the source of response, coverage and loudest level: `Measured`, `Simulated`, `Data sheet`, `Maker's file`, `Estimated`, or `Not said`. What is estimated also stands in yellow under the name, in the properties of the placed loudspeaker, and in the report.
+
+| Estimated     | Still good for                   | Not for                             |
+| ------------- | -------------------------------- | ----------------------------------- |
+| Loudest level | Comparing places, aiming, delays | Reading decibels, choosing the size |
+| Coverage      | Distances, delays, subwoofers    | The sides of the audience, gaps     |
+| Response      | Levels as a whole                | Balance of lows, mids and highs     |
+
 - **Import File Tab:**
   - **`.gll`:** Client-side binary `EASE_GLL` (`v3–v6`) files, with every box in them: 3D patterns, crossovers, size, maximum level, delay of the processor, and splay angles of the rigging. A box that can be driven in several ways appears once for each. Rigging frames are left out.
     - A box stands by its center, and sounds from where its drivers are: a cardioid box that plays backwards sounds from its rear. In a subwoofer array, the places are those of the sound. In a line array you place the front of the boxes, and the sound starts as far behind it as the file says.
@@ -502,9 +517,21 @@ description: Loudspeaker Library modal after importing a custom polar dispersion
     - When a file holds no measured pattern or no maximum level, the message after the import says what was made up.
     - Files imported before 27 December 2026 have width and height of their horns swapped, and an estimated level. Import them again: boxes with the same id are replaced, and the message names them. Delete the other old ones, and choose the new ones in your projects.
   - **`.clf`:** Parses `CLF` text polar tables (`<HORIZONTAL>` / `<VERTICAL>`) into quadrant-symmetric 3D balloons.
-  - **`.frd` / `.txt`:** Imports axial response curves (normalizing passband peak to `0 dB`) paired with a synthesized `90° × 60°` top (or omnidirectional sub) dispersion balloon.
+  - **`.frd`, `.txt`, `.csv`:** A response curve, from a simulation or a measurement. See below.
   - **`.json`:** Imports `.wss-speaker.json` definitions.
   - `This file is damaged, or not a loudspeaker file.` means that nothing was imported from it. Download it again.
+
+#### A box of your own, from its curve
+
+1. Save the curve as text. In Hornresp, open the chart `Acoustical Power` and choose `File > Export > SPL + Phase`; the export of all chart data works too. In REW, use `File > Export > Export measurement as text`.
+2. Drop the file on `Import a file`. A form opens, with what the file tells filled in.
+3. Answer what you know, and leave the rest. Every answer replaces a guess.
+4. `Add to my library`. The new loudspeaker opens in the catalog. Close the window, press `+ Top` or `+ Sub`, and choose it as the model.
+
+- **Where the box stood:** Hornresp counts a floor with `Ang 2.0 x Pi`, its usual setting, and so does a measurement with the microphone on the ground. The app takes that floor out, because it adds the one of your venue: `6 dB` for a subwoofer at all frequencies, for a simulated top only where its front is narrow against the wave.
+- **How loud it gets:** `Work it out from the power of the drivers` needs a curve at `2.83 V` and `1 m`, as Hornresp gives it. It leaves out the travel of the cones, which can set a lower limit in the bass.
+- **How wide it plays:** a curve on the axis cannot say it. For a top, take the angles from the data sheet of its horn.
+- Loudspeakers from curves that were added before 29 December 2026 keep their old figures. Their level was made up, and a floor in the curve counted twice, `6 dB` too much. From a full export of Hornresp, the app had read the wrong column. Import those again.
 
 ---
 

@@ -50,6 +50,7 @@ wanted here). [STATUS.md](STATUS.md) says where the open ones stand.
 | F31 | Bands of line arrays right in every direction                                           | 4.2  | Up to 6 dB wrong off the aim                        | done   |
 | F32 | Real GLL files come in right, line array boxes with their own sources                   | 3.2  | Horns on their side, no crossover, level invented   | done   |
 | F33 | Interface with priorities: result first, then the selected object                       | none | Everything had the same weight                      | done   |
+| F34 | Own boxes from curves, with labels that say what is measured and what is a guess        | none | Level made up without a word, floor counted twice   | done   |
 
 ## Out of reach
 

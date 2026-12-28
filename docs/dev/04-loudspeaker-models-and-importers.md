@@ -79,7 +79,12 @@ All file imports run 100% locally in the browser and persist imported `SpeakerDe
 - **`gll-spectrum-parser.ts`:** Decodes both `CLogSpectrumLP` (`v0`) and `TransferFunctionLsPs` (`v1`) `ComplexSequence` records, maps GLL balloon symmetry codes (`Axial`, `Quarter`, `Vertical`, `Horizontal`, `None`) and North/South pole-deduplicated meridian indices, and performs complex-pressure bilinear interpolation mapped from GLL's meridian frame (`0° = +Z` top, `90° = +Y` right) into `WebSpeakerSim`'s local cabinet frame (`0° = +y_L` left, `90° = +z_L` top).
 - **`gll-container-parser.ts` & `gll-speaker-builder.ts`:** Parses `EASE_GLL` v3–v6 `Header` → `GenSystem` → `Database` (`BoxTypes`, `CaseGeometry` bounding-box dimensions, `BoxInputConfig` source-to-filter links, `SourceDefinitions` with `BalloonData` + `OnAxisSpectrum`, and `FilterGroups` with `LogSpectrum` & `IIR` crossovers evaluated via `stagebus/dsp`), coherently summing multi-way driver placements (`LF` + `HF` with geometric offset phase) into ready-to-simulate `SpeakerDefinition` models.
 
-### 4.2 Polar Text `.clf` & `.frd` / CSV Importers (`clf-importer.ts`, `frd-importer.ts`)
+### 4.2 Polar Text `.clf` & `.frd` / CSV Importers (`clf-importer.ts`, `curve-text.ts`, `curve-speaker.ts`)
 
 - **`.clf` Tab-Delimited Text:** Parses metadata headers (`<CABINET>`, `<SENSITIVITY>`, `<MAXSPL>`, `<SYMMETRY>`) and horizontal/vertical/spherical band attenuation tables.
-- **`.frd` / CSV:** Imports single on-axis magnitude/phase `.frd` files (paired with parametric dispersion) or multi-angle polar `.frd` sets (`0 deg` .. `180 deg`) interpolated onto the 3D `DirectivityBalloon` grid.
+- **Curves (`.frd`, `.txt`, `.csv`):** `readCurveText()` finds the columns by their names (Hornresp, REW) or takes the first three, reads decimal commas, and throws a `CurveFileError` whose text is written for the user. `inspectCurve()` guesses kind and range for the form (`src/ui/inspectors/curve-form.ts`). `buildSpeakerFromCurve()` takes the floor out, once, and makes the energy mean in the used range `0 dB`, so that `maxContinuousSpl1mDb` is the level of pink noise. The pattern is parametric.
+- **Loudest level (`src/library/max-level.ts`):** `settleMaxLevel()` is the only place that turns a data sheet figure or the power of the drivers into a level in free air.
+
+### 4.3 Where the Figures Come From (`src/library/data-sources.ts`)
+
+`SpeakerDefinition.dataSources` labels response, coverage and loudest level. Read it with `resolveDataSources()` only, which works the labels out for loudspeakers stored without them; `readDataSources()` checks those of a file. Catalog, inspectors, report and MCP server take their words from `listDataSources()` and `describeEstimates()`. An import that fills a gap must label it `estimated` or say it in `importNotes`.

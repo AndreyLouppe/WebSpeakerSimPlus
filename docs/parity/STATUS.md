@@ -2,7 +2,8 @@
 
 Written on 27 December 2026, 01:30 UTC, and again at every merge and every stop.
 
-**Next step:** F16, then F20, one at a time (asked for by the user on 26 December).
+**Next step:** F35 (loudspeakers calculated from a plan and a driver), F36 (instructions for any AI), F37 (own site), F38 (shared library), each on the
+word of the user, who put loudspeakers of one's own first on 28 December. Then F16 and F20.
 
 ## Open
 
@@ -11,6 +12,11 @@ Written on 27 December 2026, 01:30 UTC, and again at every merge and every stop.
 
 ## Merged
 
+- **F34 Own boxes from curves, with labels.** Full gate. No separate review: the weekly allowance was nearly used up. A curve from
+  Hornresp or REW opens a form, every gap is a labelled guess, and the floor counts once (it was twice, 6 dB too much). A full export of Hornresp was
+  read from the wrong column before. Loudspeakers imported from curves before have to be imported again. Not tried: exports of REW and other programs
+  made by themselves (only their described format), a real phone, Firefox, Safari. Left for F38: author, links, who vouches. Left for F35: the travel of
+  the cone.
 - **F33 Interface with priorities** (asked for by the user on 27 December). New names for many buttons and parts: see
   [F33](features/F33-interface.md). Full gate and review. The pictures of the guide are new. Not tried: a real phone (touch
   was simulated in Chromium), Firefox, Safari, a screen reader, the installed app.

@@ -201,7 +201,7 @@ annotations:
 
 ## 5. Custom Loudspeakers & Exporting Predicted `.FRD` Curves
 
-- **Loudspeaker library (`L`):** Click **`Speakers`** in the top bar to browse built-in enclosures, synthesize a 3D directivity balloon from a PDF datasheet in the **`Datasheet Spec Builder`** tab (`H° × V°` coverage, `-3 dB` passband cuts, and continuous Max SPL @ `1 m`), or import `.gll`, `.clf`, and `.frd` files into `IndexedDB`.
+- **Loudspeaker library (`L`):** Click **`Speakers`** in the top bar to browse built-in enclosures, make one from a data sheet under **`Build from a data sheet`**, or drop a file under **`Import a file`**: `.gll` and `.clf` of a maker, or the curve of your own box from Hornresp or REW. What the app had to guess is marked as estimated.
 - **Exporting `.FRD` Targets:** Select **`FOH Mix Position`** under **Microphones** and click **`Export response (.frd)`** inside **`Predicted here`** to save `foh-mix-position-predicted.frd` for field verification on site.
 
 ---

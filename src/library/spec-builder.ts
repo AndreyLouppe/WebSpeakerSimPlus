@@ -12,6 +12,7 @@ import { resolveWaveguideHeightM } from '../physics/waveguide.js';
 import type {
   CabinetDimensionsMeters,
   SpeakerCategory,
+  SpeakerDataSources,
   SpeakerDefinition,
   SpeakerOriginKind,
   SpeakerPresetEntry,
@@ -39,6 +40,9 @@ export interface DatasheetSpecInput {
   /** Of a line array box: its vertical pattern then comes from the waveguide, not from the dispersion. */
   readonly waveguideHeightM?: number;
   readonly maxSplayDeg?: number;
+  /** Without them, the angles and the level count as those of a data sheet. */
+  readonly dataSources?: SpeakerDataSources;
+  readonly importNotes?: readonly string[];
 }
 
 function slugifyId(name: string): string {
@@ -98,6 +102,8 @@ export function buildSpeakerFromSpec(spec: DatasheetSpecInput): SpeakerDefinitio
     presets: spec.presets,
     ...(waveguideHeightM !== undefined && { waveguideHeightM }),
     ...(spec.maxSplayDeg !== undefined && { maxSplayDeg: spec.maxSplayDeg }),
+    ...(spec.dataSources && { dataSources: spec.dataSources }),
+    ...(spec.importNotes?.length && { importNotes: spec.importNotes }),
     balloon,
   };
 }

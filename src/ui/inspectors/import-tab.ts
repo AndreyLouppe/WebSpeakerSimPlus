@@ -7,25 +7,14 @@
 
 import { html, type TemplateResult } from 'lit';
 
-/** Renders the file import dropzone and fallback dispersion controls in the library modal. */
+/** Renders the place where loudspeaker files are dropped, in the library modal. */
 export function renderImportTab(params: {
   readonly dragActive: boolean;
-  readonly frdHDeg: number;
-  readonly frdVDeg: number;
   readonly onSetDragActive: (active: boolean) => void;
   readonly onBrowseClick: () => void;
   readonly onFilesSelected: (files: FileList | null) => void;
-  readonly onPatchFallbackDispersion: (patch: { frdHDeg?: number; frdVDeg?: number }) => void;
 }): TemplateResult {
-  const {
-    dragActive,
-    frdHDeg,
-    frdVDeg,
-    onSetDragActive,
-    onBrowseClick,
-    onFilesSelected,
-    onPatchFallbackDispersion,
-  } = params;
+  const { dragActive, onSetDragActive, onBrowseClick, onFilesSelected } = params;
 
   return html`
     <div
@@ -46,11 +35,14 @@ export function renderImportTab(params: {
       <div style="font-weight:600;font-size:13px;margin-bottom:4px">
         Drop loudspeaker files here or click to browse
       </div>
-      <div style="color:#94a3b8;font-size:11px">
-        Supports binary <code>.gll</code> (e.g. manufacturer GLL files), polar text
-        <code>.clf</code>, measured curves <code>.frd</code> / <code>.csv</code>, and
-        <code>.json</code> speaker definitions.
-      </div>
+      <ul class="file-kinds">
+        <li><code>.gll</code> or <code>.clf</code> from the maker: everything is in the file.</li>
+        <li>
+          <code>.frd</code>, <code>.txt</code> or <code>.csv</code> with a curve, from Hornresp, REW
+          or another program: the app asks a few questions about the box.
+        </li>
+        <li><code>.wss-speaker.json</code>: a loudspeaker of this app.</li>
+      </ul>
       <input
         id="speaker-file-input"
         name="speaker-file-input"
@@ -67,31 +59,6 @@ export function renderImportTab(params: {
           input.value = '';
         }}
       />
-    </div>
-
-    <div class="form-grid">
-      <div class="field">
-        <label for="import-frd-h-deg">.frd/.csv Nominal Horizontal (°)</label>
-        <input
-          type="number"
-          id="import-frd-h-deg"
-          name="import-frd-h-deg"
-          .value=${String(frdHDeg)}
-          @input=${(ev: Event) =>
-            onPatchFallbackDispersion({ frdHDeg: Number((ev.target as HTMLInputElement).value) })}
-        />
-      </div>
-      <div class="field">
-        <label for="import-frd-v-deg">.frd/.csv Nominal Vertical (°)</label>
-        <input
-          type="number"
-          id="import-frd-v-deg"
-          name="import-frd-v-deg"
-          .value=${String(frdVDeg)}
-          @input=${(ev: Event) =>
-            onPatchFallbackDispersion({ frdVDeg: Number((ev.target as HTMLInputElement).value) })}
-        />
-      </div>
     </div>
   `;
 }

@@ -9,17 +9,30 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { MAX_SPLAY_DEG } from '../../model/line-arrays.js';
 import { WAVEGUIDE_HEIGHT_HINT, resolveWaveguideHeightM } from '../../physics/waveguide.js';
 import type { SpeakerCategory } from '../../library/speaker-schema.js';
+import {
+  checkCoverage,
+  checkRange,
+  readOptional,
+  renderError,
+  renderLevelFields,
+  renderNumberField,
+  renderPlaceField,
+  renderSizeFields,
+  type FactsErrors,
+  type FactsParams,
+  type SpeakerFactsDraft,
+} from './speaker-facts.js';
 
 /** Draft form state for synthesizing a loudspeaker from datasheet specifications. */
-export interface SpecBuilderDraft {
+export interface SpecBuilderDraft extends SpeakerFactsDraft {
   readonly name: string;
   readonly manufacturer: string;
   readonly category: SpeakerCategory;
-  readonly hDeg: number;
-  readonly vDeg: number;
-  readonly lowHz: number;
-  readonly highHz: number;
-  readonly maxSplDb: number;
+  /** Angles and range as typed; empty: not on the data sheet. */
+  readonly hDeg: string;
+  readonly vDeg: string;
+  readonly lowHz: string;
+  readonly highHz: string;
   readonly lfPattern: 'omni' | 'cardioid';
   /** As typed; empty: no line array box. */
   readonly waveguideHeight: string;
@@ -27,9 +40,26 @@ export interface SpecBuilderDraft {
   readonly maxSplay: string;
 }
 
-/** The number typed in a field that may be empty: undefined when empty, NaN when it is no number. */
-export function readOptional(typed: string): number | undefined {
-  return typed.trim() === '' ? undefined : Number(typed.replace(',', '.'));
+/** Range of a usual box, for a data sheet that does not say. */
+export const USUAL_RANGE_HZ: Readonly<Record<SpeakerCategory, readonly [number, number]>> = {
+  'point-source': [55, 19000],
+  subwoofer: [34, 110],
+};
+
+/** What cannot be used of angles and range. The waveguide of a line array box stands for the vertical angle. */
+export function checkSheetFields({
+  category,
+  hDeg,
+  vDeg,
+  lowHz,
+  highHz,
+  waveguideHeight,
+}: SpecBuilderDraft): { readonly coverage: string | null; readonly range: string | null } {
+  const vertical = waveguideHeight.trim() !== '' && vDeg.trim() === '' ? hDeg : vDeg;
+  return {
+    coverage: category === 'subwoofer' ? null : checkCoverage(hDeg, vertical),
+    range: checkRange(lowHz, highHz),
+  };
 }
 
 /** Why the two fields of a line array box cannot be used, null when they can. */
@@ -51,28 +81,39 @@ export function checkLineBoxFields({ waveguideHeight, maxSplay }: SpecBuilderDra
   };
 }
 
-function renderError(testId: string, message: string | null): TemplateResult | typeof nothing {
-  return message === null
-    ? nothing
-    : html`<span role="alert" data-testid=${testId} style="color:#fbbf24;font-size:11px"
-        >${message}</span
-      >`;
-}
-
 /** Renders the Datasheet Spec Builder tab inside the loudspeaker library modal. */
 export function renderSpecBuilderTab(params: {
   readonly draft: SpecBuilderDraft;
   readonly onPatchDraft: (patch: Partial<SpecBuilderDraft>) => void;
   readonly onCreate: () => void;
   /** Whether a field left with a value out of its limits is named. */
-  readonly errors: { readonly waveguide: string | null; readonly splay: string | null };
+  readonly errors: FactsErrors & {
+    readonly waveguide: string | null;
+    readonly splay: string | null;
+    readonly coverage: string | null;
+    readonly range: string | null;
+  };
   readonly onCheck: () => void;
 }): TemplateResult {
   const { draft, onPatchDraft, onCreate, errors, onCheck } = params;
+  const isSub = draft.category === 'subwoofer';
+  const [usualLow, usualHigh] = USUAL_RANGE_HZ[draft.category];
+  const facts: FactsParams = {
+    prefix: 'spec',
+    draft,
+    category: draft.category,
+    errors,
+    onPatch: onPatchDraft,
+    onCheck,
+  };
   return html`
+    <p class="hint">
+      Type what the data sheet says. Leave out what it doesn’t: the app takes a typical value and
+      says so.
+    </p>
     <div class="form-grid" data-testid="spec-builder-form">
       <div class="field">
-        <label for="spec-name-input">Model Name</label>
+        <label for="spec-name-input">Name</label>
         <input
           type="text"
           id="spec-name-input"
@@ -83,7 +124,7 @@ export function renderSpecBuilderTab(params: {
         />
       </div>
       <div class="field">
-        <label for="spec-manufacturer-input">Manufacturer / Series</label>
+        <label for="spec-manufacturer-input">Maker</label>
         <input
           type="text"
           id="spec-manufacturer-input"
@@ -94,27 +135,22 @@ export function renderSpecBuilderTab(params: {
         />
       </div>
       <div class="field">
-        <label for="spec-category-select">Enclosure Category</label>
+        <label for="spec-category-select">What is it?</label>
         <select
           id="spec-category-select"
           name="spec-category"
           data-testid="spec-category-select"
           .value=${draft.category}
           @change=${(ev: Event) => {
-            const cat = (ev.target as HTMLSelectElement).value as SpeakerCategory;
-            onPatchDraft({
-              category: cat,
-              lowHz: cat === 'subwoofer' ? 34 : 55,
-              highHz: cat === 'subwoofer' ? 110 : 19000,
-            });
+            onPatchDraft({ category: (ev.target as HTMLSelectElement).value as SpeakerCategory });
           }}
         >
-          <option value="point-source">Point-Source Top / Fill</option>
-          <option value="subwoofer">Subwoofer Enclosure</option>
+          <option value="point-source">Top or fill</option>
+          <option value="subwoofer">Subwoofer or bass bin</option>
         </select>
       </div>
       <div class="field">
-        <label for="spec-lf-pattern-select">LF Enclosure Radiation</label>
+        <label for="spec-lf-pattern-select">Bass goes</label>
         <select
           id="spec-lf-pattern-select"
           name="spec-lf-pattern"
@@ -124,44 +160,32 @@ export function renderSpecBuilderTab(params: {
               lfPattern: (ev.target as HTMLSelectElement).value as 'omni' | 'cardioid',
             })}
         >
-          <option value="omni">Standard Omnidirectional LF</option>
-          <option value="cardioid">Intrinsic Cardioid Enclosure</option>
+          <option value="omni">All around, as from most boxes</option>
+          <option value="cardioid">Mostly to the front (cardioid box)</option>
         </select>
       </div>
 
       ${
         draft.category === 'point-source'
           ? html`
-              <div class="field">
-                <label for="spec-h-deg">Horizontal Dispersion -6 dB (°)</label>
-                <input
-                  type="number"
-                  id="spec-h-deg"
-                  name="spec-h-deg"
-                  min="30"
-                  max="160"
-                  step="5"
-                  data-testid="spec-h-deg"
-                  .value=${String(draft.hDeg)}
-                  @input=${(ev: Event) =>
-                    onPatchDraft({ hDeg: Number((ev.target as HTMLInputElement).value) })}
-                />
-              </div>
-              <div class="field">
-                <label for="spec-v-deg">Vertical Dispersion -6 dB (°)</label>
-                <input
-                  type="number"
-                  id="spec-v-deg"
-                  name="spec-v-deg"
-                  min="20"
-                  max="140"
-                  step="5"
-                  data-testid="spec-v-deg"
-                  .value=${String(draft.vDeg)}
-                  @input=${(ev: Event) =>
-                    onPatchDraft({ vDeg: Number((ev.target as HTMLInputElement).value) })}
-                />
-              </div>
+              ${renderNumberField({
+                id: 'spec-h-deg',
+                label: 'Horizontal angle (°)',
+                value: draft.hDeg,
+                placeholder: 'I don’t know',
+                hasError: errors.coverage !== null,
+                onInput: (hDeg) => onPatchDraft({ hDeg }),
+                onCheck,
+              })}
+              ${renderNumberField({
+                id: 'spec-v-deg',
+                label: 'Vertical angle (°)',
+                value: draft.vDeg,
+                placeholder: 'I don’t know',
+                hasError: errors.coverage !== null,
+                onInput: (vDeg) => onPatchDraft({ vDeg }),
+                onCheck,
+              })}
               <div
                 class="field"
                 title="For a line array box: the height of its flat front, driven evenly. It sets the vertical pattern, and the box is as high. Only loudspeakers with it are offered in line arrays. Empty for any other loudspeaker."
@@ -205,49 +229,37 @@ export function renderSpecBuilderTab(params: {
             `
           : ''
       }
-
-      <div class="field">
-        <label for="spec-low-hz">Low -3 dB Cutoff (Hz)</label>
-        <input
-          type="number"
-          id="spec-low-hz"
-          name="spec-low-hz"
-          min="20"
-          max="500"
-          .value=${String(draft.lowHz)}
-          @input=${(ev: Event) =>
-            onPatchDraft({ lowHz: Number((ev.target as HTMLInputElement).value) })}
-        />
-      </div>
-      <div class="field">
-        <label for="spec-high-hz">High -3 dB Cutoff (Hz)</label>
-        <input
-          type="number"
-          id="spec-high-hz"
-          name="spec-high-hz"
-          min="60"
-          max="22000"
-          .value=${String(draft.highHz)}
-          @input=${(ev: Event) =>
-            onPatchDraft({ highHz: Number((ev.target as HTMLInputElement).value) })}
-        />
-      </div>
-      <div class="field">
-        <label for="spec-max-spl">Max Continuous SPL @ 1 m (dB)</label>
-        <input
-          type="number"
-          id="spec-max-spl"
-          name="spec-max-spl"
-          min="95"
-          max="150"
-          step="0.5"
-          data-testid="spec-max-spl"
-          .value=${String(draft.maxSplDb)}
-          @input=${(ev: Event) =>
-            onPatchDraft({ maxSplDb: Number((ev.target as HTMLInputElement).value) })}
-        />
-      </div>
+      ${renderNumberField({
+        id: 'spec-low-hz',
+        label: 'Lowest frequency (Hz)',
+        value: draft.lowHz,
+        placeholder: `about ${usualLow}`,
+        hasError: errors.range !== null,
+        onInput: (lowHz) => onPatchDraft({ lowHz }),
+        onCheck,
+      })}
+      ${renderNumberField({
+        id: 'spec-high-hz',
+        label: 'Highest frequency (Hz)',
+        value: draft.highHz,
+        placeholder: `about ${usualHigh}`,
+        hasError: errors.range !== null,
+        onInput: (highHz) => onPatchDraft({ highHz }),
+        onCheck,
+      })}
     </div>
+    ${renderError('spec-coverage-error', errors.coverage)}
+    ${renderError('spec-range-error', errors.range)} ${renderSizeFields(facts)}
+    ${renderLevelFields(facts, ['unknown', 'continuous', 'peak'])}
+    ${
+      isSub && draft.levelFrom !== 'unknown'
+        ? renderPlaceField(
+            facts,
+            'Where was this level measured?',
+            'The app adds the floor of your venue by itself. Data sheets of subwoofers mostly count it, as “half space” or “2π”: the app then takes 6 dB off.',
+          )
+        : nothing
+    }
 
     <div style="margin-top:14px;display:flex;justify-content:flex-end">
       <button
@@ -256,7 +268,7 @@ export function renderSpecBuilderTab(params: {
         data-testid="btn-create-spec-speaker"
         @click=${onCreate}
       >
-        Synthesize 3D Balloon & Add to Library
+        Add to my library
       </button>
     </div>
   `;
