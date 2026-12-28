@@ -21,7 +21,7 @@ Written on 27 December 2026, 01:30 UTC, and again at every merge and every stop.
   together, with delay and inverted, agree within 0.3 dB. The delay and the level of some makers were corrected again. Then 162 files of the
   database were read: measured filters, notes before the limits and mixed sources, in a third of them, are now taken into account. A fourth
   round of pictures confirmed those three. It also showed that boxes of a line array sounded from their front instead of where the file says
-  (up to 9 dB in one array of two, under 0.4 dB for the first maker) and that angles over 15° were cut. Not compared with EASE Focus: peaks
+  (up to 9 dB in one array of two, at most 0.4 dB for the first maker, its boxes with a downfill aside) and that angles over 15° were cut. Not compared with EASE Focus: peaks
   and shelves, a subwoofer file without a step at its end.
 - **F32 Real GLL files come in right.** Full gate and review. Checked with eight files of one maker, which are not in the repository. Not checked then: other
   makers, EASE Focus itself. Loudspeakers imported before have to be imported again. Still open from the algorithm review: real CLF text files are
