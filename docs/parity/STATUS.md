@@ -18,11 +18,12 @@ Written on 27 December 2026, 01:30 UTC, and again at every merge and every stop.
   Safari. A deleted group leaves the solo; the last one gives the others their switches back.
 - **F32, maximum level corrected against EASE Focus 3** (28 December, pictures made by the user). Pattern, distance and the sum of an array agree;
   the maximum was mostly 2 to 27 dB too high for makers other than the first. Such loudspeakers have to be imported again. Two sources
-  together, with delay and inverted, agree within 0.3 dB. The delay and the level of some makers were corrected again. Not compared: boxes with several
-  sources and filters, a subwoofer file without a step at its end.
+  together, with delay and inverted, agree within 0.3 dB. The delay and the level of some makers were corrected again. Then 162 files of the
+  database were read: measured filters, notes before the limits and mixed sources, in a third of them, are now taken into account. Not compared
+  with EASE Focus: those three, a subwoofer file without a step at its end.
 - **F32 Real GLL files come in right.** Full gate and review. Checked with eight files of one maker, which are not in the repository. Not checked then: other
   makers, EASE Focus itself. Loudspeakers imported before have to be imported again. Still open from the algorithm review: real CLF text files are
-  refused; FIR and Bessel filters of a file are replaced by simple ones; the group delay curve wraps for late arrivals; the mean of an audience is one of
+  refused; the group delay curve wraps for late arrivals; the mean of an audience is one of
   decibels, about 0.5 dB below that of the energy; coverage angles under 20° in the spec builder count as 20°.
 - **F31 Bands of line arrays right in every direction.** Full gate. Maps of line arrays in high bands take up to twice as long.
 - **F30 Work kept per tab, failures said (from the original project).** Full gate and review. Not tried: Firefox, Safari, a real private window,

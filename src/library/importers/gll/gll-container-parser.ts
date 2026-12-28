@@ -126,6 +126,15 @@ export interface GllIirFilterParams {
   readonly parametricGainDb: number;
 }
 
+/** Measured response of a filter, in even steps from 0 Hz to half the sample rate. */
+export interface GllLinearSpectrum {
+  /** Whether the two rows are real and imaginary part, or magnitude and phase in radians. */
+  readonly isComplex: boolean;
+  readonly first: Float64Array;
+  readonly second: Float64Array;
+  readonly sampleRateHz: number;
+}
+
 /** Single DSP filter stage (`LogSpectrum`, `IIR`, or `FIR`) in a GLL filter bank. */
 export interface GllBaseFilter {
   readonly kind: number; // 0=LogSpectrum, 1=IIR, 2=FIR
@@ -136,6 +145,7 @@ export interface GllBaseFilter {
   readonly gainDb: number;
   readonly delaySec: number;
   readonly logSpectrum: GllTransferFunction | null;
+  readonly linearSpectrum: GllLinearSpectrum | null;
   readonly iirParams: GllIirFilterParams | null;
 }
 
@@ -378,11 +388,12 @@ function parseSourceDrive(br: GllByteReader, maxOffset: number): GllSourceDrive 
     if (size < 18 || end + 40 > maxOffset) return null;
     br.readInt16();
     br.readInt16();
-    br.readInt16();
+    br.readString(); // note of the maker on the limits
     // One limit for each test signal of EASE Focus: the second is that of pink noise
     const firstVoltage = br.readFloat64();
     const pinkVoltage = br.offset + 8 <= end ? br.readFloat64() : 0;
-    const maxVoltage = pinkVoltage > 0 ? pinkVoltage : firstVoltage;
+    // An empty field holds a millionth of a volt
+    const maxVoltage = pinkVoltage > 0.01 ? pinkVoltage : firstVoltage;
     br.seek(end + 16);
     const measuredVoltage = br.readFloat64();
     const measuredDistanceM = br.readFloat64();
@@ -393,9 +404,10 @@ function parseSourceDrive(br: GllByteReader, maxOffset: number): GllSourceDrive 
     const isDelayCompensated = (compensation & 2) !== 0;
     const isPlausible =
       isWithin(maxVoltage, 0.01, 2000) &&
-      isWithin(measuredVoltage, 0.01, 2000) &&
-      isWithin(measuredDistanceM, 0.1, 100) &&
-      isWithin(measuredGainDb, -100, 100);
+      (!isLevelCompensated ||
+        (isWithin(measuredVoltage, 0.01, 2000) &&
+          isWithin(measuredDistanceM, 0.1, 100) &&
+          isWithin(measuredGainDb, -100, 100)));
     return isPlausible
       ? {
           maxVoltage,
@@ -503,6 +515,28 @@ function parseBaseFilterHeader(br: GllByteReader, maxOffset: number) {
   }
 }
 
+/** Reads the data of a "FIR" filter. Null for an impulse response, which no known file holds, or odd data. */
+function parseLinearSpectrum(br: GllByteReader, maxOffset: number): GllLinearSpectrum | null {
+  if (br.readInt32() <= 0 || br.readInt16() !== 0) return null;
+  br.readInt16();
+  const flags = br.readInt32();
+  const readRow = (): Float64Array => {
+    const count = br.readInt32();
+    if (count < 0 || br.offset + count * 8 > maxOffset) return new Float64Array(0);
+    return Float64Array.from({ length: count }, () => br.readFloat64());
+  };
+  const first = readRow();
+  const second = readRow();
+  const sampleRateHz = br.readFloat64();
+  const isUsable =
+    (flags & 1) === 0 &&
+    first.length >= 2 &&
+    isWithin(sampleRateHz, 1000, 1e6) &&
+    first.every(Number.isFinite) &&
+    second.every(Number.isFinite);
+  return isUsable ? { isComplex: (flags & 2) !== 0, first, second, sampleRateHz } : null;
+}
+
 function parseGenericFilterBank(br: GllByteReader, maxOffset: number): GllFilterBank | null {
   if (br.offset >= maxOffset) return null;
   const blockSize = br.readInt32();
@@ -536,10 +570,13 @@ function parseGenericFilterBank(br: GllByteReader, maxOffset: number): GllFilter
                 br.readInt16();
                 const base = parseBaseFilterHeader(br, fEnd);
                 let logSpectrum: GllTransferFunction | null = null;
+                let linearSpectrum: GllLinearSpectrum | null = null;
                 let iirParams: GllIirFilterParams | null = null;
                 if (kind === 0 && (fVCheck === 0 || fVCheck === 1) && br.offset < fEnd) {
                   logSpectrum =
                     fVCheck === 0 ? parseCLogSpectrumLP(br) : parseTransferFunctionLsPs(br);
+                } else if (kind === 2 && fVCheck === 0 && br.offset < fEnd) {
+                  linearSpectrum = parseLinearSpectrum(br, fEnd);
                 } else if (kind === 1 && fVCheck === 0 && br.offset < fEnd) {
                   const pSize = br.readInt32();
                   if (pSize > 0) {
@@ -574,6 +611,7 @@ function parseGenericFilterBank(br: GllByteReader, maxOffset: number): GllFilter
                   kind,
                   ...base,
                   logSpectrum,
+                  linearSpectrum,
                   iirParams,
                 });
               } finally {

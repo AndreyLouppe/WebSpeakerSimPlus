@@ -10,14 +10,6 @@
 
 import { ISO_THIRD_OCTAVE_BANDS_HZ } from 'stagebus/acoustics';
 import {
-  DSP_REFERENCE_SAMPLE_RATE_HZ,
-  type BiquadCoefficients,
-  type ComplexSample,
-  designBiquad,
-  designCrossoverSections,
-  evaluateBiquadCascade,
-} from 'stagebus/dsp';
-import {
   synthesizeParametricBalloon,
   type BalloonSymmetry,
   type DirectivityBalloon,
@@ -42,130 +34,20 @@ import type {
   GllCaseGeometry,
   GllContainer,
   GllFilterGroup,
-  GllIirFilterParams,
   GllSourceDefinitionItem,
 } from './gll-container-parser.js';
 import {
+  type GllFilterResponse,
+  compileFilterGroup,
+  interpolateTfComplexAtHz,
+} from './gll-filter-response.js';
+import {
   GllSymmetryType,
-  type GllTransferFunction,
   buildSpectrumFrequenciesHz,
   sampleGllBalloonComplexAtWssAngles,
 } from './gll-spectrum-parser.js';
 
 const SPEED_OF_SOUND_M_S = 343.0;
-
-function interpolateTfComplexAtHz(tf: GllTransferFunction, freqHz: number): ComplexSample {
-  const n = tf.levelDb.length;
-  if (n === 0 || tf.definition.bandsPerOctave <= 0 || tf.definition.startFreqHz <= 0) {
-    return { re: 1, im: 0 };
-  }
-  const idxFloat =
-    tf.definition.bandsPerOctave * Math.log2(Math.max(1e-3, freqHz) / tf.definition.startFreqHz);
-  const i0 = Math.max(0, Math.min(n - 1, Math.floor(idxFloat)));
-  const i1 = Math.max(0, Math.min(n - 1, Math.ceil(idxFloat)));
-  const frac = Math.max(0, Math.min(1, idxFloat - i0));
-
-  const mag0 = Math.pow(10, tf.levelDb[i0] / 20);
-  const mag1 = Math.pow(10, tf.levelDb[i1] / 20);
-  const ph0 = (i0 < tf.phaseRad.length ? tf.phaseRad[i0] : 0) - 2 * Math.PI * freqHz * tf.delaySec;
-  const ph1 = (i1 < tf.phaseRad.length ? tf.phaseRad[i1] : 0) - 2 * Math.PI * freqHz * tf.delaySec;
-
-  const re = (1 - frac) * mag0 * Math.cos(ph0) + frac * mag1 * Math.cos(ph1);
-  const im = (1 - frac) * mag0 * Math.sin(ph0) + frac * mag1 * Math.sin(ph1);
-  return { re, im };
-}
-
-function compileIirSections(params: GllIirFilterParams): BiquadCoefficients[] {
-  const sr = DSP_REFERENCE_SAMPLE_RATE_HZ;
-  const fc = Math.max(10, Math.min(sr * 0.45, params.freqCritHz));
-  const order = Math.max(1, Math.min(8, params.order));
-
-  if (params.filterType === 0 || params.filterType === 1) {
-    const mode = params.filterType === 0 ? 'lowpass' : 'highpass';
-    const isLr = params.filterShape === 1;
-    const topology = isLr
-      ? order >= 6
-        ? 'linkwitz-riley-48'
-        : order >= 3
-          ? 'linkwitz-riley-24'
-          : 'linkwitz-riley-12'
-      : order >= 6
-        ? 'butterworth-48'
-        : order === 4 || order === 5
-          ? 'butterworth-24'
-          : order === 3
-            ? 'butterworth-18'
-            : 'butterworth-12';
-    return designCrossoverSections(mode, { topology, frequencyHz: fc }, sr);
-  }
-
-  const q = params.qFactor > 0 ? params.qFactor : Math.SQRT1_2;
-  const gain = params.parametricGainDb;
-  switch (params.filterType) {
-    case 2:
-      return [designBiquad('allpass', fc, q, 0, sr)];
-    case 3:
-    case 4:
-      return [designBiquad('peaking', fc, q, gain, sr)];
-    case 5:
-      return [designBiquad('lowshelf', fc, q, gain, sr)];
-    case 6:
-      return [designBiquad('highshelf', fc, q, gain, sr)];
-    default:
-      return [];
-  }
-}
-
-function evaluateFilterGroupAtHz(group: GllFilterGroup | undefined, freqHz: number): ComplexSample {
-  if (!group) return { re: 1, im: 0 };
-  let re = 1;
-  let im = 0;
-
-  // The definitions of a group are settings to choose from: the first is the one a user gets.
-  for (const { bank } of group.filters.slice(0, 1)) {
-    if (!bank || bank.bypass) continue;
-    if (bank.muteInput) return { re: 0, im: 0 };
-
-    const bankGain = (bank.invertPolarity ? -1 : 1) * Math.pow(10, bank.gainDb / 20);
-    const bankPhase = -2 * Math.PI * freqHz * bank.delaySec;
-    const bRe = bankGain * Math.cos(bankPhase);
-    const bIm = bankGain * Math.sin(bankPhase);
-    const nextRe = re * bRe - im * bIm;
-    const nextIm = re * bIm + im * bRe;
-    re = nextRe;
-    im = nextIm;
-
-    for (const f of bank.filters) {
-      if (f.bypass) continue;
-      const fGain = (f.invertPolarity ? -1 : 1) * Math.pow(10, f.gainDb / 20);
-      const fPhase = -2 * Math.PI * freqHz * f.delaySec;
-      let cRe = fGain * Math.cos(fPhase);
-      let cIm = fGain * Math.sin(fPhase);
-
-      if (f.kind === 0 && f.logSpectrum) {
-        const s = interpolateTfComplexAtHz(f.logSpectrum, freqHz);
-        const tRe = cRe * s.re - cIm * s.im;
-        const tIm = cRe * s.im + cIm * s.re;
-        cRe = tRe;
-        cIm = tIm;
-      } else if (f.kind === 1 && f.iirParams) {
-        const sections = compileIirSections(f.iirParams);
-        const s = evaluateBiquadCascade(sections, freqHz, DSP_REFERENCE_SAMPLE_RATE_HZ);
-        const tRe = cRe * s.re - cIm * s.im;
-        const tIm = cRe * s.im + cIm * s.re;
-        cRe = tRe;
-        cIm = tIm;
-      }
-
-      const outRe = re * cRe - im * cIm;
-      const outIm = re * cIm + im * cRe;
-      re = outRe;
-      im = outIm;
-    }
-  }
-
-  return { re, im };
-}
 
 function inferDimensionsMeters(
   geom: GllCaseGeometry | null,
@@ -265,16 +147,6 @@ function measureBeamwidthDeg(
   return Math.min(360, Math.max(20, Math.round(halfAngle * 2)));
 }
 
-/** Plain delay of a filter group, which `evaluateFilterGroupAtHz` turns into phase. */
-function sumFilterDelaySec(group: GllFilterGroup | undefined): number {
-  const bank = group?.filters[0]?.bank;
-  if (!bank || bank.bypass) return 0;
-  return bank.filters.reduce(
-    (sum, { bypass, delaySec }) => sum + (bypass ? 0 : delaySec),
-    bank.delaySec,
-  );
-}
-
 function mapWssSymmetry(
   sources: readonly GllSourceDefinitionItem[],
   multiDriver: boolean,
@@ -316,15 +188,11 @@ function hasMeasuredSound({ balloonData }: GllSourceDefinitionItem): boolean {
 /** 1 W into 8 Ω: the voltage of a response that its file does not compensate. */
 const USUAL_VOLTAGE = Math.sqrt(8);
 
-/** Decibels between the measured level of a source and its maximum, or null if the file does not say. */
-function findDriveReserveDb({ drive }: GllSourceDefinitionItem): number | null {
-  if (!drive) return null;
-  const { maxVoltage, isLevelCompensated, measuredVoltage, measuredDistanceM, measuredGainDb } =
-    drive;
-  const reserveDb = isLevelCompensated
-    ? measuredGainDb + 20 * Math.log10((maxVoltage * measuredDistanceM) / measuredVoltage)
-    : 20 * Math.log10(maxVoltage / USUAL_VOLTAGE);
-  return reserveDb > 0.5 ? reserveDb : null;
+/** Decibels from the stored response of a source to its level for 1 V at 1 m. */
+function findLevelPerVoltDb({ drive }: GllSourceDefinitionItem): number {
+  if (!drive?.isLevelCompensated) return -20 * Math.log10(USUAL_VOLTAGE);
+  const { measuredVoltage, measuredDistanceM, measuredGainDb } = drive;
+  return measuredGainDb + 20 * Math.log10(measuredDistanceM / measuredVoltage);
 }
 
 /** Points per octave at which the noise that a filter lets through is added up. */
@@ -334,12 +202,12 @@ const NOISE_STEPS_PER_OCTAVE = 24;
  * Decibels by which a filter lowers pink noise from 20 Hz to 20 kHz. The limit of a source holds behind its
  * filter, so the input may be that much higher.
  */
-function measureFilterLossDb(group: GllFilterGroup | undefined): number {
-  if (!group) return 0;
+function measureFilterLossDb(filter: GllFilterResponse | null): number {
+  if (!filter) return 0;
   const count = Math.round(Math.log2(1000) * NOISE_STEPS_PER_OCTAVE);
   let power = 0;
   for (let i = 0; i < count; i++) {
-    const { re, im } = evaluateFilterGroupAtHz(group, 20 * 1000 ** ((i + 0.5) / count));
+    const { re, im } = filter.at(20 * 1000 ** ((i + 0.5) / count));
     power += re * re + im * im;
   }
   return -10 * Math.log10(Math.max(1e-6, power / count));
@@ -350,6 +218,9 @@ const roundTo = (value: number, steps: number): number => Math.round(value * ste
 
 /** Decibels above its sensitivity that a loudspeaker of unknown power is taken to reach. */
 const ESTIMATED_RESERVE_DB = 33;
+/** Outside of these, the maximum level of a file is a wrong entry. */
+const LOWEST_MAX_DB = 85;
+const HIGHEST_MAX_DB = 165;
 
 function synthesizeCombinedBalloon(
   entries: readonly PlacedSourceEntry[],
@@ -357,6 +228,8 @@ function synthesizeCombinedBalloon(
 ): {
   readonly balloon: DirectivityBalloon;
   readonly sensitivityDbSpl: number;
+  /** Mean level of the stored response, which compares sources of one box. */
+  readonly storedLevelDb: number;
   /** False when the file has no believable level, and `sensitivityDbSpl` is made up. */
   readonly isLevelKnown: boolean;
   /** Continuous level that the file allows, null if it does not say. */
@@ -381,6 +254,7 @@ function synthesizeCombinedBalloon(
         highCutHz: highHz,
       }),
       sensitivityDbSpl: entries[0]?.def.onAxisLevelDb > 40 ? entries[0].def.onAxisLevelDb : 98,
+      storedLevelDb: 0,
       isLevelKnown: false,
       maxLevelDbSpl: null,
       delaySec: 0,
@@ -416,8 +290,13 @@ function synthesizeCombinedBalloon(
   const polarAnglesDeg = new Float32Array(P);
   for (let p = 0; p < P; p++) polarAnglesDeg[p] = p * polStep;
 
+  // A response measured with more voltage or from farther away than its neighbor's needs its own factor
+  const filters = active.map(({ filterGroup }) => compileFilterGroup(filterGroup));
+  const areLimitsKnown = active.every(({ def }) => def.drive !== null);
+  const levelPerVoltDb = findLevelPerVoltDb(active[0].def);
+
   // Pre-evaluate per-source native balloon scratch buffers
-  const sourceScratch = active.map((entry) => {
+  const sourceScratch = active.map((entry, i) => {
     const bDef = entry.def.balloonData!.responses[0].definition;
     const nBands = bDef.pointCount;
     const onAxisMatch =
@@ -425,10 +304,19 @@ function synthesizeCombinedBalloon(
       entry.def.onAxisSpectrum.levelDb.length === nBands &&
       entry.def.onAxisSpectrum.definition.bandsPerOctave === bDef.bandsPerOctave &&
       Math.abs(entry.def.onAxisSpectrum.definition.startFreqHz - bDef.startFreqHz) < 1e-3;
+    const factor = areLimitsKnown
+      ? Math.pow(10, (findLevelPerVoltDb(entry.def) - levelPerVoltDb) / 20)
+      : 1;
+    const filter = filters[i];
+    const gains = Array.from(frequenciesHz, (freq) => {
+      const { re, im } = filter?.at(freq) ?? { re: 1, im: 0 };
+      return { re: re * factor, im: im * factor };
+    });
     return {
       entry,
       bDef,
       nBands,
+      gains,
       onAxisMatch: Boolean(onAxisMatch),
       re: new Float64Array(nBands),
       im: new Float64Array(nBands),
@@ -439,8 +327,7 @@ function synthesizeCombinedBalloon(
   // several times between two bands of the grid, and nothing between them could be read.
   const commonDelaySec = Math.min(
     ...active.map(
-      ({ def, filterGroup }) =>
-        (def.onAxisSpectrum?.delaySec ?? 0) + sumFilterDelaySec(filterGroup),
+      ({ def }, i) => (def.onAxisSpectrum?.delaySec ?? 0) + (filters[i]?.delaySec ?? 0),
     ),
   );
 
@@ -503,14 +390,11 @@ function synthesizeCombinedBalloon(
             }
           }
 
-          // Multiply by linked internal FilterGroup
-          if (s.entry.filterGroup) {
-            const fg = evaluateFilterGroupAtHz(s.entry.filterGroup, freq);
-            const tRe = cRe * fg.re - cIm * fg.im;
-            const tIm = cRe * fg.im + cIm * fg.re;
-            cRe = tRe;
-            cIm = tIm;
-          }
+          // Filters of the source, and its level against the first
+          const gain = s.gains[k];
+          const gRe = cRe * gain.re - cIm * gain.im;
+          cIm = cRe * gain.im + cIm * gain.re;
+          cRe = gRe;
 
           // Apply geometric path-difference phase from driver placement offset
           const pathDeltaM =
@@ -586,22 +470,24 @@ function synthesizeCombinedBalloon(
   const high3dBHz = isStated ? highHz : (heardHz.at(-1) ?? frequenciesHz[F - 1]);
 
   const isLevelKnown = meanDb > 45 && meanDb < 135;
+  // At 2.83 V and 1 m, unless an amplifier in the box makes that a figure without meaning
+  const usualDb = meanDb + levelPerVoltDb + 20 * Math.log10(USUAL_VOLTAGE);
+  const sensitivityDb = areLimitsKnown && usualDb > 60 && usualDb < 115 ? usualDb : meanDb;
   const sensitivityDbSpl = isLevelKnown
-    ? Number(meanDb.toFixed(1))
+    ? Number(sensitivityDb.toFixed(1))
     : entries[0]?.def.onAxisLevelDb > 45
       ? Number(entries[0].def.onAxisLevelDb.toFixed(1))
       : 98;
 
-  // The parts of a box keep their balance: the first at its limit sets the level of all
-  const reserves = active.map(({ def, filterGroup }) => {
-    const reserveDb = findDriveReserveDb(def);
-    return reserveDb === null ? null : reserveDb + measureFilterLossDb(filterGroup);
-  });
-  const reserveDb = Math.min(...reserves.map((db) => db ?? Number.POSITIVE_INFINITY));
-  const maxLevelDbSpl =
-    reserves.every((db) => db !== null) && meanDb > 45
-      ? Number((meanDb + reserveDb).toFixed(1))
-      : null;
+  // The parts of a box keep their balance: the first at its limit sets the voltage of all
+  const maxVoltageDb = Math.min(
+    ...active.map(
+      ({ def }, i) => 20 * Math.log10(def.drive?.maxVoltage ?? 1) + measureFilterLossDb(filters[i]),
+    ),
+  );
+  const maxDb = meanDb + levelPerVoltDb + maxVoltageDb;
+  const isMaxBelievable = areLimitsKnown && maxDb > LOWEST_MAX_DB && maxDb < HIGHEST_MAX_DB;
+  const maxLevelDbSpl = isMaxBelievable ? Number(maxDb.toFixed(1)) : null;
 
   return {
     balloon: {
@@ -615,6 +501,7 @@ function synthesizeCombinedBalloon(
       offAxisPhaseRad,
     },
     sensitivityDbSpl,
+    storedLevelDb: meanDb,
     isLevelKnown,
     maxLevelDbSpl,
     delaySec: commonDelaySec,
@@ -668,7 +555,7 @@ function buildElements(
   // Of a subwoofer, one pattern is right to 0.2 dB, and three times as fast
   if (category === 'subwoofer' || !areStacked) return null;
   if (!areEqual || !first.def.onAxisSpectrum) return null;
-  const { balloon, isLevelKnown, sensitivityDbSpl } = synthesizeCombinedBalloon(
+  const { balloon, isLevelKnown, storedLevelDb } = synthesizeCombinedBalloon(
     [{ ...first, offsetM: { x: 0, y: 0, z: 0 }, basis: NO_ROTATION }],
     category,
   );
@@ -681,7 +568,7 @@ function buildElements(
       tiltDeg: Number(aim.tiltDeg.toFixed(3)),
     })),
     balloon,
-    levelDb: Number((sensitivityDbSpl - boxLevelDb).toFixed(2)),
+    levelDb: Number((storedLevelDb - boxLevelDb).toFixed(2)),
   };
 }
 
@@ -847,9 +734,9 @@ function buildBoxSpeaker(
     container,
     sources.map((p) => p.def),
   );
-  const { balloon, sensitivityDbSpl, maxLevelDbSpl, delaySec, low3dBHz, high3dBHz } =
+  const { balloon, sensitivityDbSpl, storedLevelDb, maxLevelDbSpl, delaySec, low3dBHz, high3dBHz } =
     synthesizeCombinedBalloon(sources, category);
-  const elements = buildElements(sources, category, sensitivityDbSpl);
+  const elements = buildElements(sources, category, storedLevelDb);
   // The rigging of a box to another one of its kind
   const widestDeg = Math.max(
     0,

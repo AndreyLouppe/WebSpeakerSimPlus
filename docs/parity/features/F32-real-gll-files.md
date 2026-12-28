@@ -80,12 +80,25 @@ Notes on all rounds:
 - About 9.7 dB between the two programs is a matter of meaning: they spread pink noise over the bands, we give each band the whole level.
 - The rest was a fault, now repaired: a file holds three maximum voltages, the second for pink noise, and we read the first (3 dB too loud, 6 and 27 dB for two active boxes). A file can also say that its level is not compensated for the voltage of the measurement; EASE Focus then counts from 2.83 V (9 dB in one file). Read from the voltage that EASE Focus shows and from its levels.
 - The array of EASE Focus hangs from its frame: with its angle at 0° the boxes looked up by 4°. The tilt of ours was fitted to the levels (4.25°) and agrees with its drawing.
-- Not known: what the first and third voltage stand for, the limit of a box with several sources and filters (none compared), what the up to 3 dB at 16 kHz of the first round are beside this constant.
+- Not known: what the first and third voltage stand for, what the up to 3 dB at 16 kHz of the first round are beside this constant.
+
+## 162 files of the database of EASE Focus
+
+One or two files for each of 141 names, at random among those under 1.5 MB (28 December 2026, seed 7; not in the repository): 292 boxes, no error. They showed what nine comparisons with four makers had not, now repaired:
+
+- 32 files hold their crossover or processor as a measured spectrum ("FIR"), which was ignored. Subwoofers played up to 2 kHz, and two came out 34 and 36 dB too quiet.
+- A note of the maker can stand before the maximum voltages. It was read as voltages, and the level was then guessed. So it was where the maximum lies below the stored response. Together 22 files, now one, whose entry makes no sense.
+- Sources of one box measured with different voltage, gain or distance were added up without regard to it (11 files, up to about 3 dB in the maximum).
+- Low-pass and high-pass of the first, second and fifth order were taken for their neighbors. Peaks and shelves measured their width in another way than the format does.
+- The sensitivity was that of the measurement, not at 2.83 V and 1 m.
+
+The maximum or the delay changed in 59 of the files. The files of the first maker and the comparisons above did not change.
 
 ## Limits
 
 - The acceptance above AC7 rests on files of one maker. The left side is proven by names of boxes (L and R), not by a second program.
-- FIR and Bessel filters are still replaced by simple ones. One source with several voices is one pattern (an ordinary two-way box).
+- Not compared with EASE Focus: measured ("FIR") filters, peaks and shelves, boxes with several sources measured differently, a file that asks for the flight to be taken out of its delay. All four follow the description of the format in gll-tools.
+- A filter given as an impulse response is ignored; none of the 162 files below holds one. Only the first setting of a filter is used. One source with several voices is one pattern (an ordinary two-way box).
 - Checked against the angles, sizes and levels that the maker prints, and against the sum of the file's own data. AC7 is the only check against EASE Focus itself.
 - A 48-box pair of arrays takes 2.5 times as long as with one source per box.
 

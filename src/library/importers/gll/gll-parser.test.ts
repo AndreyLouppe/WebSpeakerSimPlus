@@ -313,7 +313,17 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
           .i32(0) // no impedance file
           .f64(8) // rated impedance
           .i32(0) // no impedance curve
-          .raw(wrapBlock(new BinaryBuilder().i16(0).i16(0).i16(0).f64(80).f64(40).f64(20))) // volts: pink noise is the second
+          .raw(
+            wrapBlock(
+              new BinaryBuilder()
+                .i16(0)
+                .i16(0)
+                .str(isHf ? 'Limit of the horn' : '')
+                .f64(80)
+                .f64(40)
+                .f64(20),
+            ),
+          ) // volts: pink noise is the second
           .raw(new Array<number>(16).fill(0))
           .f64(4) // measured voltage
           .f64(1) // measured distance
@@ -559,10 +569,14 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
       isLevelCompensated: true,
       isDelayCompensated: true,
     });
-    expect(container!.sourceDefinitions[1].drive?.isDelayCompensated).toBe(false);
-    // 40 V against the 4 V of the measurement, and 15 dB on top: nothing had to be made up. The low-pass
-    // at 1.3 kHz keeps 2.46 dB of the noise from the woofer, whose limit comes first.
-    expect(spk.maxContinuousSpl1mDb - spk.sensitivity1W1mDbSpl).toBeCloseTo(35 + 2.46, 1);
+    // The note of the maker before the voltages does not shift them
+    expect(container!.sourceDefinitions[1].drive).toMatchObject({
+      maxVoltage: 40,
+      isDelayCompensated: false,
+    });
+    // 40 V against the 2.83 V of the sensitivity: nothing had to be made up. The low-pass at 1.3 kHz
+    // keeps 2.46 dB of the noise from the woofer, whose limit comes first.
+    expect(spk.maxContinuousSpl1mDb - spk.sensitivity1W1mDbSpl).toBeCloseTo(23.01 + 2.46, 1);
     expect(spk.importNotes).toBeUndefined();
     expect(spk.maxSplayDeg).toBe(7.5);
 
@@ -573,7 +587,8 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
     ]);
     const onAxis = [125, 8000].map((hz) => sampleDirectivityBalloon(spk.balloon, 0, 0, hz));
     expect(Math.abs(onAxis[0].magnitudeDb - onAxis[1].magnitudeDb)).toBeLessThan(0.2);
-    expect(spk.sensitivity1W1mDbSpl).toBeLessThan(98.5);
+    // 97.5 dB at 4 V behind 15 dB of gain are 12 dB more at 2.83 V
+    expect(spk.sensitivity1W1mDbSpl).toBeLessThan(98.5 + 12);
 
     // Verify 3D balloon directional attenuation: wider in horizontal (mer=0) than vertical (mer=90) at 4 kHz!
     const h45 = sampleDirectivityBalloon(spk.balloon, 45, 0, 4000);

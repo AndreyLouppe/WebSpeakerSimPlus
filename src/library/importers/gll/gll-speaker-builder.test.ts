@@ -235,6 +235,26 @@ describe('loudspeakers out of a GLL file', () => {
     expect(levelOf({}, [makeGainGroup(-6)])).toBeCloseTo(plain, 1);
   });
 
+  it('brings sources measured with different voltages to one balance', () => {
+    const levelOf = (more: Partial<GllSourceDrive>): number => {
+      const [near, far] = [
+        makeSource('near', [40, 40, 40], { drive: DRIVE }),
+        makeSource('far', [40, 40, 40], { drive: { ...DRIVE, ...more } }),
+      ];
+      const pair = makeBox('near', [
+        [0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0],
+      ]);
+      const [first, second] = pair.sourcePlacements;
+      const sourcePlacements = [first, { ...second, sourceDefKey: 'far' }];
+      return build([near, far], [{ ...pair, sourcePlacements }])[0].maxContinuousSpl1mDb;
+    };
+    // Measured with 20 dB less gain, it adds a tenth; the limits are volts, the same for both
+    const gain = (db: number) => ({ measuredGainDb: DRIVE.measuredGainDb + db });
+    expect(levelOf(gain(-20)) - levelOf({})).toBeCloseTo(20 * Math.log10(1.1 / 2), 1);
+    expect(levelOf(gain(6)) - levelOf({})).toBeCloseTo(20 * Math.log10((1 + 10 ** 0.3) / 2), 1);
+  });
+
   it('keeps the whole delay when the file does not take the way to the microphone out', () => {
     const horn = makeSource('horn', [40, 40, 40], {
       drive: { ...DRIVE, isDelayCompensated: false },
@@ -315,6 +335,7 @@ describe('loudspeakers out of a GLL file', () => {
               gainDb: 0,
               delaySec: 0,
               logSpectrum: null,
+              linearSpectrum: null,
               iirParams: {
                 filterType: 3,
                 filterShape: 0,
