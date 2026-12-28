@@ -90,8 +90,10 @@ export interface GllBoxType {
 export interface GllSourceDrive {
   /** Highest voltage with pink noise. */
   readonly maxVoltage: number;
-  /** Whether the measured response holds for the voltage and gain below, or already for the usual 2.83 V. */
+  /** Whether the response holds for the voltage, distance and gain below, or already for 2.83 V at 1 m. */
   readonly isLevelCompensated: boolean;
+  /** Whether the flight to the microphone is still to be taken out of the delay. */
+  readonly isDelayCompensated: boolean;
   readonly measuredVoltage: number;
   readonly measuredDistanceM: number;
   /** Decibels that the maker adds to the measured response. */
@@ -385,14 +387,24 @@ function parseSourceDrive(br: GllByteReader, maxOffset: number): GllSourceDrive 
     const measuredVoltage = br.readFloat64();
     const measuredDistanceM = br.readFloat64();
     const measuredGainDb = br.readFloat64();
-    const isLevelCompensated = br.offset + 4 > maxOffset || (br.readInt32() & 1) !== 0;
+    // Bit 0: level, bit 1: delay. A file without the word is taken as most files are
+    const compensation = br.offset + 4 > maxOffset ? 1 : br.readInt32();
+    const isLevelCompensated = (compensation & 1) !== 0;
+    const isDelayCompensated = (compensation & 2) !== 0;
     const isPlausible =
       isWithin(maxVoltage, 0.01, 2000) &&
       isWithin(measuredVoltage, 0.01, 2000) &&
       isWithin(measuredDistanceM, 0.1, 100) &&
       isWithin(measuredGainDb, -100, 100);
     return isPlausible
-      ? { maxVoltage, isLevelCompensated, measuredVoltage, measuredDistanceM, measuredGainDb }
+      ? {
+          maxVoltage,
+          isLevelCompensated,
+          isDelayCompensated,
+          measuredVoltage,
+          measuredDistanceM,
+          measuredGainDb,
+        }
       : null;
   } catch {
     return null;

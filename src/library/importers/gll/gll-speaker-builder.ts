@@ -319,11 +319,30 @@ const USUAL_VOLTAGE = Math.sqrt(8);
 /** Decibels between the measured level of a source and its maximum, or null if the file does not say. */
 function findDriveReserveDb({ drive }: GllSourceDefinitionItem): number | null {
   if (!drive) return null;
-  const { maxVoltage, isLevelCompensated, measuredVoltage, measuredGainDb } = drive;
+  const { maxVoltage, isLevelCompensated, measuredVoltage, measuredDistanceM, measuredGainDb } =
+    drive;
   const reserveDb = isLevelCompensated
-    ? measuredGainDb + 20 * Math.log10(maxVoltage / measuredVoltage)
+    ? measuredGainDb + 20 * Math.log10((maxVoltage * measuredDistanceM) / measuredVoltage)
     : 20 * Math.log10(maxVoltage / USUAL_VOLTAGE);
   return reserveDb > 0.5 ? reserveDb : null;
+}
+
+/** Points per octave at which the noise that a filter lets through is added up. */
+const NOISE_STEPS_PER_OCTAVE = 24;
+
+/**
+ * Decibels by which a filter lowers pink noise from 20 Hz to 20 kHz. The limit of a source holds behind its
+ * filter, so the input may be that much higher.
+ */
+function measureFilterLossDb(group: GllFilterGroup | undefined): number {
+  if (!group) return 0;
+  const count = Math.round(Math.log2(1000) * NOISE_STEPS_PER_OCTAVE);
+  let power = 0;
+  for (let i = 0; i < count; i++) {
+    const { re, im } = evaluateFilterGroupAtHz(group, 20 * 1000 ** ((i + 0.5) / count));
+    power += re * re + im * im;
+  }
+  return -10 * Math.log10(Math.max(1e-6, power / count));
 }
 
 /** Finer figures would only make project files larger: 0.01 dB and 0.001 rad are far below any measurement. */
@@ -574,7 +593,10 @@ function synthesizeCombinedBalloon(
       : 98;
 
   // The parts of a box keep their balance: the first at its limit sets the level of all
-  const reserves = active.map(({ def }) => findDriveReserveDb(def));
+  const reserves = active.map(({ def, filterGroup }) => {
+    const reserveDb = findDriveReserveDb(def);
+    return reserveDb === null ? null : reserveDb + measureFilterLossDb(filterGroup);
+  });
   const reserveDb = Math.min(...reserves.map((db) => db ?? Number.POSITIVE_INFINITY));
   const maxLevelDbSpl =
     reserves.every((db) => db !== null) && meanDb > 45
@@ -668,7 +690,7 @@ function buildElements(
  * and tops with it, by up to 30 ms. More than a second is no processor.
  */
 function toOwnDelayMs(delaySec: number, { drive }: GllSourceDefinitionItem): number {
-  const flightSec = (drive?.measuredDistanceM ?? 1) / SPEED_OF_SOUND_M_S;
+  const flightSec = drive?.isDelayCompensated ? drive.measuredDistanceM / SPEED_OF_SOUND_M_S : 0;
   const delayMs = Number((Math.max(0, delaySec - flightSec) * 1000).toFixed(3));
   return delayMs <= 1000 ? delayMs : 0;
 }

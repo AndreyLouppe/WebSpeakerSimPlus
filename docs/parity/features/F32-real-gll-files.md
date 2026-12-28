@@ -58,13 +58,29 @@ Second round, with a third maker, both programs in hybrid summation at 250 Hz. O
 | Top over a subwoofer, 7 m up | 9.5 to 10.0 dB without 125 Hz                     | +0.6 dB | +1.7 dB |
 | Subwoofer alone              | 9.4 to 9.6 dB at 63 Hz, −3.8 to −4.0 dB at 125 Hz | +0.7 dB | none    |
 
+Third round, with a fourth maker:
+
+| Case                                                 | 63 Hz to 8 kHz, seven points                             |
+| ---------------------------------------------------- | -------------------------------------------------------- |
+| Two tops, one 5 ms later and inverted                | 9.6 to 10.1 dB                                           |
+| Two tops of two makers, one with a delay in its file | 9.6 to 10.1 dB, once repaired                            |
+| Box of a line array with a filter in its file        | 9.8 to 10.2 dB, once repaired (behind it down to 9.3 dB) |
+
+It showed three faults, now repaired:
+
+- The flight to the microphone was taken out of every delay. A file says with a switch of its own whether that has to be done: three active boxes stood 2.9 ms early.
+- A response measured at 4 m was taken for one at 1 m: 12 dB too quiet. The limit now counts the distance.
+- The voltage limit holds behind the filter of a source: a high-pass at 110 Hz lets the input rise by 1.3 dB. A gain in the filter thus leaves the maximum as it is.
+
+Notes on all rounds:
+
 - 125 Hz of that subwoofer: its file ends with a step from 94 to −100 dB. EASE Focus draws a spline through the third octaves, which overshoots before the step: a natural cubic spline gives +7.4 dB against 63 Hz, and so does its picture; the points of the file say −6 dB. Ours joins the points by straight lines and stays as it is.
 - 31.5 Hz and 16 kHz: a constant in this round, so most likely the ends of the noise in each program. Not proven.
 - EASE Focus places a box by the reference point of its file (for that subwoofer the lower front edge), we by its center.
 - About 9.7 dB between the two programs is a matter of meaning: they spread pink noise over the bands, we give each band the whole level.
 - The rest was a fault, now repaired: a file holds three maximum voltages, the second for pink noise, and we read the first (3 dB too loud, 6 and 27 dB for two active boxes). A file can also say that its level is not compensated for the voltage of the measurement; EASE Focus then counts from 2.83 V (9 dB in one file). Read from the voltage that EASE Focus shows and from its levels.
 - The array of EASE Focus hangs from its frame: with its angle at 0° the boxes looked up by 4°. The tilt of ours was fitted to the levels (4.25°) and agrees with its drawing.
-- Not known: what the first and third voltage stand for, whether the distance of the measurement counts, what the up to 3 dB at 16 kHz of the first round are beside this constant.
+- Not known: what the first and third voltage stand for, the limit of a box with several sources and filters (none compared), what the up to 3 dB at 16 kHz of the first round are beside this constant.
 
 ## Limits
 

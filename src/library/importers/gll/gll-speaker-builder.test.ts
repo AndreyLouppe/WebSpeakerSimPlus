@@ -15,6 +15,7 @@ import type {
   GllContainer,
   GllFilterGroup,
   GllSourceDefinitionItem,
+  GllSourceDrive,
 } from './gll-container-parser.js';
 import { GllSystemType } from './gll-container-parser.js';
 import { GllSymmetryType } from './gll-spectrum-parser.js';
@@ -34,6 +35,7 @@ const flat = (db: number, delaySec = 0) => ({
 const DRIVE = {
   maxVoltage: 2.83,
   isLevelCompensated: true,
+  isDelayCompensated: true,
   measuredVoltage: 2.83,
   measuredDistanceM: 1,
   measuredGainDb: 35,
@@ -131,6 +133,42 @@ const makeContainer = (
 const build = (...args: Parameters<typeof makeContainer>) =>
   buildSpeakersFromGllContainer(makeContainer(...args), 'series.gll');
 
+/** The input of a box, through the filter `cut` to its source. */
+const LINKED_TO_CUT: Partial<GllBoxType> = {
+  inputConfigs: [
+    {
+      label: 'A',
+      key: 'a',
+      inputs: [
+        {
+          label: 'A',
+          ratedImpedanceOhms: 8,
+          sourceLinks: [{ sourceKey: 's0', filterGrpKey: 'cut' }],
+        },
+      ],
+    },
+  ],
+};
+
+const makeGainGroup = (gainDb: number): GllFilterGroup => ({
+  label: 'cut',
+  key: 'cut',
+  filters: [
+    {
+      label: 'cut',
+      key: 'cut',
+      bank: {
+        bypass: false,
+        invertPolarity: false,
+        muteInput: false,
+        gainDb,
+        delaySec: 0,
+        filters: [],
+      },
+    },
+  ],
+});
+
 const SLICES = [
   [0, -0.5, 0.31, 0, 3],
   [0, -0.5, 0.2, 0, 0],
@@ -182,6 +220,27 @@ describe('loudspeakers out of a GLL file', () => {
       )[0].maxContinuousSpl1mDb;
     expect(levelOf(true)).toBeCloseTo(100 + 29, 0);
     expect(levelOf(false)).toBeCloseTo(100 + 20, 0);
+  });
+
+  it('takes the level to 1 m, and lets the input rise by what a filter keeps from the source', () => {
+    const levelOf = (more: Partial<GllSourceDrive>, groups: GllFilterGroup[] = []): number => {
+      const box = makeBox('horn', [[0, 0, 0, 0, 0]], groups.length > 0 ? LINKED_TO_CUT : {});
+      const horn = makeSource('horn', [40, 40, 40], { drive: { ...DRIVE, ...more } });
+      return build([horn], [box], groups)[0].maxContinuousSpl1mDb;
+    };
+    const plain = levelOf({});
+    expect(levelOf({ measuredDistanceM: 4 }) - plain).toBeCloseTo(12, 0);
+    // A gain in the filter lowers the input as much as it lifts the sound: the maximum stays
+    expect(levelOf({}, [makeGainGroup(10)])).toBeCloseTo(plain, 1);
+    expect(levelOf({}, [makeGainGroup(-6)])).toBeCloseTo(plain, 1);
+  });
+
+  it('keeps the whole delay when the file does not take the way to the microphone out', () => {
+    const horn = makeSource('horn', [40, 40, 40], {
+      drive: { ...DRIVE, isDelayCompensated: false },
+    });
+    const [box] = build([horn], [makeBox('horn', [[0, 0, 0, 0, 0]])]);
+    expect(box.ownDelayMs).toBeCloseTo(12.5, 2);
   });
 
   it('keeps the delay of the processor and drops the way to the microphone', () => {

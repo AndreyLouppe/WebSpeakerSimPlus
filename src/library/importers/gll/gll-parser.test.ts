@@ -557,9 +557,12 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
     expect(container!.sourceDefinitions[0].drive).toMatchObject({
       maxVoltage: 40,
       isLevelCompensated: true,
+      isDelayCompensated: true,
     });
-    // 40 V against the 4 V of the measurement, and 15 dB on top: nothing had to be made up
-    expect(spk.maxContinuousSpl1mDb - spk.sensitivity1W1mDbSpl).toBeCloseTo(35, 1);
+    expect(container!.sourceDefinitions[1].drive?.isDelayCompensated).toBe(false);
+    // 40 V against the 4 V of the measurement, and 15 dB on top: nothing had to be made up. The low-pass
+    // at 1.3 kHz keeps 2.46 dB of the noise from the woofer, whose limit comes first.
+    expect(spk.maxContinuousSpl1mDb - spk.sensitivity1W1mDbSpl).toBeCloseTo(35 + 2.46, 1);
     expect(spk.importNotes).toBeUndefined();
     expect(spk.maxSplayDeg).toBe(7.5);
 
