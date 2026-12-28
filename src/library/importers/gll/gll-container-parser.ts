@@ -88,7 +88,10 @@ export interface GllBoxType {
 
 /** How far above its measured level a source may be driven. */
 export interface GllSourceDrive {
+  /** Highest voltage with pink noise. */
   readonly maxVoltage: number;
+  /** Whether the measured response holds for the voltage and gain below, or already for the usual 2.83 V. */
+  readonly isLevelCompensated: boolean;
   readonly measuredVoltage: number;
   readonly measuredDistanceM: number;
   /** Decibels that the maker adds to the measured response. */
@@ -374,17 +377,23 @@ function parseSourceDrive(br: GllByteReader, maxOffset: number): GllSourceDrive 
     br.readInt16();
     br.readInt16();
     br.readInt16();
-    const maxVoltage = br.readFloat64();
+    // One limit for each test signal of EASE Focus: the second is that of pink noise
+    const firstVoltage = br.readFloat64();
+    const pinkVoltage = br.offset + 8 <= end ? br.readFloat64() : 0;
+    const maxVoltage = pinkVoltage > 0 ? pinkVoltage : firstVoltage;
     br.seek(end + 16);
     const measuredVoltage = br.readFloat64();
     const measuredDistanceM = br.readFloat64();
     const measuredGainDb = br.readFloat64();
+    const isLevelCompensated = br.offset + 4 > maxOffset || (br.readInt32() & 1) !== 0;
     const isPlausible =
       isWithin(maxVoltage, 0.01, 2000) &&
       isWithin(measuredVoltage, 0.01, 2000) &&
       isWithin(measuredDistanceM, 0.1, 100) &&
       isWithin(measuredGainDb, -100, 100);
-    return isPlausible ? { maxVoltage, measuredVoltage, measuredDistanceM, measuredGainDb } : null;
+    return isPlausible
+      ? { maxVoltage, isLevelCompensated, measuredVoltage, measuredDistanceM, measuredGainDb }
+      : null;
   } catch {
     return null;
   }

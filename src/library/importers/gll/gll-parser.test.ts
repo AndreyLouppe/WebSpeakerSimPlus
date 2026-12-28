@@ -313,11 +313,12 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
           .i32(0) // no impedance file
           .f64(8) // rated impedance
           .i32(0) // no impedance curve
-          .raw(wrapBlock(new BinaryBuilder().i16(0).i16(0).i16(0).f64(40).f64(40).f64(40))) // volts
+          .raw(wrapBlock(new BinaryBuilder().i16(0).i16(0).i16(0).f64(80).f64(40).f64(20))) // volts: pink noise is the second
           .raw(new Array<number>(16).fill(0))
           .f64(4) // measured voltage
           .f64(1) // measured distance
-          .f64(15), // measured gain
+          .f64(15) // measured gain
+          .i32(isHf ? 1 : 3), // level compensated
       );
 
       return wrapBlock(new BinaryBuilder().i16(0).i16(0).str(key).raw(defBlock));
@@ -553,6 +554,10 @@ describe('GLL structured EASE_GLL binary parser & speaker builder', () => {
     expect(spk.dimensionsMeters).toEqual({ width: 0.36, height: 0.6, depth: 0.34 });
     expect(spk.nominalDispersionDeg).toEqual({ horizontal: 90, vertical: 60 });
     expect(spk.sensitivity1W1mDbSpl).toBeGreaterThan(95);
+    expect(container!.sourceDefinitions[0].drive).toMatchObject({
+      maxVoltage: 40,
+      isLevelCompensated: true,
+    });
     // 40 V against the 4 V of the measurement, and 15 dB on top: nothing had to be made up
     expect(spk.maxContinuousSpl1mDb - spk.sensitivity1W1mDbSpl).toBeCloseTo(35, 1);
     expect(spk.importNotes).toBeUndefined();

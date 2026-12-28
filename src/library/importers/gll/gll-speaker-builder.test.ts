@@ -31,6 +31,14 @@ const flat = (db: number, delaySec = 0) => ({
   delaySec,
 });
 
+const DRIVE = {
+  maxVoltage: 2.83,
+  isLevelCompensated: true,
+  measuredVoltage: 2.83,
+  measuredDistanceM: 1,
+  measuredGainDb: 35,
+};
+
 /** −6 dB at `leftDeg` on meridian 0, `rightDeg` on 180, `verticalDeg` on 90 and 270. */
 function makeSource(
   key: string,
@@ -68,7 +76,7 @@ function makeSource(
     },
     onAxisLevelDb: 0,
     onAxisSpectrum: flat(100, 0.0125),
-    drive: { maxVoltage: 2.83, measuredVoltage: 2.83, measuredDistanceM: 1, measuredGainDb: 35 },
+    drive: DRIVE,
     ...more,
   };
 }
@@ -162,6 +170,18 @@ describe('loudspeakers out of a GLL file', () => {
     expect(known.importNotes?.join()).not.toContain('maximum');
     expect(known.passbandHz).toEqual({ low3dB: 60, high3dB: 18000 });
     expect(unknown.importNotes).toContain('No maximum level in the file: estimated.');
+  });
+
+  it('leaves the voltage of the measurement aside when the file does not compensate the level', () => {
+    const drive = { ...DRIVE, maxVoltage: 28.284, measuredVoltage: 1, measuredGainDb: 0 };
+    const place = [makeBox('horn', [[0, 0, 0, 0, 0]])];
+    const levelOf = (isLevelCompensated: boolean): number =>
+      build(
+        [makeSource('horn', [40, 40, 40], { drive: { ...drive, isLevelCompensated } })],
+        place,
+      )[0].maxContinuousSpl1mDb;
+    expect(levelOf(true)).toBeCloseTo(100 + 29, 0);
+    expect(levelOf(false)).toBeCloseTo(100 + 20, 0);
   });
 
   it('keeps the delay of the processor and drops the way to the microphone', () => {

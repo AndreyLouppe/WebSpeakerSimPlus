@@ -38,11 +38,28 @@ A loudspeaker out of a GLL file has the pattern, size and level that its maker m
 - [x] AC5: what the import made up is said on the screen, stored with the loudspeaker, and in the MCP server.
 - [x] AC6: loudspeakers without `elements` keep their bits; files written before open as before.
 
+- [x] AC7 (28 December): levels at seven points around three boxes, against pictures of EASE Focus 3 made by the user.
+
+## Against EASE Focus 3
+
+Files of two other makers, octave bands of pink noise, direct sound only, 63 Hz to 8 kHz. The table gives how far our level less that of EASE Focus moves from point to point and band to band.
+
+| Case                         | In front and to the sides                                  | Behind        | 16 kHz                 |
+| ---------------------------- | ---------------------------------------------------------- | ------------- | ---------------------- |
+| Two-way box, first maker     | within 0.7 dB of its mean                                  | 2 dB at 8 kHz | 2 to 3 dB too high     |
+| Two-way box, second box      | within 0.8 dB                                              | within 1.5 dB | within 1.5 dB          |
+| Straight array of 8, tilt 4° | within 0.3 dB up to 4 kHz, 0.6 dB at 8 kHz, nulls included | within 0.7 dB | 1.3 to 2.7 dB too high |
+
+- About 9.7 dB between the two programs is a matter of meaning: they spread pink noise over the bands, we give each band the whole level.
+- The rest was a fault, now repaired: a file holds three maximum voltages, the second for pink noise, and we read the first (3 dB too loud, 6 and 27 dB for two active boxes). A file can also say that its level is not compensated for the voltage of the measurement; EASE Focus then counts from 2.83 V (9 dB in one file). Read from the voltage that EASE Focus shows and from its levels.
+- The array of EASE Focus hangs from its frame: with its angle at 0° the boxes looked up by 4°. The tilt of ours was fitted to the levels (4.25°) and agrees with its drawing.
+- Not known: what the first and third voltage stand for, whether the distance of the measurement counts, why 16 kHz differs.
+
 ## Limits
 
-- Files of one maker only. The left side is proven by names of boxes (L and R), not by a second program.
+- The acceptance above AC7 rests on files of one maker. The left side is proven by names of boxes (L and R), not by a second program.
 - FIR and Bessel filters are still replaced by simple ones. One source with several voices is one pattern (an ordinary two-way box).
-- Checked against the angles, sizes and levels that the maker prints, and against the sum of the file's own data; not against EASE Focus itself.
+- Checked against the angles, sizes and levels that the maker prints, and against the sum of the file's own data. AC7 is the only check against EASE Focus itself.
 - A 48-box pair of arrays takes 2.5 times as long as with one source per box.
 
 ## Cycle log

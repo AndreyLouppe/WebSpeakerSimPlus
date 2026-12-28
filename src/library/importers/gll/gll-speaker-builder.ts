@@ -313,11 +313,16 @@ function hasMeasuredSound({ balloonData }: GllSourceDefinitionItem): boolean {
   return responses.some((r) => r.levelDb.some((db) => Math.abs(db - first) > 0.05));
 }
 
+/** 1 W into 8 Ω: the voltage of a response that its file does not compensate. */
+const USUAL_VOLTAGE = Math.sqrt(8);
+
 /** Decibels between the measured level of a source and its maximum, or null if the file does not say. */
 function findDriveReserveDb({ drive }: GllSourceDefinitionItem): number | null {
   if (!drive) return null;
-  const reserveDb =
-    drive.measuredGainDb + 20 * Math.log10(drive.maxVoltage / drive.measuredVoltage);
+  const { maxVoltage, isLevelCompensated, measuredVoltage, measuredGainDb } = drive;
+  const reserveDb = isLevelCompensated
+    ? measuredGainDb + 20 * Math.log10(maxVoltage / measuredVoltage)
+    : 20 * Math.log10(maxVoltage / USUAL_VOLTAGE);
   return reserveDb > 0.5 ? reserveDb : null;
 }
 

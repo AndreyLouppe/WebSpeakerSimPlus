@@ -497,6 +497,8 @@ description: Loudspeaker Library modal after importing a custom polar dispersion
     - A horn that throws wider to one side, such as `90L`, is not turned round by `Symmetric L/R Pair`. Place each side by itself, with `90L` on one and `90R` on the other.
     - The delay in the file is part of the sound, up to `30 ms` for subwoofers. The delays that you set come on top.
     - The maximum is the continuous level: for full-range boxes in their own file about `12 dB` below the peak level of a data sheet. The same box in the file of another system can be up to `7 dB` lower. For subwoofers, data sheets count differently, often with `6 dB` for a floor; here the floor is `Ground`.
+    - The maximum is that for pink noise. Boxes imported before 29 December 2026 can stand `2` to `27 dB` too high, depending on their maker: import them again.
+    - In EASE Focus, `Ver.` is the angle of the rigging frame, and the boxes can hang some degrees off it. Here `Tilt` is the direction of the top box. To copy an array, copy the directions of its boxes.
     - When a file holds no measured pattern or no maximum level, the message after the import says what was made up.
     - Files imported before 27 December 2026 have width and height of their horns swapped, and an estimated level. Import them again: boxes with the same id are replaced, and the message names them. Delete the other old ones, and choose the new ones in your projects.
   - **`.clf`:** Parses `CLF` text polar tables (`<HORIZONTAL>` / `<VERTICAL>`) into quadrant-symmetric 3D balloons.
