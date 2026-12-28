@@ -50,10 +50,21 @@ Files of two other makers, octave bands of pink noise, direct sound only, 63 Hz 
 | Two-way box, second box      | within 0.8 dB                                              | within 1.5 dB | within 1.5 dB          |
 | Straight array of 8, tilt 4° | within 0.3 dB up to 4 kHz, 0.6 dB at 8 kHz, nulls included | within 0.7 dB | 1.3 to 2.7 dB too high |
 
+Second round, with a third maker, both programs in hybrid summation at 250 Hz. Our level less theirs, where one constant everywhere is a match:
+
+| Case                         | 63 Hz to 8 kHz, seven points                      | 31.5 Hz | 16 kHz  |
+| ---------------------------- | ------------------------------------------------- | ------- | ------- |
+| Two tops, 6 m apart          | 9.7 to 10.1 dB, also where they cancel            | +0.8 dB | +1.7 dB |
+| Top over a subwoofer, 7 m up | 9.5 to 10.0 dB without 125 Hz                     | +0.6 dB | +1.7 dB |
+| Subwoofer alone              | 9.4 to 9.6 dB at 63 Hz, −3.8 to −4.0 dB at 125 Hz | +0.7 dB | none    |
+
+- 125 Hz of that subwoofer: its file ends with a step from 94 to −100 dB. EASE Focus draws a spline through the third octaves, which overshoots before the step: a natural cubic spline gives +7.4 dB against 63 Hz, and so does its picture; the points of the file say −6 dB. Ours joins the points by straight lines and stays as it is.
+- 31.5 Hz and 16 kHz: a constant in this round, so most likely the ends of the noise in each program. Not proven.
+- EASE Focus places a box by the reference point of its file (for that subwoofer the lower front edge), we by its center.
 - About 9.7 dB between the two programs is a matter of meaning: they spread pink noise over the bands, we give each band the whole level.
 - The rest was a fault, now repaired: a file holds three maximum voltages, the second for pink noise, and we read the first (3 dB too loud, 6 and 27 dB for two active boxes). A file can also say that its level is not compensated for the voltage of the measurement; EASE Focus then counts from 2.83 V (9 dB in one file). Read from the voltage that EASE Focus shows and from its levels.
 - The array of EASE Focus hangs from its frame: with its angle at 0° the boxes looked up by 4°. The tilt of ours was fitted to the levels (4.25°) and agrees with its drawing.
-- Not known: what the first and third voltage stand for, whether the distance of the measurement counts, why 16 kHz differs.
+- Not known: what the first and third voltage stand for, whether the distance of the measurement counts, what the up to 3 dB at 16 kHz of the first round are beside this constant.
 
 ## Limits
 
