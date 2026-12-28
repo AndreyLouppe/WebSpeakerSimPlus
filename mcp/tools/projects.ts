@@ -22,7 +22,7 @@ import {
 import { prepareAimEnd, type AimEnd } from '../../src/model/aim-distance.js';
 import { readGlobalFilter } from '../../src/model/filter-chain.js';
 import { readSolo } from '../../src/model/group-solo.js';
-import { MAX_SPLAY_DEG, readLineArrays } from '../../src/model/line-arrays.js';
+import { USUAL_MAX_SPLAY_DEG, readLineArrays } from '../../src/model/line-arrays.js';
 import type { ProjectScene } from '../../src/model/project-types.js';
 import { placeLineArrayBoxes } from '../../src/physics/line-array.js';
 import { NO_RIGGING_PLAN, computeLineArrayFigures } from '../../src/physics/line-array-figures.js';
@@ -596,7 +596,7 @@ function describeTrim(
 }
 
 function describeLineArrayBox({ waveguideHeightM, maxSplayDeg }: SpeakerInfo): string {
-  const splay = `up to ${short(maxSplayDeg ?? MAX_SPLAY_DEG)}° between two boxes`;
+  const splay = `up to ${short(maxSplayDeg ?? USUAL_MAX_SPLAY_DEG)}° between two boxes`;
   return waveguideHeightM === undefined
     ? `Box of a line array, ${splay}.`
     : `Box of a line array: waveguide height ${short(waveguideHeightM)} m, ${splay}. The vertical degrees below leave the waveguide out.`;

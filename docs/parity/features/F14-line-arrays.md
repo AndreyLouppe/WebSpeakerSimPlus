@@ -50,7 +50,7 @@ of the user with the waveguide field; the interface says so.
 - **Inspector:** name, group, `Symmetric L/R Pair`, mute; `Setup` (`Flown`, `Ground-stacked`); X, Y, Z of the
   reference point (flown: front top edge of the top box; stacked: front bottom edge of the lowest); `Direction`,
   `Tilt` of the top box (flown) or of the lowest box (stacked). Then the boxes, top to bottom, one row each:
-  number, loudspeaker, `Splay` to the box above (0 to 15°, step 0.5; the first has none), gain, and to the right the tilt of the box and
+  number, loudspeaker, `Splay` to the box above (0 to 45°, step 0.5; 15° until F32 met a box that needs 18°; the first has none), gain, and to the right the tilt of the box and
   the distance at which its aim meets the ear height of an audience zone, or `over`. `Add box`, a bin
   per row, and `All boxes:` to set loudspeaker or splay for all.
 - **Presets:** `Straight` (0°), `Curved` (the same angle everywhere), `J` (0° in the upper half, then growing evenly).

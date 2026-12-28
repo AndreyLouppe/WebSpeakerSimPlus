@@ -85,7 +85,7 @@ describe('readLineArrays', () => {
         muted: false,
         boxes: [
           { speakerId: 'a', splayDeg: 0 },
-          { speakerId: 'b', splayDeg: 15, gainDb: 1 },
+          { speakerId: 'b', splayDeg: 45, gainDb: 1 },
         ],
       },
     ]);

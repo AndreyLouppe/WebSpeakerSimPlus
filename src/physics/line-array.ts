@@ -31,6 +31,15 @@ export type SplayPreset = (typeof SPLAY_PRESETS)[number];
 /** Height of a box whose loudspeaker is not in the library, so that the others keep their places. */
 const UNKNOWN_BOX_HEIGHT_M = 0.25;
 
+/**
+ * Where the sound of a box starts, from the middle of its front: at the front itself unless its file says
+ * otherwise. In a curved array, sources far behind the fronts come closer to each other.
+ */
+export function findSoundFromFront({ soundOffsetM, dimensionsMeters }: SpeakerDefinition): Vec3 {
+  if (!soundOffsetM) return { x: 0, y: 0, z: 0 };
+  return { ...soundOffsetM, x: soundOffsetM.x - dimensionsMeters.depth / 2 };
+}
+
 /** Places the boxes of an array, from top to bottom. The splay angle of the first box is ignored. */
 export function placeLineArrayBoxes(
   array: LineArrayInstance,

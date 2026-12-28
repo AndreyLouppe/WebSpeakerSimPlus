@@ -163,6 +163,7 @@ describe('levels as in the maps', () => {
   const speakers = new Map([
     ...builtin,
     ['phase', { ...withPhase(small), id: 'phase' }],
+    ['deep', { ...withPhase(small), id: 'deep', soundOffsetM: { x: -0.4, y: 0, z: 0.05 } }],
     [leaning.id, leaning],
   ]);
   const highPass = { topology: 'linkwitz-riley-24', frequencyHz: 1500 } as const;
@@ -172,6 +173,7 @@ describe('levels as in the maps', () => {
     ['one loudspeaker', arrayOf([1, 2, 4, 8])],
     ['two kinds and one without waveguide', arrayOf([1, 2, 4, 8], {}, [LARGE, SMALL, top])],
     ['a phase for each direction', arrayOf([1, 2, 4], {}, ['phase', SMALL])],
+    ['the sound far behind the front', arrayOf([10, 15], {}, ['deep', SMALL])],
     ['another pattern upwards than downwards', arrayOf([5, 10], {}, ['leaning'])],
     [
       'stacked, turned, with gains',

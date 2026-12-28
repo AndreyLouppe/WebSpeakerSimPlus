@@ -13,7 +13,7 @@ import { compileGroupChain } from '../model/filter-chain.js';
 import { readLineArrays } from '../model/line-arrays.js';
 import type { DspGroup, LineArrayInstance, ProjectScene } from '../model/project-types.js';
 import type { DirectivityBalloon } from './directivity-balloon.js';
-import { placeLineArrayBoxes } from './line-array.js';
+import { findSoundFromFront, placeLineArrayBoxes } from './line-array.js';
 import { expandSubwooferArray } from './sub-array-designer.js';
 import {
   buildOrientationMatrix,
@@ -120,7 +120,7 @@ export function expandSceneRadiators(
     trimDelayMs: number;
     invertPolarity: boolean;
     muted: boolean;
-    /** True for a box whose position is the acoustic centre already. */
+    /** True for a box whose position is the middle of its front. */
     isAtFront?: boolean;
     /** True for a box that stands by itself: its sound starts where its file says. */
     isAlone?: boolean;
@@ -144,15 +144,15 @@ export function expandSceneRadiators(
     });
     const offsetWorld = localToWorldVec3(
       basis,
-      (params.isAlone && speaker.soundOffsetM) || speaker.acousticCenterOffset,
+      params.isAtFront
+        ? findSoundFromFront(speaker)
+        : (params.isAlone && speaker.soundOffsetM) || speaker.acousticCenterOffset,
     );
-    const position: Vec3 = params.isAtFront
-      ? params.rawPosition
-      : {
-          x: params.rawPosition.x + offsetWorld.x,
-          y: params.rawPosition.y + offsetWorld.y,
-          z: params.rawPosition.z + offsetWorld.z,
-        };
+    const position: Vec3 = {
+      x: params.rawPosition.x + offsetWorld.x,
+      y: params.rawPosition.y + offsetWorld.y,
+      z: params.rawPosition.z + offsetWorld.z,
+    };
 
     const push = (
       id: string,

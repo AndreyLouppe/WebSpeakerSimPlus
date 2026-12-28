@@ -74,7 +74,7 @@ export interface SpeakerDefinition {
   readonly acousticCenterOffset: Vec3;
   /**
    * Where the sound starts, from the center of the cabinet, as its file says. For a loudspeaker that stands by
-   * itself: in a subwoofer array and a line array, distances and delays are those between the sounds.
+   * itself or in a line array: in a subwoofer array, distances and delays are those between the sounds.
    */
   readonly soundOffsetM?: Vec3;
   readonly nominalDispersionDeg: NominalDispersionDeg;

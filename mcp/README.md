@@ -75,7 +75,7 @@ like an azimuth, around the middle of the front at `xStart`, `yCenter`), `shape`
 corners of such zones, and warns of two zones on the same ground.
 
 A line array is one source. In `add.lineArrays`: `boxes` from top to bottom, each with `speakerId`, `splayDeg`
-(angle to the box above, 0 to 15) and `gainDb`, a `position` (front top edge of the top box, or front bottom edge
+(angle to the box above, 0 to 45) and `gainDb`, a `position` (front top edge of the top box, or front bottom edge
 of the lowest with `"setup": "stacked"`) and `tiltDeg`. `{"main.boxes.2.splayDeg": 4}` sets the angle between the
 second and the third box, in `set` and in `sweep`; `{"main.boxes": […]}` replaces the list. `describe_project`
 gives the tilt of each box and where its axis meets the ears. `list_speakers` with `"search": "line array"` shows

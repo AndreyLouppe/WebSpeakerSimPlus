@@ -288,6 +288,37 @@ describe('loudspeakers out of a GLL file', () => {
     );
   });
 
+  it('sounds from the driver that plays the highs, not from halfway to the woofer', () => {
+    const woofer = makeSource('woofer', [40, 40, 40], {
+      onAxisSpectrum: {
+        ...flat(100, 0.0125),
+        levelDb: Float64Array.from({ length: BANDS }, (_, band) => (hzOf(band) < 800 ? 100 : 40)),
+      },
+    });
+    const corners = [-0.3, 0.3].flatMap((x) =>
+      [-0.2, 0.2].flatMap((y) => [-0.25, 0.25].map((z) => ({ x, y, z }))),
+    );
+    const twoWay = makeBox(
+      'horn',
+      [
+        [0, 0.8, 0.1, 0, 0],
+        [0, 0, 0, 0, 0],
+      ],
+      { caseGeometry: { vertices: corners, isSymmetric: false, symmetryAxis: 0 } as never },
+    );
+    const boxes = [
+      {
+        ...twoWay,
+        sourcePlacements: twoWay.sourcePlacements.map((place, i) =>
+          i === 1 ? { ...place, sourceDefKey: 'woofer' } : place,
+        ),
+      },
+    ];
+    const [box] = build([makeSource('horn', [40, 40, 40]), woofer], boxes);
+    expect(box.soundOffsetM?.x).toBeCloseTo(-0.8, 2);
+    expect(box.soundOffsetM?.z).toBeCloseTo(0.1, 2);
+  });
+
   it('shows the measured angle when the file states that of another horn', () => {
     const angleOf = (horizontalOpeningDeg: number) =>
       build(

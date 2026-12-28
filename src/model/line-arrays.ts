@@ -8,8 +8,10 @@ import type { LineArrayBox, LineArrayInstance, ProjectScene } from './project-ty
 
 /** Most boxes in one array. */
 export const MAX_LINE_ARRAY_BOXES = 24;
-/** Widest angle between two boxes, in degrees. */
-export const MAX_SPLAY_DEG = 15;
+/** Widest angle between two boxes, in degrees: some boxes of a constant curvature need 18, one names 40. */
+export const MAX_SPLAY_DEG = 45;
+/** Widest angle that is chosen for a box whose file names none, in degrees. */
+export const USUAL_MAX_SPLAY_DEG = 15;
 /** Step of the splay angles, in degrees. */
 export const SPLAY_STEP_DEG = 0.5;
 

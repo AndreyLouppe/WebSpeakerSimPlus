@@ -109,7 +109,7 @@ describe('line arrays by the tools', () => {
       const answer = await bench.failure('edit_project', { project: 'line', set });
       expect(answer).toMatch(message);
     };
-    await refuse({ 'line.boxes.1.splayDeg': 16 }, /line\.boxes\.1\.splayDeg.*15/);
+    await refuse({ 'line.boxes.1.splayDeg': 46 }, /line\.boxes\.1\.splayDeg.*45/);
     await refuse({ 'line.boxes.1.splayDeg': -1 }, /line\.boxes\.1\.splayDeg/);
     await refuse({ 'line.boxes': [] }, /line\.boxes/);
     await refuse({ 'line.boxes': boxes(...new Array<number>(25).fill(0)) }, /line\.boxes/);

@@ -72,11 +72,25 @@ It showed three faults, now repaired:
 - A response measured at 4 m was taken for one at 1 m: 12 dB too quiet. The limit now counts the distance.
 - The voltage limit holds behind the filter of a source: a high-pass at 110 Hz lets the input rise by 1.3 dB. A gain in the filter thus leaves the maximum as it is.
 
+Fourth round (28 December), for what the 162 files below had brought in. Our level less theirs:
+
+| Case                                                                         | 63 Hz to 8 kHz                                                                        | 16 kHz  |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------- |
+| Box whose processor is a measured spectrum ("FIR")                           | 9.3 to 10.5 dB, seven points                                                          | +2.7 dB |
+| Two tops, one with a delay that still holds the flight to the microphone     | 9.5 to 10.0 dB, seven points                                                          | +1.7 dB |
+| Array of two boxes at 18°, each with four sources measured in different ways | 9.0 to 10.3 dB but one value of 8.0, six points; 9.2 to 10.7 dB behind, once repaired | +1.5 dB |
+
+The input voltages that EASE Focus shows are met within 0.1 dB, also behind several filters. The array showed three faults, now repaired:
+
+- **The sound of every box in a line array started at its front.** The horns of this box have their common center 1.2 m behind it, so that its neighbor sounds from the same point: levels were up to 9 dB too low from 1 kHz up. The boxes of the first maker have it 0 to 47 mm behind; their arrays change by less than 0.4 dB up to 8 kHz.
+- **The angle between two boxes was cut to 15° without a word.** This box needs 18°; one of the 162 files names 40°. Now up to 45°. `Auto splay` still stays within 15° when the file names no angle.
+- **The middle of several drivers was their plain mean.** Far from the driver that plays the highs, the phase turns by up to 98° between two angles of the pattern (5° apart), and what lies between them is lost. Drivers now count by their power times the square of the frequency. It moves 13 of 320 boxes, by 5 cm in the median: that step falls from 98° to 0°, 82° to 10°, 80° to 28° and 54° to 14° in the 8 kHz octave, and grows from 47° to 53° and from 66° to 75° in one series. The price: lows from another driver are up to 1 dB off within 10 m when it stands a meter from the highs.
+
 Notes on all rounds:
 
 - 125 Hz of that subwoofer: its file ends with a step from 94 to −100 dB. EASE Focus draws a spline through the third octaves, which overshoots before the step: a natural cubic spline gives +7.4 dB against 63 Hz, and so does its picture; the points of the file say −6 dB. Ours joins the points by straight lines and stays as it is.
 - 31.5 Hz and 16 kHz: a constant in this round, so most likely the ends of the noise in each program. Not proven.
-- EASE Focus places a box by the reference point of its file (for that subwoofer the lower front edge), we by its center.
+- EASE Focus places a box by the origin of the drawing in its file (for that subwoofer the lower front edge), not by the point that the file calls its reference; we by its center.
 - About 9.7 dB between the two programs is a matter of meaning: they spread pink noise over the bands, we give each band the whole level.
 - The rest was a fault, now repaired: a file holds three maximum voltages, the second for pink noise, and we read the first (3 dB too loud, 6 and 27 dB for two active boxes). A file can also say that its level is not compensated for the voltage of the measurement; EASE Focus then counts from 2.83 V (9 dB in one file). Read from the voltage that EASE Focus shows and from its levels.
 - The array of EASE Focus hangs from its frame: with its angle at 0° the boxes looked up by 4°. The tilt of ours was fitted to the levels (4.25°) and agrees with its drawing.
@@ -97,7 +111,8 @@ The maximum or the delay changed in 59 of the files. The files of the first make
 ## Limits
 
 - The acceptance above AC7 rests on files of one maker. The left side is proven by names of boxes (L and R), not by a second program.
-- Not compared with EASE Focus: measured ("FIR") filters, peaks and shelves, boxes with several sources measured differently, a file that asks for the flight to be taken out of its delay. All four follow the description of the format in gll-tools.
+- Not compared with EASE Focus: peaks and shelves. They follow the description of the format in gll-tools.
+- A box with different sources at different places is one pattern around one point. In a subwoofer array, the sound still starts at the center of the box, whatever the file says.
 - A filter given as an impulse response is ignored; none of the 162 files below holds one. Only the first setting of a filter is used. One source with several voices is one pattern (an ordinary two-way box).
 - Checked against the angles, sizes and levels that the maker prints, and against the sum of the file's own data. AC7 is the only check against EASE Focus itself.
 - A 48-box pair of arrays takes 2.5 times as long as with one source per box.

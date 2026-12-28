@@ -171,6 +171,20 @@ interface PlacedSourceEntry {
   readonly filterGroup?: GllFilterGroup;
 }
 
+/** Power of a source on its axis over the third octaves, times the square of the frequency. */
+function measurePhaseWeight({ def, filterGroup }: PlacedSourceEntry): number {
+  const filter = compileFilterGroup(filterGroup);
+  const levelDb = findLevelPerVoltDb(def);
+  return ISO_THIRD_OCTAVE_BANDS_HZ.reduce((sum, freqHz) => {
+    const sound = def.onAxisSpectrum
+      ? interpolateTfComplexAtHz(def.onAxisSpectrum, freqHz)
+      : { re: 1, im: 0 };
+    const gain = filter?.at(freqHz) ?? { re: 1, im: 0 };
+    const power = (sound.re ** 2 + sound.im ** 2) * (gain.re ** 2 + gain.im ** 2);
+    return sum + power * Math.pow(10, levelDb / 10) * freqHz ** 2;
+  }, 0);
+}
+
 /** Between the third octaves where the horns end: their levels fall there by 10 dB from band to band. */
 const EXTRA_HIGHS_HZ: readonly number[] = [11200, 14125, 17783].map(Math.fround);
 
@@ -709,9 +723,16 @@ function buildBoxSpeaker(
     return null;
   }
 
-  // A loudspeaker stands in a project where its sound starts: the middle of its sources
+  // A loudspeaker stands in a project where its sound starts: the middle of its sources. Those that play
+  // higher weigh more: around another point, their phase would turn too fast from one angle to the next.
+  const weights = heard.map(measurePhaseWeight);
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
   const middleOf = (axis: 'x' | 'y' | 'z') =>
-    heard.reduce((sum, { offsetM }) => sum + offsetM[axis], 0) / Math.max(1, heard.length);
+    heard.reduce(
+      (sum, { offsetM }, i) =>
+        sum + offsetM[axis] * (totalWeight > 0 ? weights[i] / totalWeight : 1 / heard.length),
+      0,
+    );
   const middle = { x: middleOf('x'), y: middleOf('y'), z: middleOf('z') };
   const sources = (heard.length > 0 ? heard : placed).map((entry) => ({
     ...entry,

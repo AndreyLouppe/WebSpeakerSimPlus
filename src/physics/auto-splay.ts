@@ -7,7 +7,7 @@
  */
 
 import type { SpeakerDefinition } from '../library/speaker-schema.js';
-import { MAX_SPLAY_DEG, SPLAY_STEP_DEG } from '../model/line-arrays.js';
+import { MAX_SPLAY_DEG, SPLAY_STEP_DEG, USUAL_MAX_SPLAY_DEG } from '../model/line-arrays.js';
 import type { AudienceSurface, LineArrayInstance, ProjectScene } from '../model/project-types.js';
 import { sectionToWorld, worldToSection } from '../model/section-plane.js';
 import { cutZonePieces, prepareEarHeight } from '../model/zone-geometry.js';
@@ -370,7 +370,7 @@ function listLimits(
 ): number[] {
   const limits = boxes.map(({ speakerId }) => {
     const speaker = speakers.get(speakerId);
-    return Math.min(MAX_SPLAY_DEG, (speaker && resolveMaxSplayDeg(speaker)) ?? MAX_SPLAY_DEG);
+    return Math.min(MAX_SPLAY_DEG, (speaker && resolveMaxSplayDeg(speaker)) ?? USUAL_MAX_SPLAY_DEG);
   });
   return limits
     .slice(1)

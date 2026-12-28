@@ -14,7 +14,7 @@ import { compileGroupChain } from '../model/filter-chain.js';
 import type { LineArrayInstance, ProjectScene } from '../model/project-types.js';
 import { worldToSection } from '../model/section-plane.js';
 import { sampleDirectivityBalloon } from './directivity-balloon.js';
-import { placeLineArrayBoxes } from './line-array.js';
+import { findSoundFromFront, placeLineArrayBoxes } from './line-array.js';
 import { DEG_TO_RAD, MIN_PROPAGATION_DISTANCE_M, RAD_TO_DEG, type Vec3 } from './transform3d.js';
 import { resolveWaveguideHeightM } from './waveguide.js';
 
@@ -81,7 +81,7 @@ interface DriveTable {
   readonly im: Float64Array;
   /** Half its waveguide height, times the wavenumber the argument of sin(u)/u. */
   readonly halfHeightM: number;
-  /** Its sources, seen from the box: one in the middle, unless the loudspeaker has `elements`. */
+  /** Its sources, from the middle of the front of the box: one, unless the loudspeaker has `elements`. */
   readonly places: readonly SpeakerElementPlace[];
 }
 
@@ -401,7 +401,17 @@ function tabulateDrive(
       }
     });
   });
-  return { re, im, halfHeightM: resolveWaveguideHeightM(speaker) / 2, places };
+  const sound = findSoundFromFront(speaker);
+  return {
+    re,
+    im,
+    halfHeightM: resolveWaveguideHeightM(speaker) / 2,
+    places: places.map((place) => ({
+      ...place,
+      forwardM: place.forwardM + sound.x,
+      upM: place.upM + sound.z,
+    })),
+  };
 }
 
 /** Loss in air for each step of the distance, then for each tone, as a factor of the pressure. */
