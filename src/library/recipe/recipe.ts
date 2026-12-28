@@ -162,9 +162,12 @@ const toStraight = (from: string, to: string, areaCm2: number, lengthCm: number)
   length: lengthCm * 1e-2,
   shape: 'parabolic',
 });
+/** Vent from a chamber to the outside: at its inner end, some air of the chamber moves along. */
+const toVent = ({ areaCm2, lengthCm }: RecipePort): DuctPart =>
+  toStraight('rear', 'port', areaCm2, lengthCm + 0.61 * Math.sqrt(areaCm2 / Math.PI));
 
 /** Joins the parts of a recipe into the network that the solver takes. */
-export function toBoxNetwork({ driver, box }: SpeakerRecipe): BoxNetwork {
+export function toBoxNetwork({ driver, box }: Pick<SpeakerRecipe, 'driver' | 'box'>): BoxNetwork {
   const model = toDriverModel(driver);
   const outside = { at: 'cone', area: model.sd };
   const base = { driver: model, coneFront: 'cone', coneRear: 'rear', volumes: [], ducts: [] };
@@ -175,7 +178,7 @@ export function toBoxNetwork({ driver, box }: SpeakerRecipe): BoxNetwork {
     return {
       ...base,
       volumes: [{ at: 'rear', volume: box.volumeL * 1e-3 }],
-      ducts: [toStraight('rear', 'port', box.port.areaCm2, box.port.lengthCm)],
+      ducts: [toVent(box.port)],
       mouths: [outside, { at: 'port', area: box.port.areaCm2 * 1e-4 }],
     };
   }
@@ -193,7 +196,7 @@ export function toBoxNetwork({ driver, box }: SpeakerRecipe): BoxNetwork {
     return { ...base, ducts, coneFront, coneRear: `path${box.taps[1]}`, mouths: [mouth] };
   }
   if (box.rearPort) {
-    ducts.push(toStraight('rear', 'port', box.rearPort.areaCm2, box.rearPort.lengthCm));
+    ducts.push(toVent(box.rearPort));
   }
   return {
     ...base,

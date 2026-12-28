@@ -78,7 +78,7 @@ export interface BoxNetwork {
 /** What the box does at one frequency for a given voltage. */
 export interface BoxResult {
   readonly frequencyHz: number;
-  /** Level at 1 m from the radiated power, spread over half a sphere, in dB SPL. */
+  /** Level at 1 m from the power that all openings give off together, over half a sphere, dB SPL. */
   readonly powerDb: number;
   /** Level on the axis at 1 m, in dB SPL. */
   readonly pressureDb: number;
@@ -88,6 +88,8 @@ export interface BoxResult {
   readonly excursionPeakM: number;
   /** Electrical impedance, Ω. */
   readonly impedanceOhm: number;
+  /** Air flow out of each mouth, m³/s. */
+  readonly mouthFlows: readonly Complex[];
 }
 
 /** Bessel functions J0 and J1 by their integral, precise far beyond what a mouth needs. */
@@ -231,21 +233,23 @@ export function solveBox(network: BoxNetwork, frequencyHz: number, volts: number
   const current = div(sub([volts, 0], scale(speed, driver.bl)), ze);
 
   let out: Complex = [0, 0];
-  let resistance = 0;
-  network.mouths.forEach((m, i) => {
-    const u = div(pressure[index(m.at)], radiation[i]);
+  let felt: Complex = [0, 0];
+  const mouthFlows = network.mouths.map((m, i) => div(pressure[index(m.at)], radiation[i]));
+  mouthFlows.forEach((u, i) => {
     out = add(out, u);
-    resistance += abs2(u) * radiation[i][0];
+    // Openings side by side help or cancel each other: below its tuning, a vent undoes the horn
+    felt = add(felt, scale(u, Math.sqrt(radiation[i][0])));
   });
   const reference = 2e-5;
   const z0 = RECIPE_AIR_DENSITY * RECIPE_SOUND_SPEED;
   const axial = mul([0, (w * RECIPE_AIR_DENSITY) / (2 * Math.PI)], out);
   return {
     frequencyHz,
-    powerDb: 10 * Math.log10((resistance * z0) / (2 * Math.PI) / reference ** 2),
+    powerDb: 10 * Math.log10((abs2(felt) * z0) / (2 * Math.PI) / reference ** 2),
     pressureDb: 10 * Math.log10(abs2(axial) / reference ** 2),
     phaseRad: Math.atan2(axial[1], axial[0]),
     excursionPeakM: (Math.sqrt(abs2(speed)) * Math.SQRT2) / w,
     impedanceOhm: volts / Math.sqrt(abs2(current)),
+    mouthFlows,
   };
 }
