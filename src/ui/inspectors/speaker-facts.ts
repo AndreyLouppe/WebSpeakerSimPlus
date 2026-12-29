@@ -137,6 +137,8 @@ export function renderNumberField(params: {
   readonly value: string;
   readonly placeholder?: string;
   readonly hasError?: boolean;
+  /** Set for a field that takes more than digits, so that a phone shows its letters. */
+  readonly takesText?: boolean;
   readonly onInput: (value: string) => void;
   readonly onCheck: () => void;
 }): TemplateResult {
@@ -146,7 +148,7 @@ export function renderNumberField(params: {
       <label for=${id}>${label}</label>
       <input
         type="text"
-        inputmode="decimal"
+        inputmode=${params.takesText ? 'text' : 'decimal'}
         autocomplete="off"
         id=${id}
         name=${id}

@@ -135,7 +135,8 @@ class Reader {
     }
     const unknown = Object.keys(raw).find((key) => !fields.includes(key));
     if (unknown !== undefined) {
-      const name = unknown.slice(0, 40);
+      // Text of a file is only repeated when it can be nothing but the name of a field
+      const name = /^\w{1,30}$/.test(unknown) ? unknown : '…';
       this.problems.push(`“${at}” has no field “${name}”. It takes: ${fields.join(', ')}.`);
     }
     return raw as Record<string, unknown>;

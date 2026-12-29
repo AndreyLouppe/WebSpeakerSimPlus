@@ -10,6 +10,7 @@ import {
   CurveFileError,
   importSpeakerArrayBuffer,
   readCurveFile,
+  readPlanFile,
   type FrdImportOptions,
 } from '../../src/library/importers/index.js';
 import { buildSpeakerFromSpec } from '../../src/library/spec-builder.js';
@@ -129,7 +130,7 @@ async function readSpeakerFile(
   let speakers: SpeakerDefinition[];
   try {
     const buffer = new Uint8Array(bytes).buffer;
-    if (request.curve && !readCurveFile(fileName, buffer)) {
+    if (request.curve && (readPlanFile(fileName, buffer) || !readCurveFile(fileName, buffer))) {
       throw new ToolError(`"${fileName}" says all about its box itself: leave out "curve".`);
     }
     speakers = await importSpeakerArrayBuffer(
@@ -165,7 +166,10 @@ export function describeSpeaker(
 ): SpeakerInfo {
   const { balloon } = speaker;
   const estimates = describeEstimates(speaker);
-  const notes = [...(estimates ? [`${estimates}.`] : []), ...(speaker.importNotes ?? [])];
+  const notes = [
+    ...(estimates ? [`${estimates}.`] : []),
+    ...(speaker.importNotes ?? []).map((note) => cleanName(note, 400)),
+  ];
   const waveguideHeightM = resolveWaveguideHeightM(speaker);
   const maxSplayDeg = resolveMaxSplayDeg(speaker);
   return {

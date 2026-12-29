@@ -56,7 +56,10 @@ function readSections(entries: readonly Entry[]): RecipeSection[] {
     const [from, to, length] = [lines[i], lines[i + 1], lines[i + 2]].map(([, v]) => toNumber(v));
     const shapeName = lines[i + 2][0];
     if (from === 0 || to === 0 || length === 0) continue;
-    if (!(shapeName in SHAPES)) throw refuse(`a horn of the shape “${shapeName.slice(0, 8)}”`);
+    if (!(shapeName in SHAPES))
+      throw refuse(
+        `a horn of another shape${/^[A-Z][a-z]{2}$/.test(shapeName) ? ` (${shapeName})` : ''}`,
+      );
     const before = sections[sections.length - 1]?.toCm2;
     sections.push({
       ...(from !== before && { fromCm2: from }),
