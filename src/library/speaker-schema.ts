@@ -15,6 +15,7 @@ import type {
 import type { SourceDspConfig } from 'stagebus/dsp';
 import type { DirectivityBalloon } from '../physics/directivity-balloon.js';
 import type { Vec3 } from '../physics/transform3d.js';
+import type { SpeakerRecipe } from './recipe/recipe.js';
 
 /** Acoustic loudspeaker category for placement and defaults. */
 export type SpeakerCategory = WssSpeakerCategory;
@@ -104,4 +105,6 @@ export interface SpeakerDefinition {
   /** Sources that make up the sound of `balloon`. Absent: the cabinet is one source. */
   readonly elements?: SpeakerElements;
   readonly balloon: DirectivityBalloon;
+  /** Plan that the loudspeaker was calculated from, to change it later. */
+  readonly recipe?: SpeakerRecipe;
 }

@@ -9,6 +9,7 @@ import type { WssSpeakerJson } from 'stagebus/contracts';
 import { createId } from 'stagebus/utils';
 import { isUsableBalloon, type DirectivityBalloon } from '../../physics/directivity-balloon.js';
 import { readDataSources, resolveDataSources } from '../data-sources.js';
+import { readRecipe, type SpeakerRecipe } from '../recipe/recipe.js';
 import {
   MAX_SPEAKER_ELEMENTS,
   type SpeakerDefinition,
@@ -81,6 +82,16 @@ function readElements(raw: unknown): SpeakerElements | undefined {
   }
 }
 
+/** The plan of a calculated loudspeaker, or nothing when it is damaged: the loudspeaker still holds. */
+function readOwnRecipe(raw: unknown): SpeakerRecipe | undefined {
+  if (raw === undefined) return undefined;
+  try {
+    return readRecipe(raw);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Converts a `SpeakerDefinition` into its portable `WssSpeakerJson` (`wss-speaker-v1`) payload. */
 export function toWssSpeakerJson(speaker: SpeakerDefinition): WssSpeakerJson {
   return {
@@ -114,6 +125,7 @@ export function deserializeSpeakerFromJson(
   const balloon = fromPlainBalloon(raw.balloon as Record<string, unknown>);
   const elements = readElements(raw.elements);
   const dataSources = readDataSources(raw.dataSources);
+  const recipe = readOwnRecipe(raw.recipe);
 
   const validOrigins = new Set(['builtin', 'spec-builder', 'gll', 'clf', 'frd', 'json']);
   const origin =
@@ -164,5 +176,6 @@ export function deserializeSpeakerFromJson(
     ...(elements && { elements }),
     balloon,
     ...(dataSources && { dataSources }),
+    ...(recipe && { recipe }),
   };
 }

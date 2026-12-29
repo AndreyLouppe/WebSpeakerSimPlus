@@ -113,7 +113,8 @@ function settleOne(d: RecipeDriver): Omit<SettledDriver, 'powerVolts'> | null {
   };
   if (d.blTm) compare('Qes', qes, 'Fs, Re, the mass and Bl', (resonance * mms * d.reOhm) / bl ** 2);
   const foundSpring = ws ? 1 / (ws ** 2 * mms) : cms;
-  if (spring && ws) compare('Fs', d.fsHz, 'the mass and Cms', 1 / Math.sqrt(mms * spring) / 2 / Math.PI);
+  if (spring && ws)
+    compare('Fs', d.fsHz, 'the mass and Cms', 1 / Math.sqrt(mms * spring) / 2 / Math.PI);
   if (springFromVas && (statedMass || spring)) {
     const vas = foundSpring * RECIPE_AIR_DENSITY * RECIPE_SOUND_SPEED ** 2 * sd ** 2 * 1e3;
     compare('Vas', d.vasL, 'Fs, Sd and the mass', vas);

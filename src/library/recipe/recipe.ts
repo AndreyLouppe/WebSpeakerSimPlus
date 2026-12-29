@@ -360,7 +360,9 @@ export function readRecipe(raw: unknown): SpeakerRecipe {
   const { name } = r.text(from, 'name', '');
   if (name === undefined && r.problems.length === 0) r.problems.push('“name” is missing.');
   const size =
-    from.sizeCm === undefined ? null : r.record(from.sizeCm, 'sizeCm', ['width', 'height', 'depth']);
+    from.sizeCm === undefined
+      ? null
+      : r.record(from.sizeCm, 'sizeCm', ['width', 'height', 'depth']);
   const band = from.bandHz as unknown[] | undefined;
   if (band !== undefined && (!Array.isArray(band) || band.length !== 2)) {
     r.problems.push('“bandHz” has to be two frequencies, such as [38, 110].');

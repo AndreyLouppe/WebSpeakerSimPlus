@@ -21,7 +21,8 @@ export interface CurveText {
   readonly isHornresp: boolean;
 }
 
-const HORNRESP_HINT =
+/** How to get a curve out of Hornresp. */
+export const HORNRESP_HINT =
   'In Hornresp, open the chart “Acoustical Power” and choose File > Export > SPL + Phase.';
 
 /** Fields of a line. A comma parts them only where nothing else does. */

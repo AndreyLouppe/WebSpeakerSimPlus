@@ -1,0 +1,311 @@
+// Copyright (C) 2026 WebSpeakerSim Contributors
+// SPDX-License-Identifier: MIT
+
+/** From recipes to loudspeakers: level in the app, limits, damaged recipes, and the way through files. */
+
+import * as fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import type { ProjectScene } from '../../model/project-types.js';
+import { evaluatePointLevels } from '../../physics/summation-solver.js';
+import { getDemoPresetById } from '../demo-presets.js';
+import { deserializeSpeakerFromJson, serializeSpeakerToJson } from '../importers/frd-importer.js';
+import { importSpeakerArrayBuffer, readPlanText } from '../importers/index.js';
+import { RECIPE_AIR_DENSITY as RHO, RECIPE_SOUND_SPEED as C } from './box-model.js';
+import { settleDriver, type RecipeDriver } from './driver.js';
+import { calculateRecipe } from './recipe-speaker.js';
+import { RecipeError, readInnerVolumeL, readRecipe, type SpeakerRecipe } from './recipe.js';
+
+const eighteen: RecipeDriver = {
+  model: '18 inch',
+  ohm: 8,
+  powerW: 1200,
+  xmaxMm: 9.5,
+  sdCm2: 1225,
+  reOhm: 5,
+  leMh: 1.35,
+  fsHz: 35,
+  blTm: 25.8,
+  mmsG: 210,
+  qms: 7.8,
+};
+const tapped: SpeakerRecipe = {
+  format: 'wss-recipe-v1',
+  name: 'Tapped horn, 18 inch',
+  sizeCm: { width: 57.1, height: 101.6, depth: 72.4 },
+  bandHz: [38, 110],
+  driver: eighteen,
+  box: {
+    type: 'tapped-horn',
+    horn: [
+      { fromCm2: 267.5, toCm2: 460.1, lengthCm: 22.37 },
+      { toCm2: 1277, lengthCm: 216.12 },
+      { toCm2: 2188.5, lengthCm: 31.95 },
+      { toCm2: 2717.8, lengthCm: 20.54 },
+    ],
+    coneAt: [1, 3],
+    frontChamber: { volumeL: 6 },
+  },
+};
+const closed: SpeakerRecipe = {
+  format: 'wss-recipe-v1',
+  name: 'Closed box',
+  bandHz: [40, 160],
+  driver: { ...eighteen, leMh: 0 },
+  box: { type: 'closed', volumeL: 120 },
+};
+const reflex: SpeakerRecipe = {
+  ...closed,
+  name: 'Reflex box',
+  sizeCm: { width: 60, height: 70, depth: 70 },
+  box: { type: 'reflex', volumeL: 180, port: { areaCm2: 500, lengthCm: 25 } },
+};
+
+const levelsOf = (recipe: SpeakerRecipe): number[] =>
+  calculateRecipe(recipe).curve.map((r) => r.pressureDb);
+const farthest = (a: readonly number[], b: readonly number[]): number =>
+  Math.max(...a.map((db, i) => Math.abs(db - b[i])));
+
+describe('driver of a recipe', () => {
+  it('gives the same box from Bl and Mms as from Qes and Vas', () => {
+    const { fsHz = 0, blTm = 0, mmsG = 0, reOhm } = eighteen;
+    const ws = 2 * Math.PI * fsHz;
+    const qes = (ws * (mmsG / 1000) * reOhm) / blTm ** 2;
+    const vasL = (RHO * C ** 2 * 0.1225 ** 2 * 1000) / (ws ** 2 * (mmsG / 1000));
+    const { blTm: _bl, mmsG: _mms, ...rest } = eighteen;
+    const other = { ...reflex, driver: { ...rest, qes, vasL, leMh: 0 } };
+    expect(farthest(levelsOf(reflex), levelsOf(other))).toBeLessThan(0.1);
+    // Qts in the place of Qes
+    const qts = 1 / (1 / qes + 1 / 7.8);
+    const third = { ...reflex, driver: { ...rest, qts, vasL, leMh: 0 } };
+    expect(farthest(levelsOf(reflex), levelsOf(third))).toBeLessThan(0.1);
+  });
+
+  it('names figures that contradict each other, and only those', () => {
+    const sheet = { ...eighteen, qes: 0.347, vasL: 211 };
+    expect(settleDriver(sheet)?.warnings).toEqual([]);
+    expect(settleDriver({ ...sheet, blTm: 15.8 })?.warnings.join()).toMatch(/^Qes is 0.347 .*0.92/);
+    expect(settleDriver({ ...sheet, vasL: 21.1 })?.warnings.join()).toContain('Vas is 21.1');
+    expect(settleDriver({ ...sheet, cmsMmPerN: 0.5 })?.warnings.join()).toContain('Fs is 35');
+  });
+
+  it('says when figures are missing', () => {
+    expect(settleDriver({ sdCm2: 1225, reOhm: 5, fsHz: 35 })).toBeNull();
+    const poor = { ...closed, driver: { sdCm2: 1225, reOhm: 5, fsHz: 35 } };
+    expect(() => calculateRecipe(poor)).toThrow('either Bl with Mms, or Qes with Vas');
+  });
+});
+
+/** Level at 10 m in front of the box on a hard floor, by frequency. */
+function levelsInApp(recipe: SpeakerRecipe, frequenciesHz: readonly number[]): number[] {
+  const { speaker } = calculateRecipe(recipe);
+  const { depth, height } = speaker.dimensionsMeters;
+  const preset = getDemoPresetById('club-cardioid-pa').createScene();
+  const scene: ProjectScene = {
+    ...preset,
+    driveOffsetDb: 0,
+    globalFilter: undefined,
+    dspGroups: preset.dspGroups.map((group) => ({
+      ...group,
+      bypassed: true,
+      dsp: { ...group.dsp, gainDb: 0, delayMs: 0, muted: false, polarityInverted: false },
+    })),
+    subArrays: [],
+    reflectors: [{ ...preset.reflectors[0], enabled: true, reflectionFactor: 1 }],
+    pointSources: [
+      {
+        ...preset.pointSources[0],
+        speakerId: speaker.id,
+        position: { x: -depth / 2, y: 0, z: height / 2 },
+        orientation: { azimuthDeg: 0, tiltDeg: 0, rollDeg: 0 },
+        mirrorLeftRight: false,
+        trimGainDb: 0,
+        trimDelayMs: 0,
+        invertPolarity: false,
+        muted: false,
+      },
+    ],
+  };
+  return frequenciesHz.map(
+    (frequencyHz) =>
+      evaluatePointLevels(
+        { ...scene, bandSelection: { kind: 'single', frequencyHz } },
+        new Map([[speaker.id, speaker]]),
+        [{ x: 10, y: 0, z: 0 }],
+      )[0],
+  );
+}
+
+describe('loudspeaker from a recipe', () => {
+  it.each([tapped, closed, reflex])('sounds in the app like the calculation: $name', (recipe) => {
+    const { curve, speaker } = calculateRecipe(recipe);
+    // Points of the curve that the loudspeaker keeps, six per octave
+    const points = curve.filter((r, i) => i % 4 === 0 && r.frequencyHz > 35 && r.frequencyHz < 125);
+    const levels = levelsInApp(
+      recipe,
+      points.map((r) => r.frequencyHz),
+    );
+    const { powerW = 0, ohm = 0 } = recipe.driver;
+    const [low, high] = recipe.bandHz ?? [0, 0];
+    const powerVolts = Math.sqrt(powerW * ohm);
+    // Peak travel of continuous noise at that voltage, out of the calculated travel at 2.83 V
+    const used = curve.filter((r) => r.frequencyHz >= low * 0.99 && r.frequencyHz <= high * 1.01);
+    const travel =
+      Math.sqrt(used.reduce((sum, r) => sum + r.excursionPeakM ** 2, 0) / used.length) * Math.SQRT2;
+    const travelVolts = (2.83 * 0.0095) / travel;
+    const gain = 20 * Math.log10(Math.min(powerVolts, travelVolts) / 2.83);
+    // 20 dB down at 10 m; a peak of the horn is a little rounder in the loudspeaker
+    const off = points.map((r, i) => Math.abs(levels[i] - (r.pressureDb + gain - 20)));
+    expect(Math.max(...off)).toBeLessThan(recipe === tapped ? 0.6 : 0.3);
+    expect(speaker.dataSources).toMatchObject({ response: 'simulated', maxLevel: 'simulated' });
+  });
+
+  it('keeps the cone within its travel, by the formula of a closed box', () => {
+    const { driver } = closed;
+    const sd = 0.1225;
+    const mms = 0.21 - (8 / 3) * RHO * Math.sqrt(sd / Math.PI) ** 3; // one side in a wall, one in the box
+    const spring = (2 * Math.PI * 35) ** 2 * 0.21 + (RHO * C ** 2 * sd ** 2) / 0.12;
+    const damping = (2 * Math.PI * 35 * 0.21) / 7.8 + 25.8 ** 2 / 5;
+    let sum = 0;
+    const steps = 400;
+    for (let i = 0; i < steps; i++) {
+      const w = 2 * Math.PI * 40 * 4 ** ((i + 0.5) / steps);
+      sum += (25.8 / 5) ** 2 / ((spring - w * w * mms) ** 2 + (w * damping) ** 2) / steps;
+    }
+    const volts = 0.0095 / 2 / Math.sqrt(sum);
+    const { travelPowerW, limitedBy, speaker } = calculateRecipe(closed);
+    expect(travelPowerW).toBeGreaterThan((volts ** 2 / 8) * 0.95);
+    expect(travelPowerW).toBeLessThan((volts ** 2 / 8) * 1.05);
+    const strong = calculateRecipe({ ...closed, driver: { ...driver, powerW: 8000 } });
+    const weak = calculateRecipe({ ...closed, driver: { ...driver, powerW: 100 } });
+    expect([strong.limitedBy, weak.limitedBy]).toEqual(['travel', 'power']);
+    expect(strong.speaker.maxContinuousSpl1mDb).toBeGreaterThanOrEqual(
+      speaker.maxContinuousSpl1mDb,
+    );
+    expect(strong.speaker.maxContinuousSpl1mDb - weak.speaker.maxContinuousSpl1mDb).toBeCloseTo(
+      10 * Math.log10((strong.travelPowerW ?? 0) / 100),
+      0,
+    );
+    expect(limitedBy).toBe((travelPowerW ?? 0) < 1200 ? 'travel' : 'power');
+    expect(strong.speaker.importNotes?.join()).toContain('set by the travel of the cone');
+  });
+
+  it('gives two drivers 6 dB more than one with a quarter of the box each', () => {
+    const box = { type: 'closed', volumeL: 240 } as const;
+    const two = calculateRecipe({ ...closed, box, driver: { ...closed.driver, count: 2 } });
+    const one = calculateRecipe(closed);
+    const at = one.curve.findIndex((r) => r.frequencyHz > 30);
+    expect(two.curve[at].pressureDb - one.curve[at].pressureDb).toBeCloseTo(6, 0);
+    expect(two.speaker.maxContinuousSpl1mDb - one.speaker.maxContinuousSpl1mDb).toBeCloseTo(6, 0);
+  });
+
+  it('warns of a box smaller than its air, and of a small port', () => {
+    const small = { ...reflex, sizeCm: { width: 40, height: 50, depth: 50 } };
+    expect(calculateRecipe(small).warnings.join()).toContain('100 litres outside, but holds 193');
+    expect(readInnerVolumeL(reflex.box)).toBeCloseTo(192.5);
+    const whistling = {
+      ...reflex,
+      box: { type: 'reflex', volumeL: 180, port: { areaCm2: 80, lengthCm: 5 } },
+    } as const;
+    expect(calculateRecipe(whistling).warnings.join()).toMatch(/air in the port reaches \d+ m\/s/);
+    expect(calculateRecipe(reflex).warnings).toEqual([]);
+  });
+
+  it('names what was left open', () => {
+    const { bandHz: _band, ...open } = closed;
+    const { powerW: _w, ...driver } = closed.driver;
+    const { speaker, limitedBy } = calculateRecipe({ ...open, driver });
+    expect(limitedBy).toBeNull();
+    expect(speaker.dataSources?.maxLevel).toBe('estimated');
+    const notes = speaker.importNotes?.join() ?? '';
+    for (const word of ['Size not given', 'Range not given', 'Power or impedance']) {
+      expect(notes).toContain(word);
+    }
+  });
+});
+
+describe('recipes in files', () => {
+  it('stay with the loudspeaker, and a damaged one is left out', () => {
+    const { speaker } = calculateRecipe(tapped);
+    const text = serializeSpeakerToJson(speaker);
+    expect(deserializeSpeakerFromJson(text).recipe).toEqual(tapped);
+    const damaged = deserializeSpeakerFromJson(text.replace('"tapped-horn"', '"no-horn"'));
+    expect(damaged.recipe).toBeUndefined();
+    expect(damaged.maxContinuousSpl1mDb).toBe(speaker.maxContinuousSpl1mDb);
+  });
+
+  it('are read as a loudspeaker file, whatever the name', async () => {
+    const { buffer } = new TextEncoder().encode(JSON.stringify(tapped));
+    const [speaker] = await importSpeakerArrayBuffer('box.json', buffer as ArrayBuffer);
+    expect(speaker.recipe).toEqual(tapped);
+    expect(speaker.description).toBe('Calculated from its plan: tapped horn with 18 inch.');
+    expect(readPlanText('{"format":"wss-speaker-v1"}')).toBeNull();
+    expect(() => readPlanText('{"format":"wss-recipe-v1", "name":')).toThrow('cut off');
+  });
+
+  it('say which field is wrong', () => {
+    const wrong = (change: object): string => {
+      try {
+        readRecipe({ ...tapped, ...change });
+      } catch (error) {
+        return (error as Error).message;
+      }
+      return '';
+    };
+    expect(wrong({ driver: { ...eighteen, xmax: 9 } })).toContain('no field “xmax”');
+    expect(wrong({ driver: { ...eighteen, sdCm2: '1225' } })).toContain('“driver.sdCm2” has to be');
+    expect(wrong({ box: { type: 'closed' } })).toContain('“box.volumeL”');
+    expect(wrong({ box: { ...tapped.box, coneAt: [3, 1] } })).toContain('nearer to the mouth');
+    expect(wrong({ bandHz: [110, 38] })).toContain('well above');
+    expect(wrong({ name: undefined })).toContain('“name” is missing');
+    expect(wrong({ format: 'other' })).toContain('wss-recipe-v1');
+  });
+
+  it('never crash the app, however damaged', async () => {
+    const paths = ['name', 'sizeCm', 'bandHz', 'driver', 'box', 'assumed', 'links'];
+    const deep = ['driver.sdCm2', 'driver.fsHz', 'box.horn', 'box.coneAt', 'box.frontChamber'];
+    await fc.assert(
+      fc.property(
+        fc.constantFrom(...paths, ...deep),
+        fc.oneof(fc.jsonValue(), fc.double(), fc.constant(undefined)),
+        (path, value) => {
+          const copy = structuredClone(tapped) as unknown as Record<string, unknown>;
+          const [first, second] = path.split('.');
+          if (second) (copy[first] as Record<string, unknown>)[second] = value;
+          else copy[first] = value;
+          try {
+            const { speaker } = calculateRecipe(readRecipe(copy));
+            expect(Number.isFinite(speaker.maxContinuousSpl1mDb)).toBe(true);
+            expect(speaker.balloon.onAxisMagDb.every(Number.isFinite)).toBe(true);
+          } catch (error) {
+            if (!(error instanceof RecipeError)) throw error;
+            expect(error.message.length).toBeGreaterThan(10);
+          }
+        },
+      ),
+      { numRuns: 200 },
+    );
+  });
+
+  it('gives a finite result for every box within the limits', async () => {
+    const area = fc.double({ min: 0.5, max: 50000, noNaN: true });
+    const length = fc.double({ min: 0.01, max: 300, noNaN: true });
+    const volume = fc.double({ min: 0.05, max: 5000, noNaN: true });
+    await fc.assert(
+      fc.property(area, area, length, volume, (fromCm2, toCm2, lengthCm, rearVolumeL) => {
+        const box = {
+          type: 'front-horn',
+          horn: [{ fromCm2, toCm2, lengthCm }],
+          rearVolumeL,
+        } as const;
+        try {
+          const { speaker } = calculateRecipe({ ...closed, box });
+          expect(speaker.balloon.onAxisMagDb.every(Number.isFinite)).toBe(true);
+          expect(Number.isFinite(speaker.maxContinuousSpl1mDb)).toBe(true);
+        } catch (error) {
+          if (!(error instanceof RecipeError)) throw error;
+        }
+      }),
+      { numRuns: 60 },
+    );
+  });
+});
