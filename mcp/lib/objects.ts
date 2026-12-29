@@ -329,7 +329,9 @@ export const additionsSchema = z
       .array(
         z.union([
           z.strictObject({
-            file: text.describe('.wss-speaker.json, .gll, .clf, .tab, .frd, .csv or .txt'),
+            file: text.describe(
+              '.wss-speaker.json, .gll, .clf, .tab, .frd, .csv or .txt; also a recipe (wss-recipe-v1, .json) or a design record of Hornresp (.txt), from which the box is calculated',
+            ),
             id: id.optional(),
             name: text.optional(),
             curve: curveFacts

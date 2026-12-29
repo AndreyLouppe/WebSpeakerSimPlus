@@ -96,16 +96,16 @@ export function inspectCurve(read: CurveText): CurveFacts {
     .map((_, i) => meanPowerDb(levels.slice(i, i + width)));
   const loudest = windows.indexOf(Math.max(...windows));
   const floorDb = windows[loudest] - 6;
-  const isHeard = (i: number): boolean => levels[i] >= floorDb;
+  // From the highest point of those two octaves: their middle can lie in a hole
+  const inside = levels.slice(loudest, loudest + width);
+  const top = loudest + inside.indexOf(Math.max(...inside));
   // A hole of up to a third of an octave does not end the range
-  let low = loudest + Math.floor(width / 2);
-  while (low > 0 && [1, 2, 3].some((step) => low >= step && isHeard(low - step))) low--;
-  while (!isHeard(low)) low++;
-  let high = loudest + Math.floor(width / 2);
+  const isHeard = (i: number): boolean => levels[i] >= floorDb;
   const end = levels.length - 1;
-  while (high < end && [1, 2, 3].some((s) => high + s <= end && isHeard(high + s))) high++;
-  while (!isHeard(high)) high--;
-
+  let low = top;
+  for (let i = top; i >= 0 && low - i <= 3; i--) if (isHeard(i)) low = i;
+  let high = top;
+  for (let i = top; i <= end && i - high <= 3; i++) if (isHeard(i)) high = i;
   const highs = GRID_HZ.flatMap((hz, i) => (hz >= 2000 && hz <= 8000 ? [levels[i]] : []));
   const category = meanPowerDb(highs) < floorDb - 4 ? 'subwoofer' : 'point-source';
   return {

@@ -88,6 +88,9 @@ file, or "reading this file").
 - **L19. A reader of a foreign format is proven by foreign files only.** **Why:** our own test file had the same wrong layout and the same
   turned axes as the reader, so every real horn lay on its side with all tests green (F32). **Enforced by:** before "done", real files with facts
   that are printed elsewhere (angles, size, level); what they showed goes into a test file of our own.
+- **L20. Ask back when two people would read an input differently.** `1,800` is 1800 or 1.8, `12 x 40 x 30` an area or a volume. **Why:** a power
+  of `1,000` W was taken as 1 W and the level came out 29 dB too low without a word, in F34 and F35. **Enforced by:** `checkNumber()` and
+  `readPlanDraft()` refuse it and name the number that they think was meant; a new form takes its numbers through them.
 
 - **L03. Run checks through `npm run gate`, not one by one.** **Why:** the browser tests fail with
   "Executable doesn't exist" when Playwright does not find its own download; the gate points it to the

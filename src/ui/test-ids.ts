@@ -292,6 +292,13 @@ export const WSS_TEST_IDS = {
   curveResult: 'curve-result',
   addCurveBtn: 'btn-add-curve',
   skipCurveBtn: 'btn-skip-curve',
+  tabPlan: 'tab-plan',
+  planForm: 'plan-form',
+  planResult: 'plan-result',
+  addPlanBtn: 'btn-add-plan',
+  leavePlanBtn: 'btn-leave-plan',
+  readPlanBtn: 'btn-read-plan',
+  addHornPieceBtn: 'btn-add-horn-piece',
 } as const;
 
 /** Union of static `data-testid` identifiers used in WebSpeakerSim. */
@@ -318,5 +325,6 @@ export const WSS_DYNAMIC_TEST_IDS = {
   cancelSetBtn: (kind: 'source' | 'area') => `btn-cancel-set-${kind}` as const,
   autoSplayZone: (id: string) => `as-zone-${id}` as const,
   autoSplayBand: (centerHz: number) => `as-band-${centerHz}` as const,
+  changePlanBtn: (speakerId: string) => `btn-change-plan-${speakerId}` as const,
   reportInclude: (section: string) => `report-include-${section}` as const,
 } as const;

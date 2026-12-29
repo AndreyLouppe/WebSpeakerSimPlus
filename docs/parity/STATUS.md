@@ -2,8 +2,8 @@
 
 Written on 27 December 2026, 01:30 UTC, and again at every merge and every stop.
 
-**Next step:** F35 (loudspeakers calculated from a plan and a driver), F36 (instructions for any AI), F37 (own site), F38 (shared library), each on the
-word of the user, who put loudspeakers of one's own first on 28 December. Then F16 and F20.
+**Next step:** F39 (tops with several ways), the second half of what the user asked for on 29 December with "step 2". Then F36 (instructions for any
+AI), F37 (own site), F38 (shared library), each on the word of the user. Then F16 and F20.
 
 ## Open
 
@@ -12,6 +12,11 @@ word of the user, who put loudspeakers of one's own first on 28 December. Then F
 
 ## Merged
 
+- **F35 Boxes calculated from a plan.** Full gate and review. Subwoofers and bass bins from the figures of the driver and the sizes of the box, from a
+  recipe or from a design of Hornresp. The curves agree with those that Hornresp exported within 0.1 dB, for one public project; no built box was
+  measured. Tried on 32 designs of other people: 22 calculated, 8 refused by name, 2 for a limit that is wider now. An endless loop of F34
+  was found and mended: a curve with one very sharp peak stopped the app. Not tried: a real phone, Firefox, Safari. Left: a port between cone and
+  horn (4 of the 32 designs), and the plans of the three boxes of the user.
 - **F34 Own boxes from curves, with labels.** Full gate. No separate review: the weekly allowance was nearly used up. A curve from
   Hornresp or REW opens a form, every gap is a labelled guess, and the floor counts once (it was twice, 6 dB too much). A full export of Hornresp was
   read from the wrong column before. Loudspeakers imported from curves before have to be imported again. Not tried: exports of REW and other programs

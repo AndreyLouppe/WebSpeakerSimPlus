@@ -25,6 +25,8 @@ export function renderCatalogTab(params: {
   readonly onTogglePreview?: (speakerId: string) => void;
   readonly onExportJson: (spk: SpeakerDefinition) => void;
   readonly onDeleteCustom: (speakerId: string) => void;
+  /** Opens the plan of a calculated loudspeaker. */
+  readonly onChangePlan: (spk: SpeakerDefinition) => void;
 }): TemplateResult {
   const { allSpeakers, expandedSpeakerId, onTogglePreview, onExportJson, onDeleteCustom } = params;
   const isSub = ({ category }: SpeakerDefinition): boolean => category === 'subwoofer';
@@ -66,6 +68,21 @@ export function renderCatalogTab(params: {
                           @click=${() => onTogglePreview(spk.id)}
                         >
                           ${isExpanded ? 'Hide' : 'About'}
+                        </button>
+                      `
+                    : nothing
+                }
+                ${
+                  spk.recipe
+                    ? html`
+                        <button
+                          type="button"
+                          class="sbus-btn"
+                          data-testid="btn-change-plan-${spk.id}"
+                          title="Open its plan and change it"
+                          @click=${() => params.onChangePlan(spk)}
+                        >
+                          Change
                         </button>
                       `
                     : nothing
@@ -116,6 +133,7 @@ function renderDataSources(spk: SpeakerDefinition): TemplateResult {
     </p>`;
   }
   return html`
+    ${spk.recipe && spk.description ? html`<p class="data-about">${spk.description}</p>` : nothing}
     <dl class="data-lines" data-testid="data-sources-${spk.id}">
       ${listDataSources(spk).map(
         ({ label, source, advice }) => html`

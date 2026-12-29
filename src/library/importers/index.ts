@@ -6,6 +6,9 @@
  */
 
 import { isUsableBalloon } from '../../physics/directivity-balloon.js';
+import { isHornrespDesign, readHornrespDesign } from '../recipe/hornresp-design.js';
+import { calculateRecipe } from '../recipe/recipe-speaker.js';
+import { RECIPE_FORMAT, RecipeError, readRecipe, type SpeakerRecipe } from '../recipe/recipe.js';
 import type { SpeakerDefinition } from '../speaker-schema.js';
 import { parseClfText } from './clf-importer.js';
 import {
@@ -67,6 +70,33 @@ const isClf = (lowerName: string, text: string): boolean =>
 const decode = (bytes: Uint8Array): string =>
   new TextDecoder('utf-8', { fatal: false }).decode(bytes);
 
+/** No plan is longer than this many characters. */
+const MAX_PLAN_LENGTH = 200_000;
+
+/** The plan in a text: a recipe or a design of Hornresp. Null for a text that is neither. */
+export function readPlanText(text: string, name?: string): SpeakerRecipe | null {
+  if (text.length > MAX_PLAN_LENGTH) return null;
+  if (isHornrespDesign(text)) return readHornrespDesign(text, name);
+  if (!/^\uFEFF?\s*\{/.test(text)) return null;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch {
+    // A loudspeaker file that is cut off has a message of its own
+    if (!text.includes(RECIPE_FORMAT)) return null;
+    throw new RecipeError('This recipe is cut off or damaged: it is not valid JSON.');
+  }
+  return (raw as { format?: unknown }).format === RECIPE_FORMAT ? readRecipe(raw) : null;
+}
+
+/** The plan of a file that holds one, null for any other file. */
+export function readPlanFile(fileName: string, buffer: ArrayBuffer): SpeakerRecipe | null {
+  const bytes = new Uint8Array(buffer);
+  // A loudspeaker file of some megabytes is not read twice
+  if (isGllBytes(bytes) || bytes.byteLength > MAX_PLAN_LENGTH) return null;
+  return readPlanText(decode(bytes), nameAfterFile(fileName));
+}
+
 /**
  * The curve of a file that holds one and says nothing about its box, null for a loudspeaker file, which
  * `importSpeakerArrayBuffer` reads by itself. Throws `CurveFileError` for a text that is neither.
@@ -95,6 +125,9 @@ export async function importSpeakerArrayBuffer(
   const lower = fileName.toLowerCase();
   const bytes = new Uint8Array(buffer);
   if (isGllBytes(bytes) || lower.endsWith('.gll')) return parseGllBuffer(buffer, fileName);
+
+  const plan = readPlanFile(fileName, buffer);
+  if (plan) return [calculateRecipe(plan).speaker];
 
   const text = decode(bytes);
   if (lower.endsWith('.json')) return [assertUsable(deserializeSpeakerFromJson(text, false))];

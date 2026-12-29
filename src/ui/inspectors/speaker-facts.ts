@@ -42,8 +42,20 @@ export function readOptional(typed: string): number | undefined {
   return typed.trim() === '' ? undefined : Number(typed.replace(',', '.'));
 }
 
+/** Three digits after a point or comma: `1,800` is 1800 for some readers and 1.8 for others. */
+export const hasThousands = (typed: string): boolean =>
+  /^[1-9]\d{0,2}([.,]\d{3})+$/.test(typed.trim());
+
+/** The question to whoever typed a large number with a separator. */
+export const askWithoutSeparator = (typed: string): string =>
+  `is this ${typed.trim().replace(/[.,]/g, '')}? Type it without a point or comma`;
+
 /** Why what is typed cannot be used, null when it can. An empty field is fine. */
 export function checkNumber(typed: string, low: number, high: number, unit: string): string | null {
+  if (high >= 1000 && hasThousands(typed)) {
+    const question = askWithoutSeparator(typed);
+    return question[0].toUpperCase() + question.slice(1);
+  }
   const value = readOptional(typed);
   return value === undefined || (value >= low && value <= high)
     ? null
@@ -137,6 +149,8 @@ export function renderNumberField(params: {
   readonly value: string;
   readonly placeholder?: string;
   readonly hasError?: boolean;
+  /** Set for a field that takes more than digits, so that a phone shows its letters. */
+  readonly takesText?: boolean;
   readonly onInput: (value: string) => void;
   readonly onCheck: () => void;
 }): TemplateResult {
@@ -146,7 +160,7 @@ export function renderNumberField(params: {
       <label for=${id}>${label}</label>
       <input
         type="text"
-        inputmode="decimal"
+        inputmode=${params.takesText ? 'text' : 'decimal'}
         autocomplete="off"
         id=${id}
         name=${id}

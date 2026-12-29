@@ -41,6 +41,10 @@ export function renderImportTab(params: {
           <code>.frd</code>, <code>.txt</code> or <code>.csv</code> with a curve, from Hornresp, REW
           or another program: the app asks a few questions about the box.
         </li>
+        <li>
+          A design of Hornresp, or a recipe in <code>.json</code>: the app calculates the box from
+          it.
+        </li>
         <li><code>.wss-speaker.json</code>: a loudspeaker of this app.</li>
       </ul>
       <input

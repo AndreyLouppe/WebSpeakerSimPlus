@@ -42,15 +42,17 @@ wanted here). [STATUS.md](STATUS.md) says where the open ones stand.
 
 ## Beyond EASE Focus 3
 
-| ID  | Feature                                                                                 | §    | Before the fork                                     | Status |
-| --- | --------------------------------------------------------------------------------------- | ---- | --------------------------------------------------- | ------ |
-| F26 | MCP server: an AI assistant builds, computes, compares and draws systems by itself      | none | Missing                                             | done   |
-| F29 | Broadband maps with a precision that can be set, on several cores                       | none | One tone per 1/3 octave, one core                   | done   |
-| F30 | Work kept per tab, a word when calculation or storage fails (from the original project) | none | Two tabs overwrote each other, failures were silent | done   |
-| F31 | Bands of line arrays right in every direction                                           | 4.2  | Up to 6 dB wrong off the aim                        | done   |
-| F32 | Real GLL files come in right, line array boxes with their own sources                   | 3.2  | Horns on their side, no crossover, level invented   | done   |
-| F33 | Interface with priorities: result first, then the selected object                       | none | Everything had the same weight                      | done   |
-| F34 | Own boxes from curves, with labels that say what is measured and what is a guess        | none | Level made up without a word, floor counted twice   | done   |
+| ID  | Feature                                                                                 | §    | Before the fork                                     | Status  |
+| --- | --------------------------------------------------------------------------------------- | ---- | --------------------------------------------------- | ------- |
+| F26 | MCP server: an AI assistant builds, computes, compares and draws systems by itself      | none | Missing                                             | done    |
+| F29 | Broadband maps with a precision that can be set, on several cores                       | none | One tone per 1/3 octave, one core                   | done    |
+| F30 | Work kept per tab, a word when calculation or storage fails (from the original project) | none | Two tabs overwrote each other, failures were silent | done    |
+| F31 | Bands of line arrays right in every direction                                           | 4.2  | Up to 6 dB wrong off the aim                        | done    |
+| F32 | Real GLL files come in right, line array boxes with their own sources                   | 3.2  | Horns on their side, no crossover, level invented   | done    |
+| F33 | Interface with priorities: result first, then the selected object                       | none | Everything had the same weight                      | done    |
+| F34 | Own boxes from curves, with labels that say what is measured and what is a guess        | none | Level made up without a word, floor counted twice   | done    |
+| F35 | Subwoofers and bass bins calculated from the plan of a box and its driver               | none | Another program needed                              | done    |
+| F39 | Tops with several ways, from curves or plans of each way and the angles of its horns    | none | One curve and one pair of angles for the whole box  | planned |
 
 ## Out of reach
 

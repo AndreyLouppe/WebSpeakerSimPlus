@@ -256,4 +256,16 @@ describe('a loudspeaker from a curve', () => {
       'Simulated',
     ]);
   });
+
+  it('finds a range around a single sharp peak, wherever it stands', () => {
+    // This once ran in a circle for ever
+    for (const peakHz of [20, 45, 90, 700, 15000]) {
+      const rows = Array.from({ length: 120 }, (_, i) => 16 * 2 ** (i / 12)).map(
+        (hz) => `${hz.toFixed(2)} ${Math.abs(Math.log2(hz / peakHz)) < 0.05 ? 120 : 60} 0`,
+      );
+      const { lowHz, highHz } = inspectCurve(readCurveText(rows.join('\n')));
+      expect(lowHz).toBeLessThanOrEqual(peakHz * 1.15);
+      expect(highHz).toBeGreaterThanOrEqual(Math.min(200, peakHz) * 0.85);
+    }
+  });
 });

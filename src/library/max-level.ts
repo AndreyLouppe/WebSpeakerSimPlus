@@ -23,7 +23,13 @@ export type SpeakerPlace = 'floor' | 'free';
 /** What the owner knows: a figure of the data sheet, or the power of all drivers together. */
 export type MaxLevelFacts =
   | { readonly from: 'datasheet'; readonly db: number; readonly isPeak?: boolean }
-  | { readonly from: 'power'; readonly watts: number; readonly ohms: number };
+  | {
+      readonly from: 'power';
+      readonly watts: number;
+      readonly ohms: number;
+      /** Voltage of continuous noise at which the cone reaches its travel, when it was calculated. */
+      readonly travelVolts?: number;
+    };
 
 /** The loudest level in free air, where it comes from, and what to know about it. */
 export interface MaxLevel {
@@ -73,12 +79,18 @@ export function settleMaxLevel(
     };
   }
   if (facts?.from === 'power' && testLevelDb !== null) {
-    const volts = Math.sqrt(facts.watts * facts.ohms);
+    const powerVolts = Math.sqrt(facts.watts * facts.ohms);
+    const { travelVolts } = facts;
+    const volts = Math.min(powerVolts, travelVolts ?? Infinity);
     return {
       db: round(testLevelDb + 20 * Math.log10(volts / TEST_VOLTS)),
       source: 'simulated',
       notes: [
-        'Loudest level: from the power alone. The travel of the cone can set a lower limit in the bass.',
+        travelVolts === undefined
+          ? 'Loudest level: from the power alone. The travel of the cone can set a lower limit in the bass.'
+          : travelVolts < powerVolts
+            ? 'Loudest level: set by the travel of the cone, before the driver reaches its power.'
+            : 'Loudest level: set by the power of the driver. The cone keeps within its travel.',
       ],
     };
   }

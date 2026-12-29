@@ -14,12 +14,15 @@ import {
   SPEAKER_FILE_DAMAGED,
   importSpeakerArrayBuffer,
   readCurveFile,
+  readPlanFile,
+  readPlanText,
   serializeSpeakerToJson,
 } from '../../library/importers/index.js';
 import { settleMaxLevel } from '../../library/max-level.js';
 import { listImportNotes } from '../../library/import-notes.js';
 import type { SpeakerDefinition } from '../../library/speaker-schema.js';
 import { buildSpeakerFromSpec } from '../../library/spec-builder.js';
+import type { SpeakerRecipe } from '../../library/recipe/recipe.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import { renderCatalogTab } from './catalog-tab.js';
 import { renderImportTab } from './import-tab.js';
@@ -30,6 +33,14 @@ import {
   startCurveDraft,
   type CurveDraft,
 } from './curve-form.js';
+import {
+  EMPTY_PLAN,
+  isPlanEmpty,
+  readPlanDraft,
+  startPlanDraft,
+  type PlanDraft,
+} from './plan-draft.js';
+import { calculatePlan, renderPlanForm } from './plan-form.js';
 import { NO_FACTS, checkFacts, readLevel, readOptional, readSize } from './speaker-facts.js';
 import {
   USUAL_RANGE_HZ,
@@ -40,7 +51,14 @@ import {
 } from './spec-builder-tab.js';
 import { themeControls } from '../theme.js';
 
-type LibraryModalTab = 'catalog' | 'spec-builder' | 'import';
+type LibraryModalTab = 'catalog' | 'spec-builder' | 'plan' | 'import';
+
+const TABS: readonly (readonly [LibraryModalTab, testId: string, label: string])[] = [
+  ['catalog', 'tab-catalog', 'Catalog'],
+  ['spec-builder', 'tab-spec-builder', 'Build from a data sheet'],
+  ['plan', 'tab-plan', 'Build from a plan'],
+  ['import', 'tab-import-file', 'Import a file'],
+];
 
 /** What was added, and where to find it next. */
 const describeAdded = ({ name, category }: SpeakerDefinition): string =>
@@ -169,6 +187,10 @@ export class WssSpeakerLibraryModal extends LitElement {
           grid-column: 1 / -1;
         }
 
+        .data-about {
+          margin: 0 0 8px;
+          font-size: 12.5px;
+        }
         .data-lines {
           grid-template-columns: auto minmax(0, 1fr);
         }
@@ -287,6 +309,53 @@ export class WssSpeakerLibraryModal extends LitElement {
         }
       }
 
+      .horn-pieces {
+        display: grid;
+        gap: 8px;
+      }
+      .horn-piece {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 120px)) 36px;
+        align-items: end;
+        gap: 10px;
+      }
+      .horn-piece .sbus-btn {
+        block-size: 36px;
+        padding: 0;
+        justify-content: center;
+      }
+      .paste {
+        margin: 10px 0 12px;
+        font-size: 12.5px;
+      }
+      .paste summary {
+        cursor: pointer;
+        color: var(--_sbus-text-secondary);
+      }
+      .paste[open] summary {
+        margin-bottom: 8px;
+      }
+      .paste textarea {
+        display: block;
+        inline-size: 100%;
+        box-sizing: border-box;
+        margin: 6px 0;
+        padding: 6px 8px;
+        border: 1px solid var(--_sbus-border-strong);
+        border-radius: var(--_sbus-radius-sm, 3px);
+        background: var(--_sbus-bg-input);
+        color: var(--_sbus-text-primary);
+        font:
+          12px/1.4 ui-monospace,
+          monospace;
+      }
+      .plan-warnings {
+        margin: 0 0 10px;
+        padding-inline-start: 16px;
+        color: #fbbf24;
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
       .form-actions {
         display: flex;
         justify-content: flex-end;
@@ -413,6 +482,19 @@ export class WssSpeakerLibraryModal extends LitElement {
   /** Dropped curves whose questions are still open; the first one is on screen. */
   @state() private curves: readonly CurveDraft[] = [];
 
+  /** Plans whose form is still open; the first one is on screen. */
+  @state() private plans: readonly PlanDraft[] = [EMPTY_PLAN];
+
+  /** Set once a field of the plan form is left. */
+  @state() private isPlanChecked = false;
+
+  /** Set while plans that came with curves wait until those are done. */
+  private arePlansNext = false;
+
+  @state() private pastedPlan = '';
+
+  @state() private pasteError: string | null = null;
+
   /** Set once a field of the curve form is left. */
   @state() private isCurveChecked = false;
 
@@ -499,12 +581,18 @@ export class WssSpeakerLibraryModal extends LitElement {
     if (!files || files.length === 0) return;
     const imported: SpeakerDefinition[] = [];
     const curves: CurveDraft[] = [];
+    const plans: PlanDraft[] = [];
     const refused: string[] = [];
     const known = new Set(this.store.getAllSpeakers().map(({ id }) => id));
 
     for (const file of Array.from(files)) {
       try {
         const buffer = await file.arrayBuffer();
+        const plan = readPlanFile(file.name, buffer);
+        if (plan) {
+          plans.push(startPlanDraft(plan));
+          continue;
+        }
         const read = readCurveFile(file.name, buffer);
         if (read) {
           curves.push(startCurveDraft(file.name, read));
@@ -531,7 +619,10 @@ export class WssSpeakerLibraryModal extends LitElement {
     if (curves.length > 0) {
       this.curves = [...this.curves, ...curves];
       this.isCurveChecked = false;
-    } else if (refused.length === 0) this.activeTab = 'catalog';
+    }
+    // Curves come first: their form stands where the files were dropped
+    if (plans.length > 0) this.openPlans(plans, curves.length > 0 ? 'import' : 'plan');
+    else if (curves.length === 0 && refused.length === 0) this.activeTab = 'catalog';
     await this.keepSpeakers(imported, doneText);
   }
 
@@ -555,7 +646,10 @@ export class WssSpeakerLibraryModal extends LitElement {
   private leaveCurve(): void {
     this.curves = this.curves.slice(1);
     this.isCurveChecked = false;
-    if (this.curves.length === 0) return;
+    if (this.curves.length === 0) {
+      if (this.arePlansNext) this.openPlans([]);
+      return;
+    }
     void this.updateComplete.then(() => {
       this.renderRoot.querySelector<HTMLInputElement>('#curve-name')?.focus();
     });
@@ -574,9 +668,85 @@ export class WssSpeakerLibraryModal extends LitElement {
     }
     const spk = buildFromDraft(draft);
     this.store.upsertCustomSpeaker(spk);
+    const arePlansNext = this.arePlansNext;
     this.leaveCurve();
-    if (this.curves.length === 0) this.showInCatalog(spk);
+    if (this.curves.length === 0 && !arePlansNext) this.showInCatalog(spk);
     void this.keepSpeakers([spk], describeAdded(spk));
+  }
+
+  /** Puts plans on top; one that somebody is typing waits behind them. */
+  private openPlans(plans: readonly PlanDraft[], tab: LibraryModalTab = 'plan'): void {
+    this.plans = [...plans, ...this.plans.filter((plan) => !isPlanEmpty(plan))];
+    this.isPlanChecked = false;
+    this.arePlansNext = tab !== 'plan';
+    this.activeTab = tab;
+    if (tab === 'plan') this.focusPlanName();
+  }
+
+  /** Opens the plan of a loudspeaker; a change that is not saved yet goes on. */
+  private changePlan(speakerId: string, recipe: SpeakerRecipe): void {
+    const begun = this.plans.find(({ replacesId }) => replacesId === speakerId);
+    this.plans = this.plans.filter((plan) => plan !== begun);
+    this.openPlans([begun ?? startPlanDraft(recipe, speakerId)]);
+  }
+
+  private focusPlanName(): void {
+    void this.updateComplete.then(() => {
+      const field = this.renderRoot.querySelector<HTMLInputElement>('#plan-name');
+      field?.focus();
+      field?.closest('.plan-form')?.scrollIntoView({ block: 'start' });
+    });
+  }
+
+  private readPastedPlan(): void {
+    try {
+      const recipe = readPlanText(this.pastedPlan);
+      this.pasteError = recipe
+        ? null
+        : 'This is neither a recipe (it starts with “{” and names the format wss-recipe-v1) nor a design of Hornresp.';
+      if (!recipe) return;
+      this.pastedPlan = '';
+      this.openPlans([startPlanDraft(recipe)]);
+    } catch (error) {
+      if (!(error instanceof CurveFileError)) throw error;
+      this.pasteError = error.message;
+    }
+  }
+
+  /** Goes on to the next plan, or back to an empty form. */
+  private leavePlan(): void {
+    const rest = this.plans.slice(1);
+    this.plans = rest.length > 0 ? rest : [EMPTY_PLAN];
+    this.isPlanChecked = false;
+  }
+
+  private addPlan(): void {
+    const [draft] = this.plans;
+    this.isPlanChecked = true;
+    const { recipe } = readPlanDraft(draft);
+    const calculated = recipe && calculatePlan(recipe);
+    if (!calculated || 'error' in calculated) {
+      void this.updateComplete.then(() => {
+        const field =
+          this.renderRoot.querySelector<HTMLElement>('.plan-form [aria-invalid="true"]') ??
+          this.renderRoot.querySelector<HTMLElement>('.plan-form .result');
+        field?.scrollIntoView({ block: 'center' });
+        field?.focus();
+      });
+      return;
+    }
+    const { speaker } = calculated.result;
+    const spk = draft.replacesId === null ? speaker : { ...speaker, id: draft.replacesId };
+    this.store.upsertCustomSpeaker(spk);
+    this.leavePlan();
+    if (isPlanEmpty(this.plans[0])) this.showInCatalog(spk);
+    else this.focusPlanName();
+    void this.keepSpeakers(
+      [spk],
+      draft.replacesId === null
+        ? describeAdded(spk)
+        : `Changed “${spk.name}”, also where it is placed.`,
+    );
   }
 
   private exportSpeakerJson(spk: SpeakerDefinition): void {
@@ -607,7 +777,7 @@ export class WssSpeakerLibraryModal extends LitElement {
             if (typeof HTMLElement !== 'undefined' && 'focusGroup' in HTMLElement.prototype) {
               return;
             }
-            const order: readonly LibraryModalTab[] = ['catalog', 'spec-builder', 'import'];
+            const order = TABS.map(([tab]) => tab);
             const idx = order.indexOf(this.activeTab);
             let next = -1;
             if (ev.key === 'ArrowRight') next = (idx + 1) % order.length;
@@ -622,48 +792,24 @@ export class WssSpeakerLibraryModal extends LitElement {
             });
           }}
         >
-          <button
-            type="button"
-            role="tab"
-            id="spk-lib-tab-catalog"
-            class="tab-btn"
-            data-testid="tab-catalog"
-            aria-selected=${String(this.activeTab === 'catalog')}
-            data-active=${String(this.activeTab === 'catalog')}
-            ?focusgroupstart=${this.activeTab === 'catalog'}
-            tabindex=${this.activeTab === 'catalog' ? '0' : '-1'}
-            @click=${() => (this.activeTab = 'catalog')}
-          >
-            Catalog (${allSpeakers.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="spk-lib-tab-spec-builder"
-            class="tab-btn"
-            data-testid="tab-spec-builder"
-            aria-selected=${String(this.activeTab === 'spec-builder')}
-            data-active=${String(this.activeTab === 'spec-builder')}
-            ?focusgroupstart=${this.activeTab === 'spec-builder'}
-            tabindex=${this.activeTab === 'spec-builder' ? '0' : '-1'}
-            @click=${() => (this.activeTab = 'spec-builder')}
-          >
-            Build from a data sheet
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="spk-lib-tab-import"
-            class="tab-btn"
-            data-testid="tab-import-file"
-            aria-selected=${String(this.activeTab === 'import')}
-            data-active=${String(this.activeTab === 'import')}
-            ?focusgroupstart=${this.activeTab === 'import'}
-            tabindex=${this.activeTab === 'import' ? '0' : '-1'}
-            @click=${() => (this.activeTab = 'import')}
-          >
-            Import a file
-          </button>
+          ${TABS.map(
+            ([tab, testId, label]) => html`
+              <button
+                type="button"
+                role="tab"
+                id="spk-lib-tab-${tab}"
+                class="tab-btn"
+                data-testid=${testId}
+                aria-selected=${String(this.activeTab === tab)}
+                data-active=${String(this.activeTab === tab)}
+                ?focusgroupstart=${this.activeTab === tab}
+                tabindex=${this.activeTab === tab ? '0' : '-1'}
+                @click=${() => (this.activeTab = tab)}
+              >
+                ${label}${tab === 'catalog' ? ` (${allSpeakers.length})` : ''}
+              </button>
+            `,
+          )}
         </div>
 
         <div class="body" role="tabpanel" aria-labelledby="spk-lib-tab-${this.activeTab}">
@@ -677,8 +823,14 @@ export class WssSpeakerLibraryModal extends LitElement {
                       this.expandedSpeakerId === speakerId ? null : speakerId;
                   },
                   onExportJson: (spk) => this.exportSpeakerJson(spk),
+                  onChangePlan: (spk) => {
+                    if (spk.recipe) this.changePlan(spk.id, spk.recipe);
+                  },
                   onDeleteCustom: (speakerId) => {
                     this.store.removeCustomSpeaker(speakerId);
+                    // Saving a change of it would bring it back
+                    const plans = this.plans.filter((plan) => plan.replacesId !== speakerId);
+                    this.plans = plans.length > 0 ? plans : [EMPTY_PLAN];
                     this.onDeleteCustomSpeaker?.(speakerId);
                   },
                 })
@@ -697,36 +849,61 @@ export class WssSpeakerLibraryModal extends LitElement {
                     },
                     onCreate: () => this.createFromSpecBuilder(),
                   })
-                : this.curves.length > 0
-                  ? renderCurveForm({
-                      draft: this.curves[0],
-                      waiting: this.curves.length - 1,
-                      isChecked: this.isCurveChecked,
-                      onPatch: (patch) => this.patchCurve(patch),
+                : this.activeTab === 'plan'
+                  ? renderPlanForm({
+                      draft: this.plans[0],
+                      waiting: this.plans.length - 1,
+                      isChecked: this.isPlanChecked,
+                      isEmpty: isPlanEmpty(this.plans[0]),
+                      pasted: this.pastedPlan,
+                      pasteError: this.pasteError,
+                      onChange: (draft) => {
+                        this.plans = [draft, ...this.plans.slice(1)];
+                      },
                       onCheck: () => {
-                        this.isCurveChecked = true;
+                        this.isPlanChecked = true;
                       },
-                      onAdd: () => this.addCurve(),
-                      onSkip: () => {
+                      onPasteInput: (pasted) => {
+                        this.pastedPlan = pasted;
+                        this.pasteError = null;
+                      },
+                      onPasteRead: () => this.readPastedPlan(),
+                      onAdd: () => this.addPlan(),
+                      onLeave: () => {
                         this.statusMessage = '';
-                        this.leaveCurve();
+                        this.leavePlan();
                       },
                     })
-                  : renderImportTab({
-                      dragActive: this.dragActive,
-                      onSetDragActive: (active) => {
-                        this.dragActive = active;
-                      },
-                      onBrowseClick: () => {
-                        const input = this.renderRoot.querySelector(
-                          '#speaker-file-input',
-                        ) as HTMLInputElement | null;
-                        input?.click();
-                      },
-                      onFilesSelected: (files) => {
-                        void this.handleFiles(files);
-                      },
-                    })
+                  : this.curves.length > 0
+                    ? renderCurveForm({
+                        draft: this.curves[0],
+                        waiting: this.curves.length - 1,
+                        isChecked: this.isCurveChecked,
+                        onPatch: (patch) => this.patchCurve(patch),
+                        onCheck: () => {
+                          this.isCurveChecked = true;
+                        },
+                        onAdd: () => this.addCurve(),
+                        onSkip: () => {
+                          this.statusMessage = '';
+                          this.leaveCurve();
+                        },
+                      })
+                    : renderImportTab({
+                        dragActive: this.dragActive,
+                        onSetDragActive: (active) => {
+                          this.dragActive = active;
+                        },
+                        onBrowseClick: () => {
+                          const input = this.renderRoot.querySelector(
+                            '#speaker-file-input',
+                          ) as HTMLInputElement | null;
+                          input?.click();
+                        },
+                        onFilesSelected: (files) => {
+                          void this.handleFiles(files);
+                        },
+                      })
           }
           ${this.statusMessage ? html`<div class="status" role="status">${this.statusMessage}</div>` : ''}
         </div>

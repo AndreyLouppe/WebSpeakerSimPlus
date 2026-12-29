@@ -85,6 +85,18 @@ All file imports run 100% locally in the browser and persist imported `SpeakerDe
 - **Curves (`.frd`, `.txt`, `.csv`):** `readCurveText()` finds the columns by their names (Hornresp, REW) or takes the first three, reads decimal commas, and throws a `CurveFileError` whose text is written for the user. `inspectCurve()` guesses kind and range for the form (`src/ui/inspectors/curve-form.ts`). `buildSpeakerFromCurve()` takes the floor out, once, and makes the energy mean in the used range `0 dB`, so that `maxContinuousSpl1mDb` is the level of pink noise. The pattern is parametric.
 - **Loudest level (`src/library/max-level.ts`):** `settleMaxLevel()` is the only place that turns a data sheet figure or the power of the drivers into a level in free air.
 
-### 4.3 Where the Figures Come From (`src/library/data-sources.ts`)
+### 4.3 Boxes Calculated From a Plan (`src/library/recipe/`)
+
+A **recipe** (`wss-recipe-v1`, JSON) holds what the plan of a box and the data sheet of its driver say. `readRecipe()` is strict: an unknown field, a missing one or a value out of `RECIPE_LIMITS` throws a `RecipeError` that names the field. `SpeakerDefinition.recipe` keeps the recipe with the loudspeaker, so that it can be changed later.
+
+- **`solveBox()`** solves a small network in the frequency domain: motor and suspension of the driver, chambers as compliances, horns and ports as transmission lines, mouths as pistons that radiate into half space and into each other. Pieces of a horn are cut into short sections with exact matrices for straight tubes. Losses in air and walls are left out, as in Hornresp.
+- **Conventions:** `c = 344 m/s`, `ρ = 1.205 kg/m³` (those of Hornresp), `2.83 V`, `1 m`. `powerDb` is the level from the acoustic power, which Hornresp plots. The app uses `pressureDb`, that on the axis: up to `0.7 dB` more for big mouths.
+- **Loudest level:** the lower of two voltages. One gives the driver its power. At the other, continuous noise in the used range moves the cone to its `Xmax`, with the peak of the noise at twice its effective value.
+- **`calculateRecipe()`** hands the curve to `buildSpeakerFromCurve()`, which takes out the floor. The sound starts at the front of the box.
+- **Tests:** textbook formulas for closed and vented boxes, and results that Hornresp exported (`tests/fixtures/hornresp/box-results.json`). Change nothing in `box-model.ts` without them.
+
+The form is `src/ui/inspectors/plan-form.ts`; its state, as typed, and the way to a recipe and back are in `plan-draft.ts`.
+
+### 4.4 Where the Figures Come From (`src/library/data-sources.ts`)
 
 `SpeakerDefinition.dataSources` labels response, coverage and loudest level. Read it with `resolveDataSources()` only, which works the labels out for loudspeakers stored without them; `readDataSources()` checks those of a file. Catalog, inspectors, report and MCP server take their words from `listDataSources()` and `describeEstimates()`. An import that fills a gap must label it `estimated` or say it in `importNotes`.
