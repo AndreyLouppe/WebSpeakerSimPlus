@@ -104,7 +104,8 @@ export const RECIPE_LIMITS = {
   qms: [0.3, 60],
   qts: [0.03, 10],
   vasL: [0.05, 5000],
-  volumeL: [0.05, 5000],
+  // Behind the diaphragm of a compression driver stands far less than a glass of air
+  volumeL: [0.001, 5000],
   areaCm2: [0.5, 50000],
   lengthCm: [0.01, 1500],
   sideCm: [5, 400],

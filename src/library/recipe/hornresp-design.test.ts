@@ -145,7 +145,7 @@ describe('designs of Hornresp', () => {
 
   it.each([
     ['band-pass', DESIGNS.hornpar.replace('S1 =', 'Vc1 ='), 'band-pass'],
-    ['Paraflex', DESIGNS.hornpar.replace('Nd =', 'PH1 ='), 'kind of box'],
+    ['Paraflex', DESIGNS.hornpar.replace('Nd =', 'PH1 ='), 'Paraflex horn'],
     ['hyperbolic horn', DESIGNS.hornexp.replace('Exp =', 'Hyp ='), 'Hyp'],
     ['throat port', DESIGNS.hornpar.replace('Fr = 0.00', 'Ap1 = 90.00'), 'Ap1'],
     ['four drivers', DESIGNS.vent2p.replace('2P', '4SP'), 'series'],

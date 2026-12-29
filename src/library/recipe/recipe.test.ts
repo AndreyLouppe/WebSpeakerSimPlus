@@ -5,15 +5,23 @@
 
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_COLORMAP_CONFIG } from '../../model/colormap-config.js';
 import type { ProjectScene } from '../../model/project-types.js';
 import { evaluatePointLevels } from '../../physics/summation-solver.js';
+import { deserializeProjectBundle, serializeProjectBundle } from '../../model/session-storage.js';
 import { getDemoPresetById } from '../demo-presets.js';
 import { deserializeSpeakerFromJson, serializeSpeakerToJson } from '../importers/frd-importer.js';
 import { importSpeakerArrayBuffer, readPlanText } from '../importers/index.js';
-import { RECIPE_AIR_DENSITY as RHO, RECIPE_SOUND_SPEED as C } from './box-model.js';
+import { RECIPE_AIR_DENSITY as RHO, RECIPE_SOUND_SPEED as C, solveBox } from './box-model.js';
 import { settleDriver, type RecipeDriver } from './driver.js';
 import { calculateRecipe } from './recipe-speaker.js';
-import { RecipeError, readInnerVolumeL, readRecipe, type SpeakerRecipe } from './recipe.js';
+import {
+  RecipeError,
+  readInnerVolumeL,
+  readRecipe,
+  toBoxNetwork,
+  type SpeakerRecipe,
+} from './recipe.js';
 
 const eighteen: RecipeDriver = {
   model: '18 inch',
@@ -223,7 +231,36 @@ describe('loudspeaker from a recipe', () => {
   });
 });
 
+describe('tapped horn with a chamber', () => {
+  it('meets the level that its designer published from Hornresp', () => {
+    // An 18 inch tapped horn, design published with "96.344 dB at 36.75 Hz" (2.83 V, half space)
+    const driver = {
+      sd: 0.1225,
+      bl: 25.77,
+      cms: 1.07e-4,
+      mmd: 0.16861,
+      rms: 5.9,
+      re: 5,
+      le: 1.35e-3,
+    };
+    const network = toBoxNetwork(tapped.box, driver);
+    expect(solveBox(network, 36.75, 2.83).powerDb).toBeCloseTo(96.344, 1);
+  });
+});
+
 describe('recipes in files', () => {
+  it('go with the project, and leave other loudspeakers as they were', () => {
+    const { speaker } = calculateRecipe(tapped);
+    const { recipe: _recipe, ...other } = calculateRecipe(closed).speaker;
+    const scene = getDemoPresetById('club-cardioid-pa').createScene();
+    const back = deserializeProjectBundle(
+      serializeProjectBundle(scene, DEFAULT_COLORMAP_CONFIG, [speaker, other]),
+    ).customSpeakers;
+    expect(back[0].recipe).toEqual(tapped);
+    expect(back[0].importNotes).toEqual(speaker.importNotes);
+    expect(back[1]).not.toHaveProperty('recipe');
+  });
+
   it('stay with the loudspeaker, and a damaged one is left out', () => {
     const { speaker } = calculateRecipe(tapped);
     const text = serializeSpeakerToJson(speaker);
@@ -289,7 +326,7 @@ describe('recipes in files', () => {
   it('gives a finite result for every box within the limits', async () => {
     const area = fc.double({ min: 0.5, max: 50000, noNaN: true });
     const length = fc.double({ min: 0.01, max: 300, noNaN: true });
-    const volume = fc.double({ min: 0.05, max: 5000, noNaN: true });
+    const volume = fc.double({ min: 0.001, max: 5000, noNaN: true });
     await fc.assert(
       fc.property(area, area, length, volume, (fromCm2, toCm2, lengthCm, rearVolumeL) => {
         const box = {

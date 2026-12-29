@@ -58,6 +58,12 @@ apps/WebSpeakerSim/
 │   │   ├── spec-builder.ts                    # Synthesize 3D balloon from PDF datasheet parameters
 │   │   ├── data-sources.ts                    # Labels: measured, simulated, data sheet, estimated
 │   │   ├── max-level.ts                       # Loudest level out of data sheet or power, floor once
+│   │   ├── recipe/                            # Boxes calculated from a plan and a driver
+│   │   │   ├── box-model.ts                   # Driver, chambers, ports and horns -> level, phase, travel, impedance
+│   │   │   ├── driver.ts                      # Figures of a data sheet -> driver, contradictions named
+│   │   │   ├── recipe.ts                      # Format wss-recipe-v1: reader, limits, network of the box
+│   │   │   ├── recipe-speaker.ts              # Recipe -> loudspeaker, loudest level, warnings
+│   │   │   └── hornresp-design.ts             # Design record of Hornresp -> recipe
 │   │   ├── builtin-speakers.ts                # Built-in tops & subwoofers
 │   │   ├── demo-presets.ts                    # Club, Festival, Auditorium & Arena demo venues
 │   │   └── importers/

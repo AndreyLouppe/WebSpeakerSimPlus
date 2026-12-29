@@ -482,6 +482,24 @@ For a loudspeaker whose maker offers no file. Type what the data sheet says, and
 - **Where was this level measured?** Asked for subwoofers. Their data sheets mostly count a floor (`half space`, `2π`). The app adds the floor of your venue itself, so it takes `6 dB` off such a figure.
 - The response is a typical one for the range that you type: a data sheet holds no curve that the app can read. If you have the curve as a file, import it instead.
 
+### Build From a Plan
+
+For a subwoofer or bass bin that you build yourself. Type what the plan and the data sheet of the driver say, and the app calculates the curve and the loudest level.
+
+1. **Which driver?** The figures stand under `Thiele-Small` on its data sheet. Needed are `Fs`, `Re`, `Sd`, and either `Bl` with `Mms`, or `Qes` with `Vas`. With `Power`, `Impedance` and `Xmax` the app works out the loudest level, otherwise it takes a cautious guess.
+2. **Which kind of box?** Bass reflex, closed box, horn in front of the driver, tapped horn, or horn behind the driver (scoop).
+3. **How big is it outside,** and in which range do you use it? Leave empty what you don't know.
+4. The result appears at the bottom while you type. `Add to my library`, close the window, press `+ Sub`, and choose the box as the model.
+
+- **Areas** are in `cm²`. Sizes in `cm` do as well: `15 x 40` for a slot, `2 x ø10` for two round ports.
+- **Horns:** draw a line through the middle of the horn, from its narrow start to the mouth, and cut it into straight pieces. For each piece type the area at its end and its length along that line. Then say after which piece the cone plays into the horn.
+- **What sets the loudest level:** the power of the driver, or how far its cone can move. The form says which, and at which power the cone reaches its `Xmax`.
+- **Yellow lines** name what does not fit: figures of the driver that contradict each other, a box smaller than the air in it, a port so small that it makes noise.
+- **`Change`** in the catalog opens the plan again. The change also reaches the boxes that you have placed. The plan stays in the project and in the `JSON` file.
+- **I have a recipe or a Hornresp design:** paste the text, or drop the file on `Import a file`. It fills in the form. In Hornresp, a design is saved with `File > Export > Hornresp Record`. A recipe is a small text file with the same figures, which somebody sends you or an AI writes from a plan.
+
+How far to trust it: the calculation gives the same curves as Hornresp, within `0.1 dB` in our tests. The real box also depends on its walls, its bends and its driver. Up to about `300 Hz` a folded horn behaves as calculated, above that less and less. How the box plays to the sides is estimated from its size. Not possible yet: band-pass boxes, passive radiators, Paraflex, compound horns, a port between cone and horn, damping material, and tops with several ways.
+
 ### Catalog & File Import Tab (`.GLL`, `.CLF`, `.FRD`, `.JSON`)
 
 <!-- screenshot
@@ -494,7 +512,7 @@ description: Loudspeaker Library modal after importing a custom polar dispersion
 
 ![Loudspeaker Library File Import Tab with Imported Polar Balloon](./images/09-projects-and-speaker-import.png)
 
-- **Catalog:** All loudspeakers, built in and your own. `About` shows the curve, the pattern, and where the figures come from. `JSON` saves one as a file for somebody else. `Delete` is for your own only.
+- **Catalog:** All loudspeakers, built in and your own. `About` shows the curve, the pattern, and where the figures come from. `JSON` saves one as a file for somebody else. `Change` opens the plan of a box that the app calculated. `Delete` is for your own only.
 
 #### Which figures can be trusted
 
@@ -518,6 +536,7 @@ description: Loudspeaker Library modal after importing a custom polar dispersion
     - Files imported before 27 December 2026 have width and height of their horns swapped, and an estimated level. Import them again: boxes with the same id are replaced, and the message names them. Delete the other old ones, and choose the new ones in your projects.
   - **`.clf`:** Parses `CLF` text polar tables (`<HORIZONTAL>` / `<VERTICAL>`) into quadrant-symmetric 3D balloons.
   - **`.frd`, `.txt`, `.csv`:** A response curve, from a simulation or a measurement. See below.
+  - **Hornresp designs and recipes:** open the form of [Build From a Plan](#build-from-a-plan), filled in.
   - **`.json`:** Imports `.wss-speaker.json` definitions.
   - `This file is damaged, or not a loudspeaker file.` means that nothing was imported from it. Download it again.
 
@@ -529,7 +548,7 @@ description: Loudspeaker Library modal after importing a custom polar dispersion
 4. `Add to my library`. The new loudspeaker opens in the catalog. Close the window, press `+ Top` or `+ Sub`, and choose it as the model.
 
 - **Where the box stood:** Hornresp counts a floor with `Ang 2.0 x Pi`, its usual setting, and so does a measurement with the microphone on the ground. The app takes that floor out, because it adds the one of your venue: `6 dB` for a subwoofer at all frequencies, for a simulated top only where its front is narrow against the wave.
-- **How loud it gets:** `Work it out from the power of the drivers` needs a curve at `2.83 V` and `1 m`, as Hornresp gives it. It leaves out the travel of the cones, which can set a lower limit in the bass.
+- **How loud it gets:** `Work it out from the power of the drivers` needs a curve at `2.83 V` and `1 m`, as Hornresp gives it. It leaves out the travel of the cones, which can set a lower limit in the bass. A plan under `Build from a plan` takes it into account.
 - **How wide it plays:** a curve on the axis cannot say it. For a top, take the angles from the data sheet of its horn.
 - Loudspeakers from curves that were added before 29 December 2026 keep their old figures. Their level was made up, and a floor in the curve counted twice, `6 dB` too much. From a full export of Hornresp, the app had read the wrong column. Import those again.
 

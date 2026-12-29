@@ -20,6 +20,8 @@ const TEST_VOLTS = 2.83;
 const LOWEST_HZ = 16;
 /** Above it a horn is no longer narrow against the wave, and the calculation no longer holds. */
 const HIGHEST_HZ = 500;
+/** Where a bass box hands over at the latest, unless its owner says otherwise. */
+const USUAL_TOP_HZ = 200;
 const STEPS_PER_OCTAVE = 24;
 /** Up to here folded horns were found to behave as calculated. */
 const SURE_HZ = 300;
@@ -69,7 +71,7 @@ export function calculateRecipe(recipe: SpeakerRecipe): RecipeResult {
     isHornresp: false,
   };
   const facts = inspectCurve(read);
-  const [lowHz, highHz] = recipe.bandHz ?? [facts.lowHz, Math.min(200, facts.highHz)];
+  const [lowHz, highHz] = recipe.bandHz ?? [facts.lowHz, Math.min(USUAL_TOP_HZ, facts.highHz)];
 
   const used = curve.filter((r) => r.frequencyHz >= lowHz * 0.99 && r.frequencyHz <= highHz * 1.01);
   const band = used.length > 0 ? used : curve;
@@ -141,7 +143,11 @@ export function calculateRecipe(recipe: SpeakerRecipe): RecipeResult {
     ...(recipe.assumed ?? []),
     ...driver.notes,
     ...(speaker.importNotes ?? []),
-    ...(recipe.bandHz ? [] : ['Range not given: read off the curve.']),
+    ...(recipe.bandHz
+      ? []
+      : [
+          `Range not given: read off the curve, up to ${USUAL_TOP_HZ} Hz at most. Type the one that you use.`,
+        ]),
     ...(powerW && ohm ? [] : ['Power or impedance of the driver not given.']),
     ...(box.type === 'closed'
       ? []

@@ -51,6 +51,7 @@ wanted here). [STATUS.md](STATUS.md) says where the open ones stand.
 | F32 | Real GLL files come in right, line array boxes with their own sources                   | 3.2  | Horns on their side, no crossover, level invented   | done   |
 | F33 | Interface with priorities: result first, then the selected object                       | none | Everything had the same weight                      | done   |
 | F34 | Own boxes from curves, with labels that say what is measured and what is a guess        | none | Level made up without a word, floor counted twice   | done   |
+| F35 | Loudspeakers calculated from the plan of a box and its driver                           | none | Another program needed                              | open   |
 
 ## Out of reach
 

@@ -92,7 +92,7 @@ export function readHornrespDesign(text: string, name = 'Hornresp design'): Spea
 
   if (first.has('Vc1')) throw refuse('a band-pass box');
   const kind = ['Nd', 'OD', 'OD1', 'TH'].find((key) => first.has(key));
-  if (kind === undefined) throw refuse('a kind of box');
+  if (kind === undefined) throw refuse('a compound, stubbed or Paraflex horn');
   if (at('Sp1') > 0 || first.has('Sp')) throw refuse('a passive radiator');
   if (at('Closed Mouth Flag') > 0) throw refuse('a closed mouth');
   if (at('Ap1') > 0) throw refuse('a port between cone and horn (Ap1)');
