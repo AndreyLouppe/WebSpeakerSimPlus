@@ -484,6 +484,16 @@ For a loudspeaker whose maker offers no file. Type what the data sheet says, and
 
 ### Build From a Plan
 
+<!-- screenshot
+app: wss
+scene: wss-guide-10-build-from-plan
+regions: [speaker-library-modal]
+padding: 20
+description: Loudspeaker Library modal on the Build from a plan tab, with the driver, a bass-reflex box and its ports filled in.
+-->
+
+![Loudspeaker Library with the plan of a bass-reflex box filled in](./images/10-build-from-plan.png)
+
 For a subwoofer or bass bin that you build yourself. Type what the plan and the data sheet of the driver say, and the app calculates the curve and the loudest level.
 
 1. **Which driver?** The figures stand under `Thiele-Small` on its data sheet. Needed are `Fs`, `Re`, `Sd`, and either `Bl` with `Mms`, or `Qes` with `Vas`. With `Power`, `Impedance` and `Xmax` the app works out the loudest level, otherwise it takes a cautious guess.

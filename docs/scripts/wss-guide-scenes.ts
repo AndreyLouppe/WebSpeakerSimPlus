@@ -20,6 +20,7 @@ export const WSS_GUIDE_SCENE_IDS = [
   'wss-guide-07-speaker-spec-builder',
   'wss-guide-08-zone-and-env-inspectors',
   'wss-guide-09-speaker-file-import',
+  'wss-guide-10-build-from-plan',
 ] as const;
 
 export interface CaptureWssGuideParams {
@@ -27,6 +28,28 @@ export interface CaptureWssGuideParams {
   readonly wssUrl: string;
   readonly capturer: SceneCapturer;
 }
+
+const SAMPLE_PLAN = {
+  'plan-name': 'My 18 inch reflex',
+  'plan-model': '18 inch, 8 ohm',
+  'plan-fsHz': '35',
+  'plan-reOhm': '5',
+  'plan-sdCm2': '1225',
+  'plan-blTm': '25.8',
+  'plan-mmsG': '210',
+  'plan-leMh': '1.35',
+  'plan-powerW': '1200',
+  'plan-ohm': '8',
+  'plan-xmaxMm': '9.5',
+  'plan-volume': '180',
+  'plan-portArea': '12 x 42',
+  'plan-portLength': '25',
+  'plan-width': '60',
+  'plan-height': '70',
+  'plan-depth': '70',
+  'plan-low-hz': '40',
+  'plan-high-hz': '140',
+} as const;
 
 const SAMPLE_CLF_TEXT = [
   '<CABINET> Touring 90x40 Constant-Directivity Horn',
@@ -121,6 +144,12 @@ export async function captureWssGuideScenes({
     await wss.byTestId('tab-spec-builder').click();
     await wss.waitForUiSettled();
     await capturer.capture('wss-guide-07-speaker-spec-builder', page);
+
+    await wss.byTestId('tab-plan').click();
+    for (const [id, text] of Object.entries(SAMPLE_PLAN)) await wss.byTestId(id).fill(text);
+    await wss.byTestId('plan-type').scrollIntoViewIfNeeded();
+    await wss.waitForUiSettled();
+    await capturer.capture('wss-guide-10-build-from-plan', page);
 
     await wss.byTestId('tab-import-file').click();
     await wss.byTestId('speaker-file-input').setInputFiles({
