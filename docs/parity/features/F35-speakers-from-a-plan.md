@@ -1,0 +1,80 @@
+---
+id: F35
+title: Loudspeakers calculated from a plan
+status: in-progress
+guide: 'none'
+---
+
+# F35 · Loudspeakers calculated from a plan
+
+## Goal
+
+Someone with the plan of a box and the data sheet of its driver, or with a design of Hornresp, gets the
+box into the app without another program. The app calculates; people and AIs only fill in what the plan
+says. Asked for by the user on 28 December: the readers are beginners to intermediate.
+
+Two deliveries. **A: subwoofers and bass bins** (this page). **B: tops with several ways**, from the proof
+of concept in `docs/parity/poc-recipes.md`.
+
+## Behaviour (A)
+
+- **Loudspeaker library, "Build from a plan".** Three questions: which driver, which box, how big outside.
+  Boxes: closed, bass reflex, front-loaded horn (closed or vented chamber), tapped horn, back-loaded horn.
+- **The driver** is typed as data sheets print it. Needed: Fs, Sd, Re, and either Bl with Mms, or Qes with
+  Vas. Figures that contradict each other by more than 15 % are named: mostly a typing mistake.
+- **The result** follows the typing: curve, loudest level and what sets it (power or travel of the cone),
+  and what to check: box smaller than its air inside, port too small, range beyond the calculation.
+- **A recipe or a Hornresp design** can be pasted or dropped. It fills in the form; nothing is added unseen.
+  A design with parts the app cannot calculate is refused, and the text names the part.
+- **Change it later.** The loudspeaker keeps its recipe, in the project and in its file. "Change" in the
+  catalog opens the form again and replaces the loudspeaker where it stands.
+- Empty means "I don't know", as in F34: a typical value is taken, labelled and named in the notes.
+
+## Data model
+
+- Recipe `wss-recipe-v1`, JSON, units in the names of the fields: `name`, `maker?`, `links?`, `sizeCm?`,
+  `bandHz?`, `driver`, `box`, `assumed?` (sentences: what the plan did not say). See `recipe.ts`.
+- `SpeakerDefinition.recipe?`: absent for every other loudspeaker. Damaged: left out, the rest opens.
+- `MaxLevelFacts` from power gets `travelVolts?`: noise voltage at which the cone reaches its Xmax.
+
+## Contract
+
+`src/library/recipe/`: `box-model.ts` (`solveBox`), `driver.ts` (`settleDriver`), `recipe.ts` (`readRecipe`,
+`toBoxNetwork`), `hornresp-design.ts` (`readHornrespDesign`), `recipe-speaker.ts` (`calculateRecipe`).
+`importSpeakerArrayBuffer` takes recipes and designs too, so the MCP server does.
+
+## Reference method
+
+- Closed and reflex box: closed-form Thiele and Small responses.
+- Results that Hornresp 55 exported, from a public MIT project, against the same parameters.
+- Travel limit: peak of continuous noise = twice its effective value; effective value = root of the mean
+  square of the calculated travel per volt, evenly over the octaves of the range.
+
+## Acceptance criteria
+
+- [ ] AC1: closed and reflex box within 0.2 dB of the textbook formula. (unit)
+- [ ] AC2: closed, vented, three horn shapes, tapped horn and back-loaded line within 0.1 dB of the
+      exports of Hornresp from 20 to 200 Hz, travel and impedance within 1 %. (unit)
+- [ ] AC3: both ways to describe a driver give the same box within 0.1 dB; contradicting figures are
+      named. (unit)
+- [ ] AC4: a design record of Hornresp gives the curve that Hornresp exports for it; unknown parts are
+      refused by name. (unit)
+- [ ] AC5: the loudest level is the lower of power and travel, and says which. (unit)
+- [ ] AC6: the level in the app equals the calculation, on the floor, within 0.3 dB. (unit)
+- [ ] AC7: any damaged recipe gives a sentence for the reader, never a crash or a silent guess. (property)
+- [ ] AC8: type a plan → see the result → add → place → reload → change; paste a recipe; drop a design.
+      Keyboard only, and on a phone. (browser)
+- [ ] AC9: old projects and loudspeaker files open unchanged; recipes survive project and file. (unit)
+- [ ] AC10: the MCP server adds a loudspeaker from a recipe file. (unit)
+
+## Out of scope
+
+Band-pass boxes, passive radiators, filling material, Paraflex and compound horns: refused by name.
+Libraries of drivers. Horns in three dimensions. Sharing (F38), instructions for AIs (F36).
+
+## Cycle log
+
+| Step | Result |
+| ---- | ------ |
+
+## Retrospective
