@@ -186,7 +186,11 @@ export class WssSpeakerLibraryModal extends LitElement {
           grid-column: 1 / -1;
         }
 
-        .data-lines {
+        .data-about {
+        margin: 0 0 8px;
+        font-size: 12.5px;
+      }
+      .data-lines {
           grid-template-columns: auto minmax(0, 1fr);
         }
 
@@ -310,9 +314,14 @@ export class WssSpeakerLibraryModal extends LitElement {
       }
       .horn-piece {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 120px)) auto;
+        grid-template-columns: repeat(3, minmax(0, 120px)) 36px;
         align-items: end;
         gap: 10px;
+      }
+      .horn-piece .sbus-btn {
+        block-size: 36px;
+        padding: 0;
+        justify-content: center;
       }
       .paste {
         margin: 10px 0 12px;

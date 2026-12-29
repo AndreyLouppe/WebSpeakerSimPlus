@@ -133,6 +133,7 @@ function renderDataSources(spk: SpeakerDefinition): TemplateResult {
     </p>`;
   }
   return html`
+    ${spk.recipe && spk.description ? html`<p class="data-about">${spk.description}</p>` : nothing}
     <dl class="data-lines" data-testid="data-sources-${spk.id}">
       ${listDataSources(spk).map(
         ({ label, source, advice }) => html`
