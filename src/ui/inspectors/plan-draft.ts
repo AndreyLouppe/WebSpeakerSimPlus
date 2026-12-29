@@ -17,7 +17,7 @@ import {
   RECIPE_LIMITS,
   type RecipeBox,
   type RecipeSection,
-  type SpeakerRecipe,
+  type BoxRecipe,
 } from '../../library/recipe/recipe.js';
 import { askWithoutSeparator, checkRange, hasThousands, readOptional } from './speaker-facts.js';
 
@@ -73,6 +73,7 @@ export interface SectionDraft {
 
 /** The form. */
 export interface PlanDraft {
+  readonly kind: 'box';
   readonly name: string;
   readonly maker: string;
   readonly model: string;
@@ -98,7 +99,8 @@ export interface PlanDraft {
 }
 
 /** Part of the form that an error belongs to. */
-export type PlanQuestion = 'driver' | 'box' | 'size' | 'range';
+export type PlanQuestion =
+  'driver' | 'box' | 'size' | 'range' | 'ways' | 'crossovers' | `way${number}`;
 
 /** An answer that cannot be used. */
 export interface PlanError {
@@ -115,6 +117,7 @@ const emptyFields = <K extends string>(labels: Readonly<Record<K, string>>): Rec
 
 /** An empty form. */
 export const EMPTY_PLAN: PlanDraft = {
+  kind: 'box',
   name: '',
   maker: '',
   model: '',
@@ -133,22 +136,23 @@ export const EMPTY_PLAN: PlanDraft = {
   replacesId: null,
 };
 
-type Limit = keyof typeof RECIPE_LIMITS;
+/** Name of a pair of limits. */
+export type Limit = keyof typeof RECIPE_LIMITS;
 
 /** More ports than that are typed as one area. */
 const MOST_PORTS = 6;
 /** Values that can be above 1000: in the others, three digits after the point are just that. */
-const LARGE: ReadonlySet<Limit> = new Set(['areaCm2', 'sdCm2', 'powerW', 'volumeL', 'vasL']);
+const LARGE: ReadonlySet<Limit> = new Set(['areaCm2', 'sdCm2', 'powerW', 'volumeL', 'vasL', 'hz']);
 
 /** At most four digits after the point: a design record is not more precise. */
-const show = (value: number | undefined): string => {
+export const show = (value: number | undefined): string => {
   const text = value === undefined ? '' : String(Number(value.toFixed(4)));
   // `460.125` would be taken for a number with a separator
   return hasThousands(text) ? `${text}0` : text;
 };
 
 /** The form filled in from a recipe. */
-export function startPlanDraft(recipe: SpeakerRecipe, replacesId: string | null = null): PlanDraft {
+export function startPlanDraft(recipe: BoxRecipe, replacesId: string | null = null): PlanDraft {
   const { driver, box, sizeCm, bandHz } = recipe;
   const horn = 'horn' in box ? box.horn : [];
   const port = 'port' in box ? box.port : undefined;
@@ -227,9 +231,32 @@ export function readArea(typed: string): number {
 }
 
 /** Collects values and what is wrong with them. */
-class FormReader {
+export class FormReader {
+  constructor(
+    /** Start of the ids of the fields. */
+    readonly prefix: string = 'plan',
+    /** Part of the form that everything belongs to, when it is one way of a top. */
+    private readonly part: PlanQuestion | null = null,
+    /** Set in front of every sentence, with which way it is about. */
+    private readonly intro = '',
+  ) {}
+
   readonly errors: PlanError[] = [];
   readonly missing: string[] = [];
+
+  /** Notes something that is still needed. */
+  need(name: string): void {
+    this.missing.push(this.intro + name);
+  }
+
+  /** Notes something that cannot be used; `fields` without the start of their ids. */
+  refuse(question: PlanQuestion, fields: readonly string[], text: string): void {
+    this.errors.push({
+      question: this.part ?? question,
+      fields: fields.map((field) => `${this.prefix}-${field}`),
+      text: this.intro + text,
+    });
+  }
 
   /** A value within its limits; undefined for an empty field, which is noted when it is needed. */
   read(
@@ -242,25 +269,24 @@ class FormReader {
   ): number | undefined {
     const name = label.replace(/ \(.*\)$/, '');
     if (typed.trim() === '') {
-      if (isNeeded) this.missing.push(name);
+      if (isNeeded) this.need(name);
       return undefined;
     }
     if (LARGE.has(limit) && hasThousands(typed)) {
       const text = `${name}: ${askWithoutSeparator(typed)}`;
-      this.errors.push({ question, fields: [field], text });
+      this.refuse(question, [field], text);
       return undefined;
     }
     const [low, high] = RECIPE_LIMITS[limit];
     const value = limit === 'areaCm2' ? readArea(typed) : (readOptional(typed) ?? NaN);
     if (value >= low && value <= high) return value;
-    this.errors.push({
+    this.refuse(
       question,
-      fields: [field],
-      text:
-        limit === 'areaCm2' && !Number.isFinite(value)
-          ? `${name}: type cm², or sizes such as 15 x 40 or 2 x ø10`
-          : `${name}: a number from ${low} to ${high}`,
-    });
+      [field],
+      limit === 'areaCm2' && !Number.isFinite(value)
+        ? `${name}: type cm², or sizes such as 15 x 40 or 2 x ø10`
+        : `${name}: a number from ${low} to ${high}`,
+    );
     return undefined;
   }
 }
@@ -268,56 +294,57 @@ class FormReader {
 /** What the form gives so far. */
 export interface PlanReading {
   /** Null while something is missing or wrong. */
-  readonly recipe: SpeakerRecipe | null;
+  readonly recipe: BoxRecipe | null;
   readonly errors: readonly PlanError[];
   /** Names of the fields that are still needed. */
   readonly missing: readonly string[];
 }
 
-function readDriverFields(form: FormReader, { driver }: PlanDraft): RecipeDriver | null {
+/** Driver of the form, null while something is missing or wrong. */
+export function readDriverFields(
+  form: FormReader,
+  { driver, model, wiring, link }: PlanDraft,
+): RecipeDriver | null {
   const values: Partial<Record<DriverField, number>> = {};
   const has = (...keys: readonly DriverField[]): boolean =>
     keys.some((key) => driver[key].trim() !== '');
-  if (!has('fsHz', 'cmsMmPerN')) form.missing.push('Fs');
+  if (!has('fsHz', 'cmsMmPerN')) form.need('Fs');
   for (const key of Object.keys(DRIVER_LABELS) as DriverField[]) {
     const isNeeded = key === 'sdCm2' || key === 'reOhm';
-    const id = `plan-${key}`;
+    const id = `${key}`;
     const value = form.read(driver[key], 'driver', id, DRIVER_LABELS[key], key, isNeeded);
     if (value !== undefined) values[key] = value;
   }
   if (values.count !== undefined && !Number.isInteger(values.count)) {
-    form.errors.push({
-      question: 'driver',
-      fields: ['plan-count'],
-      text: 'Drivers in the box: a whole number',
-    });
+    form.refuse('driver', ['count'], 'Drivers in the box: a whole number');
   }
   const isComplete = has('blTm', 'qes', 'qts') && has('mmsG', 'mmdG', 'vasL', 'cmsMmPerN');
-  if (!isComplete) form.missing.push('either Bl with Mms, or Qes with Vas');
+  if (!isComplete) form.need('either Bl with Mms, or Qes with Vas');
   const { sdCm2, reOhm, count, ...rest } = values;
   if (sdCm2 === undefined || reOhm === undefined) return null;
   const read = { ...rest, ...(count !== 1 && { count }), sdCm2, reOhm };
   if (isMassTooSmall(read)) {
-    form.errors.push({
-      question: 'driver',
-      fields: ['plan-mmsG'],
-      text: MASS_TOO_SMALL,
-    });
+    form.refuse('driver', ['mmsG'], MASS_TOO_SMALL);
   }
   if (form.errors.length > 0 || form.missing.length > 0) return null;
   if (!settleDriver(read)) {
-    form.missing.push(MISSING_DRIVER_FIGURES);
+    form.need(MISSING_DRIVER_FIGURES);
     return null;
   }
-  return read;
+  return {
+    ...(model.trim() && { model: model.trim() }),
+    ...(link && { link }),
+    ...(wiring === 'series' && read.count && { wiring }),
+    ...read,
+  };
 }
 
 function readHornFields(form: FormReader, draft: PlanDraft): RecipeSection[] | null {
   const sections = draft.sections.map(({ from, to, length, shape }, i) => {
     const at = (name: string): string => `Piece ${i + 1} of the horn, ${name}`;
-    const fromCm2 = form.read(from, 'box', `plan-from-${i}`, at('start'), 'areaCm2', i === 0);
-    const toCm2 = form.read(to, 'box', `plan-to-${i}`, at('end'), 'areaCm2', true);
-    const lengthCm = form.read(length, 'box', `plan-length-${i}`, at('length'), 'lengthCm', true);
+    const fromCm2 = form.read(from, 'box', `from-${i}`, at('start'), 'areaCm2', i === 0);
+    const toCm2 = form.read(to, 'box', `to-${i}`, at('end'), 'areaCm2', true);
+    const lengthCm = form.read(length, 'box', `length-${i}`, at('length'), 'lengthCm', true);
     if (toCm2 === undefined || lengthCm === undefined) return null;
     return {
       ...(fromCm2 !== undefined && { fromCm2 }),
@@ -329,10 +356,11 @@ function readHornFields(form: FormReader, draft: PlanDraft): RecipeSection[] | n
   return sections.every((section) => section !== null) ? sections : null;
 }
 
-function readBoxFields(form: FormReader, draft: PlanDraft): RecipeBox | null {
+/** Box of the form, null while something is missing or wrong. */
+export function readBoxFields(form: FormReader, draft: PlanDraft): RecipeBox | null {
   const { type } = draft;
   const read = (key: BoxField, limit: Limit, isNeeded: boolean): number | undefined =>
-    form.read(draft.box[key], 'box', `plan-${key}`, BOX_LABELS[key], limit, isNeeded);
+    form.read(draft.box[key], 'box', `${key}`, BOX_LABELS[key], limit, isNeeded);
   const readPort = (area: BoxField, length: BoxField, isNeeded: boolean) => {
     const isStarted = isNeeded || draft.box[area].trim() + draft.box[length].trim() !== '';
     const areaCm2 = read(area, 'areaCm2', isStarted);
@@ -359,11 +387,11 @@ function readBoxFields(form: FormReader, draft: PlanDraft): RecipeBox | null {
   if (type === 'tapped-horn') {
     const { coneAt, coneRearAt } = draft;
     if (coneAt >= coneRearAt) {
-      form.errors.push({
-        question: 'box',
-        fields: ['plan-cone-at', 'plan-cone-rear-at'],
-        text: 'The second side of the cone has to open nearer to the mouth than the first',
-      });
+      form.refuse(
+        'box',
+        ['cone-at', 'cone-rear-at'],
+        'The second side of the cone has to open nearer to the mouth than the first',
+      );
     }
     const front = readFront();
     return horn && { type, horn, coneAt: [coneAt, Math.min(last, coneRearAt)], ...front };
@@ -380,53 +408,55 @@ function readBoxFields(form: FormReader, draft: PlanDraft): RecipeBox | null {
   return { type, horn, rearVolumeL, ...(rearPort && { rearPort }), ...front, ...joint };
 }
 
+/** Outer size and range of use, as both kinds of recipe have them. */
+export function readSizeAndRange(
+  form: FormReader,
+  draft: Pick<PlanDraft, 'widthCm' | 'heightCm' | 'depthCm' | 'lowHz' | 'highHz'>,
+  isSizeNeeded: boolean,
+): Pick<BoxRecipe, 'sizeCm' | 'bandHz'> {
+  const sides = [draft.widthCm, draft.heightCm, draft.depthCm];
+  const names = ['width', 'height', 'depth'] as const;
+  const [width, height, depth] = sides.map((side, i) =>
+    form.read(side, 'size', `${names[i]}`, `The ${names[i]}`, 'sideCm', isSizeNeeded),
+  );
+  const filled = sides.filter((side) => side.trim() !== '').length;
+  if (!isSizeNeeded && filled > 0 && filled < 3) {
+    const fields = names.filter((_, i) => sides[i].trim() === '').map((name) => `${name}`);
+    form.refuse('size', fields, 'All three sizes, or none');
+  }
+  const rangeError = checkRange(draft.lowHz, draft.highHz);
+  const [low, high] = [readOptional(draft.lowHz), readOptional(draft.highHz)];
+  if (rangeError !== null || (low === undefined) !== (high === undefined)) {
+    form.refuse('range', ['low-hz', 'high-hz'], rangeError ?? 'Both frequencies, or none');
+  }
+  return {
+    ...(width !== undefined &&
+      height !== undefined &&
+      depth !== undefined && { sizeCm: { width, height, depth } }),
+    ...(low !== undefined && high !== undefined && { bandHz: [low, high] as const }),
+  };
+}
+
 /** Reads the form: a recipe when it is complete, and otherwise what is missing or wrong. */
 export function readPlanDraft(draft: PlanDraft): PlanReading {
   const form = new FormReader();
   const driver = readDriverFields(form, draft);
   const box = readBoxFields(form, draft);
-  const sides = [draft.widthCm, draft.heightCm, draft.depthCm];
-  const names = ['width', 'height', 'depth'] as const;
-  const [width, height, depth] = sides.map((side, i) =>
-    form.read(side, 'size', `plan-${names[i]}`, `The ${names[i]}`, 'sideCm', false),
-  );
-  const filled = sides.filter((side) => side.trim() !== '').length;
-  if (filled > 0 && filled < 3) {
-    const fields = names.filter((_, i) => sides[i].trim() === '').map((name) => `plan-${name}`);
-    form.errors.push({ question: 'size', fields, text: 'All three sizes, or none' });
-  }
-  const rangeError = checkRange(draft.lowHz, draft.highHz);
-  const [low, high] = [readOptional(draft.lowHz), readOptional(draft.highHz)];
-  if (rangeError !== null || (low === undefined) !== (high === undefined)) {
-    form.errors.push({
-      question: 'range',
-      fields: ['plan-low-hz', 'plan-high-hz'],
-      text: rangeError ?? 'Both frequencies, or none',
-    });
-  }
+  const outside = readSizeAndRange(form, draft, false);
   const { errors, missing } = form;
   if (errors.length > 0 || missing.length > 0 || !driver || !box) {
     return { recipe: null, errors, missing };
   }
   const maker = draft.maker.trim();
-  const model = draft.model.trim();
-  const { links, link, assumed } = draft;
+  const { links, assumed } = draft;
   return {
     recipe: {
       format: RECIPE_FORMAT,
       name: draft.name.trim() || 'My box',
       ...(maker && { maker }),
       ...(links && { links }),
-      ...(width !== undefined &&
-        height !== undefined &&
-        depth !== undefined && { sizeCm: { width, height, depth } }),
-      ...(low !== undefined && high !== undefined && { bandHz: [low, high] as const }),
-      driver: {
-        ...(model && { model }),
-        ...(link && { link }),
-        ...(draft.wiring === 'series' && driver.count && { wiring: 'series' as const }),
-        ...driver,
-      },
+      ...outside,
+      driver,
       box,
       ...(assumed && { assumed }),
     },

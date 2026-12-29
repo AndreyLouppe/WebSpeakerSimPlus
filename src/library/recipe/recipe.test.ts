@@ -20,7 +20,7 @@ import {
   readInnerVolumeL,
   readRecipe,
   toBoxNetwork,
-  type SpeakerRecipe,
+  type BoxRecipe,
 } from './recipe.js';
 
 const eighteen: RecipeDriver = {
@@ -36,7 +36,7 @@ const eighteen: RecipeDriver = {
   mmsG: 210,
   qms: 7.8,
 };
-const tapped: SpeakerRecipe = {
+const tapped: BoxRecipe = {
   format: 'wss-recipe-v1',
   name: 'Tapped horn, 18 inch',
   sizeCm: { width: 57.1, height: 101.6, depth: 72.4 },
@@ -54,21 +54,21 @@ const tapped: SpeakerRecipe = {
     frontChamber: { volumeL: 6 },
   },
 };
-const closed: SpeakerRecipe = {
+const closed: BoxRecipe = {
   format: 'wss-recipe-v1',
   name: 'Closed box',
   bandHz: [40, 160],
   driver: { ...eighteen, leMh: 0 },
   box: { type: 'closed', volumeL: 120 },
 };
-const reflex: SpeakerRecipe = {
+const reflex: BoxRecipe = {
   ...closed,
   name: 'Reflex box',
   sizeCm: { width: 60, height: 70, depth: 70 },
   box: { type: 'reflex', volumeL: 180, port: { areaCm2: 500, lengthCm: 25 } },
 };
 
-const levelsOf = (recipe: SpeakerRecipe): number[] =>
+const levelsOf = (recipe: BoxRecipe): number[] =>
   calculateRecipe(recipe).curve.map((r) => r.pressureDb);
 const farthest = (a: readonly number[], b: readonly number[]): number =>
   Math.max(...a.map((db, i) => Math.abs(db - b[i])));
@@ -104,7 +104,7 @@ describe('driver of a recipe', () => {
 });
 
 /** Level at 10 m in front of the box on a hard floor, by frequency. */
-function levelsInApp(recipe: SpeakerRecipe, frequenciesHz: readonly number[]): number[] {
+function levelsInApp(recipe: BoxRecipe, frequenciesHz: readonly number[]): number[] {
   const { speaker } = calculateRecipe(recipe);
   const { depth, height } = speaker.dimensionsMeters;
   const preset = getDemoPresetById('club-cardioid-pa').createScene();
@@ -336,7 +336,7 @@ describe('recipes in files', () => {
           if (second) (copy[first] as Record<string, unknown>)[second] = value;
           else copy[first] = value;
           try {
-            const { speaker } = calculateRecipe(readRecipe(copy));
+            const { speaker } = calculateRecipe(readRecipe(copy) as BoxRecipe);
             expect(Number.isFinite(speaker.maxContinuousSpl1mDb)).toBe(true);
             expect(speaker.balloon.onAxisMagDb.every(Number.isFinite)).toBe(true);
           } catch (error) {

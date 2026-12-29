@@ -494,7 +494,9 @@ description: Loudspeaker Library modal on the Build from a plan tab, with the dr
 
 ![Loudspeaker Library with the plan of a bass-reflex box filled in](./images/10-build-from-plan.png)
 
-For a subwoofer or bass bin that you build yourself. Type what the plan and the data sheet of the driver say, and the app calculates the curve and the loudest level.
+For a loudspeaker that you build yourself. Type what the plan and the data sheets of the drivers say, and the app calculates the curve and the loudest level. First choose what you build: `A subwoofer or bass bin`, or `A top with several ways`.
+
+#### A subwoofer or bass bin
 
 1. **Which driver?** The figures stand under `Thiele-Small` on its data sheet. Needed are `Fs`, `Re`, `Sd`, and either `Bl` with `Mms`, or `Qes` with `Vas`. With `Power`, `Impedance` and `Xmax` the app works out the loudest level. Without `Xmax` it counts the power only, which can be too much in the bass. Without power or impedance it takes a cautious guess.
 2. **Which kind of box?** Bass reflex, closed box, horn in front of the driver, tapped horn, or horn behind the driver (scoop).
@@ -508,7 +510,37 @@ For a subwoofer or bass bin that you build yourself. Type what the plan and the 
 - **`Change`** in the catalog opens the plan again. The change also reaches the boxes that you have placed. The plan stays in the project and in the `JSON` file.
 - **I have a recipe or a Hornresp design:** paste the text, or drop the file on `Import a file`. It fills in the form. In Hornresp, a design is saved with `File > Export > Hornresp Record`. A recipe is a small text file with the same figures, which somebody sends you or an AI writes from a plan.
 
-How far to trust it: the calculation gives the same curves as Hornresp, within `0.1 dB` in our tests. The real box also depends on its walls, its bends and its driver. Up to about `300 Hz` a folded horn behaves as calculated, above that less and less. How the box plays to the sides is estimated from its size. Not possible yet: band-pass boxes, passive radiators, Paraflex, compound horns, a port between cone and horn, damping material, and tops with several ways.
+How far to trust it: the calculation gives the same curves as Hornresp, within `0.1 dB` in our tests. The real box also depends on its walls, its bends and its driver. Up to about `300 Hz` a folded horn behaves as calculated, above that less and less. How the box plays to the sides is estimated from its size. Not possible yet: band-pass boxes, passive radiators, Paraflex, compound horns, a port between cone and horn, and damping material.
+
+#### A top with several ways
+
+<!-- screenshot
+app: wss
+scene: wss-guide-11-build-a-top
+regions: [speaker-library-modal]
+padding: 20
+description: Loudspeaker Library modal on the Build from a plan tab, with the low way of a two-way top filled in.
+-->
+
+![Loudspeaker Library with the ways of a top filled in](./images/11-build-a-top.png)
+
+A way is one part of the sound: `Low`, `Mid` or `High`. A top has two to four.
+
+1. **Whose angles do you know?** Those on the data sheet of a horn belong to that horn. Those on the data sheet of a finished box belong to the whole box.
+2. **For each way, what do you have?**
+   - `One line of the data sheet`: the sensitivity, and from where to where it plays. For a horn, take the figures of the driver on that horn.
+   - `A curve as a file`: more exact. A text file with frequency and level (`.frd`, `.txt`, `.csv`), at `2.83 V` and `1 m`.
+   - `Calculate it from driver and box`: for the lowest way, such as a bass horn or a reflex box. Sure up to about `400 Hz`.
+3. **Power and impedance** of each way give the loudest level. Take the continuous power, `AES` or `RMS`, never `Peak`.
+4. **Crossovers:** frequency and slope between two ways.
+5. **Delays and levels between the ways?** These are the settings of the processor: delay, level and polarity of each way. Leave empty what you don't know: the app lines the ways up, brings them to the same level, and says what it took.
+6. **How big is it outside?** Then `Add to my library`, close the window, press `+ Top`, and choose it as the model.
+
+- **Which way sets the loudest level** stands above the result. Often it is the high way, or the low one when the high way is turned down a lot.
+- **Delays matter most.** For 10 of 12 boxes of known makers, lining the ways up gave what the maker does. For the other two, the sound around the crossover was up to `6 dB` off. Type the real settings when you have them.
+- **`Its middle above the bottom`**, the height of the middle of a horn or cone in the box, places the ways above each other. That makes the holes above and below the axis, around the crossovers. Without it they are missing.
+
+How far to trust it: against 12 makers' files, the level inside the angles of the horn was off by about `1 dB`, and `2 dB` at `8 kHz`. Beside and behind the box it is less exact. No top that somebody built was measured for this.
 
 ### Catalog & File Import Tab (`.GLL`, `.CLF`, `.FRD`, `.JSON`)
 

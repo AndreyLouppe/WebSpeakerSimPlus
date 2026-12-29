@@ -12,7 +12,7 @@ import {
   readRecipe,
   type RecipeBox,
   type RecipeSection,
-  type SpeakerRecipe,
+  type BoxRecipe,
 } from './recipe.js';
 
 /** One line of the record: its name and its value. */
@@ -83,7 +83,7 @@ function readCount(value: string): Pick<RecipeDriver, 'count' | 'wiring'> {
 const UNTOUCHED = { powerW: 100, xmaxMm: 5 };
 
 /** Turns a design of Hornresp into a recipe, or names the part that the app cannot calculate. */
-export function readHornrespDesign(text: string, name = 'Hornresp design'): SpeakerRecipe {
+export function readHornrespDesign(text: string, name = 'Hornresp design'): BoxRecipe {
   const entries = toEntries(text);
   // Some names come twice: the driver stands before its refined models, which start at zero
   const first = new Map<string, string>();
@@ -158,7 +158,7 @@ export function readHornrespDesign(text: string, name = 'Hornresp design'): Spea
     assumed.push('Power and Xmax still stand at what Hornresp fills in by itself: left out.');
   }
   const comment = (first.get('Comment') ?? '').slice(0, 80);
-  return readRecipe({
+  const recipe = readRecipe({
     format: RECIPE_FORMAT,
     name: comment || name,
     driver: {
@@ -176,4 +176,6 @@ export function readHornrespDesign(text: string, name = 'Hornresp design'): Spea
     box,
     ...(assumed.length > 0 && { assumed }),
   });
+  // Without ways it can only be a box
+  return recipe as BoxRecipe;
 }

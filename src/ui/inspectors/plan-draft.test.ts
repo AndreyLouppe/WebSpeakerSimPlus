@@ -4,7 +4,7 @@
 /** The form for a plan: areas as people type them, the way to a recipe and back, and what is missing. */
 
 import { describe, expect, it } from 'vitest';
-import { readRecipe, type SpeakerRecipe } from '../../library/recipe/recipe.js';
+import { readRecipe, type BoxRecipe } from '../../library/recipe/recipe.js';
 import {
   EMPTY_PLAN,
   addSection,
@@ -16,7 +16,7 @@ import {
   type PlanDraft,
 } from './plan-draft.js';
 
-const recipe: SpeakerRecipe = {
+const recipe: BoxRecipe = {
   format: 'wss-recipe-v1',
   name: 'Kick',
   maker: 'Somebody',
@@ -53,7 +53,7 @@ const recipe: SpeakerRecipe = {
   },
   assumed: ['The driver exists in several versions.'],
 };
-const boxes: readonly SpeakerRecipe['box'][] = [
+const boxes: readonly BoxRecipe['box'][] = [
   { type: 'closed', volumeL: 80 },
   { type: 'reflex', volumeL: 180.5, port: { areaCm2: 420, lengthCm: 24 } },
   {

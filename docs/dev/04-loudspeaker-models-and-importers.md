@@ -87,7 +87,7 @@ All file imports run 100% locally in the browser and persist imported `SpeakerDe
 
 ### 4.3 Boxes Calculated From a Plan (`src/library/recipe/`)
 
-A **recipe** (`wss-recipe-v1`, JSON) holds what the plan of a box and the data sheet of its driver say. `readRecipe()` is strict: an unknown field, a missing one or a value out of `RECIPE_LIMITS` throws a `RecipeError` that names the field. `SpeakerDefinition.recipe` keeps the recipe with the loudspeaker, so that it can be changed later.
+A **recipe** (`wss-recipe-v1`, JSON) holds what the plan of a box and the data sheets of its drivers say. `readRecipe()` is strict: an unknown field, a missing one or a value out of `RECIPE_LIMITS` throws a `RecipeError` that names the field. `SpeakerDefinition.recipe` keeps the recipe with the loudspeaker, so that it can be changed later.
 
 - **`solveBox()`** solves a small network in the frequency domain: motor and suspension of the driver, chambers as compliances, horns and ports as transmission lines, mouths as pistons that radiate into half space and into each other. Pieces of a horn are cut into short sections with exact matrices for straight tubes. Losses in air and walls are left out, as in Hornresp.
 - **Conventions:** `c = 344 m/s`, `ρ = 1.205 kg/m³` (those of Hornresp), `2.83 V`, `1 m`. `powerDb` is the level from the acoustic power, which Hornresp plots. The app uses `pressureDb`, that on the axis: up to `0.7 dB` more for big mouths.
@@ -95,7 +95,15 @@ A **recipe** (`wss-recipe-v1`, JSON) holds what the plan of a box and the data s
 - **`calculateRecipe()`** hands the curve to `buildSpeakerFromCurve()`, which takes out the floor. The sound starts at the front of the box.
 - **Tests:** textbook formulas for closed and vented boxes, and results that Hornresp exported (`tests/fixtures/hornresp/box-results.json`). Change nothing in `box-model.ts` without them.
 
-The form is `src/ui/inspectors/plan-form.ts`; its state, as typed, and the way to a recipe and back are in `plan-draft.ts`.
+**Tops with several ways** (`ways` in place of `driver` and `box`):
+
+- **Sound of a way:** a level with its range, a curve, or a driver with its box, which goes through the same `solveBox()`. A curve has no phase, so `minimumPhaseRad()` works it out. A curve measured in a large wall loses `6 dB` where the box is small against the wave.
+- **What is missing between the ways** is set way by way. `settleDelays()` lines a way without `delayMs` up with its neighbour, over half an octave to each side of their crossover, and keeps a polarity that is given. A way without `gainDb` comes to the mean level of those that have one, or else of the quietest. `linedUp` and `levelled` of the result name these ways, and its notes tell the reader.
+- **Angles:** `anglesDeg` of a way are those of its horn. `anglesDeg` of the recipe are those of the whole box, which contain its crossovers already: all ways then play from one point, and their places only delay them.
+- **Loudest level:** pink noise through the filters of each way, against its power and, with a driver, its travel. The first way to give up sets the level. Only ISO third octaves are averaged.
+- **How good it is:** `docs/parity/poc-recipes.md`, against 12 makers' files.
+
+The form is `src/ui/inspectors/plan-form.ts`, with `plan-fields.ts` (driver and box) and `top-form.ts` (ways). What is typed, and the way to a recipe and back, are in `plan-draft.ts` and `top-draft.ts`; `any-draft.ts` holds either kind.
 
 ### 4.4 Where the Figures Come From (`src/library/data-sources.ts`)
 

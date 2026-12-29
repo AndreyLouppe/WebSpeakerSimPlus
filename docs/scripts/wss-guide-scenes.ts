@@ -21,6 +21,7 @@ export const WSS_GUIDE_SCENE_IDS = [
   'wss-guide-08-zone-and-env-inspectors',
   'wss-guide-09-speaker-file-import',
   'wss-guide-10-build-from-plan',
+  'wss-guide-11-build-a-top',
 ] as const;
 
 export interface CaptureWssGuideParams {
@@ -49,6 +50,31 @@ const SAMPLE_PLAN = {
   'plan-depth': '70',
   'plan-low-hz': '40',
   'plan-high-hz': '140',
+} as const;
+
+const SAMPLE_TOP = {
+  'plan-name': 'My 12 inch top',
+  'way0-model': '12 inch, 8 ohm',
+  'way0-db': '97',
+  'way0-from': '70',
+  'way0-to': '3000',
+  'way0-powerW': '400',
+  'way0-ohm': '8',
+  'way0-opening': 'ø26',
+  'way0-height': '20',
+  'way1-model': '1 inch on a 90° x 60° horn',
+  'way1-db': '107',
+  'way1-from': '1000',
+  'way1-to': '18000',
+  'way1-powerW': '80',
+  'way1-ohm': '8',
+  'way1-across': '90',
+  'way1-up-down': '60',
+  'way1-height': '48',
+  'plan-crossover-0': '1600',
+  'plan-width': '35',
+  'plan-height': '60',
+  'plan-depth': '35',
 } as const;
 
 const SAMPLE_CLF_TEXT = [
@@ -150,6 +176,12 @@ export async function captureWssGuideScenes({
     await wss.byTestId('plan-type').scrollIntoViewIfNeeded();
     await wss.waitForUiSettled();
     await capturer.capture('wss-guide-10-build-from-plan', page);
+
+    await wss.byTestId('plan-kind').selectOption('top');
+    for (const [id, text] of Object.entries(SAMPLE_TOP)) await wss.byTestId(id).fill(text);
+    await wss.byTestId('way0').scrollIntoViewIfNeeded();
+    await wss.waitForUiSettled();
+    await capturer.capture('wss-guide-11-build-a-top', page);
 
     await wss.byTestId('tab-import-file').click();
     await wss.byTestId('speaker-file-input').setInputFiles({

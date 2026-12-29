@@ -13,7 +13,7 @@ import {
   RecipeError,
   readInnerVolumeL,
   toBoxNetwork,
-  type SpeakerRecipe,
+  type BoxRecipe,
 } from './recipe.js';
 
 const TEST_VOLTS = 2.83;
@@ -49,7 +49,7 @@ const effective = (values: readonly number[]): number =>
 const roundTo = (value: number, digits: number): number => Number(value.toPrecision(digits));
 
 /** Calculates a box. Throws a `RecipeError` fit to be shown when the figures give no result. */
-export function calculateRecipe(recipe: SpeakerRecipe): RecipeResult {
+export function calculateRecipe(recipe: BoxRecipe): RecipeResult {
   const { box, sizeCm } = recipe;
   const driver = settleDriver(recipe.driver);
   if (!driver) {

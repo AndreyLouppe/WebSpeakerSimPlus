@@ -18,6 +18,7 @@ import {
   readPlanText,
   serializeSpeakerToJson,
 } from '../../library/importers/index.js';
+import type { CurveText } from '../../library/importers/curve-text.js';
 import { settleMaxLevel } from '../../library/max-level.js';
 import { listImportNotes } from '../../library/import-notes.js';
 import type { SpeakerDefinition } from '../../library/speaker-schema.js';
@@ -34,13 +35,15 @@ import {
   type CurveDraft,
 } from './curve-form.js';
 import {
-  EMPTY_PLAN,
-  isPlanEmpty,
-  readPlanDraft,
-  startPlanDraft,
-  type PlanDraft,
-} from './plan-draft.js';
-import { calculatePlan, renderPlanForm } from './plan-form.js';
+  calculateDraft,
+  emptyDraft,
+  isDraftEmpty,
+  readDraft,
+  startDraft,
+  type AnyDraft,
+} from './any-draft.js';
+import { renderPlanForm } from './plan-form.js';
+import { withCurve } from './top-draft.js';
 import { NO_FACTS, checkFacts, readLevel, readOptional, readSize } from './speaker-facts.js';
 import {
   USUAL_RANGE_HZ,
@@ -255,7 +258,8 @@ export class WssSpeakerLibraryModal extends LitElement {
         overflow-wrap: anywhere;
       }
 
-      .hint + .form-grid {
+      .hint + .form-grid,
+      .form-title + .hint + .field {
         margin-top: 12px;
       }
 
@@ -284,6 +288,7 @@ export class WssSpeakerLibraryModal extends LitElement {
       .three {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 120px));
+        align-items: end;
         gap: 10px;
       }
 
@@ -348,6 +353,20 @@ export class WssSpeakerLibraryModal extends LitElement {
         font:
           12px/1.4 ui-monospace,
           monospace;
+      }
+      .way {
+        padding: 10px 12px 12px;
+        border: 1px solid var(--_sbus-border-strong);
+        border-radius: var(--_sbus-radius-sm, 3px);
+        gap: 10px;
+      }
+      .way-part {
+        margin: 6px 0 -4px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .way legend {
+        padding: 0 6px;
       }
       .plan-warnings {
         margin: 0 0 10px;
@@ -483,7 +502,10 @@ export class WssSpeakerLibraryModal extends LitElement {
   @state() private curves: readonly CurveDraft[] = [];
 
   /** Plans whose form is still open; the first one is on screen. */
-  @state() private plans: readonly PlanDraft[] = [EMPTY_PLAN];
+  @state() private plans: readonly AnyDraft[] = [emptyDraft('box')];
+
+  /** What was typed in the form of the other kind of plan. */
+  private otherPlan: AnyDraft | null = null;
 
   /** Set once a field of the plan form is left. */
   @state() private isPlanChecked = false;
@@ -581,7 +603,7 @@ export class WssSpeakerLibraryModal extends LitElement {
     if (!files || files.length === 0) return;
     const imported: SpeakerDefinition[] = [];
     const curves: CurveDraft[] = [];
-    const plans: PlanDraft[] = [];
+    const plans: AnyDraft[] = [];
     const refused: string[] = [];
     const known = new Set(this.store.getAllSpeakers().map(({ id }) => id));
 
@@ -590,7 +612,7 @@ export class WssSpeakerLibraryModal extends LitElement {
         const buffer = await file.arrayBuffer();
         const plan = readPlanFile(file.name, buffer);
         if (plan) {
-          plans.push(startPlanDraft(plan));
+          plans.push(startDraft(plan));
           continue;
         }
         const read = readCurveFile(file.name, buffer);
@@ -675,8 +697,10 @@ export class WssSpeakerLibraryModal extends LitElement {
   }
 
   /** Puts plans on top; one that somebody is typing waits behind them. */
-  private openPlans(plans: readonly PlanDraft[], tab: LibraryModalTab = 'plan'): void {
-    this.plans = [...plans, ...this.plans.filter((plan) => !isPlanEmpty(plan))];
+  private openPlans(plans: readonly AnyDraft[], tab: LibraryModalTab = 'plan'): void {
+    const begun = this.otherPlan ? [...this.plans, this.otherPlan] : this.plans;
+    this.otherPlan = null;
+    this.plans = [...plans, ...begun.filter((plan) => !isDraftEmpty(plan))];
     this.isPlanChecked = false;
     this.arePlansNext = tab !== 'plan';
     this.activeTab = tab;
@@ -687,7 +711,7 @@ export class WssSpeakerLibraryModal extends LitElement {
   private changePlan(speakerId: string, recipe: SpeakerRecipe): void {
     const begun = this.plans.find(({ replacesId }) => replacesId === speakerId);
     this.plans = this.plans.filter((plan) => plan !== begun);
-    this.openPlans([begun ?? startPlanDraft(recipe, speakerId)]);
+    this.openPlans([begun ?? startDraft(recipe, speakerId)]);
   }
 
   private focusPlanName(): void {
@@ -706,25 +730,64 @@ export class WssSpeakerLibraryModal extends LitElement {
         : 'This is neither a recipe (it starts with “{” and names the format wss-recipe-v1) nor a design of Hornresp.';
       if (!recipe) return;
       this.pastedPlan = '';
-      this.openPlans([startPlanDraft(recipe)]);
+      this.openPlans([startDraft(recipe)]);
     } catch (error) {
       if (!(error instanceof CurveFileError)) throw error;
       this.pasteError = error.message;
     }
   }
 
-  /** Goes on to the next plan, or back to an empty form. */
+  /** Changes between bass box and top; what was typed for one stays for the way back. */
+  private changePlanKind(kind: AnyDraft['kind']): void {
+    const [draft, ...rest] = this.plans;
+    if (draft.kind === kind) return;
+    this.plans = [this.otherPlan ?? emptyDraft(kind), ...rest];
+    this.otherPlan = draft;
+    this.isPlanChecked = false;
+  }
+
+  /** Puts the curve of a file into a way of the top on screen. */
+  private async readWayCurve(index: number, file: File): Promise<void> {
+    const [before] = this.plans;
+    const buffer = await file.arrayBuffer();
+    let read: CurveText | string;
+    try {
+      read = readCurveFile(file.name, buffer) ?? 'This is no curve as text.';
+    } catch (error) {
+      if (!(error instanceof CurveFileError)) throw error;
+      read = error.message;
+    }
+    const [draft, ...rest] = this.plans;
+    // While the file loaded, the way can have gone: its curve is not one of its neighbour
+    const isSame =
+      before.kind === 'top' && draft.kind === 'top' && before.replacesId === draft.replacesId;
+    if (!isSame || before.ways.length !== draft.ways.length) return;
+    const ways = draft.ways.map((way, i) => (i === index ? withCurve(way, file.name, read) : way));
+    this.plans = [{ ...draft, ways }, ...rest];
+  }
+
+  /** Goes on to the next plan, to what was begun under the other kind, or back to an empty form. */
   private leavePlan(): void {
     const rest = this.plans.slice(1);
-    this.plans = rest.length > 0 ? rest : [EMPTY_PLAN];
+    if (this.otherPlan && !isDraftEmpty(this.otherPlan)) rest.push(this.otherPlan);
+    this.otherPlan = null;
+    this.plans = rest.length > 0 ? rest : [emptyDraft('box')];
+    this.isPlanChecked = false;
+  }
+
+  /** Empties the form, or skips to the next plan; what was begun under the other kind stays there. */
+  private clearPlan(): void {
+    this.statusMessage = '';
+    if (this.plans.length > 1) this.leavePlan();
+    else this.plans = [emptyDraft(this.plans[0].kind)];
     this.isPlanChecked = false;
   }
 
   private addPlan(): void {
     const [draft] = this.plans;
     this.isPlanChecked = true;
-    const { recipe } = readPlanDraft(draft);
-    const calculated = recipe && calculatePlan(recipe);
+    const { recipe } = readDraft(draft);
+    const calculated = recipe && calculateDraft(recipe);
     if (!calculated || 'error' in calculated) {
       void this.updateComplete.then(() => {
         const field =
@@ -735,11 +798,12 @@ export class WssSpeakerLibraryModal extends LitElement {
       });
       return;
     }
-    const { speaker } = calculated.result;
+    const { speaker } = calculated;
     const spk = draft.replacesId === null ? speaker : { ...speaker, id: draft.replacesId };
     this.store.upsertCustomSpeaker(spk);
+    const isNextWaiting = this.plans.length > 1;
     this.leavePlan();
-    if (isPlanEmpty(this.plans[0])) this.showInCatalog(spk);
+    if (!isNextWaiting) this.showInCatalog(spk);
     else this.focusPlanName();
     void this.keepSpeakers(
       [spk],
@@ -830,7 +894,7 @@ export class WssSpeakerLibraryModal extends LitElement {
                     this.store.removeCustomSpeaker(speakerId);
                     // Saving a change of it would bring it back
                     const plans = this.plans.filter((plan) => plan.replacesId !== speakerId);
-                    this.plans = plans.length > 0 ? plans : [EMPTY_PLAN];
+                    this.plans = plans.length > 0 ? plans : [emptyDraft('box')];
                     this.onDeleteCustomSpeaker?.(speakerId);
                   },
                 })
@@ -854,7 +918,7 @@ export class WssSpeakerLibraryModal extends LitElement {
                       draft: this.plans[0],
                       waiting: this.plans.length - 1,
                       isChecked: this.isPlanChecked,
-                      isEmpty: isPlanEmpty(this.plans[0]),
+                      isEmpty: isDraftEmpty(this.plans[0]),
                       pasted: this.pastedPlan,
                       pasteError: this.pasteError,
                       onChange: (draft) => {
@@ -867,12 +931,11 @@ export class WssSpeakerLibraryModal extends LitElement {
                         this.pastedPlan = pasted;
                         this.pasteError = null;
                       },
+                      onKind: (kind) => this.changePlanKind(kind),
+                      onCurveFile: (way, file) => void this.readWayCurve(way, file),
                       onPasteRead: () => this.readPastedPlan(),
                       onAdd: () => this.addPlan(),
-                      onLeave: () => {
-                        this.statusMessage = '';
-                        this.leavePlan();
-                      },
+                      onLeave: () => this.clearPlan(),
                     })
                   : this.curves.length > 0
                     ? renderCurveForm({

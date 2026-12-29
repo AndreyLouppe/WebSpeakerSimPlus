@@ -61,8 +61,14 @@ apps/WebSpeakerSim/
 │   │   ├── recipe/                            # Boxes calculated from a plan and a driver
 │   │   │   ├── box-model.ts                   # Driver, chambers, ports and horns -> level, phase, travel, impedance
 │   │   │   ├── driver.ts                      # Figures of a data sheet -> driver, contradictions named
-│   │   │   ├── recipe.ts                      # Format wss-recipe-v1: reader, limits, network of the box
-│   │   │   ├── recipe-speaker.ts              # Recipe -> loudspeaker, loudest level, warnings
+│   │   │   ├── recipe-reader.ts               # Format wss-recipe-v1: limits, errors that name the field
+│   │   │   ├── recipe.ts                      # Reads either kind of recipe
+│   │   │   ├── box-recipe.ts                  # Bass box: its fields, network of the box
+│   │   │   ├── top-recipe.ts                  # Top with several ways: its fields
+│   │   │   ├── top-curve.ts                   # Curve of a way: units, limits, fewer points
+│   │   │   ├── top-coverage.ts                # Angles of a horn, or of an opening -> pattern
+│   │   │   ├── top-speaker.ts                 # Ways -> delays, levels, sum, loudest level
+│   │   │   ├── recipe-speaker.ts              # Bass box -> loudspeaker, loudest level, warnings
 │   │   │   └── hornresp-design.ts             # Design record of Hornresp -> recipe
 │   │   ├── builtin-speakers.ts                # Built-in tops & subwoofers
 │   │   ├── demo-presets.ts                    # Club, Festival, Auditorium & Arena demo venues

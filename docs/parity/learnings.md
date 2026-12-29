@@ -91,6 +91,9 @@ file, or "reading this file").
 - **L20. Ask back when two people would read an input differently.** `1,800` is 1800 or 1.8, `12 x 40 x 30` an area or a volume. **Why:** a power
   of `1,000` W was taken as 1 W and the level came out 29 dB too low without a word, in F34 and F35. **Enforced by:** `checkNumber()` and
   `readPlanDraft()` refuse it and name the number that they think was meant; a new form takes its numbers through them.
+- **L21. What a file can hold goes through its form unchanged, proven with random files.** **Why:** the form of F39 dropped the power of a way,
+  its place of measurement, a high cut and angles without a word, so that "Change" and "Save" changed the sound. **Enforced by:** `loses nothing
+that a recipe can hold` in `top-draft.test.ts`; a new field of a recipe goes into its generator.
 
 - **L03. Run checks through `npm run gate`, not one by one.** **Why:** the browser tests fail with
   "Executable doesn't exist" when Playwright does not find its own download; the gate points it to the

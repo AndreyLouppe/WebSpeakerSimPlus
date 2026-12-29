@@ -8,7 +8,14 @@
 import { isUsableBalloon } from '../../physics/directivity-balloon.js';
 import { isHornrespDesign, readHornrespDesign } from '../recipe/hornresp-design.js';
 import { calculateRecipe } from '../recipe/recipe-speaker.js';
-import { RECIPE_FORMAT, RecipeError, readRecipe, type SpeakerRecipe } from '../recipe/recipe.js';
+import { calculateTop } from '../recipe/top-speaker.js';
+import {
+  RECIPE_FORMAT,
+  RecipeError,
+  isTopRecipe,
+  readRecipe,
+  type SpeakerRecipe,
+} from '../recipe/recipe.js';
 import type { SpeakerDefinition } from '../speaker-schema.js';
 import { parseClfText } from './clf-importer.js';
 import {
@@ -127,7 +134,7 @@ export async function importSpeakerArrayBuffer(
   if (isGllBytes(bytes) || lower.endsWith('.gll')) return parseGllBuffer(buffer, fileName);
 
   const plan = readPlanFile(fileName, buffer);
-  if (plan) return [calculateRecipe(plan).speaker];
+  if (plan) return [(isTopRecipe(plan) ? calculateTop(plan) : calculateRecipe(plan)).speaker];
 
   const text = decode(bytes);
   if (lower.endsWith('.json')) return [assertUsable(deserializeSpeakerFromJson(text, false))];

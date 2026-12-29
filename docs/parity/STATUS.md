@@ -2,8 +2,8 @@
 
 Written on 27 December 2026, 01:30 UTC, and again at every merge and every stop.
 
-**Next step:** F39 (tops with several ways), the second half of what the user asked for on 29 December with "step 2". Then F36 (instructions for any
-AI), F37 (own site), F38 (shared library), each on the word of the user. Then F16 and F20.
+**Next step:** none is running. Step 2 of the user's plan (F35 and F39) is done. On the word of the user: F36 (instructions for any AI), F37 (own
+site), F38 (shared library), curves at several angles, then F16 and F20.
 
 ## Open
 
@@ -12,6 +12,10 @@ AI), F37 (own site), F38 (shared library), each on the word of the user. Then F1
 
 ## Merged
 
+- **F39 Tops with several ways.** Full gate and review. Two to four ways, each from a line of its data sheet, a curve, or a driver and its box; missing
+  delays, polarities and levels are set and named. Two tops built from data sheets agree with the proof of concept, which was held against 12 makers'
+  files: 10 right at the crossover, 2 up to 6 dB off. Not tried: a top that somebody built and measured, a real phone, Firefox, Safari. The loudest
+  level is the weakest figure. Left: curves at several angles, and the processor settings of the three-way top of the user.
 - **F35 Boxes calculated from a plan.** Full gate and review. Subwoofers and bass bins from the figures of the driver and the sizes of the box, from a
   recipe or from a design of Hornresp. The curves agree with those that Hornresp exported within 0.1 dB, for one public project; no built box was
   measured. Tried on 32 designs of other people: 22 calculated, 8 refused by name, 2 for a limit that is wider now. An endless loop of F34
