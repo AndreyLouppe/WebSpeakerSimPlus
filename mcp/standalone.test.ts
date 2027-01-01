@@ -31,6 +31,10 @@ describe('single file', { timeout: 30_000 }, () => {
     expect(fs.statSync(path.join(folder, 'club.png')).size).toBeGreaterThan(50_000);
   });
 
+  it('holds the instructions for writing a recipe', async () => {
+    expect(await call('call', 'build_speaker', '{}')).toContain('# Write a loudspeaker recipe');
+  });
+
   it('carries the licenses of the packages it contains', () => {
     const text = fs.readFileSync(file, 'utf8');
     for (const name of ['stagebus', 'zod', '@resvg/resvg-wasm', '@expo-google-fonts/inter']) {

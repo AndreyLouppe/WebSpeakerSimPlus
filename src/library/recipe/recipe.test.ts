@@ -11,7 +11,7 @@ import { evaluatePointLevels } from '../../physics/summation-solver.js';
 import { deserializeProjectBundle, serializeProjectBundle } from '../../model/session-storage.js';
 import { getDemoPresetById } from '../demo-presets.js';
 import { deserializeSpeakerFromJson, serializeSpeakerToJson } from '../importers/frd-importer.js';
-import { importSpeakerArrayBuffer, readPlanText } from '../importers/index.js';
+import { importSpeakerArrayBuffer, readPlans } from '../importers/index.js';
 import { RECIPE_AIR_DENSITY as RHO, RECIPE_SOUND_SPEED as C, solveBox } from './box-model.js';
 import { settleDriver, type RecipeDriver } from './driver.js';
 import { calculateRecipe } from './recipe-speaker.js';
@@ -247,6 +247,16 @@ describe('loudspeaker from a recipe', () => {
 });
 
 describe('tapped horn with a chamber', () => {
+  it('warns when the cone plays at two places close together', () => {
+    const warn = (coneAt: readonly [number, number]): string =>
+      calculateRecipe({
+        ...tapped,
+        box: { ...tapped.box, coneAt } as BoxRecipe['box'],
+      }).warnings.join(' ');
+    expect(warn([1, 3])).not.toContain('The cone plays');
+    expect(warn([2, 3])).toContain('only 32 cm apart, and the horn is 291 cm long');
+  });
+
   it('meets the level that its designer published from Hornresp', () => {
     // An 18 inch tapped horn, design published with "96.344 dB at 36.75 Hz" (2.83 V, half space)
     const driver = {
@@ -290,19 +300,19 @@ describe('recipes in files', () => {
     const [speaker] = await importSpeakerArrayBuffer('box.json', buffer as ArrayBuffer);
     expect(speaker.recipe).toEqual(tapped);
     expect(speaker.description).toBe('Calculated from its plan: tapped horn with 18 inch.');
-    expect(readPlanText('{"format":"wss-speaker-v1"}')).toBeNull();
-    expect(() => readPlanText('{"format":"wss-recipe-v1", "name":')).toThrow('cut off');
+    expect(readPlans('{"format":"wss-speaker-v1"}').recipes).toEqual([]);
+    expect(() => readPlans('{"format":"wss-recipe-v1", "name":')).toThrow('cut off');
   });
 
   it('are read at once, however odd the text', () => {
     const head = 'Ang = 2.0 x Pi\nEg = 2.83\n';
     const start = performance.now();
     for (const odd of [' '.repeat(190_000), '\n'.repeat(190_000), 'a '.repeat(90_000)]) {
-      expect(() => readPlanText(head + odd)).toThrow(RecipeError);
-      expect(readPlanText(odd)).toBeNull();
+      expect(() => readPlans(head + odd)).toThrow(RecipeError);
+      expect(readPlans(odd).recipes).toEqual([]);
     }
     expect(performance.now() - start).toBeLessThan(2000);
-    expect(readPlanText(head + ' '.repeat(300_000))).toBeNull();
+    expect(readPlans(head + ' '.repeat(300_000)).recipes).toEqual([]);
   });
 
   it('say which field is wrong', () => {

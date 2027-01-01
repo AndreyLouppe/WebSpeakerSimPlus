@@ -30,6 +30,7 @@ const LINE_BOX = 'builtin-line-8-100';
 const TOOLS = [
   'align_groups',
   'auto_splay',
+  'build_speaker',
   'create_project',
   'describe_project',
   'edit_project',
@@ -93,7 +94,7 @@ function crowded(): ProjectJson {
 }
 
 describe('F26 AC1, AC9: over the protocol', () => {
-  it('describes itself and its ten tools, in texts that are not cut', async () => {
+  it('describes itself and its tools, in texts that are not cut', async () => {
     const instructions = client.getInstructions() ?? '';
     expect(instructions.length).toBeGreaterThan(100);
     expect(instructions.length).toBeLessThan(2048);
@@ -138,6 +139,9 @@ describe('F26 AC1, AC9: over the protocol', () => {
       evaluate_points: { project: FILE, bands: [63] },
       sweep: { project: FILE, vary: { 'grp-subs.delayMs': [0, 1] }, bands: [63] },
       render_view: { project: FILE, width: 400 },
+      build_speaker: {
+        recipe: fs.readFileSync('skills/speaker-recipe/examples/reflex.json', 'utf8'),
+      },
     };
     expect(Object.keys(calls).sort()).toEqual(TOOLS);
     for (const [name, args] of Object.entries(calls)) {

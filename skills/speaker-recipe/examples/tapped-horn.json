@@ -1,0 +1,33 @@
+{
+  "format": "wss-recipe-v1",
+  "name": "Example tapped horn, one 18 inch",
+  "links": ["https://example.com/plan-of-the-horn"],
+  "sizeCm": { "width": 60, "height": 110, "depth": 90 },
+  "bandHz": [35, 100],
+  "driver": {
+    "model": "Example 18 inch",
+    "link": "https://example.com/data-sheet-of-the-driver",
+    "ohm": 8,
+    "powerW": 1000,
+    "xmaxMm": 9,
+    "sdCm2": 1200,
+    "reOhm": 5,
+    "leMh": 1.5,
+    "fsHz": 35,
+    "blTm": 25,
+    "mmsG": 200,
+    "qms": 7,
+    "qes": 0.35
+  },
+  "box": {
+    "type": "tapped-horn",
+    "horn": [
+      { "fromCm2": 600, "toCm2": 700, "lengthCm": 30 },
+      { "toCm2": 1400, "lengthCm": 110 },
+      { "toCm2": 2200, "lengthCm": 90 },
+      { "toCm2": 2600, "lengthCm": 40 }
+    ],
+    "coneAt": [1, 3]
+  },
+  "assumed": ["Lengths along the middle line were measured on the drawing, good to about 5 %."]
+}

@@ -18,7 +18,7 @@ import { sampleDirectivityBalloon } from '../../physics/directivity-balloon.js';
 import { evaluatePointLevels } from '../../physics/summation-solver.js';
 import { getDemoPresetById } from '../demo-presets.js';
 import { deserializeSpeakerFromJson, serializeSpeakerToJson } from '../importers/frd-importer.js';
-import { importSpeakerArrayBuffer, readPlanText } from '../importers/index.js';
+import { importSpeakerArrayBuffer, readPlans } from '../importers/index.js';
 import { RecipeError, isTopRecipe, readRecipe, type TopRecipe } from './recipe.js';
 import { coverageDb, readHalfAngles } from './top-coverage.js';
 import { readLevelCurve, reduceCurve } from './top-curve.js';
@@ -357,6 +357,28 @@ describe('tops from recipes', () => {
     expect(half.notes.join()).toContain('not given for High');
   });
 
+  it('take 90 by 60 degrees for a high way without angles, and say so', () => {
+    const bare = patchWay(patchWay(twoWay, 0, { anglesDeg: undefined }), 1, {
+      anglesDeg: undefined,
+    });
+    const { speaker } = calculateTop(bare);
+    const at = (meridian: number, polar: number): number =>
+      sampleDirectivityBalloon(speaker.balloon, polar, meridian, 8000).magnitudeDb -
+      sampleDirectivityBalloon(speaker.balloon, 0, meridian, 8000).magnitudeDb;
+    expect(at(0, 45)).toBeCloseTo(-6, 0);
+    expect(at(90, 30)).toBeCloseTo(-6, 0);
+    const notes = speaker.importNotes?.join(' ');
+    expect(notes).toContain('Angles not given for Low: estimated from the size.');
+    expect(notes).toContain('Angles not given for High: 90 by 60 degrees taken');
+    expect(calculateTop(twoWay).speaker.importNotes?.join(' ')).not.toContain('Angles not');
+
+    // A dome has no horn: its angles come from its own size
+    const dome = patchWay(bare, 1, { mouthCm: [2.5, 2.5], measuredIn: 'wall' });
+    expect(calculateTop(dome).notes.join(' ')).toContain(
+      'Angles not given for Low, High: estimated from the size.',
+    );
+  });
+
   it('take angles of the whole box for the box, and those of a horn for that horn', () => {
     const at = (recipe: TopRecipe, meridian: number, polar: number, hz: number): number => {
       const { balloon } = calculateTop(recipe).speaker;
@@ -439,9 +461,9 @@ describe('tops from recipes', () => {
 describe('recipes of tops', () => {
   it('are read out of a file and out of pasted text', async () => {
     const text = JSON.stringify(threeWay);
-    const read = readPlanText(text);
-    expect(read && isTopRecipe(read)).toBe(true);
-    expect(read).toEqual(threeWay);
+    const { recipes: read } = readPlans(text);
+    expect(read.every(isTopRecipe)).toBe(true);
+    expect(read).toEqual([threeWay]);
     const [speaker] = await importSpeakerArrayBuffer(
       'top.json',
       new TextEncoder().encode(text).buffer as ArrayBuffer,

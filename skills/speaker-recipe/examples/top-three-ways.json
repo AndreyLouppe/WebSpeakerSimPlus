@@ -1,0 +1,80 @@
+{
+  "format": "wss-recipe-v1",
+  "name": "Example top, 12 inch, 6 inch and 1 inch",
+  "links": ["https://example.com/plan-of-the-top"],
+  "sizeCm": { "width": 45, "height": 90, "depth": 45 },
+  "ways": [
+    {
+      "name": "Low",
+      "driver": {
+        "model": "Example 12 inch",
+        "link": "https://example.com/data-sheet-12-inch",
+        "ohm": 8,
+        "powerW": 450,
+        "xmaxMm": 6,
+        "sdCm2": 530,
+        "reOhm": 5.5,
+        "leMh": 1,
+        "fsHz": 50,
+        "blTm": 18,
+        "mmsG": 60,
+        "qms": 6
+      },
+      "box": {
+        "type": "reflex",
+        "volumeL": 50,
+        "port": { "areaCm2": 250, "lengthCm": 15 }
+      },
+      "mouthCm": [26, 26],
+      "heightCm": 25,
+      "lowpass": { "hz": 450, "type": "linkwitz-riley-24" }
+    },
+    {
+      "name": "Mid",
+      "model": "Example 6 inch on an example horn",
+      "link": "https://example.com/data-sheet-6-inch",
+      "ohm": 8,
+      "powerW": 150,
+      "level": { "db": 104, "fromHz": 300, "toHz": 3000 },
+      "measuredIn": "free",
+      "anglesDeg": [80, 60],
+      "mouthCm": [34, 28],
+      "heightCm": 62,
+      "depthCm": 20,
+      "highpass": { "hz": 450, "type": "linkwitz-riley-24" },
+      "lowpass": { "hz": 1800, "type": "linkwitz-riley-24" }
+    },
+    {
+      "name": "High",
+      "model": "Example 1 inch driver on an example horn",
+      "link": "https://example.com/data-sheet-1-inch",
+      "ohm": 8,
+      "powerW": 70,
+      "curve": [
+        [800, 101],
+        [1000, 106],
+        [1500, 109],
+        [2000, 110],
+        [3000, 109],
+        [4000, 108],
+        [6000, 106],
+        [8000, 105],
+        [10000, 104],
+        [12500, 103],
+        [16000, 100],
+        [20000, 92]
+      ],
+      "measuredIn": "free",
+      "anglesDeg": [90, 60],
+      "mouthCm": [20, 14],
+      "heightCm": 83,
+      "depthCm": 10,
+      "highpass": { "hz": 1800, "type": "linkwitz-riley-24" }
+    }
+  ],
+  "assumed": [
+    "Crossovers at 450 and 1800 Hz: the plan does not say them.",
+    "Curve of the high driver: read off the picture in its data sheet.",
+    "Depth of the horns: 20 and 10 cm, read off the drawing."
+  ]
+}

@@ -41,18 +41,19 @@ you replace the assistant's changes.
 
 ## Tools
 
-| Tool                | What it does                                                                         |
-| ------------------- | ------------------------------------------------------------------------------------ |
-| `list_speakers`     | Loudspeakers built in or stored in a project, with beam widths                       |
-| `create_project`    | New project: empty, from a demo venue, or a copy                                     |
-| `describe_project`  | Everything in a project, with the IDs and the likely mistakes                        |
-| `edit_project`      | Adds, changes, removes, activates a set; all or nothing; can write to another file   |
-| `align_groups`      | Delays and polarities that bring groups in phase at one place                        |
-| `auto_splay`        | Proposes the tilt and the angles of a line array, with figures per band; can apply   |
-| `evaluate_coverage` | Level and evenness on the zones, per band, for one project or several                |
-| `evaluate_points`   | Levels at microphones, points, along a line or a section; each group alone; arrivals |
-| `sweep`             | Tries many settings, ranks them, and can align the groups again for each combination |
-| `render_view`       | Plan or section picture, as in the app                                               |
+| Tool                | What it does                                                                                                          |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `list_speakers`     | Loudspeakers built in or stored in a project, with beam widths                                                        |
+| `build_speaker`     | Calculates a box or a top from a recipe, checks the recipe, saves the loudspeaker; without a recipe: how to write one |
+| `create_project`    | New project: empty, from a demo venue, or a copy                                                                      |
+| `describe_project`  | Everything in a project, with the IDs and the likely mistakes                                                         |
+| `edit_project`      | Adds, changes, removes, activates a set; all or nothing; can write to another file                                    |
+| `align_groups`      | Delays and polarities that bring groups in phase at one place                                                         |
+| `auto_splay`        | Proposes the tilt and the angles of a line array, with figures per band; can apply                                    |
+| `evaluate_coverage` | Level and evenness on the zones, per band, for one project or several                                                 |
+| `evaluate_points`   | Levels at microphones, points, along a line or a section; each group alone; arrivals                                  |
+| `sweep`             | Tries many settings, ranks them, and can align the groups again for each combination                                  |
+| `render_view`       | Plan or section picture, as in the app                                                                                |
 
 When a part of the sources or areas is off, every calculation and picture begins with what is on:
 `Sources on: Subs only (2 of 5) / Areas on: 1 of 2`, `sourcesOn` and `areasOn` in the data.

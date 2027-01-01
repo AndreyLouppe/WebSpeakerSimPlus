@@ -496,6 +496,20 @@ description: Loudspeaker Library modal on the Build from a plan tab, with the dr
 
 For a loudspeaker that you build yourself. Type what the plan and the data sheets of the drivers say, and the app calculates the curve and the loudest level. First choose what you build: `A subwoofer or bass bin`, or `A top with several ways`.
 
+#### Let an AI read the plan
+
+You have a drawing, a PDF or a screenshot, and don't want to type every figure? Any AI chat that reads pictures can do it.
+
+1. Open `Let an AI fill in the form, or paste a recipe`, and click `Copy instructions for an AI`.
+2. Paste them into the chat, send the plan with them, and name the exact model of each driver. Answer what it asks.
+3. Copy its whole answer, paste it into the field, and click `Fill in the form`.
+4. Look at the result, and at the list `Taken by the recipe because the plan does not say it`: these are the guesses of the AI. Correct what you know better, then `Add to my library`.
+
+- **The app names a mistake?** Click `Copy this for the AI`, paste it into the same chat, and bring the new answer back: it takes the place of the one before. When a text holds several versions of a recipe, the app takes the last one and says so.
+- **Check three things yourself,** because an AI misreads drawings: the outer size, the length of the horn, and the figures of the driver against its data sheet.
+- **Nothing is sent by the app.** You carry the text, and choose the AI. What you put into the chat goes to its provider.
+- **An assistant with tools** can go further: with the [MCP server](../mcp/README.md), it calculates the recipe itself (`build_speaker`), corrects it, and puts the loudspeaker into your project. The instructions are also a skill, in `skills/speaker-recipe/`.
+
 #### A subwoofer or bass bin
 
 1. **Which driver?** The figures stand under `Thiele-Small` on its data sheet. Needed are `Fs`, `Re`, `Sd`, and either `Bl` with `Mms`, or `Qes` with `Vas`. With `Power`, `Impedance` and `Xmax` the app works out the loudest level. Without `Xmax` it counts the power only, which can be too much in the bass. Without power or impedance it takes a cautious guess.
@@ -508,7 +522,7 @@ For a loudspeaker that you build yourself. Type what the plan and the data sheet
 - **What sets the loudest level:** the power of the driver, or how far its cone can move. The form says which, and at which power the cone reaches its `Xmax`.
 - **Yellow lines** name what does not fit: figures of the driver that contradict each other, a box smaller than the air in it, a port so small that it makes noise.
 - **`Change`** in the catalog opens the plan again. The change also reaches the boxes that you have placed. The plan stays in the project and in the `JSON` file.
-- **I have a recipe or a Hornresp design:** paste the text, or drop the file on `Import a file`. It fills in the form. In Hornresp, a design is saved with `File > Export > Hornresp Record`. A recipe is a small text file with the same figures, which somebody sends you or an AI writes from a plan.
+- **A recipe or a Hornresp design:** open `Let an AI fill in the form, or paste a recipe` and paste the text there, or drop the file on `Import a file`. It fills in the form. In Hornresp, a design is saved with `File > Export > Hornresp Record`. A recipe is a small text file with the same figures, which somebody sends you or an AI writes from a plan.
 
 How far to trust it: the calculation gives the same curves as Hornresp, within `0.1 dB` in our tests. The real box also depends on its walls, its bends and its driver. Up to about `300 Hz` a folded horn behaves as calculated, above that less and less. How the box plays to the sides is estimated from its size. Not possible yet: band-pass boxes, passive radiators, Paraflex, compound horns, a port between cone and horn, and damping material.
 

@@ -12,6 +12,7 @@ import {
   BOX_NAMES,
   RecipeError,
   readInnerVolumeL,
+  readTapStretch,
   toBoxNetwork,
   type BoxRecipe,
 } from './recipe.js';
@@ -29,6 +30,8 @@ const SURE_HZ = 300;
 const CREST = 2;
 /** Air faster than that in a port is heard, and the bass gets less than calculated. */
 const FAST_AIR = 30;
+/** Share of the horn between the two places of the cone: 0.38 to 0.86 in four published tapped horns, 0.14 in a wrong reading. */
+const SHORTEST_TAP_STRETCH = 0.3;
 
 /** A calculated box. */
 export interface RecipeResult {
@@ -39,6 +42,10 @@ export interface RecipeResult {
   readonly limitedBy: 'power' | 'travel' | null;
   /** Power of all drivers together at which the cone reaches its Xmax, null without Xmax. */
   readonly travelPowerW: number | null;
+  /** What the calculation took because the recipe does not say it. */
+  readonly notes: readonly string[];
+  /** What to set in the processor, null when nothing has to be. */
+  readonly advice: string | null;
   /** What the reader should check. */
   readonly warnings: readonly string[];
 }
@@ -123,6 +130,12 @@ export function calculateRecipe(recipe: BoxRecipe): RecipeResult {
       );
     }
   }
+  const tap = readTapStretch(box);
+  if (tap && tap.betweenCm < SHORTEST_TAP_STRETCH * tap.hornCm) {
+    warnings.push(
+      `The cone plays into the horn at two places only ${Math.round(tap.betweenCm)} cm apart, and the horn is ${Math.round(tap.hornCm)} cm long. In a tapped horn, most of the horn lies between them. Check where the cone plays: with a wrong place the bass is missing.`,
+    );
+  }
   const loudVolts = powerVolts === null ? null : Math.min(powerVolts, travelVolts ?? Infinity);
   const port = network.mouths.findIndex(({ at }) => at === 'port');
   if (port >= 0 && loudVolts !== null) {
@@ -147,8 +160,7 @@ export function calculateRecipe(recipe: BoxRecipe): RecipeResult {
   }
 
   const model = recipe.driver.model ?? 'a driver without a name';
-  const importNotes = [
-    ...(recipe.assumed ?? []),
+  const notes = [
     ...driver.notes,
     ...(speaker.importNotes ?? []),
     ...(recipe.bandHz
@@ -157,13 +169,11 @@ export function calculateRecipe(recipe: BoxRecipe): RecipeResult {
           `Range not given: read off the curve, up to ${USUAL_TOP_HZ} Hz at most. Type the one that you use.`,
         ]),
     ...(powerW && ohm ? [] : ['Power or impedance of the driver not given.']),
-    ...(box.type === 'closed'
-      ? []
-      : [
-          `Set a high-pass near ${Math.round(lowHz)} Hz: below its range the cone moves far and is hardly heard.`,
-        ]),
-    ...warnings,
   ];
+  const advice =
+    box.type === 'closed'
+      ? null
+      : `Set a high-pass near ${Math.round(lowHz)} Hz: below its range the cone moves far and is hardly heard.`;
   return {
     speaker: {
       ...speaker,
@@ -172,7 +182,12 @@ export function calculateRecipe(recipe: BoxRecipe): RecipeResult {
       // The calculation is that of the sound at the front, not in the middle of the box
       soundOffsetM: { x: speaker.dimensionsMeters.depth / 2, y: 0, z: 0 },
       description: `Calculated from its plan: ${BOX_NAMES[box.type]} with ${drivers > 1 ? `${drivers} × ` : ''}${model}.`,
-      importNotes,
+      importNotes: [
+        ...(recipe.assumed ?? []),
+        ...notes,
+        ...(advice === null ? [] : [advice]),
+        ...warnings,
+      ],
       recipe,
     },
     curve,
@@ -183,6 +198,8 @@ export function calculateRecipe(recipe: BoxRecipe): RecipeResult {
           ? 'travel'
           : 'power',
     travelPowerW: travelVolts !== null && ohms ? roundTo(travelVolts ** 2 / ohms, 2) : null,
+    notes,
+    advice,
     warnings,
   };
 }

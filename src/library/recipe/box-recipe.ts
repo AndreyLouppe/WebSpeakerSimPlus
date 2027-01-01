@@ -322,3 +322,13 @@ export function readInnerVolumeL(box: RecipeBox): number {
     ('frontChamber' in box ? (box.frontChamber?.volumeL ?? 0) : 0)
   );
 }
+
+/** Length of a tapped horn, and of the part between the two places where its cone plays; null for other boxes. */
+export function readTapStretch(
+  box: RecipeBox,
+): { readonly betweenCm: number; readonly hornCm: number } | null {
+  if (box.type !== 'tapped-horn') return null;
+  const addUp = (pieces: typeof box.horn): number =>
+    pieces.reduce((sum, { lengthCm }) => sum + lengthCm, 0);
+  return { betweenCm: addUp(box.horn.slice(...box.coneAt)), hornCm: addUp(box.horn) };
+}

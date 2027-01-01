@@ -92,6 +92,8 @@ export interface TopDraft {
   /** Kept as they came. */
   readonly links?: readonly string[];
   readonly assumed?: readonly string[];
+  /** Out of an answer that the app could not calculate: the next answer takes its place. */
+  readonly isRefused?: boolean;
   readonly replacesId: string | null;
 }
 

@@ -9,13 +9,8 @@ import { isUsableBalloon } from '../../physics/directivity-balloon.js';
 import { isHornrespDesign, readHornrespDesign } from '../recipe/hornresp-design.js';
 import { calculateRecipe } from '../recipe/recipe-speaker.js';
 import { calculateTop } from '../recipe/top-speaker.js';
-import {
-  RECIPE_FORMAT,
-  RecipeError,
-  isTopRecipe,
-  readRecipe,
-  type SpeakerRecipe,
-} from '../recipe/recipe.js';
+import { findRecipes, type FoundRecipes } from '../recipe/recipe-text.js';
+import { isTopRecipe } from '../recipe/recipe.js';
 import type { SpeakerDefinition } from '../speaker-schema.js';
 import { parseClfText } from './clf-importer.js';
 import {
@@ -80,28 +75,27 @@ const decode = (bytes: Uint8Array): string =>
 /** No plan is longer than this many characters. */
 const MAX_PLAN_LENGTH = 200_000;
 
-/** The plan in a text: a recipe or a design of Hornresp. Null for a text that is neither. */
-export function readPlanText(text: string, name?: string): SpeakerRecipe | null {
-  if (text.length > MAX_PLAN_LENGTH) return null;
-  if (isHornrespDesign(text)) return readHornrespDesign(text, name);
-  if (!/^\uFEFF?\s*\{/.test(text)) return null;
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text.replace(/^\uFEFF/, ''));
-  } catch {
-    // A loudspeaker file that is cut off has a message of its own
-    if (!text.includes(RECIPE_FORMAT)) return null;
-    throw new RecipeError('This recipe is cut off or damaged: it is not valid JSON.');
-  }
-  return (raw as { format?: unknown }).format === RECIPE_FORMAT ? readRecipe(raw) : null;
+const NO_PLANS: FoundRecipes = { recipes: [], renewed: [] };
+
+/**
+ * The plans in a text: a design of Hornresp, or the recipes in it, also between the sentences of an AI, without
+ * those that `isKnown` tells. Empty for a text that holds none, and for a loudspeaker file, which keeps its own recipe.
+ */
+export function readPlans(
+  text: string,
+  { name, isKnown }: { readonly name?: string; readonly isKnown?: (raw: unknown) => boolean } = {},
+): FoundRecipes {
+  if (text.length > MAX_PLAN_LENGTH) return NO_PLANS;
+  if (isHornrespDesign(text)) return { ...NO_PLANS, recipes: [readHornrespDesign(text, name)] };
+  return text.includes('"balloon"') ? NO_PLANS : findRecipes(text, isKnown);
 }
 
-/** The plan of a file that holds one, null for any other file. */
-export function readPlanFile(fileName: string, buffer: ArrayBuffer): SpeakerRecipe | null {
+/** The plans of a file that holds some, empty for any other file. */
+export function readPlanFile(fileName: string, buffer: ArrayBuffer): FoundRecipes {
   const bytes = new Uint8Array(buffer);
   // A loudspeaker file of some megabytes is not read twice
-  if (isGllBytes(bytes) || bytes.byteLength > MAX_PLAN_LENGTH) return null;
-  return readPlanText(decode(bytes), nameAfterFile(fileName));
+  if (isGllBytes(bytes) || bytes.byteLength > MAX_PLAN_LENGTH) return NO_PLANS;
+  return readPlans(decode(bytes), { name: nameAfterFile(fileName) });
 }
 
 /**
@@ -133,8 +127,12 @@ export async function importSpeakerArrayBuffer(
   const bytes = new Uint8Array(buffer);
   if (isGllBytes(bytes) || lower.endsWith('.gll')) return parseGllBuffer(buffer, fileName);
 
-  const plan = readPlanFile(fileName, buffer);
-  if (plan) return [(isTopRecipe(plan) ? calculateTop(plan) : calculateRecipe(plan)).speaker];
+  const { recipes: plans } = readPlanFile(fileName, buffer);
+  if (plans.length > 0) {
+    return plans.map(
+      (plan) => (isTopRecipe(plan) ? calculateTop(plan) : calculateRecipe(plan)).speaker,
+    );
+  }
 
   const text = decode(bytes);
   if (lower.endsWith('.json')) return [assertUsable(deserializeSpeakerFromJson(text, false))];

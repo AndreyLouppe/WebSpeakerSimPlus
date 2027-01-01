@@ -79,7 +79,12 @@ export async function loadSpeakers(
     if ('spec' in request) speakers.push(buildSpeakerFromSpec(request.spec));
     else speakers.push(...(await readSpeakerFile(root, request)));
   }
+  checkNewSpeakers(speakers);
+  return speakers;
+}
 
+/** Refuses an ID that a project cannot store. */
+export function checkNewSpeakers(speakers: readonly SpeakerDefinition[]): void {
   const builtIn = getBuiltinSpeakerMap();
   const seen = new Set<string>();
   for (const { id } of speakers) {
@@ -89,7 +94,6 @@ export async function loadSpeakers(
     if (seen.has(id)) throw new ToolError(`Two of the new loudspeakers have the ID "${id}".`);
     seen.add(id);
   }
-  return speakers;
 }
 
 function toCurveOptions(facts: CurveFactsInput): Partial<FrdImportOptions> {
@@ -130,7 +134,10 @@ async function readSpeakerFile(
   let speakers: SpeakerDefinition[];
   try {
     const buffer = new Uint8Array(bytes).buffer;
-    if (request.curve && (readPlanFile(fileName, buffer) || !readCurveFile(fileName, buffer))) {
+    if (
+      request.curve &&
+      (readPlanFile(fileName, buffer).recipes.length > 0 || !readCurveFile(fileName, buffer))
+    ) {
       throw new ToolError(`"${fileName}" says all about its box itself: leave out "curve".`);
     }
     speakers = await importSpeakerArrayBuffer(

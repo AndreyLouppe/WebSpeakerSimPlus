@@ -103,6 +103,8 @@ A **recipe** (`wss-recipe-v1`, JSON) holds what the plan of a box and the data s
 - **Loudest level:** pink noise through the filters of each way, against its power and, with a driver, its travel. The first way to give up sets the level. Only ISO third octaves are averaged.
 - **How good it is:** `docs/parity/poc-recipes.md`, against 12 makers' files.
 
+**Recipes written by an AI.** `skills/speaker-recipe/` holds the instructions, the format with all limits, and examples. `ai-instructions.ts` joins these files into one text, which the button `Copy instructions for an AI` and the MCP tool `build_speaker` hand out. `findRecipes()` in `recipe-text.ts` takes the recipes out of an answer, whatever stands around them: code blocks, sentences, typographic quotes, inch signs inside a text, remarks, a comma too many. Everything else has to be right: `readRecipe()` names the field, and the user can copy that message back to the AI.
+
 The form is `src/ui/inspectors/plan-form.ts`, with `plan-fields.ts` (driver and box) and `top-form.ts` (ways). What is typed, and the way to a recipe and back, are in `plan-draft.ts` and `top-draft.ts`; `any-draft.ts` holds either kind.
 
 ### 4.4 Where the Figures Come From (`src/library/data-sources.ts`)

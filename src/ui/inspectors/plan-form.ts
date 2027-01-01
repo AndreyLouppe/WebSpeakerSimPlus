@@ -7,9 +7,11 @@ import { html, nothing, type TemplateResult } from 'lit';
 import 'stagebus/audio-ui';
 import { buildAcousticProfileSummary } from 'stagebus/contracts';
 import { toWssSpeakerJson } from '../../library/importers/frd-importer.js';
-import { calculateDraft, readDraft, type AnyDraft } from './any-draft.js';
+import { describeRecipe } from '../../library/recipe/describe-recipe.js';
+import { readDraft, type AnyDraft } from './any-draft.js';
 import type { PlanDraft, PlanQuestion } from './plan-draft.js';
 import { renderPlanFields } from './plan-fields.js';
+import { renderRecipePaste, type PasteState } from './recipe-paste.js';
 import { renderError, renderNumberField } from './speaker-facts.js';
 import { renderTopFields } from './top-form.js';
 
@@ -29,15 +31,14 @@ export interface PlanFormParams {
   /** Whether to name what is wrong: not while the first number is typed. */
   readonly isChecked: boolean;
   readonly isEmpty: boolean;
-  /** Text in the field for a recipe, and why it could not be read. */
-  readonly pasted: string;
-  readonly pasteError: string | null;
+  /** The way over an AI, above the form. */
+  readonly paste: PasteState;
   readonly onChange: (draft: AnyDraft) => void;
   /** Changes to the other kind of plan; what is typed is kept for the way back. */
   readonly onKind: (kind: AnyDraft['kind']) => void;
   readonly onCurveFile: (way: number, file: File) => void;
   readonly onCheck: () => void;
-  readonly onPasteInput: (text: string) => void;
+  readonly onPaste: (patch: Partial<PasteState>) => void;
   readonly onPasteRead: () => void;
   readonly onAdd: () => void;
   readonly onLeave: () => void;
@@ -108,7 +109,7 @@ export function renderPlanForm(params: PlanFormParams): TemplateResult {
     `;
   };
 
-  const calculated = reading.recipe ? calculateDraft(reading.recipe) : null;
+  const calculated = reading.recipe ? describeRecipe(reading.recipe) : null;
   const isTop = draft.kind === 'top';
   const isChange = draft.replacesId !== null;
 
@@ -125,8 +126,8 @@ export function renderPlanForm(params: PlanFormParams): TemplateResult {
         ${isChange ? `Change “${draft.name}”` : 'A loudspeaker from its plan'}
       </h3>
       <p class="hint">
-        Type what the plan and the data sheets of the drivers say. The app calculates the curve and
-        the level. The result is as good as these figures.
+        ${isChange ? 'Change what the plan and the data sheets of the drivers say.' : 'Type what the plan and the data sheets of the drivers say, or let an AI read them for you.'}
+        The app calculates the curve and the level. The result is as good as these figures.
       </p>
       ${
         isChange
@@ -153,37 +154,11 @@ export function renderPlanForm(params: PlanFormParams): TemplateResult {
       ${
         isChange
           ? nothing
-          : html`
-              <details class="paste">
-                <summary data-testid="plan-paste-open">
-                  I have a recipe or a Hornresp design
-                </summary>
-                <label for="plan-paste"
-                  >Paste its text here, or drop the file under “Import a file”.</label
-                >
-                <textarea
-                  id="plan-paste"
-                  name="plan-paste"
-                  rows="5"
-                  spellcheck="false"
-                  data-testid="plan-paste"
-                  .value=${params.pasted}
-                  @input=${(ev: Event) => params.onPasteInput(typed(ev))}
-                ></textarea>
-                ${renderError('plan-paste-error', params.pasteError)}
-                <div>
-                  <button
-                    type="button"
-                    class="sbus-btn"
-                    data-testid="btn-read-plan"
-                    ?disabled=${params.pasted.trim() === ''}
-                    @click=${params.onPasteRead}
-                  >
-                    Fill in the form
-                  </button>
-                </div>
-              </details>
-            `
+          : renderRecipePaste({
+              state: params.paste,
+              onChange: params.onPaste,
+              onRead: params.onPasteRead,
+            })
       }
 
       <div class="form-grid">

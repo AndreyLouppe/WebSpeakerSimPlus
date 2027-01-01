@@ -170,7 +170,8 @@ export function renderTopFields(params: TopFieldsParams): TemplateResult {
               </div>
               <p class="hint">
                 Is the level given for 1 W? Then it is right for 8 ohm. Add 3 dB for 4 ohm, take off
-                3 dB for 16 ohm.
+                3 dB for 16 ohm. Two such drivers side by side in this way? Add 6 dB when they are
+                connected in parallel, nothing in series.
               </p>
             `
           : html`

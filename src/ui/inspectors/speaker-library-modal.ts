@@ -15,7 +15,6 @@ import {
   importSpeakerArrayBuffer,
   readCurveFile,
   readPlanFile,
-  readPlanText,
   serializeSpeakerToJson,
 } from '../../library/importers/index.js';
 import type { CurveText } from '../../library/importers/curve-text.js';
@@ -23,6 +22,7 @@ import { settleMaxLevel } from '../../library/max-level.js';
 import { listImportNotes } from '../../library/import-notes.js';
 import type { SpeakerDefinition } from '../../library/speaker-schema.js';
 import { buildSpeakerFromSpec } from '../../library/spec-builder.js';
+import { describeRecipe } from '../../library/recipe/describe-recipe.js';
 import type { SpeakerRecipe } from '../../library/recipe/recipe.js';
 import type { ProjectStore } from '../../model/project-store.js';
 import { renderCatalogTab } from './catalog-tab.js';
@@ -34,15 +34,9 @@ import {
   startCurveDraft,
   type CurveDraft,
 } from './curve-form.js';
-import {
-  calculateDraft,
-  emptyDraft,
-  isDraftEmpty,
-  readDraft,
-  startDraft,
-  type AnyDraft,
-} from './any-draft.js';
+import { emptyDraft, isDraftEmpty, readDraft, startDraft, type AnyDraft } from './any-draft.js';
 import { renderPlanForm } from './plan-form.js';
+import { EMPTY_PASTE, describeRenewed, readPaste, type PasteState } from './recipe-paste.js';
 import { withCurve } from './top-draft.js';
 import { NO_FACTS, checkFacts, readLevel, readOptional, readSize } from './speaker-facts.js';
 import {
@@ -340,6 +334,20 @@ export class WssSpeakerLibraryModal extends LitElement {
       .paste[open] summary {
         margin-bottom: 8px;
       }
+      .paste-steps {
+        display: grid;
+        gap: 12px;
+        margin: 0;
+        padding-inline-start: 20px;
+        line-height: 1.5;
+      }
+      .paste-steps li > div {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: 4px;
+      }
       .paste textarea {
         display: block;
         inline-size: 100%;
@@ -513,9 +521,7 @@ export class WssSpeakerLibraryModal extends LitElement {
   /** Set while plans that came with curves wait until those are done. */
   private arePlansNext = false;
 
-  @state() private pastedPlan = '';
-
-  @state() private pasteError: string | null = null;
+  @state() private paste: PasteState = EMPTY_PASTE;
 
   /** Set once a field of the curve form is left. */
   @state() private isCurveChecked = false;
@@ -605,14 +611,17 @@ export class WssSpeakerLibraryModal extends LitElement {
     const curves: CurveDraft[] = [];
     const plans: AnyDraft[] = [];
     const refused: string[] = [];
+    const remarks: string[] = [];
     const known = new Set(this.store.getAllSpeakers().map(({ id }) => id));
 
     for (const file of Array.from(files)) {
       try {
         const buffer = await file.arrayBuffer();
-        const plan = readPlanFile(file.name, buffer);
-        if (plan) {
-          plans.push(startDraft(plan));
+        const { recipes, renewed } = readPlanFile(file.name, buffer);
+        if (recipes.length > 0) {
+          plans.push(...recipes.map((recipe) => startDraft(recipe)));
+          const note = describeRenewed(renewed);
+          if (note) remarks.push(`${file.name}: ${note}`);
           continue;
         }
         const read = readCurveFile(file.name, buffer);
@@ -634,6 +643,7 @@ export class WssSpeakerLibraryModal extends LitElement {
     const replaced = imported.filter(({ id }) => known.has(id)).map(({ name }) => name);
     const doneText = [
       ...refused,
+      ...remarks,
       ...(imported.length > 0 ? [`Imported ${imported.length} loudspeaker(s): ${names}.`] : []),
       ...(replaced.length > 0 ? [`Replaced: ${replaced.join(', ')}.`] : []),
       ...listImportNotes(imported),
@@ -723,18 +733,25 @@ export class WssSpeakerLibraryModal extends LitElement {
   }
 
   private readPastedPlan(): void {
-    try {
-      const recipe = readPlanText(this.pastedPlan);
-      this.pasteError = recipe
-        ? null
-        : 'This is neither a recipe (it starts with “{” and names the format wss-recipe-v1) nor a design of Hornresp.';
-      if (!recipe) return;
-      this.pastedPlan = '';
-      this.openPlans([startDraft(recipe)]);
-    } catch (error) {
-      if (!(error instanceof CurveFileError)) throw error;
-      this.pasteError = error.message;
-    }
+    const { recipes, error, isForAi, note } = readPaste(this.paste.text);
+    this.paste = { ...this.paste, error, isForAi, copied: null };
+    if (recipes.length === 0) return;
+    // What the AI has to correct stays on the screen
+    if (error === null) this.paste = EMPTY_PASTE;
+    this.statusMessage = note ?? '';
+    const hasResult = (recipe: SpeakerRecipe | null): boolean =>
+      recipe !== null && !('error' in describeRecipe(recipe));
+    const plans = recipes.map((recipe) => {
+      const draft = startDraft(recipe);
+      return hasResult(recipe) ? draft : { ...draft, isRefused: true };
+    });
+    // A corrected answer takes the place of the refused one, and the same answer twice is one
+    const isReplaced = (old: AnyDraft): boolean =>
+      (old.isRefused && !hasResult(readDraft(old).recipe)) ||
+      plans.some((plan) => JSON.stringify(plan) === JSON.stringify(old));
+    this.plans = this.plans.filter((old) => !isReplaced(old));
+    if (this.otherPlan && isReplaced(this.otherPlan)) this.otherPlan = null;
+    this.openPlans(plans);
   }
 
   /** Changes between bass box and top; what was typed for one stays for the way back. */
@@ -787,7 +804,7 @@ export class WssSpeakerLibraryModal extends LitElement {
     const [draft] = this.plans;
     this.isPlanChecked = true;
     const { recipe } = readDraft(draft);
-    const calculated = recipe && calculateDraft(recipe);
+    const calculated = recipe && describeRecipe(recipe);
     if (!calculated || 'error' in calculated) {
       void this.updateComplete.then(() => {
         const field =
@@ -919,17 +936,15 @@ export class WssSpeakerLibraryModal extends LitElement {
                       waiting: this.plans.length - 1,
                       isChecked: this.isPlanChecked,
                       isEmpty: isDraftEmpty(this.plans[0]),
-                      pasted: this.pastedPlan,
-                      pasteError: this.pasteError,
+                      paste: this.paste,
                       onChange: (draft) => {
                         this.plans = [draft, ...this.plans.slice(1)];
                       },
                       onCheck: () => {
                         this.isPlanChecked = true;
                       },
-                      onPasteInput: (pasted) => {
-                        this.pastedPlan = pasted;
-                        this.pasteError = null;
+                      onPaste: (patch) => {
+                        this.paste = { ...this.paste, ...patch };
                       },
                       onKind: (kind) => this.changePlanKind(kind),
                       onCurveFile: (way, file) => void this.readWayCurve(way, file),

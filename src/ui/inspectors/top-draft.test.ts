@@ -6,7 +6,8 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { readRecipe, type TopRecipe } from '../../library/recipe/recipe.js';
-import { calculateDraft, emptyDraft, isDraftEmpty, readDraft, startDraft } from './any-draft.js';
+import { describeRecipe } from '../../library/recipe/describe-recipe.js';
+import { emptyDraft, isDraftEmpty, readDraft, startDraft } from './any-draft.js';
 import {
   EMPTY_TOP,
   addWay,
@@ -203,7 +204,7 @@ describe('form of a top', () => {
         ways: [{ ...low, driver, powerW: 300, ohm: 8 }, ...others],
       };
       const read = readTopDraft(startTopDraft(beside)).recipe!;
-      const [before, after] = [calculateDraft(beside), calculateDraft(read)];
+      const [before, after] = [describeRecipe(beside), describeRecipe(read)];
       expect('headline' in after && after.headline).toMatch(/^Up to about \d+.*“Low”/);
       expect('headline' in after && after.headline).toBe('headline' in before && before.headline);
     }
@@ -234,7 +235,7 @@ describe('form of a top', () => {
     expect([errors, missing]).toEqual([[], []]);
     expect(read?.ways.map(({ name }) => name)).toEqual(['Low', 'High']);
     expect(read && readRecipe(JSON.parse(JSON.stringify(read)))).toEqual(read);
-    const calculated = read && calculateDraft(read);
+    const calculated = read && describeRecipe(read);
     expect(calculated && 'headline' in calculated && calculated.headline).toMatch(
       /^Up to about \d+/,
     );

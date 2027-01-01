@@ -602,7 +602,8 @@ function describeLineArrayBox({ waveguideHeightM, maxSplayDeg }: SpeakerInfo): s
     : `Box of a line array: waveguide height ${short(waveguideHeightM)} m, ${splay}. The vertical degrees below leave the waveguide out.`;
 }
 
-function describeSpeakerInDetail(info: SpeakerInfo): string {
+/** A loudspeaker with its beam width and its response. */
+export function describeSpeakerInDetail(info: SpeakerInfo): string {
   const { width, height, depth } = info.dimensionsMeters;
   return [
     `${info.name} (${info.id}), ${info.manufacturer}, ${info.category}`,

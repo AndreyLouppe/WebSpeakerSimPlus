@@ -1,0 +1,30 @@
+{
+  "format": "wss-recipe-v1",
+  "name": "Example reflex box, one 18 inch",
+  "maker": "Nobody",
+  "links": ["https://example.com/plan-of-the-box", "https://example.com/data-sheet-of-the-driver"],
+  "sizeCm": { "width": 60, "height": 70, "depth": 70 },
+  "driver": {
+    "model": "Example 18 inch",
+    "ohm": 8,
+    "powerW": 1000,
+    "xmaxMm": 9,
+    "sdCm2": 1200,
+    "reOhm": 5,
+    "leMh": 1.5,
+    "fsHz": 35,
+    "blTm": 25,
+    "mmsG": 200,
+    "qms": 7,
+    "qes": 0.35
+  },
+  "box": {
+    "type": "reflex",
+    "volumeL": 180,
+    "port": { "areaCm2": 800, "lengthCm": 30 }
+  },
+  "assumed": [
+    "Net volume: 180 litres, the inner size of the drawing less 10 litres for driver and braces.",
+    "Port length: 30 cm, read off the drawing."
+  ]
+}

@@ -8,8 +8,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { ToolError } from './errors.js';
 
-/** Extension of the project files, the only JSON files the server writes. */
+/** Extension of the project files. */
 export const PROJECT_EXTENSION = '.wss-project.json';
+/** Extension of the loudspeaker files, the only other JSON files that the server writes. */
+export const SPEAKER_EXTENSION = '.wss-speaker.json';
 const MAX_FILE_BYTES = 128 * 1024 * 1024;
 let temporaryFileCounter = 0;
 
@@ -101,7 +103,10 @@ export function writeFileAtomically(absolutePath: string, content: string | Uint
 }
 
 /** A read-only file must stay as it is, although its folder would let another one take its place. */
-function assertCanWrite(absolutePath: string): void {
+export function assertCanWrite(
+  absolutePath: string,
+  advice: string = 'Write a copy with "saveAs".',
+): void {
   let isWritable = (fs.statSync(absolutePath).mode & 0o222) !== 0;
   try {
     fs.accessSync(absolutePath, fs.constants.W_OK);
@@ -109,7 +114,7 @@ function assertCanWrite(absolutePath: string): void {
     isWritable = false; // The administrator passes this check on any file, hence the other one.
   }
   if (!isWritable) {
-    throw new ToolError(`${absolutePath} is read-only. Write a copy with "saveAs".`);
+    throw new ToolError(`${absolutePath} is read-only. ${advice}`);
   }
 }
 

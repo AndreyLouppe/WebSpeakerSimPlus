@@ -444,6 +444,22 @@ function describeSettings(
   ];
 }
 
+/**
+ * Coverage of a high way whose angles nobody gave. Its horn holds the sound together, not the size of the box: from
+ * 2 kHz up, 28 tops of many makers differ from this by a factor of 1.2 to 1.4 in most cases (up and down at 2 kHz
+ * 1.7), from the rule for the size by 1.5 to 4.8.
+ */
+const USUAL_HORN_DEG = [90, 60] as const;
+/** From here up a way counts as one with a horn, unless its source is that of a cone. */
+const HIGH_WAY_HZ = 1000;
+
+const hasNoAngles = (way: RecipeWay): boolean => !way.anglesDeg && !way.anglesByHz;
+const isHighWithoutAngles = (way: RecipeWay): boolean =>
+  hasNoAngles(way) &&
+  !way.driver &&
+  way.measuredIn !== 'wall' &&
+  (way.highpass?.hz ?? 0) >= HIGH_WAY_HZ;
+
 /** Calculates the recipe of a top and makes a loudspeaker of it. */
 export function calculateTop(recipe: TopRecipe): TopResult {
   const { sizeCm, ways, anglesDeg } = recipe;
@@ -495,7 +511,13 @@ export function calculateTop(recipe: TopRecipe): TopResult {
           polar(0, -2 * Math.PI * hz * wait + (isInverted ? Math.PI : 0)),
         ),
       ),
-      halfAnglesDeg: TOP_GRID_HZ.map((hz) => readHalfAngles(boxAngles ?? way, hz, sizeCm)),
+      halfAnglesDeg: TOP_GRID_HZ.map((hz) =>
+        readHalfAngles(
+          boxAngles ?? (isHighWithoutAngles(way) ? { ...way, anglesDeg: USUAL_HORN_DEG } : way),
+          hz,
+          sizeCm,
+        ),
+      ),
       place: {
         x: boxAngles ? 0 : forward,
         y: arePlacesKnown ? ((way.leftCm ?? 0) - (top.leftCm ?? 0)) / 100 : 0,
@@ -573,14 +595,21 @@ export function calculateTop(recipe: TopRecipe): TopResult {
     isInverted: delays[i].isInverted,
     onAxisDb: sounds[i].onAxis.map(toDb),
   }));
-  const withoutAngles = anglesDeg
-    ? []
-    : ways.filter((way) => !way.anglesDeg && !way.anglesByHz).map(({ name }) => name);
+  const [usualAngles, sizedAngles] = [true, false].map((isHigh) =>
+    ways
+      .filter((way) => !anglesDeg && hasNoAngles(way) && isHighWithoutAngles(way) === isHigh)
+      .map(({ name }) => name),
+  );
   const notes = [
     ...bare.flatMap(({ notes }) => notes),
     ...describeSettings({ ways: settings, linedUp, levelled }, ways),
-    ...(withoutAngles.length > 0
-      ? [`Angles not given for ${withoutAngles.join(', ')}: estimated from the size.`]
+    ...(sizedAngles.length > 0
+      ? [`Angles not given for ${sizedAngles.join(', ')}: estimated from the size.`]
+      : []),
+    ...(usualAngles.length > 0
+      ? [
+          `Angles not given for ${usualAngles.join(', ')}: ${USUAL_HORN_DEG.join(' by ')} degrees taken, as many tops have, and more where the opening is small. Type those of its data sheet: they decide who hears the highs.`,
+        ]
       : []),
     ...(anglesDeg || arePlacesKnown
       ? []
@@ -626,7 +655,7 @@ export function calculateTop(recipe: TopRecipe): TopResult {
         : ways.some(({ curve }) => curve)
           ? 'datasheet'
           : 'simulated',
-      coverage: withoutAngles.length > 0 ? 'estimated' : 'datasheet',
+      coverage: usualAngles.length + sizedAngles.length > 0 ? 'estimated' : 'datasheet',
       maxLevel: isLimited && unrated.length === 0 ? 'simulated' : 'estimated',
     },
     dimensionsMeters: {

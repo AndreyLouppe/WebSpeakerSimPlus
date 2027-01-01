@@ -69,6 +69,9 @@ apps/WebSpeakerSim/
 │   │   │   ├── top-coverage.ts                # Angles of a horn, or of an opening -> pattern
 │   │   │   ├── top-speaker.ts                 # Ways -> delays, levels, sum, loudest level
 │   │   │   ├── recipe-speaker.ts              # Bass box -> loudspeaker, loudest level, warnings
+│   │   │   ├── describe-recipe.ts             # Calculates either kind, and says in words what came out
+│   │   │   ├── recipe-text.ts                 # Finds recipes in the answer of an AI
+│   │   │   ├── ai-instructions.ts             # skills/speaker-recipe/ as one text for a chat
 │   │   │   └── hornresp-design.ts             # Design record of Hornresp -> recipe
 │   │   ├── builtin-speakers.ts                # Built-in tops & subwoofers
 │   │   ├── demo-presets.ts                    # Club, Festival, Auditorium & Arena demo venues

@@ -94,6 +94,10 @@ file, or "reading this file").
 - **L21. What a file can hold goes through its form unchanged, proven with random files.** **Why:** the form of F39 dropped the power of a way,
   its place of measurement, a high cut and angles without a word, so that "Change" and "Save" changed the sound. **Enforced by:** `loses nothing
 that a recipe can hold` in `top-draft.test.ts`; a new field of a recipe goes into its generator.
+- **L22. Give instructions for an AI to fresh agents before the review, the smallest model included.** **Why:** the large model hid a gap in
+  the text of F36: the small one read all sizes right, put the cone at the wrong joint, and the app calculated a subwoofer without bass without a
+  word. Compare with known values, and turn a typical misreading into a warning of the app. **Enforced by:** the trial in
+  [F36](features/F36-recipes-by-an-ai.md), to be repeated when the text changes in substance.
 
 - **L03. Run checks through `npm run gate`, not one by one.** **Why:** the browser tests fail with
   "Executable doesn't exist" when Playwright does not find its own download; the gate points it to the

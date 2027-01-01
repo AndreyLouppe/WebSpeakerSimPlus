@@ -2,8 +2,8 @@
 
 Written on 27 December 2026, 01:30 UTC, and again at every merge and every stop.
 
-**Next step:** none is running. Step 2 of the user's plan (F35 and F39) is done. On the word of the user: F36 (instructions for any AI), F37 (own
-site), F38 (shared library), curves at several angles, then F16 and F20.
+**Next step:** on the word of the user, because they publish something: F37 (own site), F38 (shared library). Without it: curves at several
+angles, then F16 and F20.
 
 ## Open
 
@@ -12,6 +12,11 @@ site), F38 (shared library), curves at several angles, then F16 and F20.
 
 ## Merged
 
+- **F36 Recipes written by an AI.** Full gate and review. The app copies instructions for any AI, takes its whole answer, and names what is wrong in
+  words that go back to the AI; the MCP server has `build_speaker`; the text is also a skill (`skills/speaker-recipe/`). Tried with seven fresh agents of
+  three sizes: a tapped horn from its published plan within 0.6 dB of the figures of its designer, a kick from a picture of Hornresp, a three-way top from
+  its data sheets, and a picture without sizes, for which the AI asked instead of inventing. The app learnt from it: a warning when the cone of a tapped
+  horn plays at the wrong place, and 90 by 60 degrees for a high way without angles. Not tried: chats of other makers, a real phone, Firefox, Safari.
 - **F39 Tops with several ways.** Full gate and review. Two to four ways, each from a line of its data sheet, a curve, or a driver and its box; missing
   delays, polarities and levels are set and named. Two tops built from data sheets agree with the proof of concept, which was held against 12 makers'
   files: 10 right at the crossover, 2 up to 6 dB off. Not tried: a top that somebody built and measured, a real phone, Firefox, Safari. The loudest

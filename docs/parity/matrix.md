@@ -52,6 +52,7 @@ wanted here). [STATUS.md](STATUS.md) says where the open ones stand.
 | F33 | Interface with priorities: result first, then the selected object                       | none | Everything had the same weight                      | done   |
 | F34 | Own boxes from curves, with labels that say what is measured and what is a guess        | none | Level made up without a word, floor counted twice   | done   |
 | F35 | Subwoofers and bass bins calculated from the plan of a box and its driver               | none | Another program needed                              | done   |
+| F36 | Recipes written by any AI from a plan, checked by the app                               | none | The user types every figure                         | done   |
 | F39 | Tops with several ways, from curves or plans of each way and the angles of its horns    | none | One curve and one pair of angles for the whole box  | done   |
 
 ## Out of reach

@@ -11,7 +11,7 @@ import type { ToolDefinition, ToolResult } from './lib/tool.js';
 /** What an assistant should know before it uses the tools. Claude Code cuts it at 2,048 characters. */
 export const INSTRUCTIONS = `WebSpeakerSim predicts the levels of a loudspeaker system on audience zones: it places, filters, aligns and compares. Every tool takes the path of a .wss-project.json file, the file that the user opens in the WebSpeakerSim app. Nothing is kept between two calls.
 
-Usual order: list_speakers; create_project; edit_project to add zones, groups (one per processor output, with its filters), loudspeakers and microphones; read the "To check" list; render_view to look; align_groups; evaluate_coverage, evaluate_points and sweep to compare; edit_project to keep the best settings. The app does not reload a file: tell the user to open it again, since saving in the app would undo your changes.
+Usual order: list_speakers (build_speaker makes a box of the user's own from its plan); create_project; edit_project to add zones, groups (one per processor output, with its filters), loudspeakers and microphones; read the "To check" list; render_view to look; align_groups; evaluate_coverage, evaluate_points and sweep to compare; edit_project to keep the best settings. The app does not reload a file: tell the user to open it again, since saving in the app would undo your changes.
 
 Meters, degrees, milliseconds, dB SPL. x goes from the stage to the audience, y to stage left, z up; the zones say where the listeners are. tiltDeg below 0 aims down. azimuthDeg below 0 turns a loudspeaker at y > 0 towards the axis y = 0. mirrorLeftRight adds a twin at -y. position is the centre of the cabinet, not its base.
 

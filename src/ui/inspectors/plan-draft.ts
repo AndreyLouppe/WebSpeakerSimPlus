@@ -94,6 +94,8 @@ export interface PlanDraft {
   readonly links?: readonly string[];
   readonly link?: string;
   readonly assumed?: readonly string[];
+  /** Out of an answer that the app could not calculate: the next answer takes its place. */
+  readonly isRefused?: boolean;
   /** Loudspeaker that is being changed, null for a new one. */
   readonly replacesId: string | null;
 }

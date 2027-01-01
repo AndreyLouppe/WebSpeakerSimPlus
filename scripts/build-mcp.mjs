@@ -37,7 +37,7 @@ export async function buildMcpServer({ outfile, isStandalone }) {
     legalComments: 'none',
     logLevel: 'silent',
     metafile: true,
-    plugins: isStandalone ? [embedResources] : [],
+    plugins: isStandalone ? [rawText, embedResources] : [rawText],
     banner: {
       js:
         (isStandalone ? '#!/usr/bin/env node\n' : '') +
@@ -63,6 +63,21 @@ export async function buildMcpServer({ outfile, isStandalone }) {
 function restoreConstArrays(code) {
   return code.replace(/^var (?=\w+ = new Float64Array\()/gm, 'const ');
 }
+
+/** `import text from './file.md?raw'`, as Vite does it. */
+const rawText = {
+  name: 'raw-text',
+  setup({ onLoad, onResolve }) {
+    onResolve({ filter: /\?raw$/ }, ({ path: target, resolveDir }) => ({
+      path: path.resolve(resolveDir, target.replace(/\?raw$/, '')),
+      namespace: 'raw',
+    }));
+    onLoad({ filter: /.*/, namespace: 'raw' }, ({ path: file }) => ({
+      contents: fs.readFileSync(file),
+      loader: 'text',
+    }));
+  },
+};
 
 /** Replaces `mcp/render/resources.ts` by the content of the files it names. */
 const embedResources = {
